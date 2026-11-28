@@ -148,17 +148,15 @@ public class WatchActivity extends AppCompatActivity {
 	private TextureView playerTextureView;
 	private WebView hiddenSnifferWebView;
 	private FrameLayout layoutPlayer;
-	private View playerControlsOverlay, gradientTop, gradientBottom, topBar, bottomControls, dividerLineView;
-	private ImageView btnBack, btnCast, btnLock, btnSettings, btnPrevEpisode, btnRewind, btnPlay, btnForward, btnNextEpisode, btnFullscreen, imagePoster, iconExpandDetail, iconCommentChevron;
+	private View playerControlsOverlay, gradientTop, gradientBottom, topBar, bottomControls, dividerLineView, titleAccentBar, bannerAlertIconCircle;
+	private ImageView btnBack, btnCast, btnLock, btnSettings, btnPrevEpisode, btnRewind, btnPlay, btnForward, btnNextEpisode, btnFullscreen, iconCommentChevron;
 	private TextView textPlayerTitle, textTime, btnFullscreenEpisodes, btnQuality, textJudul, textRating, textYear, textGenre, textActionServer, textSortEpisodes, textCommentPreviewLabel, textCommentCount;
+	private TextView iconExpandDetail, textDurationMeta, textViewsMeta, textPlatformMeta, textChipLampu, textChipSinematik, textBannerAlert, btnDismissBanner, textLikeCount, textDislikeCount, badgeQualityHd, textActionQualityPill, textEpisodeProgressSummary;
 	private LinearLayout animSeekLeft, animSeekRight, btnUnlockScreen, pillSpeedHold, btnFill, btnOpenDetail, btnSortEpisodes, btnActionServer, btnActionDownload, btnActionShare, btnActionReport, btnCommentSection;
+	private LinearLayout btnInlineReport, chipLampu, chipSinematik, bannerReportAlert, pillLikeDislike, btnActionLike, btnActionDislike, btnActionQualityPill;
 	private ProgressBar playerLoading, miniVideoProgressBar;
 	private SeekBar playerSeekBar;
 	private RecyclerView recyclerEpisode, recyclerRekomendasi;
-
-	private LinearLayout rebuiltInfoPanel;
-	private TextView tvMetaInfoLine;
-	private TextView tvReportNoticeDesc;
 
 	private BroadcastReceiver downloadProgressReceiver;
 	private ProgressBar downloadActionProgressRing;
@@ -173,6 +171,14 @@ public class WatchActivity extends AppCompatActivity {
 	private String detailFirstGenre = "-";
 	private String detailAllGenres = "-";
 	private String detailCover = "";
+	private String detailDurationText = "20 menit";
+	private String detailPlatformText = "TV";
+	private long detailViewsCount = 0L;
+	private long likeCount = 0L;
+	private long dislikeCount = 0L;
+	private String userReaction = ""; // "like", "dislike", or ""
+	private boolean isCinemaModeActive = false;
+	private boolean hasIncrementedViewForEpisode = false;
 	private ArrayList<String> currentGenresList = new ArrayList<>();
 
 	private boolean isNewestFirst = true;
@@ -235,6 +241,8 @@ public class WatchActivity extends AppCompatActivity {
 
 	private DatabaseReference commentsRef;
 	private ValueEventListener commentsListener;
+	private DatabaseReference statsRef;
+	private ValueEventListener statsListener;
 	private final Map<String, HashMap<String, String>> userProfileMap = new HashMap<>();
 	private final List<HashMap<String, String>> allUsersDirectory = new ArrayList<>();
 	private final ArrayList<HashMap<String, Object>> mainCommentList = new ArrayList<>();
@@ -277,459 +285,230 @@ public class WatchActivity extends AppCompatActivity {
 		initializeLogic();
 	}
 
-	private void rebuildInfoSectionLikeReference() {
-		View scrollContent = findViewById(R.id.vscroll16);
-		if (!(scrollContent instanceof ViewGroup)) return;
-		ViewGroup scrollGroup = (ViewGroup) scrollContent;
-		if (scrollGroup.getChildCount() == 0 || !(scrollGroup.getChildAt(0) instanceof ViewGroup)) return;
+	private String getSanitizedSlugKey() {
+		return currentSlug.replaceAll("[.#$\\[\\]/]", "_");
+	}
 
-		ViewGroup mainContent = (ViewGroup) scrollGroup.getChildAt(0);
-		if (rebuiltInfoPanel == null) {
-			float d = getResources().getDisplayMetrics().density;
+	private String formatViewsText(long views) {
+		long safeViews = Math.max(0L, views);
+		return safeViews + " ditonton";
+	}
 
-			if (textJudul == null) textJudul = new TextView(this);
-			if (btnActionReport == null) btnActionReport = new LinearLayout(this);
-			if (btnActionServer == null) btnActionServer = new LinearLayout(this);
-			if (textActionServer == null) textActionServer = new TextView(this);
-			if (btnActionDownload == null) btnActionDownload = new LinearLayout(this);
-			if (btnActionShare == null) btnActionShare = new LinearLayout(this);
-			if (btnSortEpisodes == null) btnSortEpisodes = new LinearLayout(this);
-			if (textSortEpisodes == null) textSortEpisodes = new TextView(this);
-			if (recyclerEpisode == null) recyclerEpisode = new RecyclerView(this);
-			if (btnCommentSection == null) btnCommentSection = new LinearLayout(this);
-			if (textCommentPreviewLabel == null) textCommentPreviewLabel = new TextView(this);
-			if (textCommentCount == null) textCommentCount = new TextView(this);
-			if (iconCommentChevron == null) iconCommentChevron = new ImageView(this);
-			if (recyclerRekomendasi == null) recyclerRekomendasi = new RecyclerView(this);
+	private void updateEpisodeProgressSummary() {
+		if (textEpisodeProgressSummary == null) return;
+		int total = (episodeList != null) ? episodeList.size() : 0;
+		if (total <= 0) {
+			textEpisodeProgressSummary.setText("0 dari 0");
+			return;
+		}
+		int shown = Math.min(total, Math.max(1, currentEpisodeIndex + 1));
+		textEpisodeProgressSummary.setText(shown + " dari " + total);
+	}
 
-			detachFromParent(textJudul);
-			detachFromParent(btnActionReport);
-			detachFromParent(btnActionServer);
-			detachFromParent(textActionServer);
-			detachFromParent(btnActionDownload);
-			detachFromParent(btnActionShare);
-			detachFromParent(btnSortEpisodes);
-			detachFromParent(textSortEpisodes);
-			detachFromParent(recyclerEpisode);
-			detachFromParent(btnCommentSection);
-			detachFromParent(recyclerRekomendasi);
+	private void updateQualityPillBadge() {
+		String label = "480p";
+		if (qualityNames != null && !qualityNames.isEmpty()
+			&& selectedQualityIndex >= 0 && selectedQualityIndex < qualityNames.size()) {
+			label = StreamExtractorHelper.normalizeResolutionToP(qualityNames.get(selectedQualityIndex));
+		} else if (btnQuality != null) {
+			String raw = btnQuality.getText().toString().replaceAll("(?i)auto\\s*\\(?|\\)?", "").trim();
+			if (!raw.isEmpty()) label = raw;
+		}
+		if (textActionQualityPill != null) {
+			textActionQualityPill.setText(label);
+		}
+		if (badgeQualityHd != null) {
+			boolean isHd = label.contains("720") || label.contains("1080") || label.contains("1440") || label.contains("2160");
+			badgeQualityHd.setText(isHd ? "HD" : "SD");
+		}
+	}
 
-			rebuiltInfoPanel = new LinearLayout(this);
-			rebuiltInfoPanel.setOrientation(LinearLayout.VERTICAL);
-			rebuiltInfoPanel.setBackgroundColor(Color.parseColor("#000000"));
-			rebuiltInfoPanel.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (24 * d));
-			rebuiltInfoPanel.setLayoutParams(new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-			));
+	private void refreshChipVisuals() {
+		float d = getResources().getDisplayMetrics().density;
 
-			LinearLayout titleRow = new LinearLayout(this);
-			titleRow.setOrientation(LinearLayout.HORIZONTAL);
-			titleRow.setGravity(Gravity.CENTER_VERTICAL);
-			LinearLayout.LayoutParams trLp = new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-			);
-			trLp.bottomMargin = (int) (8 * d);
-			titleRow.setLayoutParams(trLp);
-
-			textJudul.setText(detailTitle.isEmpty() ? currentSlug : detailTitle);
-			textJudul.setTextColor(Color.WHITE);
-			textJudul.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f);
-			textJudul.setMaxLines(2);
-			textJudul.setEllipsize(TextUtils.TruncateAt.END);
-			textJudul.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-			textJudul.setOnClickListener(new View.OnClickListener() {
-				@Override
-				public void onClick(View v) {
-					showDetailBottomSheet();
-				}
-			});
-
-			btnActionReport.removeAllViews();
-			btnActionReport.setOrientation(LinearLayout.HORIZONTAL);
-			btnActionReport.setGravity(Gravity.CENTER_VERTICAL);
-			btnActionReport.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
-			LinearLayout.LayoutParams repLp = new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-			);
-			repLp.leftMargin = (int) (10 * d);
-			btnActionReport.setLayoutParams(repLp);
-			GradientDrawable repBg = new GradientDrawable();
-			repBg.setColor(Color.parseColor("#2A1215"));
-			repBg.setCornerRadius(100f);
-			btnActionReport.setBackground(repBg);
-
-			ImageView ivFlag = new ImageView(this);
-			ivFlag.setLayoutParams(new LinearLayout.LayoutParams((int) (14 * d), (int) (14 * d)));
-			ivFlag.setImageResource(android.R.drawable.ic_menu_report_image);
-			ivFlag.setColorFilter(Color.parseColor("#F87171"), PorterDuff.Mode.SRC_IN);
-
-			TextView tvRepLbl = new TextView(this);
-			tvRepLbl.setText("Laporkan");
-			tvRepLbl.setTextColor(Color.parseColor("#F87171"));
-			tvRepLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-			LinearLayout.LayoutParams rLblLp = new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-			);
-			rLblLp.leftMargin = (int) (5 * d);
-			tvRepLbl.setLayoutParams(rLblLp);
-
-			btnActionReport.addView(ivFlag);
-			btnActionReport.addView(tvRepLbl);
-			btnActionReport.setOnClickListener(new View.OnClickListener() {
-				@Override
-				public void onClick(View v) {
-					showReportBottomSheet();
-				}
-			});
-
-			titleRow.addView(textJudul);
-			titleRow.addView(btnActionReport);
-			rebuiltInfoPanel.addView(titleRow);
-
-			tvMetaInfoLine = new TextView(this);
-			tvMetaInfoLine.setTextColor(Color.parseColor("#94A3B8"));
-			tvMetaInfoLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-			LinearLayout.LayoutParams metaLp = new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-			);
-			metaLp.bottomMargin = (int) (12 * d);
-			tvMetaInfoLine.setLayoutParams(metaLp);
-			updateMetaLineText();
-			rebuiltInfoPanel.addView(tvMetaInfoLine);
-
-			LinearLayout noticeCard = new LinearLayout(this);
-			noticeCard.setOrientation(LinearLayout.HORIZONTAL);
-			noticeCard.setGravity(Gravity.CENTER_VERTICAL);
-			noticeCard.setPadding((int) (12 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
-			LinearLayout.LayoutParams nLp = new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-			);
-			nLp.bottomMargin = (int) (14 * d);
-			noticeCard.setLayoutParams(nLp);
-			GradientDrawable nBg = new GradientDrawable();
-			nBg.setColor(Color.parseColor("#1D1013"));
-			nBg.setCornerRadius(12 * d);
-			noticeCard.setBackground(nBg);
-
-			ImageView ivNoticeFlag = new ImageView(this);
-			ivNoticeFlag.setLayoutParams(new LinearLayout.LayoutParams((int) (16 * d), (int) (16 * d)));
-			ivNoticeFlag.setImageResource(android.R.drawable.ic_menu_report_image);
-			ivNoticeFlag.setColorFilter(Color.parseColor("#EF4444"), PorterDuff.Mode.SRC_IN);
-
-			tvReportNoticeDesc = new TextView(this);
-			tvReportNoticeDesc.setText("Video tidak bisa diputar atau episode tertukar? Klik Laporkan agar segera diperbaiki.");
-			tvReportNoticeDesc.setTextColor(Color.parseColor("#E2E8F0"));
-			tvReportNoticeDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-			LinearLayout.LayoutParams ndLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-			ndLp.leftMargin = (int) (10 * d);
-			tvReportNoticeDesc.setLayoutParams(ndLp);
-
-			noticeCard.addView(ivNoticeFlag);
-			noticeCard.addView(tvReportNoticeDesc);
-			noticeCard.setOnClickListener(new View.OnClickListener() {
-				@Override
-				public void onClick(View v) {
-					showReportBottomSheet();
-				}
-			});
-			rebuiltInfoPanel.addView(noticeCard);
-
-			LinearLayout actionsRow = new LinearLayout(this);
-			actionsRow.setOrientation(LinearLayout.HORIZONTAL);
-			actionsRow.setGravity(Gravity.CENTER_VERTICAL);
-			LinearLayout.LayoutParams actRowLp = new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-			);
-			actRowLp.bottomMargin = (int) (16 * d);
-			actionsRow.setLayoutParams(actRowLp);
-
-			btnActionServer.removeAllViews();
-			btnActionServer.setOrientation(LinearLayout.HORIZONTAL);
-			btnActionServer.setGravity(Gravity.CENTER);
-			btnActionServer.setPadding((int) (14 * d), (int) (9 * d), (int) (14 * d), (int) (9 * d));
-			LinearLayout.LayoutParams srvBtnLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-			srvBtnLp.rightMargin = (int) (8 * d);
-			btnActionServer.setLayoutParams(srvBtnLp);
-			GradientDrawable srvBg = new GradientDrawable();
-			srvBg.setColor(Color.parseColor("#12141A"));
-			srvBg.setCornerRadius(100f);
-			btnActionServer.setBackground(srvBg);
-
-			ImageView ivSrv = new ImageView(this);
-			ivSrv.setLayoutParams(new LinearLayout.LayoutParams((int) (15 * d), (int) (15 * d)));
-			ivSrv.setImageResource(android.R.drawable.ic_menu_manage);
-			ivSrv.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
-
-			textActionServer.setTextColor(Color.WHITE);
-			textActionServer.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-			textActionServer.setMaxLines(1);
-			textActionServer.setEllipsize(TextUtils.TruncateAt.END);
-			LinearLayout.LayoutParams tsLp = new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-			);
-			tsLp.leftMargin = (int) (6 * d);
-			textActionServer.setLayoutParams(tsLp);
-
-			btnActionServer.addView(ivSrv);
-			btnActionServer.addView(textActionServer);
-			btnActionServer.setOnClickListener(new View.OnClickListener() {
-				@Override
-				public void onClick(View v) {
-					showServerDialog();
-				}
-			});
-
-			btnActionDownload.removeAllViews();
-			btnActionDownload.setOrientation(LinearLayout.HORIZONTAL);
-			btnActionDownload.setGravity(Gravity.CENTER);
-			btnActionDownload.setPadding((int) (14 * d), (int) (9 * d), (int) (14 * d), (int) (9 * d));
-			LinearLayout.LayoutParams dlBtnLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-			dlBtnLp.rightMargin = (int) (8 * d);
-			btnActionDownload.setLayoutParams(dlBtnLp);
-			GradientDrawable dlBg = new GradientDrawable();
-			dlBg.setColor(Color.parseColor("#12141A"));
-			dlBg.setCornerRadius(100f);
-			btnActionDownload.setBackground(dlBg);
-
-			imageActionDownloadView = new ImageView(this);
-			imageActionDownloadView.setLayoutParams(new LinearLayout.LayoutParams((int) (15 * d), (int) (15 * d)));
-			int dlRes = getResources().getIdentifier("ic_download", "drawable", getPackageName());
-			imageActionDownloadView.setImageResource(dlRes != 0 ? dlRes : android.R.drawable.stat_sys_download);
-
-			textActionDownloadView = new TextView(this);
-			textActionDownloadView.setText("Download");
-			textActionDownloadView.setTextColor(Color.WHITE);
-			textActionDownloadView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-			textActionDownloadView.setMaxLines(1);
-			LinearLayout.LayoutParams tdLp = new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-			);
-			tdLp.leftMargin = (int) (6 * d);
-			textActionDownloadView.setLayoutParams(tdLp);
-
-			btnActionDownload.addView(imageActionDownloadView);
-			btnActionDownload.addView(textActionDownloadView);
-			btnActionDownload.setOnClickListener(new View.OnClickListener() {
-				@Override
-				public void onClick(View v) {
-					startBackgroundDownloadForCurrentEpisode();
-				}
-			});
-
-			btnActionShare.removeAllViews();
-			btnActionShare.setOrientation(LinearLayout.HORIZONTAL);
-			btnActionShare.setGravity(Gravity.CENTER);
-			btnActionShare.setPadding((int) (14 * d), (int) (9 * d), (int) (14 * d), (int) (9 * d));
-			btnActionShare.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-			GradientDrawable shBg = new GradientDrawable();
-			shBg.setColor(Color.parseColor("#12141A"));
-			shBg.setCornerRadius(100f);
-			btnActionShare.setBackground(shBg);
-
-			ImageView ivSh = new ImageView(this);
-			ivSh.setLayoutParams(new LinearLayout.LayoutParams((int) (15 * d), (int) (15 * d)));
-			ivSh.setImageResource(android.R.drawable.ic_menu_share);
-			ivSh.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
-
-			TextView tvSh = new TextView(this);
-			tvSh.setText("Bagikan");
-			tvSh.setTextColor(Color.WHITE);
-			tvSh.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-			tvSh.setMaxLines(1);
-			LinearLayout.LayoutParams shTxtLp = new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-			);
-			shTxtLp.leftMargin = (int) (6 * d);
-			tvSh.setLayoutParams(shTxtLp);
-
-			btnActionShare.addView(ivSh);
-			btnActionShare.addView(tvSh);
-			btnActionShare.setOnClickListener(new View.OnClickListener() {
-				@Override
-				public void onClick(View v) {
-					String titleStr = getCurrentTitleForDownload();
-					String epStr = getCurrentEpisodeLabelForDownload();
-					String shareText = "Nonton " + titleStr + " (" + epStr + ") Sub Indo di Dongflix!\nhttps://dongflix.my.id/donghua/" + currentSlug;
-					Intent shareIntent = new Intent(Intent.ACTION_SEND);
-					shareIntent.setType("text/plain");
-					shareIntent.putExtra(Intent.EXTRA_SUBJECT, titleStr + " - " + epStr);
-					shareIntent.putExtra(Intent.EXTRA_TEXT, shareText);
-					startActivity(Intent.createChooser(shareIntent, "Bagikan Episode"));
-				}
-			});
-
-			actionsRow.addView(btnActionServer);
-			actionsRow.addView(btnActionDownload);
-			actionsRow.addView(btnActionShare);
-			rebuiltInfoPanel.addView(actionsRow);
-
-			LinearLayout epHeader = new LinearLayout(this);
-			epHeader.setOrientation(LinearLayout.HORIZONTAL);
-			epHeader.setGravity(Gravity.CENTER_VERTICAL);
-			LinearLayout.LayoutParams epHLp = new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-			);
-			epHLp.bottomMargin = (int) (10 * d);
-			epHeader.setLayoutParams(epHLp);
-
-			TextView tvEpHeader = new TextView(this);
-			tvEpHeader.setText("Daftar Episode");
-			tvEpHeader.setTextColor(Color.WHITE);
-			tvEpHeader.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
-			tvEpHeader.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-			btnSortEpisodes.removeAllViews();
-			btnSortEpisodes.setOrientation(LinearLayout.HORIZONTAL);
-			btnSortEpisodes.setGravity(Gravity.CENTER_VERTICAL);
-			btnSortEpisodes.setPadding((int) (10 * d), (int) (5 * d), (int) (10 * d), (int) (5 * d));
-			LinearLayout.LayoutParams sortLp = new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-			);
-			sortLp.rightMargin = (int) (10 * d);
-			btnSortEpisodes.setLayoutParams(sortLp);
-			GradientDrawable sortBg = new GradientDrawable();
-			sortBg.setColor(Color.parseColor("#12141A"));
-			sortBg.setCornerRadius(100f);
-			btnSortEpisodes.setBackground(sortBg);
-
-			textSortEpisodes.setText(isNewestFirst ? "Terbaru" : "Terlama");
-			textSortEpisodes.setTextColor(Color.WHITE);
-			textSortEpisodes.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-			btnSortEpisodes.addView(textSortEpisodes);
-			btnSortEpisodes.setOnClickListener(new View.OnClickListener() {
-				@Override
-				public void onClick(View v) {
-					toggleSortEpisodes();
-				}
-			});
-
-			TextView tvSeeAllEp = new TextView(this);
-			tvSeeAllEp.setText("Lihat semua >");
-			tvSeeAllEp.setTextColor(Color.parseColor("#94A3B8"));
-			tvSeeAllEp.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-			tvSeeAllEp.setOnClickListener(new View.OnClickListener() {
-				@Override
-				public void onClick(View v) {
-					showAllEpisodesBottomSheet();
-				}
-			});
-
-			epHeader.addView(tvEpHeader);
-			epHeader.addView(btnSortEpisodes);
-			epHeader.addView(tvSeeAllEp);
-			rebuiltInfoPanel.addView(epHeader);
-
-			recyclerEpisode.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
-			recyclerEpisode.setLayoutParams(new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.MATCH_PARENT, (int) (64 * d)
-			));
-			rebuiltInfoPanel.addView(recyclerEpisode);
-
-			btnCommentSection.removeAllViews();
-			btnCommentSection.setOrientation(LinearLayout.HORIZONTAL);
-			btnCommentSection.setGravity(Gravity.CENTER_VERTICAL);
-			btnCommentSection.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
-			LinearLayout.LayoutParams cmtLp = new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-			);
-			cmtLp.topMargin = (int) (14 * d);
-			cmtLp.bottomMargin = (int) (16 * d);
-			btnCommentSection.setLayoutParams(cmtLp);
-			GradientDrawable cmtBg = new GradientDrawable();
-			cmtBg.setColor(Color.parseColor("#12141A"));
-			cmtBg.setCornerRadius(100f);
-			btnCommentSection.setBackground(cmtBg);
-
-			textCommentPreviewLabel.setText("Komentar");
-			textCommentPreviewLabel.setTextColor(Color.WHITE);
-			textCommentPreviewLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-			textCommentPreviewLabel.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-			textCommentCount.setTextColor(Color.parseColor("#94A3B8"));
-			textCommentCount.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-			LinearLayout.LayoutParams ccLp = new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-			);
-			ccLp.rightMargin = (int) (6 * d);
-			textCommentCount.setLayoutParams(ccLp);
-
-			iconCommentChevron.setLayoutParams(new LinearLayout.LayoutParams((int) (16 * d), (int) (16 * d)));
-			iconCommentChevron.setImageResource(R.drawable.ic_chevron_down);
-			iconCommentChevron.setColorFilter(Color.parseColor("#94A3B8"), PorterDuff.Mode.SRC_IN);
-
-			btnCommentSection.addView(textCommentPreviewLabel);
-			btnCommentSection.addView(textCommentCount);
-			btnCommentSection.addView(iconCommentChevron);
-			btnCommentSection.setOnClickListener(new View.OnClickListener() {
-				@Override
-				public void onClick(View v) {
-					openTikTokCommentSheet();
-				}
-			});
-			rebuiltInfoPanel.addView(btnCommentSection);
-
-			TextView tvRekomTitle = new TextView(this);
-			tvRekomTitle.setText("Rekomendasi Serupa");
-			tvRekomTitle.setTextColor(Color.WHITE);
-			tvRekomTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
-			LinearLayout.LayoutParams rkLp = new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-			);
-			rkLp.bottomMargin = (int) (10 * d);
-			tvRekomTitle.setLayoutParams(rkLp);
-			rebuiltInfoPanel.addView(tvRekomTitle);
-
-			recyclerRekomendasi.setLayoutManager(new GridLayoutManager(this, 3));
-			recyclerRekomendasi.setNestedScrollingEnabled(false);
-			recyclerRekomendasi.setLayoutParams(new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-			));
-			rebuiltInfoPanel.addView(recyclerRekomendasi);
+		if (chipLampu != null) {
+			GradientDrawable lampuBg = new GradientDrawable();
+			lampuBg.setCornerRadius(100f);
+			lampuBg.setColor(Color.parseColor("#181B22"));
+			lampuBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#252A36"));
+			chipLampu.setBackground(lampuBg);
 		}
 
-		for (int i = 0; i < mainContent.getChildCount(); i++) {
-			View child = mainContent.getChildAt(i);
-			if (child != null && child != layoutPlayer && child != rebuiltInfoPanel) {
-				child.setVisibility(View.GONE);
+		if (chipSinematik != null) {
+			GradientDrawable cineBg = new GradientDrawable();
+			cineBg.setCornerRadius(100f);
+			if (isCinemaModeActive) {
+				cineBg.setColor(Color.parseColor("#0F2942"));
+				cineBg.setStroke(Math.max(1, (int) (1.2f * d)), Color.parseColor("#38BDF8"));
+			} else {
+				cineBg.setColor(Color.parseColor("#0A1929"));
+				cineBg.setStroke(Math.max(1, (int) (1.2f * d)), Color.parseColor("#0284C7"));
 			}
+			chipSinematik.setBackground(cineBg);
 		}
 
-		if (rebuiltInfoPanel.getParent() != mainContent) {
-			detachFromParent(rebuiltInfoPanel);
-			mainContent.addView(rebuiltInfoPanel);
-		}
-
-		updateMetaLineText();
-		syncServerBadgeText();
-	}
-
-	private void detachFromParent(View v) {
-		if (v != null && v.getParent() instanceof ViewGroup) {
-			((ViewGroup) v.getParent()).removeView(v);
+		if (textChipSinematik != null) {
+			textChipSinematik.setTextColor(isCinemaModeActive ? Color.WHITE : Color.parseColor("#7DD3FC"));
 		}
 	}
 
-	private void updateMetaLineText() {
-		if (tvMetaInfoLine == null) return;
-		tvMetaInfoLine.setText(detailStatus + " • " + detailYear + " • " + detailFirstGenre);
+	private void refreshLikeDislikeVisuals() {
+		if (textLikeCount != null) {
+			textLikeCount.setText(String.valueOf(Math.max(0L, likeCount)));
+			textLikeCount.setTextColor("like".equals(userReaction) ? Color.parseColor("#38BDF8") : Color.parseColor("#E5E7EB"));
+		}
+		if (textDislikeCount != null) {
+			textDislikeCount.setText(String.valueOf(Math.max(0L, dislikeCount)));
+			textDislikeCount.setTextColor("dislike".equals(userReaction) ? Color.parseColor("#F87171") : Color.parseColor("#E5E7EB"));
+		}
+		if (iconActionLike != null) {
+			iconActionLike.setAlpha("like".equals(userReaction) ? 1.0f : 0.78f);
+		}
+		if (iconActionDislike != null) {
+			iconActionDislike.setAlpha("dislike".equals(userReaction) ? 1.0f : 0.78f);
+		}
 	}
 
-	private void syncServerBadgeText() {
-		String activeServer = "";
-		if (currentEpisodeServerNames != null && selectedServerIndex >= 0 && selectedServerIndex < currentEpisodeServerNames.size()) {
-			activeServer = currentEpisodeServerNames.get(selectedServerIndex);
-		} else if (textActionServer != null && !textActionServer.getText().toString().trim().isEmpty()) {
-			activeServer = textActionServer.getText().toString().trim();
+	private void attachStatsListener() {
+		if (currentSlug.isEmpty()) return;
+		if (statsRef != null && statsListener != null) {
+			statsRef.removeEventListener(statsListener);
 		}
-		if (activeServer == null || activeServer.isEmpty()) {
-			activeServer = "Server";
+
+		String slugKey = getSanitizedSlugKey();
+		statsRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("media_stats")
+			.child(slugKey);
+
+		statsListener = new ValueEventListener() {
+			@Override
+			public void onDataChange(@NonNull DataSnapshot snap) {
+				if (isFinishing() || isDestroyed() || !snap.exists()) return;
+				likeCount = parseLongSafe(snap.child("likes").getValue(), likeCount);
+				dislikeCount = parseLongSafe(snap.child("dislikes").getValue(), dislikeCount);
+				long dbViews = parseLongSafe(snap.child("views").getValue(), 0L);
+				if (dbViews > detailViewsCount) {
+					detailViewsCount = dbViews;
+				}
+				String uKey = getCurrentUserKey();
+				if (!uKey.isEmpty()) {
+					Object rObj = snap.child("reactions").child(uKey).getValue();
+					userReaction = rObj != null ? rObj.toString().trim() : "";
+				}
+				if (textViewsMeta != null) {
+					textViewsMeta.setText(formatViewsText(detailViewsCount));
+				}
+				refreshLikeDislikeVisuals();
+			}
+
+			@Override public void onCancelled(@NonNull DatabaseError error) {}
+		};
+		statsRef.addValueEventListener(statsListener);
+	}
+
+	private void incrementEpisodeViewCount() {
+		if (currentSlug.isEmpty() || hasIncrementedViewForEpisode) return;
+		hasIncrementedViewForEpisode = true;
+		detailViewsCount += 1L;
+		if (textViewsMeta != null) {
+			textViewsMeta.setText(formatViewsText(detailViewsCount));
 		}
-		if (textActionServer != null) {
-			textActionServer.setText(activeServer);
+
+		String slugKey = getSanitizedSlugKey();
+		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("media_stats")
+			.child(slugKey)
+			.child("views")
+			.runTransaction(new Transaction.Handler() {
+				@NonNull
+				@Override
+				public Transaction.Result doTransaction(@NonNull MutableData currentData) {
+					long cur = parseLongSafe(currentData.getValue(), 0L);
+					currentData.setValue(cur + 1L);
+					return Transaction.success(currentData);
+				}
+
+				@Override
+				public void onComplete(DatabaseError error, boolean committed, DataSnapshot currentData) {
+					if (committed && currentData != null) {
+						detailViewsCount = parseLongSafe(currentData.getValue(), detailViewsCount);
+						runOnUiThread(new Runnable() {
+							@Override
+							public void run() {
+								if (textViewsMeta != null) {
+									textViewsMeta.setText(formatViewsText(detailViewsCount));
+								}
+							}
+						});
+					}
+				}
+			});
+	}
+
+	private void toggleReaction(final String targetReaction) {
+		if (currentSlug.isEmpty()) return;
+		FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+		if (user == null) {
+			DongflixToast.show(this, "Silakan login untuk memberi like atau dislike");
+			return;
 		}
-		if (btnQuality != null) {
-			btnQuality.setText(activeServer);
-		}
+		final String uKey = getCurrentUserKey();
+		if (uKey.isEmpty()) return;
+
+		String slugKey = getSanitizedSlugKey();
+		DatabaseReference slugStatsRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("media_stats")
+			.child(slugKey);
+
+		slugStatsRef.runTransaction(new Transaction.Handler() {
+			@NonNull
+			@Override
+			public Transaction.Result doTransaction(@NonNull MutableData currentData) {
+				long curLikes = parseLongSafe(currentData.child("likes").getValue(), 0L);
+				long curDislikes = parseLongSafe(currentData.child("dislikes").getValue(), 0L);
+				Object prevObj = currentData.child("reactions").child(uKey).getValue();
+				String prev = prevObj != null ? prevObj.toString().trim() : "";
+
+				String next;
+				if (targetReaction.equals(prev)) {
+					next = "";
+					if ("like".equals(prev)) curLikes = Math.max(0L, curLikes - 1L);
+					else if ("dislike".equals(prev)) curDislikes = Math.max(0L, curDislikes - 1L);
+				} else {
+					next = targetReaction;
+					if ("like".equals(prev)) curLikes = Math.max(0L, curLikes - 1L);
+					else if ("dislike".equals(prev)) curDislikes = Math.max(0L, curDislikes - 1L);
+
+					if ("like".equals(next)) curLikes += 1L;
+					else if ("dislike".equals(next)) curDislikes += 1L;
+				}
+
+				currentData.child("likes").setValue(curLikes);
+				currentData.child("dislikes").setValue(curDislikes);
+				if (next.isEmpty()) {
+					currentData.child("reactions").child(uKey).setValue(null);
+				} else {
+					currentData.child("reactions").child(uKey).setValue(next);
+				}
+				return Transaction.success(currentData);
+			}
+
+			@Override
+			public void onComplete(DatabaseError error, boolean committed, DataSnapshot currentData) {
+				if (committed && currentData != null) {
+					likeCount = parseLongSafe(currentData.child("likes").getValue(), likeCount);
+					dislikeCount = parseLongSafe(currentData.child("dislikes").getValue(), dislikeCount);
+					Object rObj = currentData.child("reactions").child(uKey).getValue();
+					userReaction = rObj != null ? rObj.toString().trim() : "";
+					runOnUiThread(new Runnable() {
+						@Override
+						public void run() {
+							refreshLikeDislikeVisuals();
+						}
+					});
+				}
+			}
+		});
 	}
 
 	private void setCenterLoadingVisible(boolean visible) {
@@ -833,6 +612,8 @@ public class WatchActivity extends AppCompatActivity {
 	private void initDownloadButtonRing() {
 		if (btnActionDownload == null) return;
 		downloadActionProgressRing = findViewById(R.id.downloadActionProgressRing);
+		imageActionDownloadView = findViewById(R.id.imageActionDownload);
+		textActionDownloadView = findViewById(R.id.textActionDownload);
 
 		if (downloadActionProgressRing != null) {
 			final float d = getResources().getDisplayMetrics().density;
@@ -958,7 +739,7 @@ public class WatchActivity extends AppCompatActivity {
 			}
 			if (textActionDownloadView != null) {
 				textActionDownloadView.setText("Download");
-				textActionDownloadView.setTextColor(Color.WHITE);
+				textActionDownloadView.setTextColor(Color.parseColor("#E5E7EB"));
 			}
 		}
 	}
@@ -1536,7 +1317,7 @@ public class WatchActivity extends AppCompatActivity {
 		btnConfirmDelete.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
-				String cleanKey = currentSlug.replaceAll("[.#$\\[\\]/]", "_");
+				String cleanKey = getSanitizedSlugKey();
 				FirebaseDatabase.getInstance(FIREBASE_DB_URL)
 					.getReference("comments")
 					.child(cleanKey)
@@ -2451,12 +2232,26 @@ public class WatchActivity extends AppCompatActivity {
 
 	private void setupCommentSection() {
 		if (btnCommentSection == null) return;
+		float d = getResources().getDisplayMetrics().density;
+
+		GradientDrawable pillBg = new GradientDrawable();
+		pillBg.setShape(GradientDrawable.RECTANGLE);
+		pillBg.setColor(Color.parseColor("#161A24"));
+		pillBg.setCornerRadius(1000f);
+		pillBg.setStroke((int) (1 * d), Color.parseColor("#1FFFFFFF"));
+		btnCommentSection.setBackground(pillBg);
+
+		if (iconCommentChevron != null) {
+			iconCommentChevron.setColorFilter(Color.parseColor("#94A3B8"), PorterDuff.Mode.SRC_IN);
+		}
+
 		btnCommentSection.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
 				openTikTokCommentSheet();
 			}
 		});
+
 		attachCommentsListener();
 	}
 
@@ -2464,7 +2259,7 @@ public class WatchActivity extends AppCompatActivity {
 		if (currentSlug.isEmpty()) return;
 		detachCommentsListener();
 
-		String cleanKey = currentSlug.replaceAll("[.#$\\[\\]/]", "_");
+		String cleanKey = getSanitizedSlugKey();
 		commentsRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
 			.getReference("comments")
 			.child(cleanKey);
@@ -2542,6 +2337,9 @@ public class WatchActivity extends AppCompatActivity {
 	private void detachCommentsListener() {
 		if (commentsRef != null && commentsListener != null) {
 			commentsRef.removeEventListener(commentsListener);
+		}
+		if (statsRef != null && statsListener != null) {
+			statsRef.removeEventListener(statsListener);
 		}
 	}
 
@@ -3002,7 +2800,7 @@ public class WatchActivity extends AppCompatActivity {
 					return;
 				}
 
-				String cleanSlugKey = currentSlug.replaceAll("[.#$\\[\\]/]", "_");
+				String cleanSlugKey = getSanitizedSlugKey();
 
 				if (!editId.isEmpty()) {
 					if (text.isEmpty()) {
@@ -3874,7 +3672,7 @@ public class WatchActivity extends AppCompatActivity {
 		btnForward = findViewById(R.id.btnForward);
 		btnNextEpisode = findViewById(R.id.btnNextEpisode);
 		btnFullscreen = findViewById(R.id.btnFullscreen);
-		imagePoster = findViewById(R.id.imagePoster);
+		titleAccentBar = findViewById(R.id.titleAccentBar);
 		iconExpandDetail = findViewById(R.id.iconExpandDetail);
 
 		textPlayerTitle = findViewById(R.id.textPlayerTitle);
@@ -3887,6 +3685,29 @@ public class WatchActivity extends AppCompatActivity {
 		textGenre = findViewById(R.id.textGenre);
 		textActionServer = findViewById(R.id.textActionServer);
 		textSortEpisodes = findViewById(R.id.textSortEpisodes);
+
+		btnInlineReport = findViewById(R.id.btnInlineReport);
+		chipLampu = findViewById(R.id.chipLampu);
+		chipSinematik = findViewById(R.id.chipSinematik);
+		textChipLampu = findViewById(R.id.textChipLampu);
+		textChipSinematik = findViewById(R.id.textChipSinematik);
+		textDurationMeta = findViewById(R.id.textDurationMeta);
+		textViewsMeta = findViewById(R.id.textViewsMeta);
+		textPlatformMeta = findViewById(R.id.textPlatformMeta);
+		bannerReportAlert = findViewById(R.id.bannerReportAlert);
+		bannerAlertIconCircle = findViewById(R.id.bannerAlertIconCircle);
+		textBannerAlert = findViewById(R.id.textBannerAlert);
+		btnDismissBanner = findViewById(R.id.btnDismissBanner);
+
+		pillLikeDislike = findViewById(R.id.pillLikeDislike);
+		btnActionLike = findViewById(R.id.btnActionLike);
+		btnActionDislike = findViewById(R.id.btnActionDislike);
+		textLikeCount = findViewById(R.id.textLikeCount);
+		textDislikeCount = findViewById(R.id.textDislikeCount);
+		btnActionQualityPill = findViewById(R.id.btnActionQualityPill);
+		badgeQualityHd = findViewById(R.id.badgeQualityHd);
+		textActionQualityPill = findViewById(R.id.textActionQualityPill);
+		textEpisodeProgressSummary = findViewById(R.id.textEpisodeProgressSummary);
 
 		btnCommentSection = findViewById(R.id.btnCommentSection);
 		textCommentPreviewLabel = findViewById(R.id.textCommentPreviewLabel);
@@ -3947,10 +3768,12 @@ public class WatchActivity extends AppCompatActivity {
 				recyclerEpisode.setAdapter(new RecyclerEpisodeAdapter(eps));
 			}
 			episodeList = eps;
+			updateEpisodeProgressSummary();
 
 			if (fromCache || (isResumingFromMiniPlayer && mediaPlayer != null)) {
 				DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
 				currentEpisodeIndex = mgr.activeEpisodeIndex;
+				updateEpisodeProgressSummary();
 				if (recyclerEpisode != null) {
 					recyclerEpisode.scrollToPosition(currentEpisodeIndex);
 					if (recyclerEpisode.getAdapter() != null) {
@@ -3986,6 +3809,25 @@ public class WatchActivity extends AppCompatActivity {
 						detailStatus = obj.optString("status", "Ongoing");
 						if (detailStatus.isEmpty()) detailStatus = "Ongoing";
 
+						String typeStr = obj.optString("type", "").trim();
+						if (!typeStr.isEmpty()) {
+							detailPlatformText = typeStr.equalsIgnoreCase("tv") ? "TV" : typeStr;
+						}
+
+						String durRaw = obj.optString("duration", "").trim();
+						if (!durRaw.isEmpty()) {
+							String onlyNum = durRaw.replaceAll("[^0-9]", "");
+							detailDurationText = !onlyNum.isEmpty() ? (onlyNum + " menit") : durRaw;
+						}
+
+						long rawViews = parseLongSafe(obj.opt("views"), 0L);
+						if (rawViews <= 0L) {
+							rawViews = parseLongSafe(obj.opt("total_views"), 0L);
+						}
+						if (rawViews > detailViewsCount) {
+							detailViewsCount = rawViews;
+						}
+
 						detailCover = obj.optString("cover").trim();
 						if (detailCover.contains("i.ibb.co.com")) {
 							detailCover = detailCover.replace("i.ibb.co.com", "i.ibb.co");
@@ -4020,11 +3862,9 @@ public class WatchActivity extends AppCompatActivity {
 						if (textRating != null) textRating.setText(detailStatus);
 						if (textYear != null) textYear.setText(detailYear);
 						if (textGenre != null) textGenre.setText(detailFirstGenre);
-						updateMetaLineText();
-
-						if (imagePoster != null && !detailCover.isEmpty()) {
-							Glide.with(getApplicationContext()).load(Uri.parse(detailCover)).into(imagePoster);
-						}
+						if (textDurationMeta != null) textDurationMeta.setText(detailDurationText);
+						if (textViewsMeta != null) textViewsMeta.setText(formatViewsText(detailViewsCount));
+						if (textPlatformMeta != null) textPlatformMeta.setText(detailPlatformText);
 
 						DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
 						mgr.activeTitle = detailTitle;
@@ -4043,7 +3883,6 @@ public class WatchActivity extends AppCompatActivity {
 				e.printStackTrace();
 			}
 		}
-		rebuildInfoSectionLikeReference();
 		applyOutfitToAllViews();
 		checkStopShimmerIfDone();
 	}
@@ -4191,24 +4030,21 @@ public class WatchActivity extends AppCompatActivity {
 	private void startLoadingShimmer() {
 		float d = getResources().getDisplayMetrics().density;
 
-		if (imagePoster != null) {
-			imagePoster.setImageDrawable(createShimmerDrawable(32 * d));
-		}
 		if (textJudul != null) {
-			textJudul.setText("                    ");
+			textJudul.setText("                        ");
 			textJudul.setBackground(createShimmerDrawable(6 * d));
 		}
-		if (textRating != null) {
-			textRating.setText("        ");
-			textRating.setBackground(createShimmerDrawable(4 * d));
+		if (textDurationMeta != null) {
+			textDurationMeta.setText("        ");
+			textDurationMeta.setBackground(createShimmerDrawable(4 * d));
 		}
-		if (textYear != null) {
-			textYear.setText("      ");
-			textYear.setBackground(createShimmerDrawable(4 * d));
+		if (textViewsMeta != null) {
+			textViewsMeta.setText("         ");
+			textViewsMeta.setBackground(createShimmerDrawable(4 * d));
 		}
-		if (textGenre != null) {
-			textGenre.setText("        ");
-			textGenre.setBackground(createShimmerDrawable(4 * d));
+		if (textPlatformMeta != null) {
+			textPlatformMeta.setText("    ");
+			textPlatformMeta.setBackground(createShimmerDrawable(4 * d));
 		}
 
 		if (recyclerEpisode != null) {
@@ -4228,11 +4064,10 @@ public class WatchActivity extends AppCompatActivity {
 			public void onAnimationUpdate(ValueAnimator animation) {
 				shimmerPhase = (float) animation.getAnimatedValue();
 				if (isDetailLoading) {
-					if (imagePoster != null) imagePoster.invalidate();
 					if (textJudul != null) textJudul.invalidate();
-					if (textRating != null) textRating.invalidate();
-					if (textYear != null) textYear.invalidate();
-					if (textGenre != null) textGenre.invalidate();
+					if (textDurationMeta != null) textDurationMeta.invalidate();
+					if (textViewsMeta != null) textViewsMeta.invalidate();
+					if (textPlatformMeta != null) textPlatformMeta.invalidate();
 				}
 				if (isEpisodesLoading && recyclerEpisode != null) {
 					for (int i = 0; i < recyclerEpisode.getChildCount(); i++) {
@@ -4258,9 +4093,9 @@ public class WatchActivity extends AppCompatActivity {
 
 	private void clearDetailShimmer() {
 		if (textJudul != null) textJudul.setBackground(null);
-		if (textRating != null) textRating.setBackground(null);
-		if (textYear != null) textYear.setBackground(null);
-		if (textGenre != null) textGenre.setBackground(null);
+		if (textDurationMeta != null) textDurationMeta.setBackground(null);
+		if (textViewsMeta != null) textViewsMeta.setBackground(null);
+		if (textPlatformMeta != null) textPlatformMeta.setBackground(null);
 	}
 
 	private void checkStopShimmerIfDone() {
@@ -4306,8 +4141,8 @@ public class WatchActivity extends AppCompatActivity {
 		currentSlug = slug != null ? slug.trim() : "";
 
 		_WatchUI();
-		rebuildInfoSectionLikeReference();
 		setupCommentSection();
+		attachStatsListener();
 		updateBottomDividerState();
 		loadUsersAndStickersFromFirebase();
 		refreshDownloadButtonForCurrentEpisode();
@@ -4349,8 +4184,12 @@ public class WatchActivity extends AppCompatActivity {
 					qualityNames.add(StreamExtractorHelper.normalizeResolutionToP(q));
 				}
 				qualityUrls = new ArrayList<>(mgr.activeQualityUrls);
+				updateQualityBadgeText();
+				updateQualityPillBadge();
 			}
-			syncServerBadgeText();
+			if (textActionServer != null && !mgr.activeServerName.isEmpty()) {
+				textActionServer.setText(mgr.activeServerName);
+			}
 
 			if (!mgr.cachedAllCatalogJson.isEmpty()) {
 				handleCatalogJson(mgr.cachedAllCatalogJson);
@@ -4373,7 +4212,6 @@ public class WatchActivity extends AppCompatActivity {
 		}
 
 		_initPlayerViews();
-		rebuildInfoSectionLikeReference();
 		applyOutfitToAllViews();
 
 		if (isResumingFromMiniPlayer && mediaPlayer != null) {
@@ -4401,6 +4239,8 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	public void _WatchUI() {
+		float d = getResources().getDisplayMetrics().density;
+
 		GradientDrawable topGrad = new GradientDrawable(
 			GradientDrawable.Orientation.TOP_BOTTOM,
 			new int[]{0xCC000000, 0x00000000}
@@ -4433,6 +4273,75 @@ public class WatchActivity extends AppCompatActivity {
 		if (btnFullscreenEpisodes != null) {
 			btnFullscreenEpisodes.setBackgroundColor(Color.TRANSPARENT);
 		}
+
+		if (titleAccentBar != null) {
+			GradientDrawable accentBg = new GradientDrawable();
+			accentBg.setCornerRadius(100f);
+			accentBg.setColor(Color.parseColor("#38BDF8"));
+			titleAccentBar.setBackground(accentBg);
+		}
+
+		if (btnInlineReport != null) {
+			GradientDrawable repBg = new GradientDrawable();
+			repBg.setCornerRadius(100f);
+			repBg.setColor(Color.parseColor("#281014"));
+			repBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#5C1D24"));
+			btnInlineReport.setBackground(repBg);
+		}
+
+		if (iconInlineReport != null) {
+			iconInlineReport.setColorFilter(Color.parseColor("#F87171"), PorterDuff.Mode.SRC_IN);
+		}
+
+		refreshChipVisuals();
+
+		if (bannerReportAlert != null) {
+			GradientDrawable alertBg = new GradientDrawable();
+			alertBg.setCornerRadius(18 * d);
+			alertBg.setColor(Color.parseColor("#1D0E12"));
+			alertBg.setStroke(Math.max(1, (int) (1.2f * d)), Color.parseColor("#6B1D24"));
+			bannerReportAlert.setBackground(alertBg);
+		}
+
+		if (bannerAlertIconCircle != null) {
+			GradientDrawable circleRed = new GradientDrawable();
+			circleRed.setShape(GradientDrawable.OVAL);
+			circleRed.setColor(Color.parseColor("#38141A"));
+			bannerAlertIconCircle.setBackground(circleRed);
+		}
+
+		if (iconBannerFlag != null) {
+			iconBannerFlag.setColorFilter(Color.parseColor("#EF4444"), PorterDuff.Mode.SRC_IN);
+		}
+
+		if (badgeQualityHd != null) {
+			GradientDrawable hdBg = new GradientDrawable();
+			hdBg.setCornerRadius(4 * d);
+			hdBg.setColor(Color.TRANSPARENT);
+			hdBg.setStroke(Math.max(1, (int) (1.2f * d)), Color.parseColor("#9CA3AF"));
+			badgeQualityHd.setBackground(hdBg);
+		}
+
+		if (btnSortEpisodes != null) {
+			GradientDrawable sortBg = new GradientDrawable();
+			sortBg.setCornerRadius(100f);
+			sortBg.setColor(Color.parseColor("#12141A"));
+			btnSortEpisodes.setBackground(sortBg);
+		}
+
+		View[] actionPills = {pillLikeDislike, btnActionQualityPill, btnActionShare, btnActionDownload, btnActionServer};
+		for (View btn : actionPills) {
+			if (btn != null) {
+				GradientDrawable btnBg = new GradientDrawable();
+				btnBg.setCornerRadius(100f);
+				btnBg.setColor(Color.parseColor("#12141A"));
+				btn.setBackground(btnBg);
+			}
+		}
+
+		refreshLikeDislikeVisuals();
+		updateQualityPillBadge();
+		updateEpisodeProgressSummary();
 	}
 
 	private void updateBottomDividerState() {
@@ -4594,6 +4503,8 @@ public class WatchActivity extends AppCompatActivity {
 		if (textSortEpisodes != null) {
 			textSortEpisodes.setText(isNewestFirst ? "Terbaru" : "Terlama");
 		}
+
+		updateEpisodeProgressSummary();
 
 		if (recyclerEpisode != null && recyclerEpisode.getAdapter() != null) {
 			recyclerEpisode.getAdapter().notifyDataSetChanged();
@@ -4812,11 +4723,12 @@ public class WatchActivity extends AppCompatActivity {
 
 		root.addView(buildAdaptiveHeader("Pengaturan Pemutaran", dialogHolder));
 
+		String currentQualityLabel = (btnQuality != null) ? btnQuality.getText().toString() : "Auto (720p)";
 		String currentSpeedLabel = (Math.abs(currentPlaybackSpeed - 1.0f) < 0.01f) ? "Normal" : currentPlaybackSpeed + "x";
-		String currentServerLabel = (textActionServer != null) ? textActionServer.getText().toString() : "Server";
+		String currentServerLabel = (textActionServer != null) ? textActionServer.getText().toString() : "Default";
 
-		String[] menuTitles = new String[]{"Server Streaming", "Kecepatan Putar"};
-		String[] menuValues = new String[]{currentServerLabel, currentSpeedLabel};
+		String[] menuTitles = new String[]{"Kualitas", "Kecepatan Putar", "Server Streaming"};
+		String[] menuValues = new String[]{currentQualityLabel, currentSpeedLabel, currentServerLabel};
 
 		for (int i = 0; i < menuTitles.length; i++) {
 			final int idx = i;
@@ -4844,8 +4756,9 @@ public class WatchActivity extends AppCompatActivity {
 				@Override
 				public void onClick(View v) {
 					if (dialogHolder[0] != null) dialogHolder[0].dismiss();
-					if (idx == 0) showServerDialog();
+					if (idx == 0) showQualityDialog();
 					else if (idx == 1) showSpeedDialog();
+					else if (idx == 2) showServerDialog();
 				}
 			});
 
@@ -4879,7 +4792,7 @@ public class WatchActivity extends AppCompatActivity {
 		handle.setBackground(handleBg);
 		root.addView(handle);
 
-		root.addView(buildAdaptiveHeader("Deskripsi", dialogHolder));
+		root.addView(buildAdaptiveHeader("Sinopsis", dialogHolder));
 
 		ScrollView scrollView = new ScrollView(this);
 		scrollView.setVerticalScrollBarEnabled(false);
@@ -4997,7 +4910,7 @@ public class WatchActivity extends AppCompatActivity {
 		content.addView(infoHeaderRow);
 
 		TextView tvSinopsisBody = new TextView(this);
-		tvSinopsisBody.setText(detailSynopsis.isEmpty() ? "Deskripsi belum tersedia untuk donghua ini." : detailSynopsis);
+		tvSinopsisBody.setText(detailSynopsis.isEmpty() ? "Sinopsis belum tersedia untuk donghua ini." : detailSynopsis);
 		tvSinopsisBody.setTextColor(Color.parseColor("#9CA3AF"));
 		tvSinopsisBody.setTextSize(13.5f);
 		tvSinopsisBody.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
@@ -5230,7 +5143,9 @@ public class WatchActivity extends AppCompatActivity {
 					String chosenName = currentEpisodeServerNames.get(which);
 					String chosenUrl = currentEpisodeServerUrls.get(which);
 
-					syncServerBadgeText();
+					if (textActionServer != null) {
+						textActionServer.setText(chosenName);
+					}
 					int curPos = 0;
 					if (mediaPlayer != null) {
 						try { curPos = mediaPlayer.getCurrentPosition(); } catch (Exception ignored) {}
@@ -5245,7 +5160,77 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	public void showQualityDialog() {
-		showServerDialog();
+		if (qualityNames == null || qualityNames.isEmpty()) {
+			DongflixToast.show(WatchActivity.this, "Pilihan resolusi belum siap");
+			return;
+		}
+
+		ArrayList<String> titles = new ArrayList<>();
+		String currentActiveRes = StreamExtractorHelper.normalizeResolutionToP(qualityNames.get(selectedQualityIndex));
+		titles.add("Auto (" + currentActiveRes + ")");
+
+		for (String q : qualityNames) {
+			String normP = StreamExtractorHelper.normalizeResolutionToP(q);
+			if (!titles.contains(normP)) {
+				titles.add(normP);
+			}
+		}
+
+		int activeSheetIdx = 0;
+		if (!isAutoQualityMode) {
+			for (int i = 1; i < titles.size(); i++) {
+				if (titles.get(i).equalsIgnoreCase(currentActiveRes)) {
+					activeSheetIdx = i;
+					break;
+				}
+			}
+		}
+
+		final ArrayList<String> finalTitles = titles;
+
+		showCleanOptionBottomSheet(
+			"Kualitas",
+			finalTitles,
+			activeSheetIdx,
+			new OnSheetItemClickListener() {
+				@Override
+				public void onItemClick(int which) {
+					int currentPos = 0;
+					if (mediaPlayer != null) {
+						try {
+							currentPos = mediaPlayer.getCurrentPosition();
+						} catch (Exception ignored) {}
+					}
+
+					if (which == 0) {
+						isAutoQualityMode = true;
+						int recIdx = getRecommendedQualityIndex();
+						boolean needReload = (recIdx != selectedQualityIndex);
+						selectedQualityIndex = recIdx;
+						updateQualityBadgeText();
+						updateQualityPillBadge();
+
+						if (needReload) {
+							playVideoUrl(qualityUrls.get(recIdx), currentPos);
+						}
+					} else {
+						isAutoQualityMode = false;
+						String targetRes = finalTitles.get(which);
+						int realIdx = 0;
+						for (int k = 0; k < qualityNames.size(); k++) {
+							if (StreamExtractorHelper.normalizeResolutionToP(qualityNames.get(k)).equalsIgnoreCase(targetRes)) {
+								realIdx = k;
+								break;
+							}
+						}
+						selectedQualityIndex = realIdx;
+						updateQualityBadgeText();
+						updateQualityPillBadge();
+						playVideoUrl(qualityUrls.get(realIdx), currentPos);
+					}
+				}
+			}
+		);
 	}
 
 	public void showSpeedDialog() {
@@ -5513,7 +5498,8 @@ public class WatchActivity extends AppCompatActivity {
 					currentPos = mediaPlayer.getCurrentPosition();
 				} catch (Exception ignored) {}
 			}
-			syncServerBadgeText();
+			updateQualityBadgeText();
+			updateQualityPillBadge();
 			String nextLabel = StreamExtractorHelper.normalizeResolutionToP(qualityNames.get(lowerIdx));
 			DongflixToast.show(WatchActivity.this, "Jaringan lambat, otomatis ke " + nextLabel);
 			playVideoUrl(qualityUrls.get(lowerIdx), currentPos);
@@ -5521,7 +5507,14 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	public void updateQualityBadgeText() {
-		syncServerBadgeText();
+		if (btnQuality == null || qualityNames.isEmpty()) return;
+		String activeRes = StreamExtractorHelper.normalizeResolutionToP(qualityNames.get(selectedQualityIndex));
+		if (isAutoQualityMode) {
+			btnQuality.setText("Auto (" + activeRes + ")");
+		} else {
+			btnQuality.setText(activeRes);
+		}
+		updateQualityPillBadge();
 	}
 
 	public void resetControlsTimer() {
@@ -5606,6 +5599,8 @@ public class WatchActivity extends AppCompatActivity {
 
 		currentEpisodeIndex = targetIndex;
 		savedSeekPosition = Math.max(0, initialSeekMs);
+		hasIncrementedViewForEpisode = false;
+		updateEpisodeProgressSummary();
 		updateEpisodeNavButtons();
 		refreshDownloadButtonForCurrentEpisode();
 
@@ -5696,7 +5691,9 @@ public class WatchActivity extends AppCompatActivity {
 				String chosenServerName = currentEpisodeServerNames.get(targetServerIdx);
 				String chosenServerUrl = currentEpisodeServerUrls.get(targetServerIdx);
 
-				syncServerBadgeText();
+				if (textActionServer != null) {
+					textActionServer.setText(chosenServerName);
+				}
 
 				saveWatchHistoryToFirebase(savedSeekPosition, 0, true);
 				extractStream(chosenServerName, chosenServerUrl, savedSeekPosition);
@@ -5791,7 +5788,8 @@ public class WatchActivity extends AppCompatActivity {
 													qualityUrls.add(reqUrl);
 													isAutoQualityMode = true;
 													selectedQualityIndex = 0;
-													syncServerBadgeText();
+													updateQualityBadgeText();
+													updateQualityPillBadge();
 													playVideoUrl(reqUrl, seekOnReadyMs);
 												}
 											}
@@ -6010,6 +6008,11 @@ public class WatchActivity extends AppCompatActivity {
 							}
 
 							int duration = mp.getDuration();
+							if (duration > 0 && textDurationMeta != null) {
+								long mins = Math.max(1L, Math.round(duration / 60000.0));
+								detailDurationText = mins + " menit";
+								textDurationMeta.setText(detailDurationText);
+							}
 							if (playerSeekBar != null) playerSeekBar.setMax(duration);
 
 							if (savedSeekPosition > 0 && savedSeekPosition < duration) {
@@ -6017,6 +6020,7 @@ public class WatchActivity extends AppCompatActivity {
 								savedSeekPosition = 0;
 							}
 							mp.start();
+							incrementEpisodeViewCount();
 
 							if (!hasRewardedWatchExp) {
 								hasRewardedWatchExp = true;
@@ -6330,7 +6334,6 @@ public class WatchActivity extends AppCompatActivity {
 			if (topBar != null) topBar.setPadding(defPadX, defPadTop, defPadX, (int)(6 * density));
 			if (bottomControls != null) bottomControls.setPadding(0, 0, 0, defPadBottom);
 		}
-		rebuildInfoSectionLikeReference();
 		updateBottomDividerState();
 		adjustVideoAspectRatio();
 		if (playerHandler != null) {
@@ -6805,7 +6808,16 @@ public class WatchActivity extends AppCompatActivity {
 				@Override
 				public void onClick(View v) {
 					resetControlsTimer();
-					showServerDialog();
+					showQualityDialog();
+				}
+			});
+		}
+
+		if (btnActionQualityPill != null) {
+			btnActionQualityPill.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					showQualityDialog();
 				}
 			});
 		}
@@ -6820,8 +6832,8 @@ public class WatchActivity extends AppCompatActivity {
 			});
 		}
 
-		if (textJudul != null) {
-			textJudul.setOnClickListener(new View.OnClickListener() {
+		if (btnOpenDetail != null) {
+			btnOpenDetail.setOnClickListener(new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
 					showDetailBottomSheet();
@@ -6829,11 +6841,67 @@ public class WatchActivity extends AppCompatActivity {
 			});
 		}
 
-		if (btnOpenDetail != null) {
-			btnOpenDetail.setOnClickListener(new View.OnClickListener() {
+		if (btnInlineReport != null) {
+			btnInlineReport.setOnClickListener(new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
-					showDetailBottomSheet();
+					showReportBottomSheet();
+				}
+			});
+		}
+
+		if (chipLampu != null) {
+			chipLampu.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					if (isFullscreen) {
+						toggleFullscreen();
+					} else {
+						minimizeToMiniPlayer();
+					}
+				}
+			});
+		}
+
+		if (chipSinematik != null) {
+			chipSinematik.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					isCinemaModeActive = !isCinemaModeActive;
+					refreshChipVisuals();
+					if (isCinemaModeActive && areControlsVisible) {
+						hideControls();
+					}
+					DongflixToast.show(WatchActivity.this, isCinemaModeActive ? "Mode Sinematik aktif" : "Mode Sinematik nonaktif");
+				}
+			});
+		}
+
+		if (btnDismissBanner != null) {
+			btnDismissBanner.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					if (bannerReportAlert != null) {
+						bannerReportAlert.setVisibility(View.GONE);
+					}
+				}
+			});
+		}
+
+		if (btnActionLike != null) {
+			btnActionLike.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					toggleReaction("like");
+				}
+			});
+		}
+
+		if (btnActionDislike != null) {
+			btnActionDislike.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					toggleReaction("dislike");
 				}
 			});
 		}
@@ -6849,7 +6917,7 @@ public class WatchActivity extends AppCompatActivity {
 
 		TextView btnSeeAllEpisodes = findViewById(R.id.textview85);
 		if (btnSeeAllEpisodes != null) {
-			btnSeeAllEpisodes.setTextColor(Color.parseColor("#94A3B8"));
+			btnSeeAllEpisodes.setTextColor(Color.parseColor("#38BDF8"));
 			btnSeeAllEpisodes.setOnClickListener(new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
@@ -6972,7 +7040,8 @@ public class WatchActivity extends AppCompatActivity {
 
 				isAutoQualityMode = true;
 				selectedQualityIndex = getRecommendedQualityIndex();
-				syncServerBadgeText();
+				updateQualityBadgeText();
+				updateQualityPillBadge();
 
 				playVideoUrl(qualityUrls.get(selectedQualityIndex), seekOnReadyMs);
 			}
