@@ -156,6 +156,10 @@ public class WatchActivity extends AppCompatActivity {
 	private SeekBar playerSeekBar;
 	private RecyclerView recyclerEpisode, recyclerRekomendasi;
 
+	private LinearLayout rebuiltInfoPanel;
+	private TextView tvMetaInfoLine;
+	private TextView tvReportNoticeDesc;
+
 	private BroadcastReceiver downloadProgressReceiver;
 	private ProgressBar downloadActionProgressRing;
 	private ImageView imageActionDownloadView;
@@ -273,76 +277,448 @@ public class WatchActivity extends AppCompatActivity {
 		initializeLogic();
 	}
 
-	private void applyInfoSectionLayout() {
-		float d = getResources().getDisplayMetrics().density;
+	private void rebuildInfoSectionLikeReference() {
+		View scrollContent = findViewById(R.id.vscroll16);
+		if (!(scrollContent instanceof ViewGroup)) return;
+		ViewGroup scrollGroup = (ViewGroup) scrollContent;
+		if (scrollGroup.getChildCount() == 0 || !(scrollGroup.getChildAt(0) instanceof ViewGroup)) return;
 
-		// Pindahkan tombol "Laporkan" ke samping judul ("textJudul")
-		if (btnActionReport != null && textJudul != null && textJudul.getParent() instanceof ViewGroup) {
-			ViewGroup titleParent = (ViewGroup) textJudul.getParent();
-			if (btnActionReport.getParent() instanceof ViewGroup) {
-				((ViewGroup) btnActionReport.getParent()).removeView(btnActionReport);
-			}
+		ViewGroup mainContent = (ViewGroup) scrollGroup.getChildAt(0);
+		if (rebuiltInfoPanel == null) {
+			float d = getResources().getDisplayMetrics().density;
 
-			if (titleParent instanceof LinearLayout) {
-				((LinearLayout) titleParent).setOrientation(LinearLayout.HORIZONTAL);
-				((LinearLayout) titleParent).setGravity(Gravity.CENTER_VERTICAL);
-			}
+			if (textJudul == null) textJudul = new TextView(this);
+			if (btnActionReport == null) btnActionReport = new LinearLayout(this);
+			if (btnActionServer == null) btnActionServer = new LinearLayout(this);
+			if (textActionServer == null) textActionServer = new TextView(this);
+			if (btnActionDownload == null) btnActionDownload = new LinearLayout(this);
+			if (btnActionShare == null) btnActionShare = new LinearLayout(this);
+			if (btnSortEpisodes == null) btnSortEpisodes = new LinearLayout(this);
+			if (textSortEpisodes == null) textSortEpisodes = new TextView(this);
+			if (recyclerEpisode == null) recyclerEpisode = new RecyclerView(this);
+			if (btnCommentSection == null) btnCommentSection = new LinearLayout(this);
+			if (textCommentPreviewLabel == null) textCommentPreviewLabel = new TextView(this);
+			if (textCommentCount == null) textCommentCount = new TextView(this);
+			if (iconCommentChevron == null) iconCommentChevron = new ImageView(this);
+			if (recyclerRekomendasi == null) recyclerRekomendasi = new RecyclerView(this);
 
-			if (textJudul.getLayoutParams() instanceof LinearLayout.LayoutParams) {
-				LinearLayout.LayoutParams tLp = (LinearLayout.LayoutParams) textJudul.getLayoutParams();
-				tLp.width = 0;
-				tLp.weight = 1f;
-				tLp.rightMargin = (int) (10 * d);
-				textJudul.setLayoutParams(tLp);
-			}
+			detachFromParent(textJudul);
+			detachFromParent(btnActionReport);
+			detachFromParent(btnActionServer);
+			detachFromParent(textActionServer);
+			detachFromParent(btnActionDownload);
+			detachFromParent(btnActionShare);
+			detachFromParent(btnSortEpisodes);
+			detachFromParent(textSortEpisodes);
+			detachFromParent(recyclerEpisode);
+			detachFromParent(btnCommentSection);
+			detachFromParent(recyclerRekomendasi);
 
+			rebuiltInfoPanel = new LinearLayout(this);
+			rebuiltInfoPanel.setOrientation(LinearLayout.VERTICAL);
+			rebuiltInfoPanel.setBackgroundColor(Color.parseColor("#000000"));
+			rebuiltInfoPanel.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (24 * d));
+			rebuiltInfoPanel.setLayoutParams(new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			));
+
+			// 1. Baris judul (bisa diklik untuk membuka deskripsi) + tombol Laporkan di samping judul
+			LinearLayout titleRow = new LinearLayout(this);
+			titleRow.setOrientation(LinearLayout.HORIZONTAL);
+			titleRow.setGravity(Gravity.CENTER_VERTICAL);
+			LinearLayout.LayoutParams trLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			trLp.bottomMargin = (int) (8 * d);
+			titleRow.setLayoutParams(trLp);
+
+			textJudul.setText(detailTitle.isEmpty() ? currentSlug : detailTitle);
+			textJudul.setTextColor(Color.WHITE);
+			textJudul.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f);
+			textJudul.setMaxLines(2);
+			textJudul.setEllipsize(TextUtils.TruncateAt.END);
+			textJudul.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+			textJudul.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					showDetailBottomSheet();
+				}
+			});
+
+			btnActionReport.removeAllViews();
+			btnActionReport.setOrientation(LinearLayout.HORIZONTAL);
+			btnActionReport.setGravity(Gravity.CENTER_VERTICAL);
+			btnActionReport.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
 			LinearLayout.LayoutParams repLp = new LinearLayout.LayoutParams(
 				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 			);
+			repLp.leftMargin = (int) (10 * d);
 			btnActionReport.setLayoutParams(repLp);
-			titleParent.addView(btnActionReport);
+			GradientDrawable repBg = new GradientDrawable();
+			repBg.setColor(Color.parseColor("#2A1215"));
+			repBg.setCornerRadius(100f);
+			btnActionReport.setBackground(repBg);
+
+			ImageView ivFlag = new ImageView(this);
+			ivFlag.setLayoutParams(new LinearLayout.LayoutParams((int) (14 * d), (int) (14 * d)));
+			ivFlag.setImageResource(android.R.drawable.ic_menu_report_image);
+			ivFlag.setColorFilter(Color.parseColor("#F87171"), PorterDuff.Mode.SRC_IN);
+
+			TextView tvRepLbl = new TextView(this);
+			tvRepLbl.setText("Laporkan");
+			tvRepLbl.setTextColor(Color.parseColor("#F87171"));
+			tvRepLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+			LinearLayout.LayoutParams rLblLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			rLblLp.leftMargin = (int) (5 * d);
+			tvRepLbl.setLayoutParams(rLblLp);
+
+			btnActionReport.addView(ivFlag);
+			btnActionReport.addView(tvRepLbl);
+			btnActionReport.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					showReportBottomSheet();
+				}
+			});
+
+			titleRow.addView(textJudul);
+			titleRow.addView(btnActionReport);
+			rebuiltInfoPanel.addView(titleRow);
+
+			// 2. Baris metadata ringkas (tanpa label episode besar dan tanpa TV)
+			tvMetaInfoLine = new TextView(this);
+			tvMetaInfoLine.setTextColor(Color.parseColor("#94A3B8"));
+			tvMetaInfoLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+			LinearLayout.LayoutParams metaLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			metaLp.bottomMargin = (int) (12 * d);
+			tvMetaInfoLine.setLayoutParams(metaLp);
+			updateMetaLineText();
+			rebuiltInfoPanel.addView(tvMetaInfoLine);
+
+			// 3. Banner catatan laporkan (seperti di gambar referensi)
+			LinearLayout noticeCard = new LinearLayout(this);
+			noticeCard.setOrientation(LinearLayout.HORIZONTAL);
+			noticeCard.setGravity(Gravity.CENTER_VERTICAL);
+			noticeCard.setPadding((int) (12 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
+			LinearLayout.LayoutParams nLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			nLp.bottomMargin = (int) (14 * d);
+			noticeCard.setLayoutParams(nLp);
+			GradientDrawable nBg = new GradientDrawable();
+			nBg.setColor(Color.parseColor("#1D1013"));
+			nBg.setCornerRadius(12 * d);
+			noticeCard.setBackground(nBg);
+
+			ImageView ivNoticeFlag = new ImageView(this);
+			ivNoticeFlag.setLayoutParams(new LinearLayout.LayoutParams((int) (16 * d), (int) (16 * d)));
+			ivNoticeFlag.setImageResource(android.R.drawable.ic_menu_report_image);
+			ivNoticeFlag.setColorFilter(Color.parseColor("#EF4444"), PorterDuff.Mode.SRC_IN);
+
+			tvReportNoticeDesc = new TextView(this);
+			tvReportNoticeDesc.setText("Video tidak bisa diputar atau episode tertukar? Klik Laporkan agar segera diperbaiki.");
+			tvReportNoticeDesc.setTextColor(Color.parseColor("#E2E8F0"));
+			tvReportNoticeDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+			LinearLayout.LayoutParams ndLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+			ndLp.leftMargin = (int) (10 * d);
+			tvReportNoticeDesc.setLayoutParams(ndLp);
+
+			noticeCard.addView(ivNoticeFlag);
+			noticeCard.addView(tvReportNoticeDesc);
+			noticeCard.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					showReportBottomSheet();
+				}
+			});
+			rebuiltInfoPanel.addView(noticeCard);
+
+			// 4. Baris aksi: Server (menggantikan resolusi), Download, Share
+			LinearLayout actionsRow = new LinearLayout(this);
+			actionsRow.setOrientation(LinearLayout.HORIZONTAL);
+			actionsRow.setGravity(Gravity.CENTER_VERTICAL);
+			LinearLayout.LayoutParams actRowLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			actRowLp.bottomMargin = (int) (16 * d);
+			actionsRow.setLayoutParams(actRowLp);
+
+			btnActionServer.removeAllViews();
+			btnActionServer.setOrientation(LinearLayout.HORIZONTAL);
+			btnActionServer.setGravity(Gravity.CENTER);
+			btnActionServer.setPadding((int) (14 * d), (int) (9 * d), (int) (14 * d), (int) (9 * d));
+			LinearLayout.LayoutParams srvBtnLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+			srvBtnLp.rightMargin = (int) (8 * d);
+			btnActionServer.setLayoutParams(srvBtnLp);
+			GradientDrawable srvBg = new GradientDrawable();
+			srvBg.setColor(Color.parseColor("#12141A"));
+			srvBg.setCornerRadius(100f);
+			btnActionServer.setBackground(srvBg);
+
+			ImageView ivSrv = new ImageView(this);
+			ivSrv.setLayoutParams(new LinearLayout.LayoutParams((int) (15 * d), (int) (15 * d)));
+			ivSrv.setImageResource(android.R.drawable.ic_menu_manage);
+			ivSrv.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+
+			textActionServer.setTextColor(Color.WHITE);
+			textActionServer.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+			textActionServer.setMaxLines(1);
+			textActionServer.setEllipsize(TextUtils.TruncateAt.END);
+			LinearLayout.LayoutParams tsLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			tsLp.leftMargin = (int) (6 * d);
+			textActionServer.setLayoutParams(tsLp);
+
+			btnActionServer.addView(ivSrv);
+			btnActionServer.addView(textActionServer);
+			btnActionServer.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					showServerDialog();
+				}
+			});
+
+			btnActionDownload.removeAllViews();
+			btnActionDownload.setOrientation(LinearLayout.HORIZONTAL);
+			btnActionDownload.setGravity(Gravity.CENTER);
+			btnActionDownload.setPadding((int) (14 * d), (int) (9 * d), (int) (14 * d), (int) (9 * d));
+			LinearLayout.LayoutParams dlBtnLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+			dlBtnLp.rightMargin = (int) (8 * d);
+			btnActionDownload.setLayoutParams(dlBtnLp);
+			GradientDrawable dlBg = new GradientDrawable();
+			dlBg.setColor(Color.parseColor("#12141A"));
+			dlBg.setCornerRadius(100f);
+			btnActionDownload.setBackground(dlBg);
+
+			imageActionDownloadView = new ImageView(this);
+			imageActionDownloadView.setLayoutParams(new LinearLayout.LayoutParams((int) (15 * d), (int) (15 * d)));
+			int dlRes = getResources().getIdentifier("ic_download", "drawable", getPackageName());
+			imageActionDownloadView.setImageResource(dlRes != 0 ? dlRes : android.R.drawable.stat_sys_download);
+
+			textActionDownloadView = new TextView(this);
+			textActionDownloadView.setText("Download");
+			textActionDownloadView.setTextColor(Color.WHITE);
+			textActionDownloadView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+			textActionDownloadView.setMaxLines(1);
+			LinearLayout.LayoutParams tdLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			tdLp.leftMargin = (int) (6 * d);
+			textActionDownloadView.setLayoutParams(tdLp);
+
+			btnActionDownload.addView(imageActionDownloadView);
+			btnActionDownload.addView(textActionDownloadView);
+			btnActionDownload.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					startBackgroundDownloadForCurrentEpisode();
+				}
+			});
+
+			btnActionShare.removeAllViews();
+			btnActionShare.setOrientation(LinearLayout.HORIZONTAL);
+			btnActionShare.setGravity(Gravity.CENTER);
+			btnActionShare.setPadding((int) (14 * d), (int) (9 * d), (int) (14 * d), (int) (9 * d));
+			btnActionShare.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+			GradientDrawable shBg = new GradientDrawable();
+			shBg.setColor(Color.parseColor("#12141A"));
+			shBg.setCornerRadius(100f);
+			btnActionShare.setBackground(shBg);
+
+			ImageView ivSh = new ImageView(this);
+			ivSh.setLayoutParams(new LinearLayout.LayoutParams((int) (15 * d), (int) (15 * d)));
+			ivSh.setImageResource(android.R.drawable.ic_menu_share);
+			ivSh.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+
+			TextView tvSh = new TextView(this);
+			tvSh.setText("Bagikan");
+			tvSh.setTextColor(Color.WHITE);
+			tvSh.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+			tvSh.setMaxLines(1);
+			LinearLayout.LayoutParams shTxtLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			shTxtLp.leftMargin = (int) (6 * d);
+			tvSh.setLayoutParams(shTxtLp);
+
+			btnActionShare.addView(ivSh);
+			btnActionShare.addView(tvSh);
+			btnActionShare.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					String titleStr = getCurrentTitleForDownload();
+					String epStr = getCurrentEpisodeLabelForDownload();
+					String shareText = "Nonton " + titleStr + " (" + epStr + ") Sub Indo di Dongflix!\nhttps://dongflix.my.id/donghua/" + currentSlug;
+					Intent shareIntent = new Intent(Intent.ACTION_SEND);
+					shareIntent.setType("text/plain");
+					shareIntent.putExtra(Intent.EXTRA_SUBJECT, titleStr + " - " + epStr);
+					shareIntent.putExtra(Intent.EXTRA_TEXT, shareText);
+					startActivity(Intent.createChooser(shareIntent, "Bagikan Episode"));
+				}
+			});
+
+			actionsRow.addView(btnActionServer);
+			actionsRow.addView(btnActionDownload);
+			actionsRow.addView(btnActionShare);
+			rebuiltInfoPanel.addView(actionsRow);
+
+			// 5. Header Daftar Episode (tanpa progressbar) + Sort + Lihat Semua
+			LinearLayout epHeader = new LinearLayout(this);
+			epHeader.setOrientation(LinearLayout.HORIZONTAL);
+			epHeader.setGravity(Gravity.CENTER_VERTICAL);
+			LinearLayout.LayoutParams epHLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			epHLp.bottomMargin = (int) (10 * d);
+			epHeader.setLayoutParams(epHLp);
+
+			TextView tvEpHeader = new TextView(this);
+			tvEpHeader.setText("Daftar Episode");
+			tvEpHeader.setTextColor(Color.WHITE);
+			tvEpHeader.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
+			tvEpHeader.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+			btnSortEpisodes.removeAllViews();
+			btnSortEpisodes.setOrientation(LinearLayout.HORIZONTAL);
+			btnSortEpisodes.setGravity(Gravity.CENTER_VERTICAL);
+			btnSortEpisodes.setPadding((int) (10 * d), (int) (5 * d), (int) (10 * d), (int) (5 * d));
+			LinearLayout.LayoutParams sortLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			sortLp.rightMargin = (int) (10 * d);
+			btnSortEpisodes.setLayoutParams(sortLp);
+			GradientDrawable sortBg = new GradientDrawable();
+			sortBg.setColor(Color.parseColor("#12141A"));
+			sortBg.setCornerRadius(100f);
+			btnSortEpisodes.setBackground(sortBg);
+
+			textSortEpisodes.setText(isNewestFirst ? "Terbaru" : "Terlama");
+			textSortEpisodes.setTextColor(Color.WHITE);
+			textSortEpisodes.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+			btnSortEpisodes.addView(textSortEpisodes);
+			btnSortEpisodes.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					toggleSortEpisodes();
+				}
+			});
+
+			TextView tvSeeAllEp = new TextView(this);
+			tvSeeAllEp.setText("Lihat semua >");
+			tvSeeAllEp.setTextColor(Color.parseColor("#94A3B8"));
+			tvSeeAllEp.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+			tvSeeAllEp.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					showAllEpisodesBottomSheet();
+				}
+			});
+
+			epHeader.addView(tvEpHeader);
+			epHeader.addView(btnSortEpisodes);
+			epHeader.addView(tvSeeAllEp);
+			rebuiltInfoPanel.addView(epHeader);
+
+			recyclerEpisode.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
+			recyclerEpisode.setLayoutParams(new LinearLayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, (int) (64 * d)
+			));
+			rebuiltInfoPanel.addView(recyclerEpisode);
+
+			// 6. Baris Komentar
+			btnCommentSection.removeAllViews();
+			btnCommentSection.setOrientation(LinearLayout.HORIZONTAL);
+			btnCommentSection.setGravity(Gravity.CENTER_VERTICAL);
+			btnCommentSection.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
+			LinearLayout.LayoutParams cmtLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			cmtLp.topMargin = (int) (14 * d);
+			cmtLp.bottomMargin = (int) (16 * d);
+			btnCommentSection.setLayoutParams(cmtLp);
+			GradientDrawable cmtBg = new GradientDrawable();
+			cmtBg.setColor(Color.parseColor("#12141A"));
+			cmtBg.setCornerRadius(100f);
+			btnCommentSection.setBackground(cmtBg);
+
+			textCommentPreviewLabel.setText("Komentar");
+			textCommentPreviewLabel.setTextColor(Color.WHITE);
+			textCommentPreviewLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+			textCommentPreviewLabel.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+			textCommentCount.setTextColor(Color.parseColor("#94A3B8"));
+			textCommentCount.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+			LinearLayout.LayoutParams ccLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			ccLp.rightMargin = (int) (6 * d);
+			textCommentCount.setLayoutParams(ccLp);
+
+			iconCommentChevron.setLayoutParams(new LinearLayout.LayoutParams((int) (16 * d), (int) (16 * d)));
+			iconCommentChevron.setImageResource(R.drawable.ic_chevron_down);
+			iconCommentChevron.setColorFilter(Color.parseColor("#94A3B8"), PorterDuff.Mode.SRC_IN);
+
+			btnCommentSection.addView(textCommentPreviewLabel);
+			btnCommentSection.addView(textCommentCount);
+			btnCommentSection.addView(iconCommentChevron);
+			btnCommentSection.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					openTikTokCommentSheet();
+				}
+			});
+			rebuiltInfoPanel.addView(btnCommentSection);
+
+			// 7. Rekomendasi Serupa
+			TextView tvRekomTitle = new TextView(this);
+			tvRekomTitle.setText("Rekomendasi Serupa");
+			tvRekomTitle.setTextColor(Color.WHITE);
+			tvRekomTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
+			LinearLayout.LayoutParams rkLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			rkLp.bottomMargin = (int) (10 * d);
+			tvRekomTitle.setLayoutParams(rkLp);
+			rebuiltInfoPanel.addView(tvRekomTitle);
+
+			recyclerRekomendasi.setLayoutManager(new GridLayoutManager(this, 3));
+			recyclerRekomendasi.setNestedScrollingEnabled(false);
+			recyclerRekomendasi.setLayoutParams(new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			));
+			rebuiltInfoPanel.addView(recyclerRekomendasi);
 		}
 
-		// Hapus / sembunyikan tulisan episode besar (mis. "Episode 22"), progressbar daftar episode, dan "TV"
-		View scrollContent = findViewById(R.id.vscroll16);
-		if (scrollContent instanceof ViewGroup) {
-			applyInfoCleanupRecursive((ViewGroup) scrollContent);
+		for (int i = 0; i < mainContent.getChildCount(); i++) {
+			View child = mainContent.getChildAt(i);
+			if (child != null && child != layoutPlayer && child != rebuiltInfoPanel) {
+				child.setVisibility(View.GONE);
+			}
+		}
+
+		if (rebuiltInfoPanel.getParent() != mainContent) {
+			detachFromParent(rebuiltInfoPanel);
+			mainContent.addView(rebuiltInfoPanel);
+		}
+
+		updateMetaLineText();
+		syncServerBadgeText();
+	}
+
+	private void detachFromParent(View v) {
+		if (v != null && v.getParent() instanceof ViewGroup) {
+			((ViewGroup) v.getParent()).removeView(v);
 		}
 	}
 
-	private void applyInfoCleanupRecursive(ViewGroup group) {
-		for (int i = 0; i < group.getChildCount(); i++) {
-			View child = group.getChildAt(i);
-			if (child == null) continue;
-
-			Object tag = child.getTag();
-			if (tag != null) {
-				String tagStr = tag.toString().toLowerCase(Locale.US);
-				if (tagStr.contains("tv") || tagStr.contains("episode_progress") || tagStr.contains("ep_progress") || tagStr.contains("episode_label")) {
-					child.setVisibility(View.GONE);
-				}
-			}
-
-			if (child instanceof ProgressBar && child != playerLoading && child != miniVideoProgressBar && child != downloadActionProgressRing) {
-				ViewGroup p = (ViewGroup) child.getParent();
-				if (p != null && p != layoutPlayer && p != btnActionDownload) {
-					child.setVisibility(View.GONE);
-				}
-			}
-
-			if (child instanceof TextView && child != textJudul && child != textPlayerTitle && child != textActionServer && child != btnQuality && child != textSortEpisodes && child != textCommentCount && child != textCommentPreviewLabel) {
-				TextView tv = (TextView) child;
-				String txt = tv.getText() != null ? tv.getText().toString().trim() : "";
-				String lower = txt.toLowerCase(Locale.US);
-				if ("tv".equals(lower) || lower.matches("^episode\\s*\\d+.*") || lower.matches("^ep\\s*\\d+.*")) {
-					tv.setVisibility(View.GONE);
-				}
-			}
-
-			if (child instanceof ViewGroup) {
-				applyInfoCleanupRecursive((ViewGroup) child);
-			}
-		}
+	private void updateMetaLineText() {
+		if (tvMetaInfoLine == null) return;
+		tvMetaInfoLine.setText(detailStatus + " • " + detailYear + " • " + detailFirstGenre);
 	}
 
 	private void syncServerBadgeText() {
@@ -464,8 +840,6 @@ public class WatchActivity extends AppCompatActivity {
 	private void initDownloadButtonRing() {
 		if (btnActionDownload == null) return;
 		downloadActionProgressRing = findViewById(R.id.downloadActionProgressRing);
-		imageActionDownloadView = findViewById(R.id.imageActionDownload);
-		textActionDownloadView = findViewById(R.id.textActionDownload);
 
 		if (downloadActionProgressRing != null) {
 			final float d = getResources().getDisplayMetrics().density;
@@ -2084,26 +2458,12 @@ public class WatchActivity extends AppCompatActivity {
 
 	private void setupCommentSection() {
 		if (btnCommentSection == null) return;
-		float d = getResources().getDisplayMetrics().density;
-
-		GradientDrawable pillBg = new GradientDrawable();
-		pillBg.setShape(GradientDrawable.RECTANGLE);
-		pillBg.setColor(Color.parseColor("#161A24"));
-		pillBg.setCornerRadius(1000f);
-		pillBg.setStroke((int) (1 * d), Color.parseColor("#1FFFFFFF"));
-		btnCommentSection.setBackground(pillBg);
-
-		if (iconCommentChevron != null) {
-			iconCommentChevron.setColorFilter(Color.parseColor("#94A3B8"), PorterDuff.Mode.SRC_IN);
-		}
-
 		btnCommentSection.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
 				openTikTokCommentSheet();
 			}
 		});
-
 		attachCommentsListener();
 	}
 
@@ -3667,6 +4027,7 @@ public class WatchActivity extends AppCompatActivity {
 						if (textRating != null) textRating.setText(detailStatus);
 						if (textYear != null) textYear.setText(detailYear);
 						if (textGenre != null) textGenre.setText(detailFirstGenre);
+						updateMetaLineText();
 
 						if (imagePoster != null && !detailCover.isEmpty()) {
 							Glide.with(getApplicationContext()).load(Uri.parse(detailCover)).into(imagePoster);
@@ -3689,7 +4050,7 @@ public class WatchActivity extends AppCompatActivity {
 				e.printStackTrace();
 			}
 		}
-		applyInfoSectionLayout();
+		rebuildInfoSectionLikeReference();
 		applyOutfitToAllViews();
 		checkStopShimmerIfDone();
 	}
@@ -3952,7 +4313,7 @@ public class WatchActivity extends AppCompatActivity {
 		currentSlug = slug != null ? slug.trim() : "";
 
 		_WatchUI();
-		applyInfoSectionLayout();
+		rebuildInfoSectionLikeReference();
 		setupCommentSection();
 		updateBottomDividerState();
 		loadUsersAndStickersFromFirebase();
@@ -4019,7 +4380,7 @@ public class WatchActivity extends AppCompatActivity {
 		}
 
 		_initPlayerViews();
-		applyInfoSectionLayout();
+		rebuildInfoSectionLikeReference();
 		applyOutfitToAllViews();
 
 		if (isResumingFromMiniPlayer && mediaPlayer != null) {
@@ -4078,30 +4439,6 @@ public class WatchActivity extends AppCompatActivity {
 
 		if (btnFullscreenEpisodes != null) {
 			btnFullscreenEpisodes.setBackgroundColor(Color.TRANSPARENT);
-		}
-
-		if (iconExpandDetail != null) {
-			GradientDrawable expandBg = new GradientDrawable();
-			expandBg.setShape(GradientDrawable.OVAL);
-			expandBg.setColor(Color.parseColor("#12141A"));
-			iconExpandDetail.setBackground(expandBg);
-		}
-
-		if (btnSortEpisodes != null) {
-			GradientDrawable sortBg = new GradientDrawable();
-			sortBg.setCornerRadius(100f);
-			sortBg.setColor(Color.parseColor("#12141A"));
-			btnSortEpisodes.setBackground(sortBg);
-		}
-
-		View[] actionBtns = {btnActionServer, btnActionDownload, btnActionShare, btnActionReport};
-		for (View btn : actionBtns) {
-			if (btn != null) {
-				GradientDrawable btnBg = new GradientDrawable();
-				btnBg.setCornerRadius(100f);
-				btnBg.setColor(Color.parseColor("#12141A"));
-				btn.setBackground(btnBg);
-			}
 		}
 	}
 
@@ -6000,7 +6337,7 @@ public class WatchActivity extends AppCompatActivity {
 			if (topBar != null) topBar.setPadding(defPadX, defPadTop, defPadX, (int)(6 * density));
 			if (bottomControls != null) bottomControls.setPadding(0, 0, 0, defPadBottom);
 		}
-		applyInfoSectionLayout();
+		rebuildInfoSectionLikeReference();
 		updateBottomDividerState();
 		adjustVideoAspectRatio();
 		if (playerHandler != null) {
