@@ -21,7 +21,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.Gravity;
-import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.TextureView;
 import android.view.View;
@@ -223,7 +222,8 @@ public class DongflixPlayerManager {
 		Intent openWatchIntent = new Intent(ctx, WatchActivity.class);
 		openWatchIntent.putExtra("slug", activeSlug);
 		openWatchIntent.putExtra("resume_mini_player", true);
-		openWatchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+		openWatchIntent.putExtra("from_mini_player", true);
+		openWatchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
 
 		int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
 			? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
@@ -327,6 +327,7 @@ public class DongflixPlayerManager {
 			isScrolledDownCompact = false;
 			return;
 		}
+		if (isScrolledDownCompact == compact) return;
 		isScrolledDownCompact = compact;
 		attachMiniPlayerToActivity(activity);
 	}
@@ -362,34 +363,85 @@ public class DongflixPlayerManager {
 		tv.setTransform(matrix);
 	}
 
-	private View buildFloatingMiniPlayerBox(final Activity activity) {
-		final float d = activity.getResources().getDisplayMetrics().density;
-		final int boxW = (int) (198 * d);
-		final int boxH = (int) (116 * d);
+	private void resumeWithoutReload(Activity activity) {
+		if (activity == null) return;
+		isMiniPlayerActive = false;
+		isScrolledDownCompact = false;
+		removeMiniPlayerFromActivity(activity);
+		NotificationManager nm = (NotificationManager) activity.getSystemService(Context.NOTIFICATION_SERVICE);
+		if (nm != null) nm.cancel(NOTIF_ID);
 
-		final FrameLayout outer = new FrameLayout(activity);
-		outer.setTag("DONGFLIX_MINI_PLAYER");
+		Intent intent = new Intent(activity, WatchActivity.class);
+		intent.putExtra("slug", activeSlug);
+		intent.putExtra("resume_mini_player", true);
+		intent.putExtra("from_mini_player", true);
+		intent.putExtra("skip_reload", true);
+		intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+		activity.startActivity(intent);
+		activity.overridePendingTransition(R.anim.slide_up_enter, R.anim.no_anim);
+	}
 
-		final FrameLayout videoCard = new FrameLayout(activity);
-		FrameLayout.LayoutParams vcLp = new FrameLayout.LayoutParams(boxW, boxH);
-		videoCard.setLayoutParams(vcLp);
-		videoCard.setBackgroundColor(Color.BLACK);
-		videoCard.setOutlineProvider(new ViewOutlineProvider() {
+	private View buildMiniPlayerPillView(final Activity activity, final boolean isInlineCompact) {
+		float d = activity.getResources().getDisplayMetrics().density;
+
+		final FrameLayout glassRoot = new FrameLayout(activity);
+		glassRoot.setTag("DONGFLIX_MINI_PLAYER");
+		glassRoot.setOutlineProvider(new ViewOutlineProvider() {
 			@Override
 			public void getOutline(View view, Outline outline) {
-				outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), 14 * d);
+				outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), 1000f);
 			}
 		});
-		videoCard.setClipToOutline(true);
+		glassRoot.setClipToOutline(true);
+
+		BlurView blurBg = new BlurView(activity);
+		blurBg.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT,
+			ViewGroup.LayoutParams.MATCH_PARENT
+		));
+		ViewGroup rootMain = activity.findViewById(R.id.root_main_container);
+		if (rootMain == null && activity.getWindow().getDecorView() instanceof ViewGroup) {
+			rootMain = (ViewGroup) activity.getWindow().getDecorView();
+		}
+		if (rootMain != null) {
+			Drawable windowBackground = activity.getWindow().getDecorView().getBackground();
+			blurBg.setupWith(rootMain, new RenderScriptBlur(activity))
+				.setFrameClearDrawable(windowBackground)
+				.setBlurRadius(18f);
+			blurBg.setOverlayColor(Color.parseColor("#E0181A20"));
+		}
+
+		GradientDrawable pillFill = new GradientDrawable();
+		pillFill.setColor(Color.parseColor("#E0181A20"));
+		pillFill.setCornerRadius(1000f);
+		glassRoot.setBackground(pillFill);
+		glassRoot.addView(blurBg);
+
+		LinearLayout row = new LinearLayout(activity);
+		row.setOrientation(LinearLayout.HORIZONTAL);
+		row.setGravity(Gravity.CENTER_VERTICAL);
+		int hPad = isInlineCompact ? (int) (8 * d) : (int) (10 * d);
+		int vPad = isInlineCompact ? (int) (6 * d) : (int) (8 * d);
+		row.setPadding(hPad, vPad, hPad, vPad);
+		glassRoot.addView(row);
+
+		androidx.cardview.widget.CardView thumbCard = new androidx.cardview.widget.CardView(activity);
+		final int thumbW = isInlineCompact ? (int) (42 * d) : (int) (56 * d);
+		final int thumbH = isInlineCompact ? (int) (42 * d) : (int) (44 * d);
+		thumbCard.setLayoutParams(new LinearLayout.LayoutParams(thumbW, thumbH));
+		thumbCard.setRadius(isInlineCompact ? 21 * d : 12 * d);
+		thumbCard.setCardElevation(0f);
+		thumbCard.setCardBackgroundColor(Color.BLACK);
 
 		final TextureView miniTexture = new TextureView(activity);
 		miniTexture.setLayoutParams(new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+			ViewGroup.LayoutParams.MATCH_PARENT,
+			ViewGroup.LayoutParams.MATCH_PARENT
 		));
 		miniTexture.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
 			@Override
 			public void onSurfaceTextureAvailable(SurfaceTexture surface, int width, int height) {
-				applyCenterCropMatrix(miniTexture, width > 0 ? width : boxW, height > 0 ? height : boxH);
+				applyCenterCropMatrix(miniTexture, width > 0 ? width : thumbW, height > 0 ? height : thumbH);
 				if (sharedMediaPlayer != null) {
 					try {
 						sharedMediaPlayer.setSurface(new Surface(surface));
@@ -405,143 +457,90 @@ public class DongflixPlayerManager {
 				applyCenterCropMatrix(miniTexture, miniTexture.getWidth(), miniTexture.getHeight());
 			}
 		});
-		videoCard.addView(miniTexture);
+		thumbCard.addView(miniTexture);
+		row.addView(thumbCard);
 
-		// Overlay kontrol di dalam kartu (expand + close + play/pause + judul)
-		View scrim = new View(activity);
-		scrim.setLayoutParams(new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-		));
-		scrim.setBackgroundColor(Color.parseColor("#44000000"));
-		videoCard.addView(scrim);
+		LinearLayout infoCol = new LinearLayout(activity);
+		infoCol.setOrientation(LinearLayout.VERTICAL);
+		LinearLayout.LayoutParams infoLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+		infoLp.setMargins((int) (10 * d), 0, (int) (6 * d), 0);
+		infoCol.setLayoutParams(infoLp);
 
-		// Tombol Expand & Close di kanan atas kartu
-		LinearLayout topControls = new LinearLayout(activity);
-		topControls.setOrientation(LinearLayout.HORIZONTAL);
-		topControls.setGravity(Gravity.CENTER_VERTICAL);
-		FrameLayout.LayoutParams tcLp = new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END
-		);
-		tcLp.setMargins(0, (int) (6 * d), (int) (6 * d), 0);
-		topControls.setLayoutParams(tcLp);
+		TextView tvTitle = new TextView(activity);
+		tvTitle.setText(activeTitle.isEmpty() ? "Dongflix" : activeTitle);
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(isInlineCompact ? 12.5f : 14f);
+		tvTitle.setTypeface(null, Typeface.BOLD);
+		tvTitle.setMaxLines(1);
+		tvTitle.setEllipsize(TextUtils.TruncateAt.END);
+		infoCol.addView(tvTitle);
 
-		ImageView btnExpand = new ImageView(activity);
-		int ctrlPx = (int) (24 * d);
-		LinearLayout.LayoutParams expLp = new LinearLayout.LayoutParams(ctrlPx, ctrlPx);
-		expLp.rightMargin = (int) (4 * d);
-		btnExpand.setLayoutParams(expLp);
-		btnExpand.setPadding((int) (4 * d), (int) (4 * d), (int) (4 * d), (int) (4 * d));
-		btnExpand.setImageResource(android.R.drawable.ic_menu_crop);
-		btnExpand.setColorFilter(Color.WHITE);
-		btnExpand.setOnClickListener(new View.OnClickListener() {
-			@Override
-			public void onClick(View v) {
-				openFullWatchActivity(activity);
-			}
-		});
+		TextView tvSub = new TextView(activity);
+		tvSub.setText(activeEpisodeLabel.isEmpty() ? "Dongflix" : "Episode " + activeEpisodeLabel);
+		tvSub.setTextColor(Color.parseColor("#9CA3AF"));
+		tvSub.setTextSize(isInlineCompact ? 10.5f : 12f);
+		tvSub.setMaxLines(1);
+		tvSub.setEllipsize(TextUtils.TruncateAt.END);
+		infoCol.addView(tvSub);
 
-		TextView btnClose = new TextView(activity);
-		btnClose.setLayoutParams(new LinearLayout.LayoutParams(ctrlPx, ctrlPx));
-		btnClose.setGravity(Gravity.CENTER);
-		btnClose.setText("✕");
-		btnClose.setTextColor(Color.WHITE);
-		btnClose.setTextSize(12.5f);
-		btnClose.setTypeface(null, Typeface.BOLD);
-		btnClose.setOnClickListener(new View.OnClickListener() {
-			@Override
-			public void onClick(View v) {
-				stopAndCloseEverything(activity);
-			}
-		});
+		row.addView(infoCol);
 
-		topControls.addView(btnExpand);
-		topControls.addView(btnClose);
-		videoCard.addView(topControls);
-
-		// Tombol Play/Pause di tengah kartu
-		final ImageView btnPlayCenter = new ImageView(activity);
-		int playSz = (int) (34 * d);
-		FrameLayout.LayoutParams pcLp = new FrameLayout.LayoutParams(playSz, playSz, Gravity.CENTER);
-		btnPlayCenter.setLayoutParams(pcLp);
-		btnPlayCenter.setPadding((int) (6 * d), (int) (6 * d), (int) (6 * d), (int) (6 * d));
-		btnPlayCenter.setColorFilter(Color.WHITE);
+		final ImageView btnMiniPlay = new ImageView(activity);
+		LinearLayout.LayoutParams playLp = new LinearLayout.LayoutParams((int) (34 * d), (int) (34 * d));
+		btnMiniPlay.setLayoutParams(playLp);
+		btnMiniPlay.setPadding((int) (7 * d), (int) (7 * d), (int) (7 * d), (int) (7 * d));
+		btnMiniPlay.setColorFilter(Color.WHITE);
 		boolean playingNow = false;
 		try { playingNow = sharedMediaPlayer != null && sharedMediaPlayer.isPlaying(); } catch (Exception ignored) {}
-		btnPlayCenter.setImageResource(playingNow ? R.drawable.ic_pause : R.drawable.ic_play1);
-		btnPlayCenter.setOnClickListener(new View.OnClickListener() {
+		btnMiniPlay.setImageResource(playingNow ? R.drawable.ic_pause : R.drawable.ic_play1);
+
+		btnMiniPlay.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
 				if (sharedMediaPlayer != null) {
 					try {
 						if (sharedMediaPlayer.isPlaying()) {
 							sharedMediaPlayer.pause();
-							btnPlayCenter.setImageResource(R.drawable.ic_play1);
+							btnMiniPlay.setImageResource(R.drawable.ic_play1);
 						} else {
 							sharedMediaPlayer.start();
-							btnPlayCenter.setImageResource(R.drawable.ic_pause);
+							btnMiniPlay.setImageResource(R.drawable.ic_pause);
 						}
-						btnPlayCenter.setColorFilter(Color.WHITE);
+						btnMiniPlay.setColorFilter(Color.WHITE);
 						updatePlaybackNotification(activity);
 					} catch (Exception ignored) {}
 				}
 			}
 		});
-		videoCard.addView(btnPlayCenter);
+		row.addView(btnMiniPlay);
 
-		// Label judul di bagian bawah kartu
-		TextView tvTitle = new TextView(activity);
-		FrameLayout.LayoutParams ttLp = new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM
-		);
-		tvTitle.setLayoutParams(ttLp);
-		tvTitle.setPadding((int) (8 * d), (int) (4 * d), (int) (8 * d), (int) (6 * d));
-		tvTitle.setText(activeTitle.isEmpty() ? "Dongflix" : activeTitle);
-		tvTitle.setTextColor(Color.WHITE);
-		tvTitle.setTextSize(11f);
-		tvTitle.setTypeface(null, Typeface.BOLD);
-		tvTitle.setMaxLines(1);
-		tvTitle.setEllipsize(TextUtils.TruncateAt.END);
-		videoCard.addView(tvTitle);
-
-		// Geser kartu mengambang secara bebas
-		final float[] dragState = new float[4]; // [downRawX, downRawY, initTx, initTy]
-		videoCard.setOnTouchListener(new View.OnTouchListener() {
-			@Override
-			public boolean onTouch(View v, MotionEvent ev) {
-				switch (ev.getActionMasked()) {
-					case MotionEvent.ACTION_DOWN:
-						dragState[0] = ev.getRawX();
-						dragState[1] = ev.getRawY();
-						dragState[2] = outer.getTranslationX();
-						dragState[3] = outer.getTranslationY();
-						return false;
-					case MotionEvent.ACTION_MOVE:
-						float dx = ev.getRawX() - dragState[0];
-						float dy = ev.getRawY() - dragState[1];
-						if (Math.abs(dx) > (8 * d) || Math.abs(dy) > (8 * d)) {
-							outer.setTranslationX(dragState[2] + dx);
-							outer.setTranslationY(dragState[3] + dy);
-							return true;
-						}
-						break;
+		if (!isInlineCompact) {
+			TextView btnClose = new TextView(activity);
+			LinearLayout.LayoutParams closeLp = new LinearLayout.LayoutParams((int) (30 * d), (int) (30 * d));
+			closeLp.leftMargin = (int) (2 * d);
+			btnClose.setLayoutParams(closeLp);
+			btnClose.setGravity(Gravity.CENTER);
+			btnClose.setText("✕");
+			btnClose.setTextColor(Color.parseColor("#CBD5E1"));
+			btnClose.setTextSize(13f);
+			btnClose.setTypeface(null, Typeface.BOLD);
+			btnClose.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					stopAndCloseEverything(activity);
 				}
-				return false;
+			});
+			row.addView(btnClose);
+		}
+
+		glassRoot.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				resumeWithoutReload(activity);
 			}
 		});
 
-		outer.addView(videoCard);
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-			outer.setElevation(26f);
-		}
-		return outer;
-	}
-
-	private void openFullWatchActivity(Activity activity) {
-		Intent intent = new Intent(activity, WatchActivity.class);
-		intent.putExtra("slug", activeSlug);
-		intent.putExtra("resume_mini_player", true);
-		activity.startActivity(intent);
-		activity.overridePendingTransition(R.anim.slide_up_enter, R.anim.no_anim);
+		return glassRoot;
 	}
 
 	public void attachMiniPlayerToActivity(final Activity activity) {
@@ -555,31 +554,47 @@ public class DongflixPlayerManager {
 		removeMiniPlayerFromActivity(activity);
 		float d = activity.getResources().getDisplayMetrics().density;
 
+		FrameLayout inlineSlot = activity.findViewById(R.id.mini_player_inline_slot);
+		View bottomNav = activity.findViewById(R.id.navbar_wrapper);
+
+		if (isScrolledDownCompact && inlineSlot != null) {
+			inlineSlot.setVisibility(View.VISIBLE);
+			View inlinePill = buildMiniPlayerPillView(activity, true);
+			inlineSlot.addView(inlinePill, new FrameLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT,
+				ViewGroup.LayoutParams.MATCH_PARENT
+			));
+			return;
+		}
+
 		ViewGroup contentRoot = activity.findViewById(android.R.id.content);
 		if (contentRoot == null) return;
 
-		View floatingBox = buildFloatingMiniPlayerBox(activity);
-		FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.WRAP_CONTENT,
-			ViewGroup.LayoutParams.WRAP_CONTENT,
-			Gravity.BOTTOM | Gravity.END
-		);
-		lp.setMargins(0, 0, (int) (14 * d), (int) (102 * d));
-		contentRoot.addView(floatingBox, lp);
-	}
+		boolean isMainScreen = activity instanceof MainActivity;
+		int sideMarginPx = (int) (18 * d);
+		int bottomMarginPx;
 
-	public static void setupDarkBlurView(Context ctx, BlurView blurView, ViewGroup rootContainer, float radius) {
-		if (ctx == null || blurView == null || rootContainer == null) return;
-		try {
-			Drawable winBg = ctx instanceof Activity
-				? ((Activity) ctx).getWindow().getDecorView().getBackground() : null;
-			blurView.setupWith(rootContainer, new RenderScriptBlur(ctx))
-				.setFrameClearDrawable(winBg)
-				.setBlurRadius(Math.max(4f, Math.min(25f, radius)))
-				.setBlurEnabled(true);
-			blurView.setOverlayColor(Color.parseColor("#D9080A0F"));
-		} catch (Throwable ignored) {
-			blurView.setBackgroundColor(Color.parseColor("#E6080A0F"));
+		if (isMainScreen) {
+			bottomMarginPx = (bottomNav != null && bottomNav.getVisibility() == View.VISIBLE)
+				? (int) (106 * d)
+				: (int) (18 * d);
+		} else {
+			bottomMarginPx = (bottomNav != null && bottomNav.getVisibility() == View.VISIBLE)
+				? (int) (112 * d)
+				: (int) (28 * d);
 		}
+
+		View floatingPill = buildMiniPlayerPillView(activity, false);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			floatingPill.setElevation(24f);
+		}
+
+		FrameLayout.LayoutParams rootLp = new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT,
+			(int) (60 * d)
+		);
+		rootLp.gravity = Gravity.BOTTOM;
+		rootLp.setMargins(sideMarginPx, 0, sideMarginPx, bottomMarginPx);
+		contentRoot.addView(floatingPill, rootLp);
 	}
 }
