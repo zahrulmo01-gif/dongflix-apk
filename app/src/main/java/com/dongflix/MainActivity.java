@@ -29,7 +29,6 @@ import com.google.firebase.database.*;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import eightbitlab.com.blurview.BlurView;
-import eightbitlab.com.blurview.RenderScriptBlur;
 import java.io.*;
 import java.util.*;
 
@@ -44,6 +43,7 @@ public class MainActivity extends AppCompatActivity {
 	private String currentUsername = "rulsz";
 	private String currentBio = "";
 	private String currentPhotoUrl = "";
+	private String currentFrameUrl = "";
 	private long currentUserExp = 0L;
 	private ArrayList<HashMap<String, Object>> listMap = new ArrayList<>();
 	private ArrayList<HashMap<String, Object>> fullCatalogList = new ArrayList<>();
@@ -96,13 +96,13 @@ public class MainActivity extends AppCompatActivity {
 	private TextView textPustakaEmptyTitle, textPustakaEmptyDesc;
 	private RecyclerView recyclerPustakaList;
 	private int activePustakaTab = 0;
-	// Akun UI
-	private ImageView imgAccountAvatar;
-	private TextView tvAccountInitial, tvAccountName, tvAccountHandle, tvAccountBio;
+	// Akun UI (dengan frame AvatarDecorationView seperti EditProfileActivity)
+	private AvatarDecorationView accountPageDecorView;
+	private TextView tvAccountName, tvAccountHandle, tvAccountBio;
 	private TextView tvStatWatchTime, tvStatSavedCount, tvStatExpCount;
 	private TextView tvAccountLevelTitle, tvAccountExpProgressLabel, tvAccountExpPercent;
 	private View viewAccountExpTrack, viewAccountExpFill;
-	// Navbar & Search terintegrasi (tanpa label teks, navbar lebih gelap, ikon profil besar berframe)
+	// Navbar & Search terintegrasi (tanpa label teks, ikon Akun bersih tanpa frame kotak/ring)
 	private FrameLayout navbarExpanded, btnCompactHome, miniPlayerInlineSlot, btnCircleSearch;
 	private LinearLayout tabBeranda, tabJelajahi, tabPustaka, tabSearchInline, tabAkun;
 	private ImageView imgHome, imgJelajahi, imgFavorite, imgProfile, imgSearch;
@@ -170,7 +170,6 @@ public class MainActivity extends AppCompatActivity {
 		registerDownloadReceiverSafely();
 		loadLocalDownloads();
 		refreshAccountUi();
-		syncNavbarWithMiniPlayerState();
 		if (activeNavTabIndex == 2 && activePustakaTab == 2) {
 			renderActivePustakaTab();
 		}
@@ -466,28 +465,14 @@ public class MainActivity extends AppCompatActivity {
 			lp.height = iconPx;
 			imgProfile.setLayoutParams(lp);
 		}
-
-		// Frame bulat khusus ikon profil di tab Akun
-		GradientDrawable profileFrame = new GradientDrawable();
-		profileFrame.setShape(GradientDrawable.OVAL);
-		profileFrame.setColor(Color.parseColor("#181C26"));
-		profileFrame.setStroke(
-			Math.max(1, (int) (1.5f * d)),
-			activeNavTabIndex == 3 ? Color.WHITE : Color.parseColor("#52FFFFFF")
-		);
-
+		imgProfile.setBackground(null);
 		if (currentPhotoUrl != null && !currentPhotoUrl.trim().isEmpty()) {
 			applyCircularAvatar(imgProfile, currentPhotoUrl.trim());
-			int framePad = (int) (2 * d);
-			imgProfile.setPadding(framePad, framePad, framePad, framePad);
-			imgProfile.setBackground(profileFrame);
 		} else {
-			int icPad = (int) (6 * d);
-			imgProfile.setPadding(icPad, icPad, icPad, icPad);
+			imgProfile.setPadding(0, 0, 0, 0);
 			imgProfile.setScaleType(ImageView.ScaleType.FIT_CENTER);
 			imgProfile.setImageResource(R.drawable.ic_profile);
 			imgProfile.setColorFilter(activeNavTabIndex == 3 ? Color.WHITE : Color.parseColor("#94A3B8"));
-			imgProfile.setBackground(profileFrame);
 		}
 	}
 
@@ -533,6 +518,8 @@ public class MainActivity extends AppCompatActivity {
 				currentBio = bioObj != null ? bioObj.toString().trim() : "";
 				Object photoObj = snap.child("photoURL").getValue();
 				currentPhotoUrl = photoObj != null ? photoObj.toString().trim() : "";
+				Object frameObj = snap.child("avatarFrame").getValue();
+				currentFrameUrl = frameObj != null ? frameObj.toString().trim() : "";
 				currentUserExp = parseLongSafe(snap.child("exp").getValue());
 				TextView tvHeader = findViewById(R.id.text_username);
 				if (tvHeader != null) tvHeader.setText(currentDisplayName);
@@ -1141,21 +1128,15 @@ public class MainActivity extends AppCompatActivity {
 		LinearLayout topRow = new LinearLayout(this);
 		topRow.setOrientation(LinearLayout.HORIZONTAL);
 		topRow.setGravity(Gravity.CENTER_VERTICAL);
-		FrameLayout avatarHolder = new FrameLayout(this);
-		LinearLayout.LayoutParams avBoxLp = new LinearLayout.LayoutParams((int) (58 * d), (int) (58 * d));
+
+		// Frame dekorasi profil di halaman Akun seperti EditProfileActivity
+		accountPageDecorView = new AvatarDecorationView(this, 62, false);
+		LinearLayout.LayoutParams avBoxLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
 		avBoxLp.rightMargin = (int) (12 * d);
-		avatarHolder.setLayoutParams(avBoxLp);
-		imgAccountAvatar = new ImageView(this);
-		imgAccountAvatar.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-		imgAccountAvatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
-		tvAccountInitial = new TextView(this);
-		tvAccountInitial.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-		tvAccountInitial.setGravity(Gravity.CENTER);
-		tvAccountInitial.setTextColor(Color.WHITE);
-		tvAccountInitial.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
-		tvAccountInitial.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		avatarHolder.addView(imgAccountAvatar);
-		avatarHolder.addView(tvAccountInitial);
+		accountPageDecorView.setLayoutParams(avBoxLp);
+
 		LinearLayout identityCol = new LinearLayout(this);
 		identityCol.setOrientation(LinearLayout.VERTICAL);
 		identityCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -1204,7 +1185,7 @@ public class MainActivity extends AppCompatActivity {
 				openEditProfileDialog();
 			}
 		});
-		topRow.addView(avatarHolder);
+		topRow.addView(accountPageDecorView);
 		topRow.addView(identityCol);
 		topRow.addView(btnEditProfile);
 		profileCard.addView(topRow);
@@ -1393,6 +1374,7 @@ public class MainActivity extends AppCompatActivity {
 		intent.putExtra("username", currentUsername);
 		intent.putExtra("bio", currentBio);
 		intent.putExtra("photoURL", currentPhotoUrl);
+		intent.putExtra("avatarFrame", currentFrameUrl);
 		startActivityForResult(intent, REQ_EDIT_PROFILE);
 	}
 
@@ -1699,24 +1681,8 @@ public class MainActivity extends AppCompatActivity {
 				tvAccountBio.setVisibility(View.GONE);
 			}
 		}
-		String initial = !currentDisplayName.trim().isEmpty()
-			? currentDisplayName.trim().substring(0, 1).toUpperCase(Locale.US) : "R";
-		if (!currentPhotoUrl.trim().isEmpty()) {
-			if (imgAccountAvatar != null) {
-				imgAccountAvatar.setVisibility(View.VISIBLE);
-				applyCircularAvatar(imgAccountAvatar, currentPhotoUrl.trim());
-			}
-			if (tvAccountInitial != null) tvAccountInitial.setVisibility(View.GONE);
-		} else {
-			if (imgAccountAvatar != null) imgAccountAvatar.setVisibility(View.GONE);
-			if (tvAccountInitial != null) {
-				tvAccountInitial.setVisibility(View.VISIBLE);
-				tvAccountInitial.setText(initial);
-				GradientDrawable iniBg = new GradientDrawable();
-				iniBg.setShape(GradientDrawable.OVAL);
-				iniBg.setColor(Color.parseColor("#1D4ED8"));
-				tvAccountInitial.setBackground(iniBg);
-			}
+		if (accountPageDecorView != null) {
+			accountPageDecorView.bind(currentPhotoUrl, currentDisplayName, currentFrameUrl);
 		}
 		syncNavbarProfileIcon();
 		long totalWatchedMs = 0L;
@@ -2509,7 +2475,7 @@ public class MainActivity extends AppCompatActivity {
 					if (btnHeroFavorite != null) {
 						btnHeroFavorite.setVisibility(View.VISIBLE);
 						btnHeroFavorite.setEnabled(true);
-						applyCapsuleShapeAndBorder(btnHeroFavorite, 1000f, Color.parseColor("#E60A0D14"));
+						applyCapsuleShapeAndBorder(btnHeroFavorite, 1000f);
 					}
 					if (imgPlayIcon != null) imgPlayIcon.setVisibility(View.VISIBLE);
 					if (indicatorCapsule != null) indicatorCapsule.setVisibility(View.VISIBLE);
@@ -2579,23 +2545,14 @@ public class MainActivity extends AppCompatActivity {
 		dongflix_req.startRequestNetwork("GET", CATALOG_URL, "", _dongflix_req_request_listener);
 	}
 
-	private void setupCleanBlurLayer(View blurTarget, ViewGroup root, float radius, int tintColor) {
-		if (blurTarget == null) return;
-		blurTarget.setVisibility(View.VISIBLE);
-		if (blurTarget instanceof BlurView && root != null) {
-			BlurView bv = (BlurView) blurTarget;
-			try {
-				bv.setupWith(root, new RenderScriptBlur(this))
-					.setBlurRadius(Math.max(4f, Math.min(25f, radius)))
-					.setBlurEnabled(true);
-				bv.setOverlayColor(tintColor);
-				return;
-			} catch (Throwable ignored) {}
-		}
-		blurTarget.setBackgroundColor(tintColor);
+	private void setupDarkBlur(View blurTarget, ViewGroup root, float radius) {
+		if (!(blurTarget instanceof BlurView) || root == null) return;
+		BlurView bv = (BlurView) blurTarget;
+		bv.setVisibility(View.VISIBLE);
+		DongflixPlayerManager.setupDarkBlurView(this, bv, root, radius);
 	}
 
-	private void applyCapsuleShapeAndBorder(View container, final float radiusPx, int fallbackFillColor) {
+	private void applyCapsuleShapeAndBorder(View container, final float radiusPx) {
 		if (container == null) return;
 		float d = getResources().getDisplayMetrics().density;
 		container.setOutlineProvider(new ViewOutlineProvider() {
@@ -2606,11 +2563,11 @@ public class MainActivity extends AppCompatActivity {
 		});
 		container.setClipToOutline(true);
 
-		GradientDrawable ringBorder = new GradientDrawable();
-		ringBorder.setColor(fallbackFillColor);
-		ringBorder.setCornerRadius(radiusPx);
-		ringBorder.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#26FFFFFF"));
-		container.setBackground(ringBorder);
+		GradientDrawable border = new GradientDrawable();
+		border.setColor(Color.TRANSPARENT);
+		border.setCornerRadius(radiusPx);
+		border.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#26FFFFFF"));
+		container.setForeground(border);
 
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
 			container.setElevation(14f);
@@ -2693,7 +2650,7 @@ public class MainActivity extends AppCompatActivity {
 		hideKeyboard();
 		if (idx == 0) {
 			if (pages[0] != null) pages[0].setVisibility(View.VISIBLE);
-			syncNavbarWithMiniPlayerState();
+			setNavbarCompactState(false);
 		} else if (idx == 1) {
 			if (pages[1] != null) pages[1].setVisibility(View.VISIBLE);
 			renderJelajahiGrid();
@@ -2752,21 +2709,20 @@ public class MainActivity extends AppCompatActivity {
 				GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Color.TRANSPARENT, Color.parseColor("#FF000000")}));
 		}
 
-		// Navbar lebih gelap (#E6080A0F) agar tidak terlalu terang/tembus poster
 		ViewGroup rootMain = findViewById(R.id.root_main_container);
 		View navBlur = findViewById(R.id.navbar_blur_bg);
 		View compactBlur = findViewById(R.id.compact_home_blur_bg);
 		View searchBlur = findViewById(R.id.search_blur_bg);
 
-		setupCleanBlurLayer(topActionPillBlurBg, rootMain, 16f, Color.parseColor("#E6080A0F"));
-		setupCleanBlurLayer(navBlur, rootMain, 16f, Color.parseColor("#E6080A0F"));
-		setupCleanBlurLayer(compactBlur, rootMain, 16f, Color.parseColor("#E6080A0F"));
-		setupCleanBlurLayer(searchBlur, rootMain, 16f, Color.parseColor("#E6080A0F"));
+		setupDarkBlur(topActionPillBlurBg, rootMain, 18f);
+		setupDarkBlur(navBlur, rootMain, 18f);
+		setupDarkBlur(compactBlur, rootMain, 18f);
+		setupDarkBlur(searchBlur, rootMain, 18f);
 
-		applyCapsuleShapeAndBorder(topActionPill, 1000f, Color.parseColor("#CC080A0F"));
-		applyCapsuleShapeAndBorder(navbarExpanded, 1000f, Color.parseColor("#CC080A0F"));
-		applyCapsuleShapeAndBorder(btnCompactHome, 1000f, Color.parseColor("#CC080A0F"));
-		applyCapsuleShapeAndBorder(btnCircleSearch, 1000f, Color.parseColor("#CC080A0F"));
+		applyCapsuleShapeAndBorder(topActionPill, 1000f);
+		applyCapsuleShapeAndBorder(navbarExpanded, 1000f);
+		applyCapsuleShapeAndBorder(btnCompactHome, 1000f);
+		applyCapsuleShapeAndBorder(btnCircleSearch, 1000f);
 		syncNavbarProfileIcon();
 	}
 
@@ -2776,74 +2732,41 @@ public class MainActivity extends AppCompatActivity {
 			mainScroll.setOnScrollChangeListener(new NestedScrollView.OnScrollChangeListener() {
 				@Override
 				public void onScrollChange(NestedScrollView v, int scrollX, int scrollY, int oldX, int oldY) {
-					syncNavbarWithMiniPlayerState();
+					if (!DongflixPlayerManager.getInstance().isMiniPlayerActive) {
+						resetNavbarToExpanded();
+						return;
+					}
+					int dy = scrollY - oldY;
+					if (scrollY <= 20 || dy < -12) setNavbarCompactState(false);
+					else if (dy > 14 && scrollY > 80) setNavbarCompactState(true);
 				}
 			});
 		}
 	}
 
-	private void syncNavbarWithMiniPlayerState() {
-		boolean miniActive = DongflixPlayerManager.getInstance().isMiniPlayerActive
-			&& DongflixPlayerManager.getInstance().sharedMediaPlayer != null;
-		setNavbarCompactState(miniActive);
-	}
-
-	public void resetNavbarToExpanded() {
-		setNavbarCompactState(false);
-	}
+	public void resetNavbarToExpanded() { setNavbarCompactState(false); }
 
 	private void setNavbarCompactState(boolean compact) {
+		if (compact && !DongflixPlayerManager.getInstance().isMiniPlayerActive) compact = false;
+		if (isNavbarCompact == compact) return;
 		isNavbarCompact = compact;
-		float d = getResources().getDisplayMetrics().density;
-
-		if (btnCircleSearch != null) {
-			btnCircleSearch.setVisibility(View.GONE);
-		}
-		if (btnCompactHome != null) {
-			btnCompactHome.setVisibility(View.GONE);
-		}
-		if (tabSearchInline != null) {
-			tabSearchInline.setVisibility(View.VISIBLE);
-		}
-
-		if (navbarExpanded != null) {
-			navbarExpanded.setVisibility(View.VISIBLE);
-			LinearLayout.LayoutParams navLp = (LinearLayout.LayoutParams) navbarExpanded.getLayoutParams();
-			if (compact) {
-				navLp.width = (int) (192 * d);
-				navLp.weight = 0f;
-				navLp.rightMargin = (int) (8 * d);
-			} else {
-				navLp.width = 0;
-				navLp.weight = 1f;
-				navLp.rightMargin = 0;
-			}
-			navbarExpanded.setLayoutParams(navLp);
-			navbarExpanded.post(new Runnable() {
-				@Override
-				public void run() {
-					snapPillToTab(activeNavTabIndex, false);
-				}
-			});
-		}
-
+		if (btnCompactHome != null) btnCompactHome.setVisibility(View.GONE);
+		if (btnCircleSearch != null) btnCircleSearch.setVisibility(View.GONE);
 		if (miniPlayerInlineSlot != null) {
-			LinearLayout.LayoutParams slotLp = (LinearLayout.LayoutParams) miniPlayerInlineSlot.getLayoutParams();
-			slotLp.width = 0;
-			slotLp.weight = 1f;
-			slotLp.leftMargin = 0;
-			slotLp.rightMargin = 0;
-			miniPlayerInlineSlot.setLayoutParams(slotLp);
-			miniPlayerInlineSlot.setClipToOutline(true);
-			miniPlayerInlineSlot.setVisibility(compact ? View.VISIBLE : View.GONE);
-			if (!compact) {
-				miniPlayerInlineSlot.removeAllViews();
-			}
+			miniPlayerInlineSlot.removeAllViews();
+			miniPlayerInlineSlot.setVisibility(View.GONE);
 		}
-
-		if (compact && DongflixPlayerManager.getInstance().isMiniPlayerActive) {
-			DongflixPlayerManager.getInstance().isScrolledDownCompact = true;
-			DongflixPlayerManager.getInstance().attachMiniPlayerToActivity(this);
+		if (navbarExpanded != null) {
+			LinearLayout.LayoutParams navLp = (LinearLayout.LayoutParams) navbarExpanded.getLayoutParams();
+			navLp.width = 0;
+			navLp.weight = 1f;
+			navLp.rightMargin = 0;
+			navbarExpanded.setLayoutParams(navLp);
+			navbarExpanded.setVisibility(View.VISIBLE);
+			snapPillToTab(activeNavTabIndex, false);
+		}
+		if (DongflixPlayerManager.getInstance().isMiniPlayerActive) {
+			DongflixPlayerManager.getInstance().setCompactScrollMode(this, compact);
 		}
 	}
 
