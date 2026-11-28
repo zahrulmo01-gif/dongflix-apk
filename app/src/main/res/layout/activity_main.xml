@@ -1004,9 +1004,16 @@
 		</FrameLayout>
 
 		<FrameLayout
+			android:id="@+id/mini_player_inline_slot"
+			android:layout_width="0dp"
+			android:layout_height="60dp"
+			android:layout_weight="1"
+			android:visibility="gone" />
+
+		<FrameLayout
 			android:id="@+id/btn_circle_search"
-			android:layout_width="64dp"
-			android:layout_height="64dp"
+			android:layout_width="60dp"
+			android:layout_height="60dp"
 			android:layout_marginLeft="10dp"
 			android:clipToOutline="true"
 			android:visibility="gone">
@@ -1026,8 +1033,8 @@
 
 		<FrameLayout
 			android:id="@+id/btn_compact_home"
-			android:layout_width="64dp"
-			android:layout_height="64dp"
+			android:layout_width="60dp"
+			android:layout_height="60dp"
 			android:layout_marginLeft="10dp"
 			android:clipToOutline="true"
 			android:visibility="gone">
@@ -1044,12 +1051,5 @@
 				android:src="@drawable/ic_home"
 				android:scaleType="fitCenter" />
 		</FrameLayout>
-
-		<FrameLayout
-			android:id="@+id/mini_player_inline_slot"
-			android:layout_width="0dp"
-			android:layout_height="64dp"
-			android:layout_weight="1"
-			android:visibility="gone" />
 	</LinearLayout>
 </RelativeLayout>
