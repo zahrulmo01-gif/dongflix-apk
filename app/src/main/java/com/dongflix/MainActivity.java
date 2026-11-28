@@ -29,7 +29,6 @@ import com.google.firebase.database.*;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import eightbitlab.com.blurview.BlurView;
-import eightbitlab.com.blurview.RenderScriptBlur;
 import java.io.*;
 import java.util.*;
 
@@ -99,6 +98,7 @@ public class MainActivity extends AppCompatActivity {
 	private int activePustakaTab = 0;
 	// Akun UI
 	private AvatarDecorationView accountPageDecorView;
+	private ScrollView accountScrollView;
 	private TextView tvAccountName, tvAccountHandle, tvAccountBio;
 	private TextView tvStatWatchTime, tvStatSavedCount, tvStatExpCount;
 	private TextView tvAccountLevelTitle, tvAccountExpProgressLabel, tvAccountExpPercent;
@@ -114,6 +114,7 @@ public class MainActivity extends AppCompatActivity {
 	private boolean isDraggingNavbarPill = false;
 	private float navDownRawX = 0f;
 	private float navInitialPillTx = 0f;
+	private int lastGlobalScrollY = 0;
 	private ValueAnimator mainShimmerAnimator;
 	private float mainShimmerPhase = 0f;
 	private boolean isMainLoading = true;
@@ -171,6 +172,11 @@ public class MainActivity extends AppCompatActivity {
 		registerDownloadReceiverSafely();
 		loadLocalDownloads();
 		refreshAccountUi();
+		if (DongflixPlayerManager.getInstance().isMiniPlayerActive && DongflixPlayerManager.getInstance().sharedMediaPlayer != null) {
+			DongflixPlayerManager.getInstance().openMiniPlayerImmediately(this);
+		} else {
+			resetNavbarToExpanded();
+		}
 		if (activeNavTabIndex == 2 && activePustakaTab == 2) {
 			renderActivePustakaTab();
 		}
@@ -379,7 +385,7 @@ public class MainActivity extends AppCompatActivity {
 						navDownRawX = rawX;
 						navInitialPillTx = liquidDragPill.getTranslationX();
 						isDraggingNavbarPill = false;
-						liquidDragPill.animate().scaleX(1.06f).scaleY(1.04f).setDuration(100).start();
+						liquidDragPill.animate().scaleX(1.04f).scaleY(1.03f).setDuration(110).start();
 						return true;
 					}
 					break;
@@ -766,6 +772,25 @@ public class MainActivity extends AppCompatActivity {
 		}
 	}
 
+	private void attachRecyclerScrollListener(RecyclerView rv) {
+		if (rv == null) return;
+		rv.addOnScrollListener(new RecyclerView.OnScrollListener() {
+			@Override
+			public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+				if (!DongflixPlayerManager.getInstance().isMiniPlayerActive) {
+					resetNavbarToExpanded();
+					return;
+				}
+				int totalScroll = recyclerView.computeVerticalScrollOffset();
+				if (totalScroll <= 20 || dy < -12) {
+					setNavbarCompactState(false);
+				} else if (dy > 14 && totalScroll > 80) {
+					setNavbarCompactState(true);
+				}
+			}
+		});
+	}
+
 	private void setupJelajahiSection() {
 		View pageJelajahi = findViewById(R.id.layout_jelajahi);
 		if (!(pageJelajahi instanceof ViewGroup)) return;
@@ -853,6 +878,7 @@ public class MainActivity extends AppCompatActivity {
 		recyclerJelajahiGrid.setClipToPadding(false);
 		recyclerJelajahiGrid.setPadding(0, (int) (4 * d), 0, (int) (145 * d));
 		recyclerJelajahiGrid.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		attachRecyclerScrollListener(recyclerJelajahiGrid);
 		root.addView(recyclerJelajahiGrid);
 		jelajahiGroup.addView(root);
 		updateJelajahiChipVisuals();
@@ -1011,6 +1037,7 @@ public class MainActivity extends AppCompatActivity {
 		recyclerPustakaList.setClipToPadding(false);
 		recyclerPustakaList.setPadding(0, 0, 0, (int) (130 * d));
 		recyclerPustakaList.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		attachRecyclerScrollListener(recyclerPustakaList);
 		root.addView(recyclerPustakaList);
 		favGroup.addView(root);
 		updatePustakaTabVisual(activePustakaTab);
@@ -1080,10 +1107,27 @@ public class MainActivity extends AppCompatActivity {
 		int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
 		if (resId > 0) statusH = getResources().getDimensionPixelSize(resId);
 
-		ScrollView scroll = new ScrollView(this);
-		scroll.setFillViewport(true);
-		scroll.setVerticalScrollBarEnabled(false);
-		scroll.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		accountScrollView = new ScrollView(this);
+		accountScrollView.setFillViewport(true);
+		accountScrollView.setVerticalScrollBarEnabled(false);
+		accountScrollView.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+			accountScrollView.setOnScrollChangeListener(new View.OnScrollChangeListener() {
+				@Override
+				public void onScrollChange(View v, int scrollX, int scrollY, int oldX, int oldY) {
+					if (!DongflixPlayerManager.getInstance().isMiniPlayerActive) {
+						resetNavbarToExpanded();
+						return;
+					}
+					int dy = scrollY - oldY;
+					if (scrollY <= 20 || dy < -12) {
+						setNavbarCompactState(false);
+					} else if (dy > 14 && scrollY > 80) {
+						setNavbarCompactState(true);
+					}
+				}
+			});
+		}
 
 		LinearLayout root = new LinearLayout(this);
 		root.setOrientation(LinearLayout.VERTICAL);
@@ -1288,7 +1332,6 @@ public class MainActivity extends AppCompatActivity {
 		int icUpdate = resolveDrawableByName(new String[]{"ic_notifications", "ic_sync"}, android.R.drawable.ic_popup_sync);
 		int icLogout = resolveDrawableByName(new String[]{"ic_logout", "ic_exit_to_app"}, android.R.drawable.ic_lock_power_off);
 
-		// Pengaturan di atas Komentar Saya
 		menuCard.addView(buildAccountMenuItem(
 			icSettings,
 			"Pengaturan Akun",
@@ -1361,8 +1404,8 @@ public class MainActivity extends AppCompatActivity {
 			}
 		));
 		root.addView(menuCard);
-		scroll.addView(root);
-		profGroup.addView(scroll);
+		accountScrollView.addView(root);
+		profGroup.addView(accountScrollView);
 		refreshAccountUi();
 	}
 
@@ -2549,25 +2592,17 @@ public class MainActivity extends AppCompatActivity {
 		if (recyclerSearchList != null) {
 			recyclerSearchList.setLayoutManager(new LinearLayoutManager(this));
 			recyclerSearchList.setAdapter(new ListPopularAdapter(dummy));
+			attachRecyclerScrollListener(recyclerSearchList);
 		}
 		startMainShimmer();
 		dongflix_req.startRequestNetwork("GET", CATALOG_URL, "", _dongflix_req_request_listener);
 	}
 
 	private void setupMatchingBlurView(View blurTarget, ViewGroup root, float radius) {
-		if (!(blurTarget instanceof BlurView) || root == null) return;
+		if (!(blurTarget instanceof BlurView)) return;
 		BlurView bv = (BlurView) blurTarget;
 		bv.setVisibility(View.VISIBLE);
-		try {
-			Drawable windowBackground = getWindow().getDecorView().getBackground();
-			bv.setupWith(root, new RenderScriptBlur(this))
-				.setFrameClearDrawable(windowBackground)
-				.setBlurRadius(Math.max(4f, Math.min(25f, radius)))
-				.setBlurEnabled(true);
-			bv.setOverlayColor(Color.parseColor("#E0181A20"));
-		} catch (Throwable ignored) {
-			bv.setBackgroundColor(Color.parseColor("#E8181A20"));
-		}
+		DongflixPlayerManager.configureGlassBlur(this, bv, radius);
 	}
 
 	private void applyGlassCapsuleStyle(View container, final float radiusPx) {
@@ -2580,10 +2615,7 @@ public class MainActivity extends AppCompatActivity {
 		});
 		container.setClipToOutline(true);
 		container.setForeground(null);
-		GradientDrawable fill = new GradientDrawable();
-		fill.setColor(Color.parseColor("#E0181A20"));
-		fill.setCornerRadius(radiusPx);
-		container.setBackground(fill);
+		container.setBackground(null);
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
 			container.setElevation(14f);
 		}
@@ -2630,10 +2662,24 @@ public class MainActivity extends AppCompatActivity {
 		}
 		float tx = target.getLeft() > 0 ? Math.max(0f, target.getLeft() - (6 * d)) : (mapNavTabToSlot(idx) * targetW);
 		if (animate) {
-			liquidDragPill.animate().translationX(tx).setInterpolator(new OvershootInterpolator(1.05f)).setDuration(220).start();
+			liquidDragPill.animate().translationX(tx).setInterpolator(new OvershootInterpolator(1.05f)).setDuration(200).start();
 		} else {
 			liquidDragPill.setTranslationX(tx);
 		}
+	}
+
+	private void animatePageIn(final View targetPage) {
+		if (targetPage == null) return;
+		float d = getResources().getDisplayMetrics().density;
+		targetPage.setVisibility(View.VISIBLE);
+		targetPage.setAlpha(0f);
+		targetPage.setTranslationY(8 * d);
+		targetPage.animate()
+			.alpha(1f)
+			.translationY(0f)
+			.setDuration(190)
+			.setInterpolator(new DecelerateInterpolator())
+			.start();
 	}
 
 	private void selectNavTabByIndex(int idx, boolean animatePill) {
@@ -2646,7 +2692,12 @@ public class MainActivity extends AppCompatActivity {
 			findViewById(R.id.layout_profile),
 			findViewById(R.id.layout_search)
 		};
-		for (View p : pages) if (p != null) p.setVisibility(View.GONE);
+		for (View p : pages) {
+			if (p != null) {
+				p.animate().cancel();
+				p.setVisibility(View.GONE);
+			}
+		}
 		int active = Color.WHITE, inactive = Color.parseColor("#94A3B8");
 		if (imgHome != null) imgHome.setColorFilter(idx == 0 ? active : inactive);
 		if (imgJelajahi != null) imgJelajahi.setColorFilter(idx == 1 ? active : inactive);
@@ -2655,24 +2706,24 @@ public class MainActivity extends AppCompatActivity {
 		syncNavbarProfileIcon();
 
 		if (idx == 4) {
-			if (pages[4] != null) pages[4].setVisibility(View.VISIBLE);
+			animatePageIn(pages[4]);
 			showKeyboardOnSearch();
 			return;
 		}
 
 		hideKeyboard();
 		if (idx == 0) {
-			if (pages[0] != null) pages[0].setVisibility(View.VISIBLE);
+			animatePageIn(pages[0]);
 			setNavbarCompactState(false);
 		} else if (idx == 1) {
-			if (pages[1] != null) pages[1].setVisibility(View.VISIBLE);
+			animatePageIn(pages[1]);
 			renderJelajahiGrid();
 		} else if (idx == 2) {
-			if (pages[2] != null) pages[2].setVisibility(View.VISIBLE);
+			animatePageIn(pages[2]);
 			if (activePustakaTab == 2) loadLocalDownloads();
 			renderActivePustakaTab();
 		} else if (idx == 3) {
-			if (pages[3] != null) pages[3].setVisibility(View.VISIBLE);
+			animatePageIn(pages[3]);
 			refreshAccountUi();
 		}
 	}
@@ -2750,11 +2801,12 @@ public class MainActivity extends AppCompatActivity {
 			mainScroll.setOnScrollChangeListener(new NestedScrollView.OnScrollChangeListener() {
 				@Override
 				public void onScrollChange(NestedScrollView v, int scrollX, int scrollY, int oldX, int oldY) {
+					int dy = scrollY - oldY;
+					lastGlobalScrollY = scrollY;
 					if (!DongflixPlayerManager.getInstance().isMiniPlayerActive) {
 						resetNavbarToExpanded();
 						return;
 					}
-					int dy = scrollY - oldY;
 					if (scrollY <= 20 || dy < -12) {
 						setNavbarCompactState(false);
 					} else if (dy > 14 && scrollY > 80) {
@@ -2777,7 +2829,7 @@ public class MainActivity extends AppCompatActivity {
 		}
 		if (isNavbarCompact == compact) return;
 		isNavbarCompact = compact;
-		float d = getResources().getDisplayMetrics().density;
+		final float d = getResources().getDisplayMetrics().density;
 
 		if (btnCompactHome != null) {
 			btnCompactHome.setVisibility(View.GONE);
@@ -2785,7 +2837,21 @@ public class MainActivity extends AppCompatActivity {
 
 		if (compact) {
 			if (navbarExpanded != null) {
-				navbarExpanded.setVisibility(View.GONE);
+				navbarExpanded.animate()
+					.alpha(0f)
+					.translationY(14 * d)
+					.setDuration(150)
+					.withEndAction(new Runnable() {
+						@Override
+						public void run() {
+							if (isNavbarCompact && navbarExpanded != null) {
+								navbarExpanded.setVisibility(View.GONE);
+								navbarExpanded.setAlpha(1f);
+								navbarExpanded.setTranslationY(0f);
+							}
+						}
+					})
+					.start();
 			}
 			if (miniPlayerInlineSlot != null) {
 				LinearLayout.LayoutParams slotLp = new LinearLayout.LayoutParams(0, (int) (60 * d), 1f);
@@ -2798,6 +2864,14 @@ public class MainActivity extends AppCompatActivity {
 				LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(sz, sz);
 				btnCircleSearch.setLayoutParams(sLp);
 				btnCircleSearch.setVisibility(View.VISIBLE);
+				btnCircleSearch.setAlpha(0f);
+				btnCircleSearch.setTranslationY(12 * d);
+				btnCircleSearch.animate()
+					.alpha(1f)
+					.translationY(0f)
+					.setDuration(180)
+					.setInterpolator(new DecelerateInterpolator())
+					.start();
 			}
 		} else {
 			if (btnCircleSearch != null) {
@@ -2812,12 +2886,15 @@ public class MainActivity extends AppCompatActivity {
 				navLp.rightMargin = 0;
 				navbarExpanded.setLayoutParams(navLp);
 				navbarExpanded.setVisibility(View.VISIBLE);
-				navbarExpanded.post(new Runnable() {
-					@Override
-					public void run() {
-						snapPillToTab(activeNavTabIndex, false);
-					}
-				});
+				navbarExpanded.setAlpha(0f);
+				navbarExpanded.setTranslationY(12 * d);
+				navbarExpanded.animate()
+					.alpha(1f)
+					.translationY(0f)
+					.setDuration(180)
+					.setInterpolator(new DecelerateInterpolator())
+					.start();
+				snapPillToTab(activeNavTabIndex, false);
 			}
 		}
 
