@@ -15,7 +15,6 @@ import android.graphics.Outline;
 import android.graphics.SurfaceTexture;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.media.MediaPlayer;
 import android.os.Build;
 import android.os.Bundle;
@@ -26,6 +25,7 @@ import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -328,6 +328,7 @@ public class DongflixPlayerManager {
 			isScrolledDownCompact = false;
 			return;
 		}
+		if (isScrolledDownCompact == compact) return;
 		isScrolledDownCompact = compact;
 		attachMiniPlayerToActivity(activity);
 	}
@@ -363,6 +364,13 @@ public class DongflixPlayerManager {
 		tv.setTransform(matrix);
 	}
 
+	public void openMiniPlayerImmediately(Activity activity) {
+		if (activity == null || sharedMediaPlayer == null) return;
+		isMiniPlayerActive = true;
+		attachMiniPlayerToActivity(activity);
+		updatePlaybackNotification(activity);
+	}
+
 	private void resumeWithoutReload(Activity activity) {
 		if (activity == null) return;
 		isMiniPlayerActive = false;
@@ -379,6 +387,27 @@ public class DongflixPlayerManager {
 		intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
 		activity.startActivity(intent);
 		activity.overridePendingTransition(R.anim.slide_up_enter, R.anim.no_anim);
+	}
+
+	public static void configureGlassBlur(Activity activity, BlurView blurView, float radius) {
+		if (activity == null || blurView == null) return;
+		blurView.setVisibility(View.VISIBLE);
+		try {
+			ViewGroup root = activity.findViewById(R.id.root_main_container);
+			if (root == null && activity.getWindow().getDecorView() instanceof ViewGroup) {
+				root = (ViewGroup) activity.getWindow().getDecorView();
+			}
+			if (root != null) {
+				Drawable winBg = activity.getWindow().getDecorView().getBackground();
+				blurView.setupWith(root, new RenderScriptBlur(activity))
+					.setFrameClearDrawable(winBg)
+					.setBlurRadius(Math.max(4f, Math.min(25f, radius)))
+					.setBlurEnabled(true);
+				blurView.setOverlayColor(Color.parseColor("#D910131A"));
+				return;
+			}
+		} catch (Throwable ignored) {}
+		blurView.setBackgroundColor(Color.parseColor("#E610131A"));
 	}
 
 	private View buildMiniPlayerPillView(final Activity activity, final boolean isInlineCompact) {
@@ -399,22 +428,7 @@ public class DongflixPlayerManager {
 			ViewGroup.LayoutParams.MATCH_PARENT,
 			ViewGroup.LayoutParams.MATCH_PARENT
 		));
-		ViewGroup rootMain = activity.findViewById(R.id.root_main_container);
-		if (rootMain == null && activity.getWindow().getDecorView() instanceof ViewGroup) {
-			rootMain = (ViewGroup) activity.getWindow().getDecorView();
-		}
-		if (rootMain != null) {
-			Drawable windowBackground = activity.getWindow().getDecorView().getBackground();
-			blurBg.setupWith(rootMain, new RenderScriptBlur(activity))
-				.setFrameClearDrawable(windowBackground)
-				.setBlurRadius(18f);
-			blurBg.setOverlayColor(Color.parseColor("#E0181A20"));
-		}
-
-		GradientDrawable pillFill = new GradientDrawable();
-		pillFill.setColor(Color.parseColor("#E0181A20"));
-		pillFill.setCornerRadius(1000f);
-		glassRoot.setBackground(pillFill);
+		configureGlassBlur(activity, blurBg, 18f);
 		glassRoot.addView(blurBg);
 
 		LinearLayout row = new LinearLayout(activity);
@@ -540,6 +554,15 @@ public class DongflixPlayerManager {
 			}
 		});
 
+		glassRoot.setAlpha(0f);
+		glassRoot.setTranslationY(10 * d);
+		glassRoot.animate()
+			.alpha(1f)
+			.translationY(0f)
+			.setDuration(180)
+			.setInterpolator(new DecelerateInterpolator())
+			.start();
+
 		return glassRoot;
 	}
 
@@ -578,12 +601,12 @@ public class DongflixPlayerManager {
 
 		if (isMainScreen) {
 			bottomMarginPx = navVisible
-				? (int) (108 * d)
+				? (int) (98 * d)
 				: (int) (18 * d);
 		} else {
 			bottomMarginPx = (bottomNav != null && bottomNav.getVisibility() == View.VISIBLE)
-				? (int) (112 * d)
-				: (int) (28 * d);
+				? (int) (102 * d)
+				: (int) (24 * d);
 		}
 
 		View floatingPill = buildMiniPlayerPillView(activity, false);
