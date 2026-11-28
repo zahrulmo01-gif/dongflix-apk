@@ -223,6 +223,7 @@ public class DongflixPlayerManager {
 		openWatchIntent.putExtra("slug", activeSlug);
 		openWatchIntent.putExtra("resume_mini_player", true);
 		openWatchIntent.putExtra("from_mini_player", true);
+		openWatchIntent.putExtra("skip_reload", true);
 		openWatchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
 
 		int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
@@ -327,7 +328,6 @@ public class DongflixPlayerManager {
 			isScrolledDownCompact = false;
 			return;
 		}
-		if (isScrolledDownCompact == compact) return;
 		isScrolledDownCompact = compact;
 		attachMiniPlayerToActivity(activity);
 	}
@@ -556,6 +556,8 @@ public class DongflixPlayerManager {
 
 		FrameLayout inlineSlot = activity.findViewById(R.id.mini_player_inline_slot);
 		View bottomNav = activity.findViewById(R.id.navbar_wrapper);
+		View navCard = activity.findViewById(R.id.navbar);
+		boolean navVisible = navCard != null && navCard.getVisibility() == View.VISIBLE;
 
 		if (isScrolledDownCompact && inlineSlot != null) {
 			inlineSlot.setVisibility(View.VISIBLE);
@@ -575,8 +577,8 @@ public class DongflixPlayerManager {
 		int bottomMarginPx;
 
 		if (isMainScreen) {
-			bottomMarginPx = (bottomNav != null && bottomNav.getVisibility() == View.VISIBLE)
-				? (int) (106 * d)
+			bottomMarginPx = navVisible
+				? (int) (108 * d)
 				: (int) (18 * d);
 		} else {
 			bottomMarginPx = (bottomNav != null && bottomNav.getVisibility() == View.VISIBLE)
