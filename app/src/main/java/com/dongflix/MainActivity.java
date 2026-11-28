@@ -397,17 +397,13 @@ public class MainActivity extends AppCompatActivity {
 				case MotionEvent.ACTION_CANCEL:
 					if (navDownRawX > 0f) {
 						liquidDragPill.animate().scaleX(1f).scaleY(1f).setDuration(140).start();
-						int slotCount = isNavbarCompact ? 4 : 5;
-						float slotW = Math.max(1f, (trackW - (10 * d)) / slotCount);
+						float slotW = Math.max(1f, (trackW - (10 * d)) / 5f);
 						int targetSlot = isDraggingNavbarPill
-							? Math.max(0, Math.min(slotCount - 1, Math.round(liquidDragPill.getTranslationX() / slotW)))
-							: Math.max(0, Math.min(slotCount - 1, (int) ((rawX - loc[0]) / Math.max(1f, trackW / (float) slotCount))));
+							? Math.max(0, Math.min(4, Math.round(liquidDragPill.getTranslationX() / slotW)))
+							: Math.max(0, Math.min(4, (int) ((rawX - loc[0]) / Math.max(1f, trackW / 5f))));
 						navDownRawX = 0f;
 						isDraggingNavbarPill = false;
-						int resolvedTab = isNavbarCompact
-							? (targetSlot == 3 ? 3 : targetSlot)
-							: mapSlotToNavTab(targetSlot);
-						selectNavTabByIndex(resolvedTab, true);
+						selectNavTabByIndex(mapSlotToNavTab(targetSlot), true);
 						return true;
 					}
 					break;
@@ -1058,6 +1054,14 @@ public class MainActivity extends AppCompatActivity {
 		}
 	}
 
+	private int resolveDrawableByName(String[] names, int fallback) {
+		for (String name : names) {
+			int id = getResources().getIdentifier(name, "drawable", getPackageName());
+			if (id > 0) return id;
+		}
+		return fallback;
+	}
+
 	private void setupAccountSection() {
 		View pageProfile = findViewById(R.id.layout_profile);
 		if (!(pageProfile instanceof ViewGroup)) return;
@@ -1075,47 +1079,17 @@ public class MainActivity extends AppCompatActivity {
 		int statusH = 0;
 		int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
 		if (resId > 0) statusH = getResources().getDimensionPixelSize(resId);
+
 		ScrollView scroll = new ScrollView(this);
 		scroll.setFillViewport(true);
 		scroll.setVerticalScrollBarEnabled(false);
 		scroll.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
 		LinearLayout root = new LinearLayout(this);
 		root.setOrientation(LinearLayout.VERTICAL);
-		root.setPadding((int) (12 * d), statusH + (int) (12 * d), (int) (12 * d), (int) (130 * d));
+		root.setPadding((int) (12 * d), statusH + (int) (14 * d), (int) (12 * d), (int) (130 * d));
 		root.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-		LinearLayout topHeaderBar = new LinearLayout(this);
-		topHeaderBar.setOrientation(LinearLayout.HORIZONTAL);
-		topHeaderBar.setGravity(Gravity.CENTER_VERTICAL);
-		LinearLayout.LayoutParams thLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		thLp.bottomMargin = (int) (12 * d);
-		topHeaderBar.setLayoutParams(thLp);
-		TextView tvPageTitle = new TextView(this);
-		tvPageTitle.setText("Akun");
-		tvPageTitle.setTextColor(Color.WHITE);
-		tvPageTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-		tvPageTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		tvPageTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-		ImageView btnAccountSetting = new ImageView(this);
-		LinearLayout.LayoutParams setLp = new LinearLayout.LayoutParams((int) (38 * d), (int) (38 * d));
-		btnAccountSetting.setLayoutParams(setLp);
-		int setPad = (int) (9 * d);
-		btnAccountSetting.setPadding(setPad, setPad, setPad, setPad);
-		int setRes = getResources().getIdentifier("ic_settings", "drawable", getPackageName());
-		btnAccountSetting.setImageResource(setRes > 0 ? setRes : R.drawable.ic_profile);
-		btnAccountSetting.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
-		GradientDrawable setBg = new GradientDrawable();
-		setBg.setShape(GradientDrawable.OVAL);
-		setBg.setColor(Color.parseColor("#0B0D11"));
-		btnAccountSetting.setBackground(setBg);
-		btnAccountSetting.setOnClickListener(new View.OnClickListener() {
-			@Override
-			public void onClick(View v) {
-				openAccountSettingsDialog();
-			}
-		});
-		topHeaderBar.addView(tvPageTitle);
-		topHeaderBar.addView(btnAccountSetting);
-		root.addView(topHeaderBar);
+
 		LinearLayout profileCard = new LinearLayout(this);
 		profileCard.setOrientation(LinearLayout.VERTICAL);
 		profileCard.setPadding((int) (16 * d), (int) (16 * d), (int) (16 * d), (int) (16 * d));
@@ -1123,6 +1097,7 @@ public class MainActivity extends AppCompatActivity {
 		profCardBg.setColor(Color.parseColor("#0B0D11"));
 		profCardBg.setCornerRadius(18 * d);
 		profileCard.setBackground(profCardBg);
+
 		LinearLayout topRow = new LinearLayout(this);
 		topRow.setOrientation(LinearLayout.HORIZONTAL);
 		topRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -1165,6 +1140,7 @@ public class MainActivity extends AppCompatActivity {
 		identityCol.addView(tvAccountName);
 		identityCol.addView(tvAccountHandle);
 		identityCol.addView(tvAccountBio);
+
 		TextView btnEditProfile = new TextView(this);
 		btnEditProfile.setText("Ubah Profil");
 		btnEditProfile.setTextColor(Color.WHITE);
@@ -1185,13 +1161,15 @@ public class MainActivity extends AppCompatActivity {
 		topRow.addView(identityCol);
 		topRow.addView(btnEditProfile);
 		profileCard.addView(topRow);
+
 		View innerDiv = new View(this);
 		LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) (1 * d)));
 		divLp.topMargin = (int) (14 * d);
 		divLp.bottomMargin = (int) (12 * d);
 		innerDiv.setLayoutParams(divLp);
-		innerDiv.setBackgroundColor(Color.parseColor("#1AFFFFFF"));
+		innerDiv.setBackgroundColor(Color.parseColor("#14FFFFFF"));
 		profileCard.addView(innerDiv);
+
 		LinearLayout statsRow = new LinearLayout(this);
 		statsRow.setOrientation(LinearLayout.HORIZONTAL);
 		statsRow.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -1203,6 +1181,7 @@ public class MainActivity extends AppCompatActivity {
 		statsRow.addView(buildStatColumn(tvStatExpCount, "0", "Total XP", d));
 		profileCard.addView(statsRow);
 		root.addView(profileCard);
+
 		LinearLayout lifetimeBanner = new LinearLayout(this);
 		lifetimeBanner.setOrientation(LinearLayout.HORIZONTAL);
 		lifetimeBanner.setGravity(Gravity.CENTER_VERTICAL);
@@ -1228,6 +1207,7 @@ public class MainActivity extends AppCompatActivity {
 		lifetimeBanner.addView(tvLifetimeTitle);
 		lifetimeBanner.addView(tvLifetimeSub);
 		root.addView(lifetimeBanner);
+
 		LinearLayout levelCard = new LinearLayout(this);
 		levelCard.setOrientation(LinearLayout.VERTICAL);
 		levelCard.setPadding((int) (16 * d), (int) (15 * d), (int) (16 * d), (int) (15 * d));
@@ -1289,6 +1269,7 @@ public class MainActivity extends AppCompatActivity {
 			}
 		});
 		root.addView(levelCard);
+
 		LinearLayout menuCard = new LinearLayout(this);
 		menuCard.setOrientation(LinearLayout.VERTICAL);
 		menuCard.setPadding((int) (6 * d), (int) (6 * d), (int) (6 * d), (int) (6 * d));
@@ -1299,7 +1280,27 @@ public class MainActivity extends AppCompatActivity {
 		mCardBg.setColor(Color.parseColor("#0B0D11"));
 		mCardBg.setCornerRadius(18 * d);
 		menuCard.setBackground(mCardBg);
+
+		int icSettings = resolveDrawableByName(new String[]{"ic_settings", "ic_tune"}, R.drawable.ic_profile);
+		int icComment = resolveDrawableByName(new String[]{"ic_chat", "ic_comment", "ic_forum"}, android.R.drawable.sym_action_chat);
+		int icLibrary = resolveDrawableByName(new String[]{"ic_favorite", "ic_bookmark"}, R.drawable.ic_favorite);
+		int icCommunity = resolveDrawableByName(new String[]{"ic_chat", "ic_message"}, android.R.drawable.sym_action_chat);
+		int icUpdate = resolveDrawableByName(new String[]{"ic_notifications", "ic_sync"}, android.R.drawable.ic_popup_sync);
+		int icLogout = resolveDrawableByName(new String[]{"ic_logout", "ic_exit_to_app"}, android.R.drawable.ic_lock_power_off);
+
+		// Pengaturan di atas Komentar Saya
 		menuCard.addView(buildAccountMenuItem(
+			icSettings,
+			"Pengaturan Akun",
+			"Informasi akun, versi, dan sinkronisasi",
+			Color.WHITE,
+			d,
+			new View.OnClickListener() {
+				@Override public void onClick(View v) { openAccountSettingsDialog(); }
+			}
+		));
+		menuCard.addView(buildAccountMenuItem(
+			icComment,
 			"Komentar Saya",
 			"Lihat semua komentar yang pernah kamu tulis",
 			Color.WHITE,
@@ -1309,6 +1310,7 @@ public class MainActivity extends AppCompatActivity {
 			}
 		));
 		menuCard.addView(buildAccountMenuItem(
+			icLibrary,
 			"Pustaka & Riwayat",
 			"Lihat riwayat tontonan dan favorit tersimpan",
 			Color.WHITE,
@@ -1318,6 +1320,7 @@ public class MainActivity extends AppCompatActivity {
 			}
 		));
 		menuCard.addView(buildAccountMenuItem(
+			icCommunity,
 			"Chat & Komunitas",
 			"Buka ruang obrolan dan request judul donghua",
 			Color.WHITE,
@@ -1327,6 +1330,7 @@ public class MainActivity extends AppCompatActivity {
 			}
 		));
 		menuCard.addView(buildAccountMenuItem(
+			icUpdate,
 			"Cek Pembaruan Aplikasi",
 			"Periksa versi terbaru Dongflix dari server",
 			Color.parseColor("#38BDF8"),
@@ -1340,6 +1344,7 @@ public class MainActivity extends AppCompatActivity {
 			}
 		));
 		menuCard.addView(buildAccountMenuItem(
+			icLogout,
 			"Keluar Akun",
 			"Logout dari sesi akun saat ini",
 			Color.parseColor("#F87171"),
@@ -1628,13 +1633,23 @@ public class MainActivity extends AppCompatActivity {
 		return col;
 	}
 
-	private LinearLayout buildAccountMenuItem(String title, String sub, int titleColor, float d, View.OnClickListener listener) {
+	private LinearLayout buildAccountMenuItem(int iconRes, String title, String sub, int titleColor, float d, View.OnClickListener listener) {
 		LinearLayout row = new LinearLayout(this);
 		row.setOrientation(LinearLayout.HORIZONTAL);
 		row.setGravity(Gravity.CENTER_VERTICAL);
 		row.setPadding((int) (14 * d), (int) (13 * d), (int) (14 * d), (int) (13 * d));
 		row.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 		row.setOnClickListener(listener);
+
+		ImageView ivIcon = new ImageView(this);
+		int icSz = (int) (20 * d);
+		LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(icSz, icSz);
+		icLp.rightMargin = (int) (12 * d);
+		ivIcon.setLayoutParams(icLp);
+		ivIcon.setImageResource(iconRes);
+		ivIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+		ivIcon.setColorFilter(titleColor, PorterDuff.Mode.SRC_IN);
+
 		LinearLayout txtCol = new LinearLayout(this);
 		txtCol.setOrientation(LinearLayout.VERTICAL);
 		txtCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -1650,11 +1665,14 @@ public class MainActivity extends AppCompatActivity {
 		tvSub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		txtCol.addView(tvTitle);
 		txtCol.addView(tvSub);
+
 		TextView chev = new TextView(this);
 		chev.setText("›");
 		chev.setTextColor(Color.parseColor("#64748B"));
 		chev.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
 		chev.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+
+		row.addView(ivIcon);
 		row.addView(txtCol);
 		row.addView(chev);
 		return row;
@@ -2466,7 +2484,7 @@ public class MainActivity extends AppCompatActivity {
 					if (btnHeroFavorite != null) {
 						btnHeroFavorite.setVisibility(View.VISIBLE);
 						btnHeroFavorite.setEnabled(true);
-						applyNavbarGlassStyle(btnHeroFavorite, 1000f);
+						applyGlassCapsuleStyle(btnHeroFavorite, 1000f);
 					}
 					if (imgPlayIcon != null) imgPlayIcon.setVisibility(View.VISIBLE);
 					if (indicatorCapsule != null) indicatorCapsule.setVisibility(View.VISIBLE);
@@ -2536,7 +2554,7 @@ public class MainActivity extends AppCompatActivity {
 		dongflix_req.startRequestNetwork("GET", CATALOG_URL, "", _dongflix_req_request_listener);
 	}
 
-	private void setupNavbarBlurView(View blurTarget, ViewGroup root, float radius) {
+	private void setupMatchingBlurView(View blurTarget, ViewGroup root, float radius) {
 		if (!(blurTarget instanceof BlurView) || root == null) return;
 		BlurView bv = (BlurView) blurTarget;
 		bv.setVisibility(View.VISIBLE);
@@ -2546,13 +2564,13 @@ public class MainActivity extends AppCompatActivity {
 				.setFrameClearDrawable(windowBackground)
 				.setBlurRadius(Math.max(4f, Math.min(25f, radius)))
 				.setBlurEnabled(true);
-			bv.setOverlayColor(Color.parseColor("#B8121622"));
+			bv.setOverlayColor(Color.parseColor("#E0181A20"));
 		} catch (Throwable ignored) {
-			bv.setBackgroundColor(Color.parseColor("#CC121622"));
+			bv.setBackgroundColor(Color.parseColor("#E8181A20"));
 		}
 	}
 
-	private void applyNavbarGlassStyle(View container, final float radiusPx) {
+	private void applyGlassCapsuleStyle(View container, final float radiusPx) {
 		if (container == null) return;
 		container.setOutlineProvider(new ViewOutlineProvider() {
 			@Override
@@ -2561,7 +2579,11 @@ public class MainActivity extends AppCompatActivity {
 			}
 		});
 		container.setClipToOutline(true);
-		container.setBackground(null);
+		container.setForeground(null);
+		GradientDrawable fill = new GradientDrawable();
+		fill.setColor(Color.parseColor("#E0181A20"));
+		fill.setCornerRadius(radiusPx);
+		container.setBackground(fill);
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
 			container.setElevation(14f);
 		}
@@ -2573,7 +2595,7 @@ public class MainActivity extends AppCompatActivity {
 		if (liquidDragPill == null) {
 			liquidDragPill = new View(this);
 			GradientDrawable pillBg = new GradientDrawable();
-			pillBg.setColor(Color.parseColor("#2AFFFFFF"));
+			pillBg.setColor(Color.parseColor("#26FFFFFF"));
 			pillBg.setCornerRadius(100f);
 			liquidDragPill.setBackground(pillBg);
 			FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams((int) (54 * d), (int) (60 * d), Gravity.CENTER_VERTICAL | Gravity.START);
@@ -2591,15 +2613,14 @@ public class MainActivity extends AppCompatActivity {
 		View target;
 		if (idx == 1) target = tabJelajahi;
 		else if (idx == 2) target = tabPustaka;
-		else if (idx == 4 && !isNavbarCompact && tabSearchInline != null) target = tabSearchInline;
+		else if (idx == 4 && tabSearchInline != null) target = tabSearchInline;
 		else if (idx == 3) target = tabAkun;
 		else target = tabBeranda;
 
 		float d = getResources().getDisplayMetrics().density;
-		int visibleTabs = isNavbarCompact ? 4 : 5;
 		int targetW = target.getWidth();
 		if (targetW <= 0 && navbarExpanded != null && navbarExpanded.getWidth() > 0) {
-			targetW = (navbarExpanded.getWidth() - (int) (12 * d)) / visibleTabs;
+			targetW = (navbarExpanded.getWidth() - (int) (12 * d)) / 5;
 		}
 		if (targetW <= 0) targetW = (int) (46 * d);
 		ViewGroup.LayoutParams lp = liquidDragPill.getLayoutParams();
@@ -2607,8 +2628,7 @@ public class MainActivity extends AppCompatActivity {
 			lp.width = targetW;
 			liquidDragPill.setLayoutParams(lp);
 		}
-		int slot = isNavbarCompact ? (idx == 3 ? 3 : idx) : mapNavTabToSlot(idx);
-		float tx = target.getLeft() > 0 ? Math.max(0f, target.getLeft() - (6 * d)) : (slot * targetW);
+		float tx = target.getLeft() > 0 ? Math.max(0f, target.getLeft() - (6 * d)) : (mapNavTabToSlot(idx) * targetW);
 		if (animate) {
 			liquidDragPill.animate().translationX(tx).setInterpolator(new OvershootInterpolator(1.05f)).setDuration(220).start();
 		} else {
@@ -2643,6 +2663,7 @@ public class MainActivity extends AppCompatActivity {
 		hideKeyboard();
 		if (idx == 0) {
 			if (pages[0] != null) pages[0].setVisibility(View.VISIBLE);
+			setNavbarCompactState(false);
 		} else if (idx == 1) {
 			if (pages[1] != null) pages[1].setVisibility(View.VISIBLE);
 			renderJelajahiGrid();
@@ -2711,22 +2732,15 @@ public class MainActivity extends AppCompatActivity {
 		View compactBlur = findViewById(R.id.compact_home_blur_bg);
 		View searchBlur = findViewById(R.id.search_blur_bg);
 
-		setupNavbarBlurView(topActionPillBlurBg, rootMain, 18f);
-		setupNavbarBlurView(navBlur, rootMain, 18f);
-		setupNavbarBlurView(compactBlur, rootMain, 18f);
-		setupNavbarBlurView(searchBlur, rootMain, 18f);
+		setupMatchingBlurView(topActionPillBlurBg, rootMain, 18f);
+		setupMatchingBlurView(navBlur, rootMain, 18f);
+		setupMatchingBlurView(compactBlur, rootMain, 18f);
+		setupMatchingBlurView(searchBlur, rootMain, 18f);
 
-		applyNavbarGlassStyle(topActionPill, 1000f);
-		applyNavbarGlassStyle(navbarExpanded, 1000f);
-		applyNavbarGlassStyle(btnCompactHome, 1000f);
-		applyNavbarGlassStyle(btnCircleSearch, 1000f);
-
-		if (btnCircleSearch != null) {
-			int szPx = (int) (64 * d);
-			LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(szPx, szPx);
-			cLp.leftMargin = (int) (10 * d);
-			btnCircleSearch.setLayoutParams(cLp);
-		}
+		applyGlassCapsuleStyle(topActionPill, 1000f);
+		applyGlassCapsuleStyle(navbarExpanded, 1000f);
+		applyGlassCapsuleStyle(btnCompactHome, 1000f);
+		applyGlassCapsuleStyle(btnCircleSearch, 1000f);
 		syncNavbarProfileIcon();
 	}
 
@@ -2736,6 +2750,10 @@ public class MainActivity extends AppCompatActivity {
 			mainScroll.setOnScrollChangeListener(new NestedScrollView.OnScrollChangeListener() {
 				@Override
 				public void onScrollChange(NestedScrollView v, int scrollX, int scrollY, int oldX, int oldY) {
+					if (!DongflixPlayerManager.getInstance().isMiniPlayerActive) {
+						resetNavbarToExpanded();
+						return;
+					}
 					int dy = scrollY - oldY;
 					if (scrollY <= 20 || dy < -12) {
 						setNavbarCompactState(false);
@@ -2752,34 +2770,58 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void setNavbarCompactState(boolean compact) {
+		boolean miniActive = DongflixPlayerManager.getInstance().isMiniPlayerActive
+			&& DongflixPlayerManager.getInstance().sharedMediaPlayer != null;
+		if (compact && !miniActive) {
+			compact = false;
+		}
 		if (isNavbarCompact == compact) return;
 		isNavbarCompact = compact;
 		float d = getResources().getDisplayMetrics().density;
 
-		if (tabSearchInline != null) {
-			tabSearchInline.setVisibility(compact ? View.GONE : View.VISIBLE);
+		if (btnCompactHome != null) {
+			btnCompactHome.setVisibility(View.GONE);
 		}
-		if (btnCircleSearch != null) {
-			int szPx = (int) (64 * d);
-			LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(szPx, szPx);
-			cLp.leftMargin = (int) (10 * d);
-			btnCircleSearch.setLayoutParams(cLp);
-			btnCircleSearch.setVisibility(compact ? View.VISIBLE : View.GONE);
+
+		if (compact) {
+			if (navbarExpanded != null) {
+				navbarExpanded.setVisibility(View.GONE);
+			}
+			if (miniPlayerInlineSlot != null) {
+				LinearLayout.LayoutParams slotLp = new LinearLayout.LayoutParams(0, (int) (60 * d), 1f);
+				slotLp.rightMargin = (int) (10 * d);
+				miniPlayerInlineSlot.setLayoutParams(slotLp);
+				miniPlayerInlineSlot.setVisibility(View.VISIBLE);
+			}
+			if (btnCircleSearch != null) {
+				int sz = (int) (60 * d);
+				LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(sz, sz);
+				btnCircleSearch.setLayoutParams(sLp);
+				btnCircleSearch.setVisibility(View.VISIBLE);
+			}
+		} else {
+			if (btnCircleSearch != null) {
+				btnCircleSearch.setVisibility(View.GONE);
+			}
+			if (miniPlayerInlineSlot != null) {
+				miniPlayerInlineSlot.removeAllViews();
+				miniPlayerInlineSlot.setVisibility(View.GONE);
+			}
+			if (navbarExpanded != null) {
+				LinearLayout.LayoutParams navLp = new LinearLayout.LayoutParams(0, (int) (72 * d), 1f);
+				navLp.rightMargin = 0;
+				navbarExpanded.setLayoutParams(navLp);
+				navbarExpanded.setVisibility(View.VISIBLE);
+				navbarExpanded.post(new Runnable() {
+					@Override
+					public void run() {
+						snapPillToTab(activeNavTabIndex, false);
+					}
+				});
+			}
 		}
-		if (navbarExpanded != null) {
-			LinearLayout.LayoutParams navLp = (LinearLayout.LayoutParams) navbarExpanded.getLayoutParams();
-			navLp.width = 0;
-			navLp.weight = 1f;
-			navLp.rightMargin = 0;
-			navbarExpanded.setLayoutParams(navLp);
-			navbarExpanded.setVisibility(View.VISIBLE);
-			navbarExpanded.post(new Runnable() {
-				@Override
-				public void run() {
-					snapPillToTab(activeNavTabIndex, true);
-				}
-			});
-		}
+
+		DongflixPlayerManager.getInstance().setCompactScrollMode(this, compact);
 	}
 
 	public void _Nav() {
