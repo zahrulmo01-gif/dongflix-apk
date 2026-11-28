@@ -912,38 +912,9 @@
 		android:clipToPadding="false">
 
 		<FrameLayout
-			android:id="@+id/btn_compact_home"
-			android:layout_width="56dp"
-			android:layout_height="56dp"
-			android:layout_marginRight="10dp"
-			android:clipToOutline="true"
-			android:visibility="gone">
-
-			<eightbitlab.com.blurview.BlurView
-				android:id="@+id/compact_home_blur_bg"
-				android:layout_width="match_parent"
-				android:layout_height="match_parent" />
-
-			<ImageView
-				android:layout_width="22dp"
-				android:layout_height="22dp"
-				android:layout_gravity="center"
-				android:src="@drawable/ic_home"
-				android:scaleType="fitCenter" />
-		</FrameLayout>
-
-		<FrameLayout
-			android:id="@+id/mini_player_inline_slot"
-			android:layout_width="0dp"
-			android:layout_height="56dp"
-			android:layout_weight="1"
-			android:layout_marginRight="10dp"
-			android:visibility="gone" />
-
-		<FrameLayout
 			android:id="@+id/navbar"
 			android:layout_width="0dp"
-			android:layout_height="64dp"
+			android:layout_height="72dp"
 			android:layout_weight="1"
 			android:clipToOutline="true">
 
@@ -956,7 +927,7 @@
 				android:id="@+id/navbar_tabs_row"
 				android:layout_width="match_parent"
 				android:layout_height="match_parent"
-				android:padding="5dp"
+				android:padding="6dp"
 				android:gravity="center_vertical"
 				android:orientation="horizontal">
 
@@ -970,8 +941,8 @@
 
 					<ImageView
 						android:id="@+id/img_home"
-						android:layout_width="20dp"
-						android:layout_height="20dp"
+						android:layout_width="23dp"
+						android:layout_height="23dp"
 						android:src="@drawable/ic_home"
 						android:scaleType="fitCenter" />
 
@@ -979,10 +950,8 @@
 						android:id="@+id/txt_home"
 						android:layout_width="wrap_content"
 						android:layout_height="wrap_content"
-						android:layout_marginTop="2dp"
 						android:text="Beranda"
-						android:textSize="10sp"
-						android:textColor="#FFFFFF" />
+						android:visibility="gone" />
 				</LinearLayout>
 
 				<LinearLayout
@@ -995,8 +964,8 @@
 
 					<ImageView
 						android:id="@+id/img_jelajahi"
-						android:layout_width="20dp"
-						android:layout_height="20dp"
+						android:layout_width="23dp"
+						android:layout_height="23dp"
 						android:src="@drawable/ic_jelajahi"
 						android:scaleType="fitCenter" />
 
@@ -1004,10 +973,8 @@
 						android:id="@+id/txt_jelajahi"
 						android:layout_width="wrap_content"
 						android:layout_height="wrap_content"
-						android:layout_marginTop="2dp"
 						android:text="Jelajahi"
-						android:textSize="10sp"
-						android:textColor="#94A3B8" />
+						android:visibility="gone" />
 				</LinearLayout>
 
 				<LinearLayout
@@ -1020,8 +987,8 @@
 
 					<ImageView
 						android:id="@+id/img_favorite"
-						android:layout_width="20dp"
-						android:layout_height="20dp"
+						android:layout_width="23dp"
+						android:layout_height="23dp"
 						android:src="@drawable/ic_favorite"
 						android:scaleType="fitCenter" />
 
@@ -1029,10 +996,8 @@
 						android:id="@+id/txt_favorite"
 						android:layout_width="wrap_content"
 						android:layout_height="wrap_content"
-						android:layout_marginTop="2dp"
 						android:text="Pustaka"
-						android:textSize="10sp"
-						android:textColor="#94A3B8" />
+						android:visibility="gone" />
 				</LinearLayout>
 
 				<LinearLayout
@@ -1045,8 +1010,8 @@
 
 					<ImageView
 						android:id="@+id/img_search"
-						android:layout_width="20dp"
-						android:layout_height="20dp"
+						android:layout_width="23dp"
+						android:layout_height="23dp"
 						android:src="@drawable/ic_search"
 						android:scaleType="fitCenter" />
 
@@ -1054,10 +1019,8 @@
 						android:id="@+id/txt_search"
 						android:layout_width="wrap_content"
 						android:layout_height="wrap_content"
-						android:layout_marginTop="2dp"
 						android:text="Cari"
-						android:textSize="10sp"
-						android:textColor="#94A3B8" />
+						android:visibility="gone" />
 				</LinearLayout>
 
 				<LinearLayout
@@ -1070,28 +1033,45 @@
 
 					<ImageView
 						android:id="@+id/img_profile"
-						android:layout_width="20dp"
-						android:layout_height="20dp"
+						android:layout_width="26dp"
+						android:layout_height="26dp"
 						android:src="@drawable/ic_profile"
-						android:scaleType="fitCenter" />
+						android:scaleType="centerCrop" />
 
 					<TextView
 						android:id="@+id/txt_profile"
 						android:layout_width="wrap_content"
 						android:layout_height="wrap_content"
-						android:layout_marginTop="2dp"
 						android:text="Akun"
-						android:textSize="10sp"
-						android:textColor="#94A3B8" />
+						android:visibility="gone" />
 				</LinearLayout>
 			</LinearLayout>
 		</FrameLayout>
 
 		<FrameLayout
+			android:id="@+id/mini_player_inline_slot"
+			android:layout_width="0dp"
+			android:layout_height="64dp"
+			android:layout_weight="1"
+			android:visibility="gone" />
+
+		<FrameLayout
+			android:id="@+id/btn_compact_home"
+			android:layout_width="56dp"
+			android:layout_height="56dp"
+			android:clipToOutline="true"
+			android:visibility="gone">
+
+			<eightbitlab.com.blurview.BlurView
+				android:id="@+id/compact_home_blur_bg"
+				android:layout_width="match_parent"
+				android:layout_height="match_parent" />
+		</FrameLayout>
+
+		<FrameLayout
 			android:id="@+id/btn_circle_search"
-			android:layout_width="60dp"
-			android:layout_height="60dp"
-			android:layout_marginLeft="10dp"
+			android:layout_width="56dp"
+			android:layout_height="56dp"
 			android:clipToOutline="true"
 			android:visibility="gone">
 
@@ -1099,14 +1079,6 @@
 				android:id="@+id/search_blur_bg"
 				android:layout_width="match_parent"
 				android:layout_height="match_parent" />
-
-			<ImageView
-				android:id="@+id/img_search_compact"
-				android:layout_width="22dp"
-				android:layout_height="22dp"
-				android:layout_gravity="center"
-				android:src="@drawable/ic_search"
-				android:scaleType="fitCenter" />
 		</FrameLayout>
 	</LinearLayout>
 </RelativeLayout>
