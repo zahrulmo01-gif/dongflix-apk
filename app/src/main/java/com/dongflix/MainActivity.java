@@ -397,13 +397,17 @@ public class MainActivity extends AppCompatActivity {
 				case MotionEvent.ACTION_CANCEL:
 					if (navDownRawX > 0f) {
 						liquidDragPill.animate().scaleX(1f).scaleY(1f).setDuration(140).start();
-						float slotW = Math.max(1f, (trackW - (10 * d)) / 5f);
+						int slotCount = isNavbarCompact ? 4 : 5;
+						float slotW = Math.max(1f, (trackW - (10 * d)) / slotCount);
 						int targetSlot = isDraggingNavbarPill
-							? Math.max(0, Math.min(4, Math.round(liquidDragPill.getTranslationX() / slotW)))
-							: Math.max(0, Math.min(4, (int) ((rawX - loc[0]) / Math.max(1f, trackW / 5f))));
+							? Math.max(0, Math.min(slotCount - 1, Math.round(liquidDragPill.getTranslationX() / slotW)))
+							: Math.max(0, Math.min(slotCount - 1, (int) ((rawX - loc[0]) / Math.max(1f, trackW / (float) slotCount))));
 						navDownRawX = 0f;
 						isDraggingNavbarPill = false;
-						selectNavTabByIndex(mapSlotToNavTab(targetSlot), true);
+						int resolvedTab = isNavbarCompact
+							? (targetSlot == 3 ? 3 : targetSlot)
+							: mapSlotToNavTab(targetSlot);
+						selectNavTabByIndex(resolvedTab, true);
 						return true;
 					}
 					break;
@@ -546,7 +550,7 @@ public class MainActivity extends AppCompatActivity {
 		if (pullRefreshIndicator != null) {
 			GradientDrawable pillBg = new GradientDrawable();
 			pillBg.setShape(GradientDrawable.OVAL);
-			pillBg.setColor(Color.parseColor("#181A20"));
+			pillBg.setColor(Color.parseColor("#0B0D11"));
 			pullRefreshIndicator.setBackground(pillBg);
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) pullRefreshIndicator.setElevation(18f);
 		}
@@ -798,7 +802,7 @@ public class MainActivity extends AppCompatActivity {
 		textJelajahiCountBadge.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		textJelajahiCountBadge.setPadding((int) (10 * d), (int) (4 * d), (int) (10 * d), (int) (4 * d));
 		GradientDrawable badgeBg = new GradientDrawable();
-		badgeBg.setColor(Color.parseColor("#181A20"));
+		badgeBg.setColor(Color.parseColor("#0B0D11"));
 		badgeBg.setCornerRadius(100f);
 		textJelajahiCountBadge.setBackground(badgeBg);
 		headerRow.addView(tvTitle);
@@ -868,7 +872,7 @@ public class MainActivity extends AppCompatActivity {
 				bg.setColor(Color.parseColor("#2563EB"));
 				chip.setTextColor(Color.WHITE);
 			} else {
-				bg.setColor(Color.parseColor("#181A20"));
+				bg.setColor(Color.parseColor("#0B0D11"));
 				chip.setTextColor(Color.parseColor("#94A3B8"));
 			}
 			chip.setBackground(bg);
@@ -960,7 +964,7 @@ public class MainActivity extends AppCompatActivity {
 		textPustakaCountBadge.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		textPustakaCountBadge.setPadding((int) (10 * d), (int) (4 * d), (int) (10 * d), (int) (4 * d));
 		GradientDrawable badgeBg = new GradientDrawable();
-		badgeBg.setColor(Color.parseColor("#181A20"));
+		badgeBg.setColor(Color.parseColor("#0B0D11"));
 		badgeBg.setCornerRadius(100f);
 		textPustakaCountBadge.setBackground(badgeBg);
 		headerRow.addView(tvTitle);
@@ -974,7 +978,7 @@ public class MainActivity extends AppCompatActivity {
 		tabsLp.bottomMargin = (int) (6 * d);
 		tabsPillContainer.setLayoutParams(tabsLp);
 		GradientDrawable containerBg = new GradientDrawable();
-		containerBg.setColor(Color.parseColor("#181A20"));
+		containerBg.setColor(Color.parseColor("#0B0D11"));
 		containerBg.setCornerRadius(100f);
 		tabsPillContainer.setBackground(containerBg);
 		tabPustakaRiwayat = buildPustakaPillTab("Riwayat", 0);
@@ -1101,7 +1105,7 @@ public class MainActivity extends AppCompatActivity {
 		btnAccountSetting.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
 		GradientDrawable setBg = new GradientDrawable();
 		setBg.setShape(GradientDrawable.OVAL);
-		setBg.setColor(Color.parseColor("#181A20"));
+		setBg.setColor(Color.parseColor("#0B0D11"));
 		btnAccountSetting.setBackground(setBg);
 		btnAccountSetting.setOnClickListener(new View.OnClickListener() {
 			@Override
@@ -1116,7 +1120,7 @@ public class MainActivity extends AppCompatActivity {
 		profileCard.setOrientation(LinearLayout.VERTICAL);
 		profileCard.setPadding((int) (16 * d), (int) (16 * d), (int) (16 * d), (int) (16 * d));
 		GradientDrawable profCardBg = new GradientDrawable();
-		profCardBg.setColor(Color.parseColor("#181A20"));
+		profCardBg.setColor(Color.parseColor("#0B0D11"));
 		profCardBg.setCornerRadius(18 * d);
 		profileCard.setBackground(profCardBg);
 		LinearLayout topRow = new LinearLayout(this);
@@ -1168,7 +1172,7 @@ public class MainActivity extends AppCompatActivity {
 		btnEditProfile.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		btnEditProfile.setPadding((int) (14 * d), (int) (8 * d), (int) (14 * d), (int) (8 * d));
 		GradientDrawable editBg = new GradientDrawable();
-		editBg.setColor(Color.parseColor("#222630"));
+		editBg.setColor(Color.parseColor("#12151C"));
 		editBg.setCornerRadius(100f);
 		btnEditProfile.setBackground(editBg);
 		btnEditProfile.setOnClickListener(new View.OnClickListener() {
@@ -1207,7 +1211,7 @@ public class MainActivity extends AppCompatActivity {
 		lifeBannerLp.topMargin = (int) (12 * d);
 		lifetimeBanner.setLayoutParams(lifeBannerLp);
 		GradientDrawable lifeBannerBg = new GradientDrawable();
-		lifeBannerBg.setColor(Color.parseColor("#181A20"));
+		lifeBannerBg.setColor(Color.parseColor("#0B0D11"));
 		lifeBannerBg.setCornerRadius(16 * d);
 		lifetimeBanner.setBackground(lifeBannerBg);
 		TextView tvLifetimeTitle = new TextView(this);
@@ -1231,7 +1235,7 @@ public class MainActivity extends AppCompatActivity {
 		lvlCardLp.topMargin = (int) (12 * d);
 		levelCard.setLayoutParams(lvlCardLp);
 		GradientDrawable lvlCardBg = new GradientDrawable();
-		lvlCardBg.setColor(Color.parseColor("#181A20"));
+		lvlCardBg.setColor(Color.parseColor("#0B0D11"));
 		lvlCardBg.setCornerRadius(18 * d);
 		levelCard.setBackground(lvlCardBg);
 		LinearLayout lvlTopRow = new LinearLayout(this);
@@ -1266,7 +1270,7 @@ public class MainActivity extends AppCompatActivity {
 		viewAccountExpTrack = new View(this);
 		viewAccountExpTrack.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 		GradientDrawable trackBg = new GradientDrawable();
-		trackBg.setColor(Color.parseColor("#242832"));
+		trackBg.setColor(Color.parseColor("#141820"));
 		trackBg.setCornerRadius(100f);
 		viewAccountExpTrack.setBackground(trackBg);
 		viewAccountExpFill = new View(this);
@@ -1292,7 +1296,7 @@ public class MainActivity extends AppCompatActivity {
 		mCardLp.topMargin = (int) (12 * d);
 		menuCard.setLayoutParams(mCardLp);
 		GradientDrawable mCardBg = new GradientDrawable();
-		mCardBg.setColor(Color.parseColor("#181A20"));
+		mCardBg.setColor(Color.parseColor("#0B0D11"));
 		mCardBg.setCornerRadius(18 * d);
 		menuCard.setBackground(mCardBg);
 		menuCard.addView(buildAccountMenuItem(
@@ -1375,7 +1379,7 @@ public class MainActivity extends AppCompatActivity {
 		card.setOrientation(LinearLayout.VERTICAL);
 		card.setPadding((int) (20 * d), (int) (20 * d), (int) (20 * d), (int) (18 * d));
 		GradientDrawable cardBg = new GradientDrawable();
-		cardBg.setColor(Color.parseColor("#181A20"));
+		cardBg.setColor(Color.parseColor("#0B0D11"));
 		cardBg.setCornerRadius(20 * d);
 		card.setBackground(cardBg);
 		TextView tvTitle = new TextView(this);
@@ -1451,7 +1455,7 @@ public class MainActivity extends AppCompatActivity {
 		root.setOrientation(LinearLayout.VERTICAL);
 		root.setPadding((int) (18 * d), (int) (18 * d), (int) (18 * d), (int) (16 * d));
 		GradientDrawable bg = new GradientDrawable();
-		bg.setColor(Color.parseColor("#181A20"));
+		bg.setColor(Color.parseColor("#0B0D11"));
 		bg.setCornerRadius(20 * d);
 		root.setBackground(bg);
 		TextView tvTitle = new TextView(this);
@@ -1555,7 +1559,7 @@ public class MainActivity extends AppCompatActivity {
 						rLp.bottomMargin = (int) (8 * density);
 						row.setLayoutParams(rLp);
 						GradientDrawable rBg = new GradientDrawable();
-						rBg.setColor(Color.parseColor("#222630"));
+						rBg.setColor(Color.parseColor("#12151C"));
 						rBg.setCornerRadius(12 * density);
 						row.setBackground(rBg);
 						TextView tvSlug = new TextView(MainActivity.this);
@@ -2172,7 +2176,7 @@ public class MainActivity extends AppCompatActivity {
 			private final Matrix shaderMatrix = new Matrix();
 			private LinearGradient gradient;
 			private int lastWidth = -1;
-			{ basePaint.setColor(Color.parseColor("#181A20")); }
+			{ basePaint.setColor(Color.parseColor("#0B0D11")); }
 			@Override
 			public void draw(Canvas canvas) {
 				Rect b = getBounds();
@@ -2182,7 +2186,7 @@ public class MainActivity extends AppCompatActivity {
 				if (gradient == null || lastWidth != w) {
 					lastWidth = w;
 					gradient = new LinearGradient(0, 0, w, 0,
-						new int[]{Color.TRANSPARENT, Color.parseColor("#1AFFFFFF"), Color.parseColor("#33FFFFFF"), Color.parseColor("#1AFFFFFF"), Color.TRANSPARENT},
+						new int[]{Color.TRANSPARENT, Color.parseColor("#14FFFFFF"), Color.parseColor("#26FFFFFF"), Color.parseColor("#14FFFFFF"), Color.TRANSPARENT},
 						new float[]{0f, 0.35f, 0.5f, 0.65f, 1f}, Shader.TileMode.CLAMP);
 					shimmerPaint.setShader(gradient);
 				}
@@ -2462,7 +2466,7 @@ public class MainActivity extends AppCompatActivity {
 					if (btnHeroFavorite != null) {
 						btnHeroFavorite.setVisibility(View.VISIBLE);
 						btnHeroFavorite.setEnabled(true);
-						applyDarkNavbarSurface(btnHeroFavorite, 1000f);
+						applyNavbarGlassStyle(btnHeroFavorite, 1000f);
 					}
 					if (imgPlayIcon != null) imgPlayIcon.setVisibility(View.VISIBLE);
 					if (indicatorCapsule != null) indicatorCapsule.setVisibility(View.VISIBLE);
@@ -2532,22 +2536,23 @@ public class MainActivity extends AppCompatActivity {
 		dongflix_req.startRequestNetwork("GET", CATALOG_URL, "", _dongflix_req_request_listener);
 	}
 
-	private void setupDarkBlurLayer(View blurTarget, ViewGroup root, float radius) {
+	private void setupNavbarBlurView(View blurTarget, ViewGroup root, float radius) {
 		if (!(blurTarget instanceof BlurView) || root == null) return;
 		BlurView bv = (BlurView) blurTarget;
 		bv.setVisibility(View.VISIBLE);
 		try {
+			Drawable windowBackground = getWindow().getDecorView().getBackground();
 			bv.setupWith(root, new RenderScriptBlur(this))
-				.setFrameClearDrawable(getWindow().getDecorView().getBackground())
+				.setFrameClearDrawable(windowBackground)
 				.setBlurRadius(Math.max(4f, Math.min(25f, radius)))
 				.setBlurEnabled(true);
-			bv.setOverlayColor(Color.parseColor("#E0181A20"));
+			bv.setOverlayColor(Color.parseColor("#B8121622"));
 		} catch (Throwable ignored) {
-			bv.setBackgroundColor(Color.parseColor("#E8181A20"));
+			bv.setBackgroundColor(Color.parseColor("#CC121622"));
 		}
 	}
 
-	private void applyDarkNavbarSurface(View container, final float radiusPx) {
+	private void applyNavbarGlassStyle(View container, final float radiusPx) {
 		if (container == null) return;
 		container.setOutlineProvider(new ViewOutlineProvider() {
 			@Override
@@ -2556,12 +2561,7 @@ public class MainActivity extends AppCompatActivity {
 			}
 		});
 		container.setClipToOutline(true);
-
-		GradientDrawable darkGreyPill = new GradientDrawable();
-		darkGreyPill.setColor(Color.parseColor("#E0181A20"));
-		darkGreyPill.setCornerRadius(radiusPx);
-		container.setBackground(darkGreyPill);
-
+		container.setBackground(null);
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
 			container.setElevation(14f);
 		}
@@ -2591,14 +2591,15 @@ public class MainActivity extends AppCompatActivity {
 		View target;
 		if (idx == 1) target = tabJelajahi;
 		else if (idx == 2) target = tabPustaka;
-		else if (idx == 4 && tabSearchInline != null) target = tabSearchInline;
+		else if (idx == 4 && !isNavbarCompact && tabSearchInline != null) target = tabSearchInline;
 		else if (idx == 3) target = tabAkun;
 		else target = tabBeranda;
 
 		float d = getResources().getDisplayMetrics().density;
+		int visibleTabs = isNavbarCompact ? 4 : 5;
 		int targetW = target.getWidth();
 		if (targetW <= 0 && navbarExpanded != null && navbarExpanded.getWidth() > 0) {
-			targetW = (navbarExpanded.getWidth() - (int) (12 * d)) / 5;
+			targetW = (navbarExpanded.getWidth() - (int) (12 * d)) / visibleTabs;
 		}
 		if (targetW <= 0) targetW = (int) (46 * d);
 		ViewGroup.LayoutParams lp = liquidDragPill.getLayoutParams();
@@ -2606,7 +2607,8 @@ public class MainActivity extends AppCompatActivity {
 			lp.width = targetW;
 			liquidDragPill.setLayoutParams(lp);
 		}
-		float tx = target.getLeft() > 0 ? Math.max(0f, target.getLeft() - (6 * d)) : (mapNavTabToSlot(idx) * targetW);
+		int slot = isNavbarCompact ? (idx == 3 ? 3 : idx) : mapNavTabToSlot(idx);
+		float tx = target.getLeft() > 0 ? Math.max(0f, target.getLeft() - (6 * d)) : (slot * targetW);
 		if (animate) {
 			liquidDragPill.animate().translationX(tx).setInterpolator(new OvershootInterpolator(1.05f)).setDuration(220).start();
 		} else {
@@ -2641,7 +2643,6 @@ public class MainActivity extends AppCompatActivity {
 		hideKeyboard();
 		if (idx == 0) {
 			if (pages[0] != null) pages[0].setVisibility(View.VISIBLE);
-			setNavbarCompactState(false);
 		} else if (idx == 1) {
 			if (pages[1] != null) pages[1].setVisibility(View.VISIBLE);
 			renderJelajahiGrid();
@@ -2684,14 +2685,14 @@ public class MainActivity extends AppCompatActivity {
 				searchBarContainer.setLayoutParams(sbLp);
 			}
 			GradientDrawable sbBg = new GradientDrawable();
-			sbBg.setColor(Color.parseColor("#181A20"));
+			sbBg.setColor(Color.parseColor("#0B0D11"));
 			sbBg.setCornerRadius(100f);
 			searchBarContainer.setBackground(sbBg);
 		}
 		if (btnClearSearch != null) {
 			GradientDrawable clearBg = new GradientDrawable();
 			clearBg.setShape(GradientDrawable.OVAL);
-			clearBg.setColor(Color.parseColor("#252936"));
+			clearBg.setColor(Color.parseColor("#141820"));
 			btnClearSearch.setBackground(clearBg);
 		}
 		View headerShadow = findViewById(R.id.header_shadow);
@@ -2710,15 +2711,22 @@ public class MainActivity extends AppCompatActivity {
 		View compactBlur = findViewById(R.id.compact_home_blur_bg);
 		View searchBlur = findViewById(R.id.search_blur_bg);
 
-		setupDarkBlurLayer(topActionPillBlurBg, rootMain, 18f);
-		setupDarkBlurLayer(navBlur, rootMain, 18f);
-		setupDarkBlurLayer(compactBlur, rootMain, 18f);
-		setupDarkBlurLayer(searchBlur, rootMain, 18f);
+		setupNavbarBlurView(topActionPillBlurBg, rootMain, 18f);
+		setupNavbarBlurView(navBlur, rootMain, 18f);
+		setupNavbarBlurView(compactBlur, rootMain, 18f);
+		setupNavbarBlurView(searchBlur, rootMain, 18f);
 
-		applyDarkNavbarSurface(topActionPill, 1000f);
-		applyDarkNavbarSurface(navbarExpanded, 1000f);
-		applyDarkNavbarSurface(btnCompactHome, 1000f);
-		applyDarkNavbarSurface(btnCircleSearch, 1000f);
+		applyNavbarGlassStyle(topActionPill, 1000f);
+		applyNavbarGlassStyle(navbarExpanded, 1000f);
+		applyNavbarGlassStyle(btnCompactHome, 1000f);
+		applyNavbarGlassStyle(btnCircleSearch, 1000f);
+
+		if (btnCircleSearch != null) {
+			int szPx = (int) (64 * d);
+			LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(szPx, szPx);
+			cLp.leftMargin = (int) (10 * d);
+			btnCircleSearch.setLayoutParams(cLp);
+		}
 		syncNavbarProfileIcon();
 	}
 
@@ -2728,36 +2736,50 @@ public class MainActivity extends AppCompatActivity {
 			mainScroll.setOnScrollChangeListener(new NestedScrollView.OnScrollChangeListener() {
 				@Override
 				public void onScrollChange(NestedScrollView v, int scrollX, int scrollY, int oldX, int oldY) {
-					if (!DongflixPlayerManager.getInstance().isMiniPlayerActive) {
-						resetNavbarToExpanded();
-						return;
-					}
 					int dy = scrollY - oldY;
-					if (scrollY <= 20 || dy < -12) setNavbarCompactState(false);
-					else if (dy > 14 && scrollY > 80) setNavbarCompactState(true);
+					if (scrollY <= 20 || dy < -12) {
+						setNavbarCompactState(false);
+					} else if (dy > 14 && scrollY > 80) {
+						setNavbarCompactState(true);
+					}
 				}
 			});
 		}
 	}
 
-	public void resetNavbarToExpanded() { setNavbarCompactState(false); }
+	public void resetNavbarToExpanded() {
+		setNavbarCompactState(false);
+	}
 
 	private void setNavbarCompactState(boolean compact) {
-		if (compact && !DongflixPlayerManager.getInstance().isMiniPlayerActive) compact = false;
 		if (isNavbarCompact == compact) return;
 		isNavbarCompact = compact;
-		if (compact) {
-			if (navbarExpanded != null) navbarExpanded.setVisibility(View.GONE);
-			if (btnCompactHome != null) btnCompactHome.setVisibility(View.VISIBLE);
-		} else {
-			if (btnCompactHome != null) btnCompactHome.setVisibility(View.GONE);
-			if (miniPlayerInlineSlot != null) miniPlayerInlineSlot.setVisibility(View.GONE);
-			if (navbarExpanded != null) {
-				navbarExpanded.setVisibility(View.VISIBLE);
-				snapPillToTab(activeNavTabIndex, false);
-			}
+		float d = getResources().getDisplayMetrics().density;
+
+		if (tabSearchInline != null) {
+			tabSearchInline.setVisibility(compact ? View.GONE : View.VISIBLE);
 		}
-		DongflixPlayerManager.getInstance().setCompactScrollMode(this, compact);
+		if (btnCircleSearch != null) {
+			int szPx = (int) (64 * d);
+			LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(szPx, szPx);
+			cLp.leftMargin = (int) (10 * d);
+			btnCircleSearch.setLayoutParams(cLp);
+			btnCircleSearch.setVisibility(compact ? View.VISIBLE : View.GONE);
+		}
+		if (navbarExpanded != null) {
+			LinearLayout.LayoutParams navLp = (LinearLayout.LayoutParams) navbarExpanded.getLayoutParams();
+			navLp.width = 0;
+			navLp.weight = 1f;
+			navLp.rightMargin = 0;
+			navbarExpanded.setLayoutParams(navLp);
+			navbarExpanded.setVisibility(View.VISIBLE);
+			navbarExpanded.post(new Runnable() {
+				@Override
+				public void run() {
+					snapPillToTab(activeNavTabIndex, true);
+				}
+			});
+		}
 	}
 
 	public void _Nav() {
@@ -3014,7 +3036,7 @@ public class MainActivity extends AppCompatActivity {
 			card.setLayoutParams(new LinearLayout.LayoutParams(wPx, hPx));
 			card.setRadius(16 * d);
 			card.setCardElevation(0f);
-			card.setCardBackgroundColor(Color.parseColor("#181A20"));
+			card.setCardBackgroundColor(Color.parseColor("#0B0D11"));
 			FrameLayout overlay = new FrameLayout(parent.getContext());
 			overlay.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 			ImageView imgCover = new ImageView(parent.getContext());
@@ -3171,7 +3193,7 @@ public class MainActivity extends AppCompatActivity {
 			rlp.bottomMargin = (int) (10 * d);
 			card.setLayoutParams(rlp);
 			GradientDrawable cardBg = new GradientDrawable();
-			cardBg.setColor(Color.parseColor("#181A20"));
+			cardBg.setColor(Color.parseColor("#0B0D11"));
 			cardBg.setCornerRadius(16 * d);
 			card.setBackground(cardBg);
 			CardView thumbCard = new CardView(ctx);
@@ -3180,7 +3202,7 @@ public class MainActivity extends AppCompatActivity {
 			thumbCard.setLayoutParams(tLp);
 			thumbCard.setRadius(12 * d);
 			thumbCard.setCardElevation(0f);
-			thumbCard.setCardBackgroundColor(Color.parseColor("#222630"));
+			thumbCard.setCardBackgroundColor(Color.parseColor("#12151C"));
 			ImageView thumb = new ImageView(ctx);
 			thumb.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 			thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -3205,7 +3227,7 @@ public class MainActivity extends AppCompatActivity {
 			bLp.topMargin = (int) (6 * d);
 			tvBadge.setLayoutParams(bLp);
 			GradientDrawable bBg = new GradientDrawable();
-			bBg.setColor(Color.parseColor("#222630"));
+			bBg.setColor(Color.parseColor("#12151C"));
 			bBg.setCornerRadius(100f);
 			tvBadge.setBackground(bBg);
 			tvBadge.setTag("ep");
@@ -3221,7 +3243,7 @@ public class MainActivity extends AppCompatActivity {
 			LinearLayout.LayoutParams dtLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(3, (int) (3 * d)));
 			dtLp.topMargin = (int) (6 * d);
 			dlBarTrack.setLayoutParams(dtLp);
-			dlBarTrack.setBackgroundColor(Color.parseColor("#242832"));
+			dlBarTrack.setBackgroundColor(Color.parseColor("#141820"));
 			dlBarTrack.setTag("dl_track");
 			dlBarTrack.setVisibility(View.GONE);
 			View dlBarFill = new View(ctx);
@@ -3244,7 +3266,7 @@ public class MainActivity extends AppCompatActivity {
 			btnRemove.setLayoutParams(rmLp);
 			GradientDrawable rmBg = new GradientDrawable();
 			rmBg.setShape(GradientDrawable.OVAL);
-			rmBg.setColor(Color.parseColor("#222630"));
+			rmBg.setColor(Color.parseColor("#12151C"));
 			btnRemove.setBackground(rmBg);
 			btnRemove.setTag("btn_remove");
 			card.addView(thumbCard);
