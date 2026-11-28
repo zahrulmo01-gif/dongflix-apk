@@ -149,9 +149,9 @@ public class WatchActivity extends AppCompatActivity {
 	private WebView hiddenSnifferWebView;
 	private FrameLayout layoutPlayer;
 	private View playerControlsOverlay, gradientTop, gradientBottom, topBar, bottomControls, dividerLineView, titleAccentBar, bannerAlertIconCircle;
-	private ImageView btnBack, btnCast, btnLock, btnSettings, btnPrevEpisode, btnRewind, btnPlay, btnForward, btnNextEpisode, btnFullscreen, iconCommentChevron;
+	private ImageView btnBack, btnCast, btnLock, btnSettings, btnPrevEpisode, btnRewind, btnPlay, btnForward, btnNextEpisode, btnFullscreen, iconCommentChevron, iconInlineReport, iconBannerFlag;
 	private TextView textPlayerTitle, textTime, btnFullscreenEpisodes, btnQuality, textJudul, textRating, textYear, textGenre, textActionServer, textSortEpisodes, textCommentPreviewLabel, textCommentCount;
-	private TextView iconExpandDetail, textDurationMeta, textViewsMeta, textPlatformMeta, textChipLampu, textChipSinematik, textBannerAlert, btnDismissBanner, textLikeCount, textDislikeCount, badgeQualityHd, textActionQualityPill, textEpisodeProgressSummary;
+	private TextView iconExpandDetail, textDurationMeta, textViewsMeta, textPlatformMeta, textChipLampu, textChipSinematik, textBannerAlert, btnDismissBanner, textLikeCount, textDislikeCount, badgeQualityHd, textActionQualityPill, textEpisodeProgressSummary, iconActionLike, iconActionDislike;
 	private LinearLayout animSeekLeft, animSeekRight, btnUnlockScreen, pillSpeedHold, btnFill, btnOpenDetail, btnSortEpisodes, btnActionServer, btnActionDownload, btnActionShare, btnActionReport, btnCommentSection;
 	private LinearLayout btnInlineReport, chipLampu, chipSinematik, bannerReportAlert, pillLikeDislike, btnActionLike, btnActionDislike, btnActionQualityPill;
 	private ProgressBar playerLoading, miniVideoProgressBar;
@@ -176,7 +176,7 @@ public class WatchActivity extends AppCompatActivity {
 	private long detailViewsCount = 0L;
 	private long likeCount = 0L;
 	private long dislikeCount = 0L;
-	private String userReaction = ""; // "like", "dislike", or ""
+	private String userReaction = "";
 	private boolean isCinemaModeActive = false;
 	private boolean hasIncrementedViewForEpisode = false;
 	private ArrayList<String> currentGenresList = new ArrayList<>();
@@ -3674,6 +3674,8 @@ public class WatchActivity extends AppCompatActivity {
 		btnFullscreen = findViewById(R.id.btnFullscreen);
 		titleAccentBar = findViewById(R.id.titleAccentBar);
 		iconExpandDetail = findViewById(R.id.iconExpandDetail);
+		iconInlineReport = findViewById(R.id.iconInlineReport);
+		iconBannerFlag = findViewById(R.id.iconBannerFlag);
 
 		textPlayerTitle = findViewById(R.id.textPlayerTitle);
 		textTime = findViewById(R.id.textTime);
@@ -3702,6 +3704,8 @@ public class WatchActivity extends AppCompatActivity {
 		pillLikeDislike = findViewById(R.id.pillLikeDislike);
 		btnActionLike = findViewById(R.id.btnActionLike);
 		btnActionDislike = findViewById(R.id.btnActionDislike);
+		iconActionLike = findViewById(R.id.iconActionLike);
+		iconActionDislike = findViewById(R.id.iconActionDislike);
 		textLikeCount = findViewById(R.id.textLikeCount);
 		textDislikeCount = findViewById(R.id.textDislikeCount);
 		btnActionQualityPill = findViewById(R.id.btnActionQualityPill);
