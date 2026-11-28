@@ -149,13 +149,13 @@ public class WatchActivity extends AppCompatActivity {
 	private TextureView playerTextureView;
 	private WebView hiddenSnifferWebView;
 	private FrameLayout layoutPlayer;
-	private View rootWatchView, scrollContentView, playerControlsOverlay, gradientTop, gradientBottom, topBar, bottomControls, dividerLineView, titleAccentBar;
-	private ImageView btnBack, btnCast, btnLock, btnSettings, btnPrevEpisode, btnRewind, btnPlay, btnForward, btnNextEpisode, btnFullscreen, iconCommentChevron, iconInlineReport, iconExpandDetail;
+	private View rootWatchView, scrollContentView, playerControlsOverlay, gradientTop, gradientBottom, topBar, bottomControls, dividerLineView, cinemaTopGlow, cinemaPlayerGlow;
+	private ImageView btnBack, btnCast, btnLock, btnSettings, btnPrevEpisode, btnRewind, btnPlay, btnForward, btnNextEpisode, btnFullscreen, iconCommentChevron, iconExpandDetail, imageActionReportView;
 	private ImageView iconChipLampu, iconChipSinematik, iconMetaDuration, iconMetaViews, iconMetaPlatform, iconActionLike, iconActionDislike;
 	private TextView textPlayerTitle, textTime, btnFullscreenEpisodes, btnQuality, textJudul, textRating, textYear, textGenre, textActionServer, textSortEpisodes, textCommentPreviewLabel, textCommentCount;
-	private TextView textDurationMeta, textViewsMeta, textPlatformMeta, textChipLampu, textChipSinematik, textLikeCount, textDislikeCount, textEpisodeProgressSummary;
+	private TextView textDurationMeta, textViewsMeta, textPlatformMeta, textChipLampu, textChipSinematik, textLikeCount, textDislikeCount, textActionReportView;
 	private LinearLayout animSeekLeft, animSeekRight, btnUnlockScreen, pillSpeedHold, btnFill, btnOpenDetail, btnSortEpisodes, btnActionServer, btnActionDownload, btnActionShare, btnActionReport, btnCommentSection;
-	private LinearLayout btnInlineReport, chipLampu, chipSinematik, pillLikeDislike, btnActionLike, btnActionDislike;
+	private LinearLayout chipLampu, chipSinematik, pillLikeDislike, btnActionLike, btnActionDislike;
 	private ProgressBar playerLoading, miniVideoProgressBar;
 	private SeekBar playerSeekBar;
 	private RecyclerView recyclerEpisode, recyclerRekomendasi;
@@ -181,10 +181,10 @@ public class WatchActivity extends AppCompatActivity {
 	private String userReaction = "";
 	private boolean isLightDimModeActive = false;
 	private boolean isAmbientCinemaActive = false;
-	private int ambientPrimaryColor = Color.parseColor("#111827");
-	private int ambientSecondaryColor = Color.parseColor("#0B0D11");
+	private int ambientPrimaryColor = Color.parseColor("#1E3A5F");
+	private int ambientSecondaryColor = Color.parseColor("#0D1829");
 	private long lastAmbientSampleMs = 0L;
-	private boolean hasIncrementedViewForEpisode = false;
+	private String lastViewedSlugEpisodeKey = "";
 	private ArrayList<String> currentGenresList = new ArrayList<>();
 
 	private boolean isNewestFirst = true;
@@ -297,12 +297,6 @@ public class WatchActivity extends AppCompatActivity {
 
 	private String formatViewsText(long views) {
 		return Math.max(0L, views) + " ditonton";
-	}
-
-	private void updateEpisodeProgressSummary() {
-		if (textEpisodeProgressSummary == null) return;
-		int total = (episodeList != null) ? episodeList.size() : 0;
-		textEpisodeProgressSummary.setText(total + " episode");
 	}
 
 	private Drawable createUiIconDrawable(final int iconType, final int color, final float strokePx) {
@@ -426,13 +420,13 @@ public class WatchActivity extends AppCompatActivity {
 
 	private void applyLightDimVisualState() {
 		float d = getResources().getDisplayMetrics().density;
-		float dimAlpha = isLightDimModeActive ? 0.16f : 1.0f;
+		float dimAlpha = isLightDimModeActive ? 0.14f : 1.0f;
 
 		if (scrollContentView != null) {
 			scrollContentView.setAlpha(dimAlpha);
 		}
 		if (dividerLineView != null) {
-			dividerLineView.setAlpha(isLightDimModeActive ? 0.10f : 1.0f);
+			dividerLineView.setAlpha(isLightDimModeActive ? 0.08f : 1.0f);
 		}
 		if (chipSinematik != null) {
 			chipSinematik.setAlpha(dimAlpha);
@@ -460,29 +454,52 @@ public class WatchActivity extends AppCompatActivity {
 		}
 	}
 
-	private void applyAmbientCinemaBackground(int primaryColor, int secondaryColor) {
-		if (rootWatchView == null) return;
-		if (!isAmbientCinemaActive) {
-			rootWatchView.setBackgroundColor(Color.BLACK);
-			if (scrollContentView != null) {
-				scrollContentView.setBackgroundColor(Color.BLACK);
-			}
+	private void updateCinemaGradientDrawables(int primaryColor, int secondaryColor) {
+		if (cinemaTopGlow == null || cinemaPlayerGlow == null) return;
+		if (!isAmbientCinemaActive || isFullscreen) {
+			cinemaTopGlow.setVisibility(View.GONE);
+			cinemaPlayerGlow.setVisibility(View.GONE);
 			return;
 		}
-		GradientDrawable ambientGrad = new GradientDrawable(
+
+		float d = getResources().getDisplayMetrics().density;
+		int topColor = Color.argb(145, Color.red(primaryColor), Color.green(primaryColor), Color.blue(primaryColor));
+		int midColor = Color.argb(115, Color.red(secondaryColor), Color.green(secondaryColor), Color.blue(secondaryColor));
+
+		GradientDrawable topGrad = new GradientDrawable(
 			GradientDrawable.Orientation.TOP_BOTTOM,
-			new int[]{primaryColor, secondaryColor, Color.parseColor("#05070B")}
+			new int[]{topColor, Color.argb(48, Color.red(primaryColor), Color.green(primaryColor), Color.blue(primaryColor)), Color.TRANSPARENT}
 		);
-		rootWatchView.setBackground(ambientGrad);
-		if (scrollContentView != null) {
-			scrollContentView.setBackgroundColor(Color.TRANSPARENT);
+		cinemaTopGlow.setBackground(topGrad);
+		cinemaTopGlow.setVisibility(View.VISIBLE);
+
+		if (layoutPlayer != null && layoutPlayer.getHeight() > 0) {
+			ViewGroup.LayoutParams lp = cinemaPlayerGlow.getLayoutParams();
+			int targetH = layoutPlayer.getHeight() + (int) (155 * d);
+			if (lp != null && lp.height != targetH) {
+				lp.height = targetH;
+				cinemaPlayerGlow.setLayoutParams(lp);
+			}
 		}
+
+		GradientDrawable playerGlowGrad = new GradientDrawable(
+			GradientDrawable.Orientation.TOP_BOTTOM,
+			new int[]{
+				Color.argb(65, Color.red(primaryColor), Color.green(primaryColor), Color.blue(primaryColor)),
+				topColor,
+				midColor,
+				Color.argb(38, Color.red(secondaryColor), Color.green(secondaryColor), Color.blue(secondaryColor)),
+				Color.TRANSPARENT
+			}
+		);
+		cinemaPlayerGlow.setBackground(playerGlowGrad);
+		cinemaPlayerGlow.setVisibility(View.VISIBLE);
 	}
 
 	private void sampleAmbientColorsFromTextureView() {
 		if (!isAmbientCinemaActive || playerTextureView == null || !playerTextureView.isAvailable()) return;
 		long now = System.currentTimeMillis();
-		if (now - lastAmbientSampleMs < 700L) return;
+		if (now - lastAmbientSampleMs < 220L) return;
 		lastAmbientSampleMs = now;
 
 		try {
@@ -504,17 +521,21 @@ public class WatchActivity extends AppCompatActivity {
 			frame.recycle();
 			if (count <= 0L) return;
 
-			int r = Math.min(255, (int) ((rSum / count) * 0.42f));
-			int g = Math.min(255, (int) ((gSum / count) * 0.42f));
-			int b = Math.min(255, (int) ((bSum / count) * 0.42f));
+			float avgR = rSum / (float) count;
+			float avgG = gSum / (float) count;
+			float avgB = bSum / (float) count;
 
-			int r2 = Math.min(255, (int) ((rSum / count) * 0.22f));
-			int g2 = Math.min(255, (int) ((gSum / count) * 0.22f));
-			int b2 = Math.min(255, (int) ((bSum / count) * 0.22f));
+			int r1 = Math.min(255, Math.max(18, (int) (avgR * 0.85f)));
+			int g1 = Math.min(255, Math.max(24, (int) (avgG * 0.85f)));
+			int b1 = Math.min(255, Math.max(36, (int) (avgB * 0.85f)));
 
-			ambientPrimaryColor = Color.rgb(r, g, b);
+			int r2 = Math.min(255, Math.max(12, (int) (avgR * 0.55f)));
+			int g2 = Math.min(255, Math.max(16, (int) (avgG * 0.55f)));
+			int b2 = Math.min(255, Math.max(24, (int) (avgB * 0.55f)));
+
+			ambientPrimaryColor = Color.rgb(r1, g1, b1);
 			ambientSecondaryColor = Color.rgb(r2, g2, b2);
-			applyAmbientCinemaBackground(ambientPrimaryColor, ambientSecondaryColor);
+			updateCinemaGradientDrawables(ambientPrimaryColor, ambientSecondaryColor);
 		} catch (Exception ignored) {}
 	}
 
@@ -536,8 +557,15 @@ public class WatchActivity extends AppCompatActivity {
 			textChipSinematik.setTextColor(isAmbientCinemaActive ? Color.WHITE : Color.parseColor("#7DD3FC"));
 		}
 
+		if (rootWatchView != null) {
+			rootWatchView.setBackgroundColor(Color.BLACK);
+		}
+		if (scrollContentView != null) {
+			scrollContentView.setBackgroundColor(Color.TRANSPARENT);
+		}
+
+		updateCinemaGradientDrawables(ambientPrimaryColor, ambientSecondaryColor);
 		applyLightDimVisualState();
-		applyAmbientCinemaBackground(ambientPrimaryColor, ambientSecondaryColor);
 	}
 
 	private void refreshLikeDislikeVisuals() {
@@ -584,15 +612,17 @@ public class WatchActivity extends AppCompatActivity {
 		statsListener = new ValueEventListener() {
 			@Override
 			public void onDataChange(@NonNull DataSnapshot snap) {
-				if (isFinishing() || isDestroyed() || !snap.exists()) return;
-				likeCount = parseLongSafe(snap.child("likes").getValue(), likeCount);
-				dislikeCount = parseLongSafe(snap.child("dislikes").getValue(), dislikeCount);
-				detailViewsCount = parseLongSafe(snap.child("views").getValue(), detailViewsCount);
+				if (isFinishing() || isDestroyed()) return;
+				likeCount = parseLongSafe(snap.child("likes").getValue(), 0L);
+				dislikeCount = parseLongSafe(snap.child("dislikes").getValue(), 0L);
+				detailViewsCount = parseLongSafe(snap.child("views").getValue(), 0L);
 
 				String uKey = getCurrentUserKey();
 				if (!uKey.isEmpty()) {
 					Object rObj = snap.child("reactions").child(uKey).getValue();
 					userReaction = rObj != null ? rObj.toString().trim() : "";
+				} else {
+					userReaction = "";
 				}
 				if (textViewsMeta != null) {
 					textViewsMeta.setText(formatViewsText(detailViewsCount));
@@ -606,8 +636,10 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	private void incrementEpisodeViewCount() {
-		if (currentSlug.isEmpty() || hasIncrementedViewForEpisode) return;
-		hasIncrementedViewForEpisode = true;
+		if (currentSlug.isEmpty()) return;
+		String epMarker = currentSlug + "#" + currentEpisodeIndex;
+		if (epMarker.equals(lastViewedSlugEpisodeKey)) return;
+		lastViewedSlugEpisodeKey = epMarker;
 
 		String slugKey = getSanitizedSlugKey();
 		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
@@ -618,7 +650,7 @@ public class WatchActivity extends AppCompatActivity {
 				@NonNull
 				@Override
 				public Transaction.Result doTransaction(@NonNull MutableData currentData) {
-					long cur = parseLongSafe(currentData.getValue(), detailViewsCount);
+					long cur = parseLongSafe(currentData.getValue(), 0L);
 					currentData.setValue(cur + 1L);
 					return Transaction.success(currentData);
 				}
@@ -3848,6 +3880,8 @@ public class WatchActivity extends AppCompatActivity {
 		req_watch = new RequestNetwork(this);
 
 		rootWatchView = findViewById(R.id.rootWatchLayout);
+		cinemaTopGlow = findViewById(R.id.cinemaTopGlow);
+		cinemaPlayerGlow = findViewById(R.id.cinemaPlayerGlow);
 		scrollContentView = findViewById(R.id.vscroll16);
 		playerTextureView = findViewById(R.id.playerTextureView);
 		layoutPlayer = findViewById(R.id.layoutPlayer);
@@ -3874,9 +3908,9 @@ public class WatchActivity extends AppCompatActivity {
 		btnForward = findViewById(R.id.btnForward);
 		btnNextEpisode = findViewById(R.id.btnNextEpisode);
 		btnFullscreen = findViewById(R.id.btnFullscreen);
-		titleAccentBar = findViewById(R.id.titleAccentBar);
 		iconExpandDetail = findViewById(R.id.iconExpandDetail);
-		iconInlineReport = findViewById(R.id.iconInlineReport);
+		imageActionReportView = findViewById(R.id.imageActionReport);
+		textActionReportView = findViewById(R.id.textActionReport);
 
 		textPlayerTitle = findViewById(R.id.textPlayerTitle);
 		textTime = findViewById(R.id.textTime);
@@ -3889,7 +3923,6 @@ public class WatchActivity extends AppCompatActivity {
 		textActionServer = findViewById(R.id.textActionServer);
 		textSortEpisodes = findViewById(R.id.textSortEpisodes);
 
-		btnInlineReport = findViewById(R.id.btnInlineReport);
 		chipLampu = findViewById(R.id.chipLampu);
 		chipSinematik = findViewById(R.id.chipSinematik);
 		iconChipLampu = findViewById(R.id.iconChipLampu);
@@ -3910,7 +3943,6 @@ public class WatchActivity extends AppCompatActivity {
 		iconActionDislike = findViewById(R.id.iconActionDislike);
 		textLikeCount = findViewById(R.id.textLikeCount);
 		textDislikeCount = findViewById(R.id.textDislikeCount);
-		textEpisodeProgressSummary = findViewById(R.id.textEpisodeProgressSummary);
 
 		btnCommentSection = findViewById(R.id.btnCommentSection);
 		textCommentPreviewLabel = findViewById(R.id.textCommentPreviewLabel);
@@ -3972,12 +4004,10 @@ public class WatchActivity extends AppCompatActivity {
 				recyclerEpisode.setAdapter(new RecyclerEpisodeAdapter(eps));
 			}
 			episodeList = eps;
-			updateEpisodeProgressSummary();
 
 			if (fromCache || (isResumingFromMiniPlayer && mediaPlayer != null)) {
 				DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
 				currentEpisodeIndex = mgr.activeEpisodeIndex;
-				updateEpisodeProgressSummary();
 				if (recyclerEpisode != null) {
 					recyclerEpisode.scrollToPosition(currentEpisodeIndex);
 					if (recyclerEpisode.getAdapter() != null) {
@@ -4326,6 +4356,7 @@ public class WatchActivity extends AppCompatActivity {
 				public void onLayoutChange(View v, int left, int top, int right, int bottom, int oldLeft, int oldTop, int oldRight, int oldBottom) {
 					if ((right - left) != (oldRight - oldLeft) || (bottom - top) != (oldBottom - oldTop)) {
 						adjustVideoAspectRatio();
+						updateCinemaGradientDrawables(ambientPrimaryColor, ambientSecondaryColor);
 					}
 				}
 			});
@@ -4471,26 +4502,8 @@ public class WatchActivity extends AppCompatActivity {
 			btnFullscreenEpisodes.setBackgroundColor(Color.TRANSPARENT);
 		}
 
-		if (titleAccentBar != null) {
-			GradientDrawable accentBg = new GradientDrawable();
-			accentBg.setCornerRadius(100f);
-			accentBg.setColor(Color.parseColor("#38BDF8"));
-			titleAccentBar.setBackground(accentBg);
-		}
-
 		if (iconExpandDetail != null) {
 			iconExpandDetail.setColorFilter(Color.parseColor("#CBD5E1"), PorterDuff.Mode.SRC_IN);
-		}
-
-		if (btnInlineReport != null) {
-			GradientDrawable repBg = new GradientDrawable();
-			repBg.setCornerRadius(100f);
-			repBg.setColor(Color.parseColor("#241014"));
-			btnInlineReport.setBackground(repBg);
-		}
-
-		if (iconInlineReport != null) {
-			iconInlineReport.setColorFilter(Color.parseColor("#F87171"), PorterDuff.Mode.SRC_IN);
 		}
 
 		refreshChipVisuals();
@@ -4502,7 +4515,7 @@ public class WatchActivity extends AppCompatActivity {
 			btnSortEpisodes.setBackground(sortBg);
 		}
 
-		View[] actionPills = {pillLikeDislike, btnActionServer, btnActionDownload, btnActionShare};
+		View[] actionPills = {pillLikeDislike, btnActionServer, btnActionDownload, btnActionShare, btnActionReport};
 		for (View btn : actionPills) {
 			if (btn != null) {
 				GradientDrawable btnBg = new GradientDrawable();
@@ -4512,8 +4525,14 @@ public class WatchActivity extends AppCompatActivity {
 			}
 		}
 
+		if (imageActionReportView != null) {
+			imageActionReportView.setColorFilter(Color.parseColor("#F87171"), PorterDuff.Mode.SRC_IN);
+		}
+		if (textActionReportView != null) {
+			textActionReportView.setTextColor(Color.parseColor("#F87171"));
+		}
+
 		refreshLikeDislikeVisuals();
-		updateEpisodeProgressSummary();
 	}
 
 	private void updateBottomDividerState() {
@@ -4675,8 +4694,6 @@ public class WatchActivity extends AppCompatActivity {
 		if (textSortEpisodes != null) {
 			textSortEpisodes.setText(isNewestFirst ? "Terbaru" : "Terlama");
 		}
-
-		updateEpisodeProgressSummary();
 
 		if (recyclerEpisode != null && recyclerEpisode.getAdapter() != null) {
 			recyclerEpisode.getAdapter().notifyDataSetChanged();
@@ -5767,8 +5784,6 @@ public class WatchActivity extends AppCompatActivity {
 
 		currentEpisodeIndex = targetIndex;
 		savedSeekPosition = Math.max(0, initialSeekMs);
-		hasIncrementedViewForEpisode = false;
-		updateEpisodeProgressSummary();
 		updateEpisodeNavButtons();
 		refreshDownloadButtonForCurrentEpisode();
 
@@ -6187,6 +6202,7 @@ public class WatchActivity extends AppCompatActivity {
 								savedSeekPosition = 0;
 							}
 							mp.start();
+							lastAmbientSampleMs = 0L;
 							sampleAmbientColorsFromTextureView();
 							incrementEpisodeViewCount();
 
@@ -6316,6 +6332,8 @@ public class WatchActivity extends AppCompatActivity {
 			applyFullscreenSystemUi(true);
 
 			if (scrollContent != null) scrollContent.setVisibility(View.GONE);
+			if (cinemaTopGlow != null) cinemaTopGlow.setVisibility(View.GONE);
+			if (cinemaPlayerGlow != null) cinemaPlayerGlow.setVisibility(View.GONE);
 
 			if (layoutPlayer != null) {
 				ViewGroup.LayoutParams lp = layoutPlayer.getLayoutParams();
@@ -6417,6 +6435,7 @@ public class WatchActivity extends AppCompatActivity {
 				rootWatch.setPadding(0, 0, 0, 0);
 			}
 			applyFullscreenSystemUi(false);
+			updateCinemaGradientDrawables(ambientPrimaryColor, ambientSecondaryColor);
 
 			int heightPx = (int) (220 * density);
 			if (layoutPlayer != null) {
@@ -6816,6 +6835,9 @@ public class WatchActivity extends AppCompatActivity {
 			@Override
 			public void run() {
 				try {
+					if (isAmbientCinemaActive) {
+						sampleAmbientColorsFromTextureView();
+					}
 					if (mediaPlayer != null && mediaPlayer.isPlaying() && !isUserTrackingSeekBar[0]) {
 						int cur = mediaPlayer.getCurrentPosition();
 						int tot = mediaPlayer.getDuration();
@@ -6998,15 +7020,6 @@ public class WatchActivity extends AppCompatActivity {
 				@Override
 				public void onClick(View v) {
 					showDetailBottomSheet();
-				}
-			});
-		}
-
-		if (btnInlineReport != null) {
-			btnInlineReport.setOnClickListener(new View.OnClickListener() {
-				@Override
-				public void onClick(View v) {
-					showReportBottomSheet();
 				}
 			});
 		}
