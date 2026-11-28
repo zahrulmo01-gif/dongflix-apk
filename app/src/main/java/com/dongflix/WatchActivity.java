@@ -7338,4 +7338,139 @@ public class WatchActivity extends AppCompatActivity {
 			}
 			itemView.setBackground(itemBg);
 
-			if (tvEpisode
+						if (tvEpisode != null && _data.get(pos) != null) {
+				HashMap<String, Object> itemData = _data.get(pos);
+				if (itemData.containsKey("episode")) {
+					Object epObj = itemData.get("episode");
+					if (epObj != null) {
+						tvEpisode.setText(epObj.toString().replace("Ep ", "").replace("Eps ", "").trim());
+					}
+				} else if (itemData.containsKey("title")) {
+					Object tObj = itemData.get("title");
+					if (tObj != null) {
+						tvEpisode.setText(tObj.toString().replaceAll("[^0-9]", "").trim());
+					}
+				} else {
+					tvEpisode.setText(String.valueOf(pos + 1));
+				}
+			}
+
+			itemView.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					if (currentEpisodeIndex == pos && mediaPlayer != null && mediaPlayer.isPlaying()) {
+						return;
+					}
+
+					if (episodeList != _data) {
+						episodeList.clear();
+						episodeList.addAll(_data);
+					}
+
+					playEpisodeByIndex(pos, 0);
+				}
+			});
+		}
+
+		@Override
+		public int getItemCount() {
+			return _data.size();
+		}
+
+		public class ViewHolder extends RecyclerView.ViewHolder {
+			public ViewHolder(View v) {
+				super(v);
+			}
+		}
+	}
+
+	public class RecyclerRekomendasiAdapter extends RecyclerView.Adapter<RecyclerRekomendasiAdapter.ViewHolder> {
+
+		ArrayList<HashMap<String, Object>> _data;
+
+		public RecyclerRekomendasiAdapter(ArrayList<HashMap<String, Object>> _arr) {
+			_data = _arr;
+		}
+
+		@Override
+		public ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
+			View v = getLayoutInflater().inflate(R.layout.custom_anime, parent, false);
+			return new ViewHolder(v);
+		}
+
+		@Override
+		public void onBindViewHolder(ViewHolder holder, int position) {
+			final HashMap<String, Object> item = _data.get(position);
+			View view = holder.itemView;
+			float d = view.getResources().getDisplayMetrics().density;
+
+			GridLayoutManager.LayoutParams lp = new GridLayoutManager.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT,
+				ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			lp.setMargins((int)(4 * d), 0, (int)(4 * d), (int)(14 * d));
+			view.setLayoutParams(lp);
+
+			TextView textTitle = view.findViewById(R.id.text_title);
+			TextView textStatus = view.findViewById(R.id.text_status);
+			TextView textEpisode = view.findViewById(R.id.text_episode);
+			ImageView imgCover = view.findViewById(R.id.img_cover);
+			View view2 = view.findViewById(R.id.view2);
+
+			if (textStatus != null) {
+				GradientDrawable statusBg = new GradientDrawable();
+				statusBg.setCornerRadius(50f);
+				statusBg.setColor(0xFF3B82F6);
+				textStatus.setBackground(statusBg);
+				textStatus.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+				textStatus.setText(item.get("status") != null ? item.get("status").toString() : "");
+			}
+			if (view2 != null) {
+				view2.setBackground(new GradientDrawable(
+					GradientDrawable.Orientation.BOTTOM_TOP,
+					new int[]{Color.parseColor("#E6000000"), Color.parseColor("#80000000"), Color.TRANSPARENT}
+				));
+			}
+			if (textTitle != null) {
+				textTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+				textTitle.setIncludeFontPadding(false);
+				textTitle.setText(item.get("title") != null ? item.get("title").toString() : "");
+			}
+			if (textEpisode != null) {
+				textEpisode.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+				textEpisode.setText(item.get("episode") != null ? item.get("episode").toString() : "");
+			}
+
+			String coverUrl = item.get("cover") != null ? item.get("cover").toString().trim() : "";
+			if (coverUrl.contains("i.ibb.co.com")) coverUrl = coverUrl.replace("i.ibb.co.com", "i.ibb.co");
+			if (coverUrl.startsWith("http://")) coverUrl = coverUrl.replace("http://", "https://");
+			if (imgCover != null && !coverUrl.isEmpty()) {
+				Glide.with(getApplicationContext()).load(Uri.parse(coverUrl)).into(imgCover);
+			}
+
+			view.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					String nextSlug = item.get("slug") != null ? item.get("slug").toString() : "";
+					if (!nextSlug.isEmpty()) {
+						Intent intent = new Intent(WatchActivity.this, WatchActivity.class);
+						intent.putExtra("slug", nextSlug);
+						startActivity(intent);
+						finish();
+					}
+				}
+			});
+		}
+
+		@Override
+		public int getItemCount() {
+			return _data.size();
+		}
+
+		public class ViewHolder extends RecyclerView.ViewHolder {
+			public ViewHolder(View v) {
+				super(v);
+			}
+		}
+	}
+}
