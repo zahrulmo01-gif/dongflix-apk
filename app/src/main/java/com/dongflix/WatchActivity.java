@@ -42,7 +42,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.text.Editable;
-import android.text.InputFilter;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextUtils;
@@ -274,49 +273,44 @@ public class WatchActivity extends AppCompatActivity {
 		initializeLogic();
 	}
 
-	private void hideEpisodeProgressBarAndTv() {
-		// Sembunyikan progressbar daftar episode jika ada di layout
-		String[] epBarIds = {"episodeProgressBar", "episodesProgressBar", "progressEpisode", "seekBarEpisode", "episode_progress"};
-		for (String name : epBarIds) {
-			int id = getResources().getIdentifier(name, "id", getPackageName());
-			if (id != 0) {
-				View v = findViewById(id);
-				if (v != null) {
-					v.setVisibility(View.GONE);
-					ViewGroup.LayoutParams lp = v.getLayoutParams();
-					if (lp != null) {
-						lp.height = 0;
-						v.setLayoutParams(lp);
-					}
-				}
+	private void applyInfoSectionLayout() {
+		float d = getResources().getDisplayMetrics().density;
+
+		// Pindahkan tombol "Laporkan" ke samping judul ("textJudul")
+		if (btnActionReport != null && textJudul != null && textJudul.getParent() instanceof ViewGroup) {
+			ViewGroup titleParent = (ViewGroup) textJudul.getParent();
+			if (btnActionReport.getParent() instanceof ViewGroup) {
+				((ViewGroup) btnActionReport.getParent()).removeView(btnActionReport);
 			}
+
+			if (titleParent instanceof LinearLayout) {
+				((LinearLayout) titleParent).setOrientation(LinearLayout.HORIZONTAL);
+				((LinearLayout) titleParent).setGravity(Gravity.CENTER_VERTICAL);
+			}
+
+			if (textJudul.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+				LinearLayout.LayoutParams tLp = (LinearLayout.LayoutParams) textJudul.getLayoutParams();
+				tLp.width = 0;
+				tLp.weight = 1f;
+				tLp.rightMargin = (int) (10 * d);
+				textJudul.setLayoutParams(tLp);
+			}
+
+			LinearLayout.LayoutParams repLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			btnActionReport.setLayoutParams(repLp);
+			titleParent.addView(btnActionReport);
 		}
 
-		// Hapus / sembunyikan elemen TV jika ada di layout
-		String[] tvIds = {"btnTv", "btn_tv", "tvButton", "textTv", "text_tv", "iconTv", "icon_tv", "layoutTv", "layout_tv"};
-		for (String name : tvIds) {
-			int id = getResources().getIdentifier(name, "id", getPackageName());
-			if (id != 0) {
-				View v = findViewById(id);
-				if (v != null) {
-					v.setVisibility(View.GONE);
-					ViewGroup.LayoutParams lp = v.getLayoutParams();
-					if (lp != null) {
-						lp.width = 0;
-						lp.height = 0;
-						v.setLayoutParams(lp);
-					}
-				}
-			}
-		}
-
-		View contentRoot = findViewById(android.R.id.content);
-		if (contentRoot instanceof ViewGroup) {
-			hideMatchingTextOrTagRecursive((ViewGroup) contentRoot);
+		// Hapus / sembunyikan tulisan episode besar (mis. "Episode 22"), progressbar daftar episode, dan "TV"
+		View scrollContent = findViewById(R.id.vscroll16);
+		if (scrollContent instanceof ViewGroup) {
+			applyInfoCleanupRecursive((ViewGroup) scrollContent);
 		}
 	}
 
-	private void hideMatchingTextOrTagRecursive(ViewGroup group) {
+	private void applyInfoCleanupRecursive(ViewGroup group) {
 		for (int i = 0; i < group.getChildCount(); i++) {
 			View child = group.getChildAt(i);
 			if (child == null) continue;
@@ -324,30 +318,29 @@ public class WatchActivity extends AppCompatActivity {
 			Object tag = child.getTag();
 			if (tag != null) {
 				String tagStr = tag.toString().toLowerCase(Locale.US);
-				if (tagStr.contains("tv") || tagStr.contains("episode_progress") || tagStr.contains("ep_progress")) {
+				if (tagStr.contains("tv") || tagStr.contains("episode_progress") || tagStr.contains("ep_progress") || tagStr.contains("episode_label")) {
 					child.setVisibility(View.GONE);
 				}
 			}
 
 			if (child instanceof ProgressBar && child != playerLoading && child != miniVideoProgressBar && child != downloadActionProgressRing) {
-				ViewParentOrParentCheck:
-				{
-					ViewGroup parent = (ViewGroup) child.getParent();
-					if (parent != null && parent != layoutPlayer && parent != btnActionDownload) {
-						child.setVisibility(View.GONE);
-					}
-				}
-			}
-
-			if (child instanceof TextView && child != textJudul && child != textPlayerTitle && child != textActionServer && child != btnQuality) {
-				CharSequence cs = ((TextView) child).getText();
-				if (cs != null && "TV".equals(cs.toString().trim())) {
+				ViewGroup p = (ViewGroup) child.getParent();
+				if (p != null && p != layoutPlayer && p != btnActionDownload) {
 					child.setVisibility(View.GONE);
 				}
 			}
 
+			if (child instanceof TextView && child != textJudul && child != textPlayerTitle && child != textActionServer && child != btnQuality && child != textSortEpisodes && child != textCommentCount && child != textCommentPreviewLabel) {
+				TextView tv = (TextView) child;
+				String txt = tv.getText() != null ? tv.getText().toString().trim() : "";
+				String lower = txt.toLowerCase(Locale.US);
+				if ("tv".equals(lower) || lower.matches("^episode\\s*\\d+.*") || lower.matches("^ep\\s*\\d+.*")) {
+					tv.setVisibility(View.GONE);
+				}
+			}
+
 			if (child instanceof ViewGroup) {
-				hideMatchingTextOrTagRecursive((ViewGroup) child);
+				applyInfoCleanupRecursive((ViewGroup) child);
 			}
 		}
 	}
@@ -3696,6 +3689,7 @@ public class WatchActivity extends AppCompatActivity {
 				e.printStackTrace();
 			}
 		}
+		applyInfoSectionLayout();
 		applyOutfitToAllViews();
 		checkStopShimmerIfDone();
 	}
@@ -3958,7 +3952,7 @@ public class WatchActivity extends AppCompatActivity {
 		currentSlug = slug != null ? slug.trim() : "";
 
 		_WatchUI();
-		hideEpisodeProgressBarAndTv();
+		applyInfoSectionLayout();
 		setupCommentSection();
 		updateBottomDividerState();
 		loadUsersAndStickersFromFirebase();
@@ -4025,6 +4019,7 @@ public class WatchActivity extends AppCompatActivity {
 		}
 
 		_initPlayerViews();
+		applyInfoSectionLayout();
 		applyOutfitToAllViews();
 
 		if (isResumingFromMiniPlayer && mediaPlayer != null) {
@@ -4920,7 +4915,6 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	public void showQualityDialog() {
-		// Dialihkan ke pilihan server sesuai kebutuhan tampilan
 		showServerDialog();
 	}
 
@@ -6006,6 +6000,7 @@ public class WatchActivity extends AppCompatActivity {
 			if (topBar != null) topBar.setPadding(defPadX, defPadTop, defPadX, (int)(6 * density));
 			if (bottomControls != null) bottomControls.setPadding(0, 0, 0, defPadBottom);
 		}
+		applyInfoSectionLayout();
 		updateBottomDividerState();
 		adjustVideoAspectRatio();
 		if (playerHandler != null) {
