@@ -42,6 +42,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.text.Editable;
+import android.text.InputFilter;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextUtils;
@@ -271,6 +272,102 @@ public class WatchActivity extends AppCompatActivity {
 		DongflixPlayerManager.getInstance().initWithApplication(getApplication());
 		initialize(_savedInstanceState);
 		initializeLogic();
+	}
+
+	private void hideEpisodeProgressBarAndTv() {
+		// Sembunyikan progressbar daftar episode jika ada di layout
+		String[] epBarIds = {"episodeProgressBar", "episodesProgressBar", "progressEpisode", "seekBarEpisode", "episode_progress"};
+		for (String name : epBarIds) {
+			int id = getResources().getIdentifier(name, "id", getPackageName());
+			if (id != 0) {
+				View v = findViewById(id);
+				if (v != null) {
+					v.setVisibility(View.GONE);
+					ViewGroup.LayoutParams lp = v.getLayoutParams();
+					if (lp != null) {
+						lp.height = 0;
+						v.setLayoutParams(lp);
+					}
+				}
+			}
+		}
+
+		// Hapus / sembunyikan elemen TV jika ada di layout
+		String[] tvIds = {"btnTv", "btn_tv", "tvButton", "textTv", "text_tv", "iconTv", "icon_tv", "layoutTv", "layout_tv"};
+		for (String name : tvIds) {
+			int id = getResources().getIdentifier(name, "id", getPackageName());
+			if (id != 0) {
+				View v = findViewById(id);
+				if (v != null) {
+					v.setVisibility(View.GONE);
+					ViewGroup.LayoutParams lp = v.getLayoutParams();
+					if (lp != null) {
+						lp.width = 0;
+						lp.height = 0;
+						v.setLayoutParams(lp);
+					}
+				}
+			}
+		}
+
+		View contentRoot = findViewById(android.R.id.content);
+		if (contentRoot instanceof ViewGroup) {
+			hideMatchingTextOrTagRecursive((ViewGroup) contentRoot);
+		}
+	}
+
+	private void hideMatchingTextOrTagRecursive(ViewGroup group) {
+		for (int i = 0; i < group.getChildCount(); i++) {
+			View child = group.getChildAt(i);
+			if (child == null) continue;
+
+			Object tag = child.getTag();
+			if (tag != null) {
+				String tagStr = tag.toString().toLowerCase(Locale.US);
+				if (tagStr.contains("tv") || tagStr.contains("episode_progress") || tagStr.contains("ep_progress")) {
+					child.setVisibility(View.GONE);
+				}
+			}
+
+			if (child instanceof ProgressBar && child != playerLoading && child != miniVideoProgressBar && child != downloadActionProgressRing) {
+				ViewParentOrParentCheck:
+				{
+					ViewGroup parent = (ViewGroup) child.getParent();
+					if (parent != null && parent != layoutPlayer && parent != btnActionDownload) {
+						child.setVisibility(View.GONE);
+					}
+				}
+			}
+
+			if (child instanceof TextView && child != textJudul && child != textPlayerTitle && child != textActionServer && child != btnQuality) {
+				CharSequence cs = ((TextView) child).getText();
+				if (cs != null && "TV".equals(cs.toString().trim())) {
+					child.setVisibility(View.GONE);
+				}
+			}
+
+			if (child instanceof ViewGroup) {
+				hideMatchingTextOrTagRecursive((ViewGroup) child);
+			}
+		}
+	}
+
+	private void syncServerBadgeText() {
+		String activeServer = "";
+		if (currentEpisodeServerNames != null && selectedServerIndex >= 0 && selectedServerIndex < currentEpisodeServerNames.size()) {
+			activeServer = currentEpisodeServerNames.get(selectedServerIndex);
+		} else if (textActionServer != null && !textActionServer.getText().toString().trim().isEmpty()) {
+			activeServer = textActionServer.getText().toString().trim();
+		}
+		if (activeServer == null || activeServer.isEmpty()) {
+			activeServer = "Server";
+		}
+		if (textActionServer != null) {
+			textActionServer.setText(activeServer);
+		}
+		if (btnQuality != null) {
+			btnQuality.setText(activeServer);
+		}
 	}
 
 	private void setCenterLoadingVisible(boolean visible) {
@@ -3861,6 +3958,7 @@ public class WatchActivity extends AppCompatActivity {
 		currentSlug = slug != null ? slug.trim() : "";
 
 		_WatchUI();
+		hideEpisodeProgressBarAndTv();
 		setupCommentSection();
 		updateBottomDividerState();
 		loadUsersAndStickersFromFirebase();
@@ -3903,11 +4001,8 @@ public class WatchActivity extends AppCompatActivity {
 					qualityNames.add(StreamExtractorHelper.normalizeResolutionToP(q));
 				}
 				qualityUrls = new ArrayList<>(mgr.activeQualityUrls);
-				updateQualityBadgeText();
 			}
-			if (textActionServer != null && !mgr.activeServerName.isEmpty()) {
-				textActionServer.setText(mgr.activeServerName);
-			}
+			syncServerBadgeText();
 
 			if (!mgr.cachedAllCatalogJson.isEmpty()) {
 				handleCatalogJson(mgr.cachedAllCatalogJson);
@@ -4392,12 +4487,11 @@ public class WatchActivity extends AppCompatActivity {
 
 		root.addView(buildAdaptiveHeader("Pengaturan Pemutaran", dialogHolder));
 
-		String currentQualityLabel = (btnQuality != null) ? btnQuality.getText().toString() : "Auto (720p)";
 		String currentSpeedLabel = (Math.abs(currentPlaybackSpeed - 1.0f) < 0.01f) ? "Normal" : currentPlaybackSpeed + "x";
-		String currentServerLabel = (textActionServer != null) ? textActionServer.getText().toString() : "Default";
+		String currentServerLabel = (textActionServer != null) ? textActionServer.getText().toString() : "Server";
 
-		String[] menuTitles = new String[]{"Kualitas", "Kecepatan Putar", "Server Streaming"};
-		String[] menuValues = new String[]{currentQualityLabel, currentSpeedLabel, currentServerLabel};
+		String[] menuTitles = new String[]{"Server Streaming", "Kecepatan Putar"};
+		String[] menuValues = new String[]{currentServerLabel, currentSpeedLabel};
 
 		for (int i = 0; i < menuTitles.length; i++) {
 			final int idx = i;
@@ -4425,9 +4519,8 @@ public class WatchActivity extends AppCompatActivity {
 				@Override
 				public void onClick(View v) {
 					if (dialogHolder[0] != null) dialogHolder[0].dismiss();
-					if (idx == 0) showQualityDialog();
+					if (idx == 0) showServerDialog();
 					else if (idx == 1) showSpeedDialog();
-					else if (idx == 2) showServerDialog();
 				}
 			});
 
@@ -4461,7 +4554,7 @@ public class WatchActivity extends AppCompatActivity {
 		handle.setBackground(handleBg);
 		root.addView(handle);
 
-		root.addView(buildAdaptiveHeader("Sinopsis", dialogHolder));
+		root.addView(buildAdaptiveHeader("Deskripsi", dialogHolder));
 
 		ScrollView scrollView = new ScrollView(this);
 		scrollView.setVerticalScrollBarEnabled(false);
@@ -4579,7 +4672,7 @@ public class WatchActivity extends AppCompatActivity {
 		content.addView(infoHeaderRow);
 
 		TextView tvSinopsisBody = new TextView(this);
-		tvSinopsisBody.setText(detailSynopsis.isEmpty() ? "Sinopsis belum tersedia untuk donghua ini." : detailSynopsis);
+		tvSinopsisBody.setText(detailSynopsis.isEmpty() ? "Deskripsi belum tersedia untuk donghua ini." : detailSynopsis);
 		tvSinopsisBody.setTextColor(Color.parseColor("#9CA3AF"));
 		tvSinopsisBody.setTextSize(13.5f);
 		tvSinopsisBody.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
@@ -4812,9 +4905,7 @@ public class WatchActivity extends AppCompatActivity {
 					String chosenName = currentEpisodeServerNames.get(which);
 					String chosenUrl = currentEpisodeServerUrls.get(which);
 
-					if (textActionServer != null) {
-						textActionServer.setText(chosenName);
-					}
+					syncServerBadgeText();
 					int curPos = 0;
 					if (mediaPlayer != null) {
 						try { curPos = mediaPlayer.getCurrentPosition(); } catch (Exception ignored) {}
@@ -4829,75 +4920,8 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	public void showQualityDialog() {
-		if (qualityNames == null || qualityNames.isEmpty()) {
-			DongflixToast.show(WatchActivity.this, "Pilihan resolusi belum siap");
-			return;
-		}
-
-		ArrayList<String> titles = new ArrayList<>();
-		String currentActiveRes = StreamExtractorHelper.normalizeResolutionToP(qualityNames.get(selectedQualityIndex));
-		titles.add("Auto (" + currentActiveRes + ")");
-
-		for (String q : qualityNames) {
-			String normP = StreamExtractorHelper.normalizeResolutionToP(q);
-			if (!titles.contains(normP)) {
-				titles.add(normP);
-			}
-		}
-
-		int activeSheetIdx = 0;
-		if (!isAutoQualityMode) {
-			for (int i = 1; i < titles.size(); i++) {
-				if (titles.get(i).equalsIgnoreCase(currentActiveRes)) {
-					activeSheetIdx = i;
-					break;
-				}
-			}
-		}
-
-		final ArrayList<String> finalTitles = titles;
-
-		showCleanOptionBottomSheet(
-			"Kualitas",
-			finalTitles,
-			activeSheetIdx,
-			new OnSheetItemClickListener() {
-				@Override
-				public void onItemClick(int which) {
-					int currentPos = 0;
-					if (mediaPlayer != null) {
-						try {
-							currentPos = mediaPlayer.getCurrentPosition();
-						} catch (Exception ignored) {}
-					}
-
-					if (which == 0) {
-						isAutoQualityMode = true;
-						int recIdx = getRecommendedQualityIndex();
-						boolean needReload = (recIdx != selectedQualityIndex);
-						selectedQualityIndex = recIdx;
-						updateQualityBadgeText();
-
-						if (needReload) {
-							playVideoUrl(qualityUrls.get(recIdx), currentPos);
-						}
-					} else {
-						isAutoQualityMode = false;
-						String targetRes = finalTitles.get(which);
-						int realIdx = 0;
-						for (int k = 0; k < qualityNames.size(); k++) {
-							if (StreamExtractorHelper.normalizeResolutionToP(qualityNames.get(k)).equalsIgnoreCase(targetRes)) {
-								realIdx = k;
-								break;
-							}
-						}
-						selectedQualityIndex = realIdx;
-						updateQualityBadgeText();
-						playVideoUrl(qualityUrls.get(realIdx), currentPos);
-					}
-				}
-			}
-		);
+		// Dialihkan ke pilihan server sesuai kebutuhan tampilan
+		showServerDialog();
 	}
 
 	public void showSpeedDialog() {
@@ -5165,7 +5189,7 @@ public class WatchActivity extends AppCompatActivity {
 					currentPos = mediaPlayer.getCurrentPosition();
 				} catch (Exception ignored) {}
 			}
-			updateQualityBadgeText();
+			syncServerBadgeText();
 			String nextLabel = StreamExtractorHelper.normalizeResolutionToP(qualityNames.get(lowerIdx));
 			DongflixToast.show(WatchActivity.this, "Jaringan lambat, otomatis ke " + nextLabel);
 			playVideoUrl(qualityUrls.get(lowerIdx), currentPos);
@@ -5173,13 +5197,7 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	public void updateQualityBadgeText() {
-		if (btnQuality == null || qualityNames.isEmpty()) return;
-		String activeRes = StreamExtractorHelper.normalizeResolutionToP(qualityNames.get(selectedQualityIndex));
-		if (isAutoQualityMode) {
-			btnQuality.setText("Auto (" + activeRes + ")");
-		} else {
-			btnQuality.setText(activeRes);
-		}
+		syncServerBadgeText();
 	}
 
 	public void resetControlsTimer() {
@@ -5354,9 +5372,7 @@ public class WatchActivity extends AppCompatActivity {
 				String chosenServerName = currentEpisodeServerNames.get(targetServerIdx);
 				String chosenServerUrl = currentEpisodeServerUrls.get(targetServerIdx);
 
-				if (textActionServer != null) {
-					textActionServer.setText(chosenServerName);
-				}
+				syncServerBadgeText();
 
 				saveWatchHistoryToFirebase(savedSeekPosition, 0, true);
 				extractStream(chosenServerName, chosenServerUrl, savedSeekPosition);
@@ -5451,7 +5467,7 @@ public class WatchActivity extends AppCompatActivity {
 													qualityUrls.add(reqUrl);
 													isAutoQualityMode = true;
 													selectedQualityIndex = 0;
-													updateQualityBadgeText();
+													syncServerBadgeText();
 													playVideoUrl(reqUrl, seekOnReadyMs);
 												}
 											}
@@ -6464,7 +6480,7 @@ public class WatchActivity extends AppCompatActivity {
 				@Override
 				public void onClick(View v) {
 					resetControlsTimer();
-					showQualityDialog();
+					showServerDialog();
 				}
 			});
 		}
@@ -6475,6 +6491,15 @@ public class WatchActivity extends AppCompatActivity {
 				public void onClick(View v) {
 					resetControlsTimer();
 					showAllEpisodesBottomSheet();
+				}
+			});
+		}
+
+		if (textJudul != null) {
+			textJudul.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					showDetailBottomSheet();
 				}
 			});
 		}
@@ -6622,7 +6647,7 @@ public class WatchActivity extends AppCompatActivity {
 
 				isAutoQualityMode = true;
 				selectedQualityIndex = getRecommendedQualityIndex();
-				updateQualityBadgeText();
+				syncServerBadgeText();
 
 				playVideoUrl(qualityUrls.get(selectedQualityIndex), seekOnReadyMs);
 			}
