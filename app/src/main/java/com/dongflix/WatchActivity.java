@@ -322,7 +322,6 @@ public class WatchActivity extends AppCompatActivity {
 				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 			));
 
-			// 1. Baris judul (bisa diklik untuk membuka deskripsi) + tombol Laporkan di samping judul
 			LinearLayout titleRow = new LinearLayout(this);
 			titleRow.setOrientation(LinearLayout.HORIZONTAL);
 			titleRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -387,7 +386,6 @@ public class WatchActivity extends AppCompatActivity {
 			titleRow.addView(btnActionReport);
 			rebuiltInfoPanel.addView(titleRow);
 
-			// 2. Baris metadata ringkas (tanpa label episode besar dan tanpa TV)
 			tvMetaInfoLine = new TextView(this);
 			tvMetaInfoLine.setTextColor(Color.parseColor("#94A3B8"));
 			tvMetaInfoLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
@@ -399,7 +397,6 @@ public class WatchActivity extends AppCompatActivity {
 			updateMetaLineText();
 			rebuiltInfoPanel.addView(tvMetaInfoLine);
 
-			// 3. Banner catatan laporkan (seperti di gambar referensi)
 			LinearLayout noticeCard = new LinearLayout(this);
 			noticeCard.setOrientation(LinearLayout.HORIZONTAL);
 			noticeCard.setGravity(Gravity.CENTER_VERTICAL);
@@ -437,7 +434,6 @@ public class WatchActivity extends AppCompatActivity {
 			});
 			rebuiltInfoPanel.addView(noticeCard);
 
-			// 4. Baris aksi: Server (menggantikan resolusi), Download, Share
 			LinearLayout actionsRow = new LinearLayout(this);
 			actionsRow.setOrientation(LinearLayout.HORIZONTAL);
 			actionsRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -567,7 +563,6 @@ public class WatchActivity extends AppCompatActivity {
 			actionsRow.addView(btnActionShare);
 			rebuiltInfoPanel.addView(actionsRow);
 
-			// 5. Header Daftar Episode (tanpa progressbar) + Sort + Lihat Semua
 			LinearLayout epHeader = new LinearLayout(this);
 			epHeader.setOrientation(LinearLayout.HORIZONTAL);
 			epHeader.setGravity(Gravity.CENTER_VERTICAL);
@@ -625,12 +620,11 @@ public class WatchActivity extends AppCompatActivity {
 			rebuiltInfoPanel.addView(epHeader);
 
 			recyclerEpisode.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
-			recyclerEpisode.setLayoutParams(new LinearLayoutParams(
+			recyclerEpisode.setLayoutParams(new LinearLayout.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT, (int) (64 * d)
 			));
 			rebuiltInfoPanel.addView(recyclerEpisode);
 
-			// 6. Baris Komentar
 			btnCommentSection.removeAllViews();
 			btnCommentSection.setOrientation(LinearLayout.HORIZONTAL);
 			btnCommentSection.setGravity(Gravity.CENTER_VERTICAL);
@@ -674,7 +668,6 @@ public class WatchActivity extends AppCompatActivity {
 			});
 			rebuiltInfoPanel.addView(btnCommentSection);
 
-			// 7. Rekomendasi Serupa
 			TextView tvRekomTitle = new TextView(this);
 			tvRekomTitle.setText("Rekomendasi Serupa");
 			tvRekomTitle.setTextColor(Color.WHITE);
