@@ -432,11 +432,12 @@
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
 			android:paddingLeft="16dp"
-			android:paddingTop="18dp"
+			android:paddingTop="16dp"
 			android:paddingRight="16dp"
 			android:paddingBottom="36dp"
 			android:orientation="vertical">
 
+			<!-- Judul dengan aksen garis cyan + chevron + tombol Laporkan merah -->
 			<LinearLayout
 				android:id="@+id/btnOpenDetail"
 				android:layout_width="match_parent"
@@ -444,102 +445,274 @@
 				android:gravity="center_vertical"
 				android:orientation="horizontal">
 
-				<androidx.cardview.widget.CardView
-					android:id="@+id/cardview1"
-					android:layout_width="64dp"
-					android:layout_height="64dp"
-					app:cardBackgroundColor="#0B0D11"
-					app:cardCornerRadius="32dp"
-					app:cardElevation="0dp">
-
-					<ImageView
-						android:id="@+id/imagePoster"
-						android:layout_width="match_parent"
-						android:layout_height="match_parent"
-						android:src="@drawable/default_image"
-						android:scaleType="centerCrop" />
-				</androidx.cardview.widget.CardView>
+				<View
+					android:id="@+id/titleAccentBar"
+					android:layout_width="4dp"
+					android:layout_height="22dp"
+					android:layout_marginRight="10dp" />
 
 				<LinearLayout
 					android:id="@+id/linear142"
 					android:layout_width="0dp"
 					android:layout_height="wrap_content"
 					android:layout_weight="1"
-					android:layout_marginLeft="14dp"
-					android:layout_marginRight="8dp"
-					android:orientation="vertical">
+					android:layout_marginRight="10dp"
+					android:gravity="center_vertical"
+					android:orientation="horizontal">
 
 					<TextView
 						android:id="@+id/textJudul"
-						android:layout_width="match_parent"
+						android:layout_width="wrap_content"
 						android:layout_height="wrap_content"
-						android:text="Memuat Judul..."
+						android:layout_weight="1"
+						android:text="A GOOD DAY TO ASCEND"
 						android:textSize="17sp"
-						android:textColor="#FFFFFF"
+						android:textColor="#38BDF8"
 						android:ellipsize="end"
 						android:maxLines="2" />
 
-					<LinearLayout
-						android:id="@+id/linear143"
+					<TextView
+						android:id="@+id/iconExpandDetail"
 						android:layout_width="wrap_content"
 						android:layout_height="wrap_content"
-						android:layout_marginTop="6dp"
-						android:gravity="center_vertical"
-						android:orientation="horizontal">
-
-						<TextView
-							android:id="@+id/textRating"
-							android:layout_width="wrap_content"
-							android:layout_height="wrap_content"
-							android:text="Ongoing"
-							android:textSize="12sp"
-							android:textColor="#9CA3AF" />
-
-						<TextView
-							android:layout_width="wrap_content"
-							android:layout_height="wrap_content"
-							android:layout_marginLeft="6dp"
-							android:layout_marginRight="6dp"
-							android:text="•"
-							android:textSize="12sp"
-							android:textColor="#6B7280" />
-
-						<TextView
-							android:id="@+id/textYear"
-							android:layout_width="wrap_content"
-							android:layout_height="wrap_content"
-							android:text="2026"
-							android:textSize="12sp"
-							android:textColor="#9CA3AF" />
-
-						<TextView
-							android:layout_width="wrap_content"
-							android:layout_height="wrap_content"
-							android:layout_marginLeft="6dp"
-							android:layout_marginRight="6dp"
-							android:text="•"
-							android:textSize="12sp"
-							android:textColor="#6B7280" />
-
-						<TextView
-							android:id="@+id/textGenre"
-							android:layout_width="wrap_content"
-							android:layout_height="wrap_content"
-							android:text="Action"
-							android:textSize="12sp"
-							android:textColor="#9CA3AF" />
-					</LinearLayout>
+						android:layout_marginLeft="4dp"
+						android:text="›"
+						android:textSize="20sp"
+						android:textColor="#38BDF8" />
 				</LinearLayout>
 
-				<ImageView
-					android:id="@+id/iconExpandDetail"
-					android:layout_width="32dp"
-					android:layout_height="32dp"
-					android:padding="5dp"
-					android:src="@drawable/ic_chevron_down"
-					android:scaleType="fitCenter" />
+				<LinearLayout
+					android:id="@+id/btnInlineReport"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:paddingLeft="12dp"
+					android:paddingTop="7dp"
+					android:paddingRight="14dp"
+					android:paddingBottom="7dp"
+					android:gravity="center_vertical"
+					android:orientation="horizontal">
+
+					<ImageView
+						android:id="@+id/iconInlineReport"
+						android:layout_width="14dp"
+						android:layout_height="14dp"
+						android:src="@drawable/ic_report"
+						android:scaleType="fitCenter" />
+
+					<TextView
+						android:id="@+id/textInlineReport"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:layout_marginLeft="6dp"
+						android:text="Laporkan"
+						android:textSize="13sp"
+						android:textColor="#F87171" />
+				</LinearLayout>
 			</LinearLayout>
 
+			<!-- Chip mode/genre: Lampu & Sinematik -->
+			<LinearLayout
+				android:id="@+id/chipRow"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout_marginTop="14dp"
+				android:gravity="center_vertical"
+				android:orientation="horizontal">
+
+				<LinearLayout
+					android:id="@+id/chipLampu"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:paddingLeft="14dp"
+					android:paddingTop="8dp"
+					android:paddingRight="14dp"
+					android:paddingBottom="8dp"
+					android:gravity="center_vertical"
+					android:orientation="horizontal">
+
+					<TextView
+						android:id="@+id/iconChipLampu"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:text="💡"
+						android:textSize="13sp" />
+
+					<TextView
+						android:id="@+id/textChipLampu"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:layout_marginLeft="7dp"
+						android:text="Lampu"
+						android:textSize="13.5sp"
+						android:textColor="#E5E7EB" />
+				</LinearLayout>
+
+				<LinearLayout
+					android:id="@+id/chipSinematik"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:layout_marginLeft="10dp"
+					android:paddingLeft="14dp"
+					android:paddingTop="8dp"
+					android:paddingRight="14dp"
+					android:paddingBottom="8dp"
+					android:gravity="center_vertical"
+					android:orientation="horizontal">
+
+					<TextView
+						android:id="@+id/iconChipSinematik"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:text="✦"
+						android:textSize="13sp"
+						android:textColor="#38BDF8" />
+
+					<TextView
+						android:id="@+id/textChipSinematik"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:layout_marginLeft="7dp"
+						android:text="Sinematik"
+						android:textSize="13.5sp"
+						android:textColor="#7DD3FC" />
+				</LinearLayout>
+			</LinearLayout>
+
+			<!-- Baris metadata: Durasi menit, Jumlah views, dan TV/Status -->
+			<LinearLayout
+				android:id="@+id/linear143"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout_marginTop="12dp"
+				android:gravity="center_vertical"
+				android:orientation="horizontal">
+
+				<TextView
+					android:id="@+id/iconMetaDuration"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:text="🕒"
+					android:textSize="13sp"
+					android:textColor="#9CA3AF" />
+
+				<TextView
+					android:id="@+id/textDurationMeta"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:layout_marginLeft="6dp"
+					android:text="20 menit"
+					android:textSize="13.5sp"
+					android:textColor="#D1D5DB" />
+
+				<TextView
+					android:id="@+id/iconMetaViews"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:layout_marginLeft="16dp"
+					android:text="👁"
+					android:textSize="13sp"
+					android:textColor="#9CA3AF" />
+
+				<TextView
+					android:id="@+id/textViewsMeta"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:layout_marginLeft="6dp"
+					android:text="2 ditonton"
+					android:textSize="13.5sp"
+					android:textColor="#D1D5DB" />
+
+				<TextView
+					android:id="@+id/iconMetaPlatform"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:layout_marginLeft="16dp"
+					android:text="🖥"
+					android:textSize="13sp"
+					android:textColor="#9CA3AF" />
+
+				<TextView
+					android:id="@+id/textPlatformMeta"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:layout_marginLeft="6dp"
+					android:text="TV"
+					android:textSize="13.5sp"
+					android:textColor="#D1D5DB" />
+
+				<!-- ID tersembunyi/ringkas untuk kompatibilitas referensi lama jika diperlukan -->
+				<TextView
+					android:id="@+id/textRating"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:visibility="gone"
+					android:text="Ongoing" />
+
+				<TextView
+					android:id="@+id/textYear"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:visibility="gone"
+					android:text="2026" />
+
+				<TextView
+					android:id="@+id/textGenre"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:visibility="gone"
+					android:text="Action" />
+			</LinearLayout>
+
+			<!-- Banner peringatan merah -->
+			<LinearLayout
+				android:id="@+id/bannerReportAlert"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout_marginTop="16dp"
+				android:paddingLeft="14dp"
+				android:paddingTop="14dp"
+				android:paddingRight="12dp"
+				android:paddingBottom="14dp"
+				android:gravity="center_vertical"
+				android:orientation="horizontal">
+
+				<FrameLayout
+					android:id="@+id/bannerAlertIconCircle"
+					android:layout_width="34dp"
+					android:layout_height="34dp"
+					android:layout_marginRight="12dp">
+
+					<ImageView
+						android:id="@+id/iconBannerFlag"
+						android:layout_width="16dp"
+						android:layout_height="16dp"
+						android:layout_gravity="center"
+						android:src="@drawable/ic_report"
+						android:scaleType="fitCenter" />
+				</FrameLayout>
+
+				<TextView
+					android:id="@+id/textBannerAlert"
+					android:layout_width="0dp"
+					android:layout_height="wrap_content"
+					android:layout_weight="1"
+					android:text="Video gak bisa diputar atau episode tertukar? Wajib klik tombol Laporkan supaya admin bisa memperbaikinya."
+					android:textSize="13.5sp"
+					android:textColor="#E5E7EB"
+					android:lineSpacingMultiplier="1.25" />
+
+				<TextView
+					android:id="@+id/btnDismissBanner"
+					android:layout_width="32dp"
+					android:layout_height="32dp"
+					android:layout_marginLeft="8dp"
+					android:gravity="center"
+					android:text="✕"
+					android:textSize="15sp"
+					android:textColor="#9CA3AF" />
+			</LinearLayout>
+
+			<!-- Baris tombol aksi: Like | Dislike, Resolusi, Bagikan, Download, Server -->
 			<HorizontalScrollView
 				android:id="@+id/scrollActionButtons"
 				android:layout_width="match_parent"
@@ -555,10 +728,116 @@
 					android:gravity="center_vertical"
 					android:orientation="horizontal">
 
+					<!-- Pill gabungan Like | Dislike -->
 					<LinearLayout
-						android:id="@+id/btnActionServer"
+						android:id="@+id/pillLikeDislike"
 						android:layout_width="wrap_content"
 						android:layout_height="wrap_content"
+						android:paddingLeft="14dp"
+						android:paddingTop="10dp"
+						android:paddingRight="14dp"
+						android:paddingBottom="10dp"
+						android:gravity="center_vertical"
+						android:orientation="horizontal">
+
+						<LinearLayout
+							android:id="@+id/btnActionLike"
+							android:layout_width="wrap_content"
+							android:layout_height="wrap_content"
+							android:gravity="center_vertical"
+							android:orientation="horizontal">
+
+							<TextView
+								android:id="@+id/iconActionLike"
+								android:layout_width="wrap_content"
+								android:layout_height="wrap_content"
+								android:text="👍"
+								android:textSize="14sp" />
+
+							<TextView
+								android:id="@+id/textLikeCount"
+								android:layout_width="wrap_content"
+								android:layout_height="wrap_content"
+								android:layout_marginLeft="7dp"
+								android:text="0"
+								android:textSize="14sp"
+								android:textColor="#E5E7EB" />
+						</LinearLayout>
+
+						<View
+							android:id="@+id/dividerLikeDislike"
+							android:layout_width="1dp"
+							android:layout_height="16dp"
+							android:layout_marginLeft="12dp"
+							android:layout_marginRight="12dp"
+							android:background="#2B303C" />
+
+						<LinearLayout
+							android:id="@+id/btnActionDislike"
+							android:layout_width="wrap_content"
+							android:layout_height="wrap_content"
+							android:gravity="center_vertical"
+							android:orientation="horizontal">
+
+							<TextView
+								android:id="@+id/iconActionDislike"
+								android:layout_width="wrap_content"
+								android:layout_height="wrap_content"
+								android:text="👎"
+								android:textSize="14sp" />
+
+							<TextView
+								android:id="@+id/textDislikeCount"
+								android:layout_width="wrap_content"
+								android:layout_height="wrap_content"
+								android:layout_marginLeft="7dp"
+								android:text="0"
+								android:textSize="14sp"
+								android:textColor="#E5E7EB" />
+						</LinearLayout>
+					</LinearLayout>
+
+					<!-- Pill Resolusi (contoh: 480p) -->
+					<LinearLayout
+						android:id="@+id/btnActionQualityPill"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:layout_marginLeft="10dp"
+						android:paddingLeft="14dp"
+						android:paddingTop="10dp"
+						android:paddingRight="16dp"
+						android:paddingBottom="10dp"
+						android:gravity="center_vertical"
+						android:orientation="horizontal">
+
+						<TextView
+							android:id="@+id/badgeQualityHd"
+							android:layout_width="wrap_content"
+							android:layout_height="wrap_content"
+							android:paddingLeft="4dp"
+							android:paddingTop="1dp"
+							android:paddingRight="4dp"
+							android:paddingBottom="1dp"
+							android:text="HD"
+							android:textSize="10sp"
+							android:textColor="#E5E7EB" />
+
+						<TextView
+							android:id="@+id/textActionQualityPill"
+							android:layout_width="wrap_content"
+							android:layout_height="wrap_content"
+							android:layout_marginLeft="7dp"
+							android:text="480p"
+							android:textSize="14sp"
+							android:textColor="#E5E7EB" />
+					</LinearLayout>
+
+					<!-- Pill Bagikan -->
+					<LinearLayout
+						android:id="@+id/btnActionShare"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:layout_marginLeft="10dp"
 						android:paddingLeft="16dp"
 						android:paddingTop="10dp"
 						android:paddingRight="16dp"
@@ -567,21 +846,22 @@
 						android:orientation="horizontal">
 
 						<ImageView
-							android:id="@+id/imageActionServer"
+							android:id="@+id/imageActionShare"
 							android:layout_width="16dp"
 							android:layout_height="16dp"
-							android:src="@drawable/ic_server" />
+							android:src="@drawable/ic_share" />
 
 						<TextView
-							android:id="@+id/textActionServer"
+							android:id="@+id/textActionShare"
 							android:layout_width="wrap_content"
 							android:layout_height="wrap_content"
 							android:layout_marginLeft="8dp"
-							android:text="Server"
-							android:textSize="13sp"
-							android:textColor="#FFFFFF" />
+							android:text="Bagikan"
+							android:textSize="14sp"
+							android:textColor="#E5E7EB" />
 					</LinearLayout>
 
+					<!-- Pill Download -->
 					<FrameLayout
 						android:id="@+id/downloadButtonWrapper"
 						android:layout_width="wrap_content"
@@ -613,8 +893,8 @@
 								android:layout_height="wrap_content"
 								android:layout_marginLeft="8dp"
 								android:text="Download"
-								android:textSize="13sp"
-								android:textColor="#FFFFFF" />
+								android:textSize="14sp"
+								android:textColor="#E5E7EB" />
 						</LinearLayout>
 
 						<ProgressBar
@@ -629,8 +909,9 @@
 							android:visibility="gone" />
 					</FrameLayout>
 
+					<!-- Pill Server -->
 					<LinearLayout
-						android:id="@+id/btnActionShare"
+						android:id="@+id/btnActionServer"
 						android:layout_width="wrap_content"
 						android:layout_height="wrap_content"
 						android:layout_marginLeft="10dp"
@@ -642,31 +923,27 @@
 						android:orientation="horizontal">
 
 						<ImageView
-							android:id="@+id/imageActionShare"
+							android:id="@+id/imageActionServer"
 							android:layout_width="16dp"
 							android:layout_height="16dp"
-							android:src="@drawable/ic_share" />
+							android:src="@drawable/ic_server" />
 
 						<TextView
-							android:id="@+id/textActionShare"
+							android:id="@+id/textActionServer"
 							android:layout_width="wrap_content"
 							android:layout_height="wrap_content"
 							android:layout_marginLeft="8dp"
-							android:text="Share"
-							android:textSize="13sp"
-							android:textColor="#FFFFFF" />
+							android:text="Server"
+							android:textSize="14sp"
+							android:textColor="#E5E7EB" />
 					</LinearLayout>
 
+					<!-- Tombol Report tersembunyi untuk kompatibilitas referensi lama -->
 					<LinearLayout
 						android:id="@+id/btnActionReport"
 						android:layout_width="wrap_content"
 						android:layout_height="wrap_content"
-						android:layout_marginLeft="10dp"
-						android:paddingLeft="16dp"
-						android:paddingTop="10dp"
-						android:paddingRight="16dp"
-						android:paddingBottom="10dp"
-						android:gravity="center_vertical"
+						android:visibility="gone"
 						android:orientation="horizontal">
 
 						<ImageView
@@ -679,56 +956,63 @@
 							android:id="@+id/textActionReport"
 							android:layout_width="wrap_content"
 							android:layout_height="wrap_content"
-							android:layout_marginLeft="8dp"
-							android:text="Report"
-							android:textSize="13sp"
-							android:textColor="#FFFFFF" />
+							android:text="Report" />
 					</LinearLayout>
 				</LinearLayout>
 			</HorizontalScrollView>
 
+			<!-- Header Daftar Episode + "22 dari 22" + "Lihat semua >" -->
 			<LinearLayout
 				android:id="@+id/linear144"
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
-				android:layout_marginTop="20dp"
+				android:layout_marginTop="24dp"
 				android:gravity="center_vertical"
 				android:orientation="horizontal">
 
 				<TextView
 					android:id="@+id/textview83"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:text="Daftar Episode"
+					android:textSize="17sp"
+					android:textColor="#FFFFFF" />
+
+				<TextView
+					android:id="@+id/textEpisodeProgressSummary"
 					android:layout_width="0dp"
 					android:layout_height="wrap_content"
-					android:text="Episode List"
-					android:textSize="16sp"
-					android:textColor="#FFFFFF"
-					android:layout_weight="1" />
+					android:layout_weight="1"
+					android:layout_marginLeft="10dp"
+					android:text="22 dari 22"
+					android:textSize="13sp"
+					android:textColor="#6B7280" />
 
 				<LinearLayout
 					android:id="@+id/btnSortEpisodes"
 					android:layout_width="wrap_content"
 					android:layout_height="wrap_content"
-					android:layout_marginRight="14dp"
-					android:paddingLeft="10dp"
-					android:paddingTop="5dp"
-					android:paddingRight="10dp"
-					android:paddingBottom="5dp"
+					android:layout_marginRight="10dp"
+					android:paddingLeft="9dp"
+					android:paddingTop="4dp"
+					android:paddingRight="9dp"
+					android:paddingBottom="4dp"
 					android:gravity="center_vertical"
 					android:orientation="horizontal">
 
 					<ImageView
 						android:id="@+id/iconSortEpisodes"
-						android:layout_width="14dp"
-						android:layout_height="14dp"
+						android:layout_width="13dp"
+						android:layout_height="13dp"
 						android:src="@drawable/ic_sort" />
 
 					<TextView
 						android:id="@+id/textSortEpisodes"
 						android:layout_width="wrap_content"
 						android:layout_height="wrap_content"
-						android:layout_marginLeft="5dp"
+						android:layout_marginLeft="4dp"
 						android:text="Terbaru"
-						android:textSize="12sp"
+						android:textSize="11.5sp"
 						android:textColor="#CBD5E1" />
 				</LinearLayout>
 
@@ -736,9 +1020,9 @@
 					android:id="@+id/textview85"
 					android:layout_width="wrap_content"
 					android:layout_height="wrap_content"
-					android:text="Lihat Semua"
+					android:text="Lihat semua ›"
 					android:textSize="14sp"
-					android:textColor="#3B82F6" />
+					android:textColor="#38BDF8" />
 			</LinearLayout>
 
 			<androidx.recyclerview.widget.RecyclerView
