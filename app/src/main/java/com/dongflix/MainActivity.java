@@ -102,7 +102,7 @@ public class MainActivity extends AppCompatActivity {
 	private TextView tvStatWatchTime, tvStatSavedCount, tvStatExpCount;
 	private TextView tvAccountLevelTitle, tvAccountExpProgressLabel, tvAccountExpPercent;
 	private View viewAccountExpTrack, viewAccountExpFill;
-	// Navbar & Search terintegrasi (tanpa label teks, ikon Akun = foto profil)
+	// Navbar & Search terintegrasi (tanpa label teks, navbar lebih gelap, ikon profil besar berframe)
 	private FrameLayout navbarExpanded, btnCompactHome, miniPlayerInlineSlot, btnCircleSearch;
 	private LinearLayout tabBeranda, tabJelajahi, tabPustaka, tabSearchInline, tabAkun;
 	private ImageView imgHome, imgJelajahi, imgFavorite, imgProfile, imgSearch;
@@ -459,20 +459,35 @@ public class MainActivity extends AppCompatActivity {
 	private void syncNavbarProfileIcon() {
 		if (imgProfile == null) return;
 		float d = getResources().getDisplayMetrics().density;
-		int iconPx = (int) (26 * d);
+		int iconPx = (int) (32 * d);
 		ViewGroup.LayoutParams lp = imgProfile.getLayoutParams();
 		if (lp != null && (lp.width != iconPx || lp.height != iconPx)) {
 			lp.width = iconPx;
 			lp.height = iconPx;
 			imgProfile.setLayoutParams(lp);
 		}
+
+		// Frame bulat khusus ikon profil di tab Akun
+		GradientDrawable profileFrame = new GradientDrawable();
+		profileFrame.setShape(GradientDrawable.OVAL);
+		profileFrame.setColor(Color.parseColor("#181C26"));
+		profileFrame.setStroke(
+			Math.max(1, (int) (1.5f * d)),
+			activeNavTabIndex == 3 ? Color.WHITE : Color.parseColor("#52FFFFFF")
+		);
+
 		if (currentPhotoUrl != null && !currentPhotoUrl.trim().isEmpty()) {
 			applyCircularAvatar(imgProfile, currentPhotoUrl.trim());
+			int framePad = (int) (2 * d);
+			imgProfile.setPadding(framePad, framePad, framePad, framePad);
+			imgProfile.setBackground(profileFrame);
 		} else {
-			imgProfile.setPadding(0, 0, 0, 0);
+			int icPad = (int) (6 * d);
+			imgProfile.setPadding(icPad, icPad, icPad, icPad);
 			imgProfile.setScaleType(ImageView.ScaleType.FIT_CENTER);
 			imgProfile.setImageResource(R.drawable.ic_profile);
 			imgProfile.setColorFilter(activeNavTabIndex == 3 ? Color.WHITE : Color.parseColor("#94A3B8"));
+			imgProfile.setBackground(profileFrame);
 		}
 	}
 
@@ -2494,7 +2509,7 @@ public class MainActivity extends AppCompatActivity {
 					if (btnHeroFavorite != null) {
 						btnHeroFavorite.setVisibility(View.VISIBLE);
 						btnHeroFavorite.setEnabled(true);
-						applyCapsuleShapeAndBorder(btnHeroFavorite, 1000f, Color.parseColor("#B8121622"));
+						applyCapsuleShapeAndBorder(btnHeroFavorite, 1000f, Color.parseColor("#E60A0D14"));
 					}
 					if (imgPlayIcon != null) imgPlayIcon.setVisibility(View.VISIBLE);
 					if (indicatorCapsule != null) indicatorCapsule.setVisibility(View.VISIBLE);
@@ -2594,7 +2609,7 @@ public class MainActivity extends AppCompatActivity {
 		GradientDrawable ringBorder = new GradientDrawable();
 		ringBorder.setColor(fallbackFillColor);
 		ringBorder.setCornerRadius(radiusPx);
-		ringBorder.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#2EFFFFFF"));
+		ringBorder.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#26FFFFFF"));
 		container.setBackground(ringBorder);
 
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -2609,11 +2624,11 @@ public class MainActivity extends AppCompatActivity {
 			liquidDragPill = new View(this);
 			GradientDrawable pillBg = new GradientDrawable(
 				GradientDrawable.Orientation.TOP_BOTTOM,
-				new int[]{Color.parseColor("#33FFFFFF"), Color.parseColor("#1AFFFFFF")}
+				new int[]{Color.parseColor("#2EFFFFFF"), Color.parseColor("#14FFFFFF")}
 			);
 			pillBg.setCornerRadius(100f);
 			liquidDragPill.setBackground(pillBg);
-			FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams((int) (58 * d), (int) (60 * d), Gravity.CENTER_VERTICAL | Gravity.START);
+			FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams((int) (54 * d), (int) (60 * d), Gravity.CENTER_VERTICAL | Gravity.START);
 			lp.leftMargin = (int) (6 * d);
 			liquidDragPill.setLayoutParams(lp);
 			navbarExpanded.addView(liquidDragPill, 1);
@@ -2637,7 +2652,7 @@ public class MainActivity extends AppCompatActivity {
 		if (targetW <= 0 && navbarExpanded != null && navbarExpanded.getWidth() > 0) {
 			targetW = (navbarExpanded.getWidth() - (int) (12 * d)) / 5;
 		}
-		if (targetW <= 0) targetW = (int) (56 * d);
+		if (targetW <= 0) targetW = (int) (46 * d);
 		ViewGroup.LayoutParams lp = liquidDragPill.getLayoutParams();
 		if (lp.width != targetW) {
 			lp.width = targetW;
@@ -2737,20 +2752,21 @@ public class MainActivity extends AppCompatActivity {
 				GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Color.TRANSPARENT, Color.parseColor("#FF000000")}));
 		}
 
+		// Navbar lebih gelap (#E6080A0F) agar tidak terlalu terang/tembus poster
 		ViewGroup rootMain = findViewById(R.id.root_main_container);
 		View navBlur = findViewById(R.id.navbar_blur_bg);
 		View compactBlur = findViewById(R.id.compact_home_blur_bg);
 		View searchBlur = findViewById(R.id.search_blur_bg);
 
-		setupCleanBlurLayer(topActionPillBlurBg, rootMain, 16f, Color.parseColor("#B8121622"));
-		setupCleanBlurLayer(navBlur, rootMain, 16f, Color.parseColor("#B8121622"));
-		setupCleanBlurLayer(compactBlur, rootMain, 16f, Color.parseColor("#B8121622"));
-		setupCleanBlurLayer(searchBlur, rootMain, 16f, Color.parseColor("#B8121622"));
+		setupCleanBlurLayer(topActionPillBlurBg, rootMain, 16f, Color.parseColor("#E6080A0F"));
+		setupCleanBlurLayer(navBlur, rootMain, 16f, Color.parseColor("#E6080A0F"));
+		setupCleanBlurLayer(compactBlur, rootMain, 16f, Color.parseColor("#E6080A0F"));
+		setupCleanBlurLayer(searchBlur, rootMain, 16f, Color.parseColor("#E6080A0F"));
 
-		applyCapsuleShapeAndBorder(topActionPill, 1000f, Color.TRANSPARENT);
-		applyCapsuleShapeAndBorder(navbarExpanded, 1000f, Color.TRANSPARENT);
-		applyCapsuleShapeAndBorder(btnCompactHome, 1000f, Color.TRANSPARENT);
-		applyCapsuleShapeAndBorder(btnCircleSearch, 1000f, Color.TRANSPARENT);
+		applyCapsuleShapeAndBorder(topActionPill, 1000f, Color.parseColor("#CC080A0F"));
+		applyCapsuleShapeAndBorder(navbarExpanded, 1000f, Color.parseColor("#CC080A0F"));
+		applyCapsuleShapeAndBorder(btnCompactHome, 1000f, Color.parseColor("#CC080A0F"));
+		applyCapsuleShapeAndBorder(btnCircleSearch, 1000f, Color.parseColor("#CC080A0F"));
 		syncNavbarProfileIcon();
 	}
 
@@ -2794,7 +2810,7 @@ public class MainActivity extends AppCompatActivity {
 			navbarExpanded.setVisibility(View.VISIBLE);
 			LinearLayout.LayoutParams navLp = (LinearLayout.LayoutParams) navbarExpanded.getLayoutParams();
 			if (compact) {
-				navLp.width = (int) (210 * d);
+				navLp.width = (int) (192 * d);
 				navLp.weight = 0f;
 				navLp.rightMargin = (int) (8 * d);
 			} else {
@@ -2812,6 +2828,13 @@ public class MainActivity extends AppCompatActivity {
 		}
 
 		if (miniPlayerInlineSlot != null) {
+			LinearLayout.LayoutParams slotLp = (LinearLayout.LayoutParams) miniPlayerInlineSlot.getLayoutParams();
+			slotLp.width = 0;
+			slotLp.weight = 1f;
+			slotLp.leftMargin = 0;
+			slotLp.rightMargin = 0;
+			miniPlayerInlineSlot.setLayoutParams(slotLp);
+			miniPlayerInlineSlot.setClipToOutline(true);
 			miniPlayerInlineSlot.setVisibility(compact ? View.VISIBLE : View.GONE);
 			if (!compact) {
 				miniPlayerInlineSlot.removeAllViews();
@@ -2819,7 +2842,8 @@ public class MainActivity extends AppCompatActivity {
 		}
 
 		if (compact && DongflixPlayerManager.getInstance().isMiniPlayerActive) {
-			DongflixPlayerManager.getInstance().setCompactScrollMode(this, true);
+			DongflixPlayerManager.getInstance().isScrolledDownCompact = true;
+			DongflixPlayerManager.getInstance().attachMiniPlayerToActivity(this);
 		}
 	}
 
