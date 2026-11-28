@@ -462,7 +462,7 @@
 				android:paddingBottom="36dp"
 				android:orientation="vertical">
 
-				<!-- Judul 1 baris (auto capslock, putih, tanpa garis kiri, icon deskripsi menempel panjang judul) -->
+				<!-- Judul 1 baris (auto capslock, putih, … saat melewati layar, ikon deskripsi tetap tampil di samping judul) -->
 				<LinearLayout
 					android:id="@+id/btnOpenDetail"
 					android:layout_width="match_parent"
@@ -470,25 +470,33 @@
 					android:gravity="center_vertical"
 					android:orientation="horizontal">
 
-					<TextView
-						android:id="@+id/textJudul"
+					<LinearLayout
 						android:layout_width="wrap_content"
 						android:layout_height="wrap_content"
-						android:text="A GOOD DAY TO ASCEND"
-						android:textSize="17sp"
-						android:textColor="#FFFFFF"
-						android:ellipsize="end"
-						android:maxLines="1"
-						android:singleLine="true" />
+						android:gravity="center_vertical"
+						android:orientation="horizontal">
 
-					<ImageView
-						android:id="@+id/iconExpandDetail"
-						android:layout_width="18dp"
-						android:layout_height="18dp"
-						android:layout_marginLeft="4dp"
-						android:src="@drawable/ic_chevron_down"
-						android:rotation="-90"
-						android:scaleType="fitCenter" />
+						<TextView
+							android:id="@+id/textJudul"
+							android:layout_width="0dp"
+							android:layout_height="wrap_content"
+							android:layout_weight="1"
+							android:text="A GOOD DAY TO ASCEND"
+							android:textSize="17sp"
+							android:textColor="#FFFFFF"
+							android:ellipsize="end"
+							android:maxLines="1"
+							android:singleLine="true" />
+
+						<ImageView
+							android:id="@+id/iconExpandDetail"
+							android:layout_width="18dp"
+							android:layout_height="18dp"
+							android:layout_marginLeft="4dp"
+							android:src="@drawable/ic_chevron_down"
+							android:rotation="-90"
+							android:scaleType="fitCenter" />
+					</LinearLayout>
 				</LinearLayout>
 
 				<!-- Chip Lampu & Sinematik -->
