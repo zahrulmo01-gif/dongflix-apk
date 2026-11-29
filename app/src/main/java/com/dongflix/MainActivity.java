@@ -471,15 +471,46 @@ public class MainActivity extends AppCompatActivity {
 			lp.height = iconPx;
 			imgProfile.setLayoutParams(lp);
 		}
-		imgProfile.setBackground(null);
 		if (currentPhotoUrl != null && !currentPhotoUrl.trim().isEmpty()) {
 			applyCircularAvatar(imgProfile, currentPhotoUrl.trim());
 		} else {
-			imgProfile.setPadding(0, 0, 0, 0);
+			GradientDrawable blueCircle = new GradientDrawable();
+			blueCircle.setShape(GradientDrawable.OVAL);
+			blueCircle.setColor(Color.parseColor("#1D4ED8"));
+			imgProfile.setBackground(blueCircle);
+			int pad = (int) (6 * d);
+			imgProfile.setPadding(pad, pad, pad, pad);
 			imgProfile.setScaleType(ImageView.ScaleType.FIT_CENTER);
 			imgProfile.setImageResource(R.drawable.ic_profile);
-			imgProfile.setColorFilter(activeNavTabIndex == 3 ? Color.WHITE : Color.parseColor("#94A3B8"));
+			imgProfile.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
 		}
+	}
+
+	private void syncNavbarTabIcons(int activeIdx) {
+		int activeColor = Color.WHITE;
+		int inactiveColor = Color.parseColor("#94A3B8");
+
+		if (imgHome != null) {
+			boolean sel = (activeIdx == 0);
+			imgHome.setImageResource(sel ? R.drawable.ic_home_bold : R.drawable.ic_home);
+			imgHome.setColorFilter(sel ? activeColor : inactiveColor);
+		}
+		if (imgJelajahi != null) {
+			boolean sel = (activeIdx == 1);
+			imgJelajahi.setImageResource(sel ? R.drawable.ic_jelajahi_bold : R.drawable.ic_jelajahi);
+			imgJelajahi.setColorFilter(sel ? activeColor : inactiveColor);
+		}
+		if (imgFavorite != null) {
+			boolean sel = (activeIdx == 2);
+			imgFavorite.setImageResource(sel ? R.drawable.ic_pustaka_bold : R.drawable.ic_pustaka);
+			imgFavorite.setColorFilter(sel ? activeColor : inactiveColor);
+		}
+		if (imgSearch != null) {
+			boolean sel = (activeIdx == 4);
+			imgSearch.setImageResource(sel ? R.drawable.ic_search_bold : R.drawable.ic_search);
+			imgSearch.setColorFilter(sel ? activeColor : inactiveColor);
+		}
+		syncNavbarProfileIcon();
 	}
 
 	private void loadLoggedInUserProfile(FirebaseUser user) {
@@ -756,7 +787,7 @@ public class MainActivity extends AppCompatActivity {
 			float d = getResources().getDisplayMetrics().density;
 			recyclerContinue.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
 			recyclerContinue.setNestedScrollingEnabled(false);
-			recyclerContinue.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (112 * d)));
+			recyclerContinue.setLayoutParams(new LinearLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (112 * d)));
 		}
 		if (textContinueSeeAll != null) {
 			textContinueSeeAll.setText("Lihat riwayat");
@@ -1326,7 +1357,7 @@ public class MainActivity extends AppCompatActivity {
 
 		int icSettings = resolveDrawableByName(new String[]{"ic_settings", "ic_tune"}, R.drawable.ic_profile);
 		int icComment = resolveDrawableByName(new String[]{"ic_chat", "ic_comment", "ic_forum"}, android.R.drawable.sym_action_chat);
-		int icLibrary = resolveDrawableByName(new String[]{"ic_favorite", "ic_bookmark"}, R.drawable.ic_favorite);
+		int icLibrary = resolveDrawableByName(new String[]{"ic_pustaka", "ic_favorite", "ic_bookmark"}, R.drawable.ic_pustaka);
 		int icCommunity = resolveDrawableByName(new String[]{"ic_chat", "ic_message"}, android.R.drawable.sym_action_chat);
 		int icUpdate = resolveDrawableByName(new String[]{"ic_notifications", "ic_sync"}, android.R.drawable.ic_popup_sync);
 		int icLogout = resolveDrawableByName(new String[]{"ic_logout", "ic_exit_to_app"}, android.R.drawable.ic_lock_power_off);
@@ -2685,12 +2716,7 @@ public class MainActivity extends AppCompatActivity {
 				p.setVisibility(View.GONE);
 			}
 		}
-		int active = Color.WHITE, inactive = Color.parseColor("#94A3B8");
-		if (imgHome != null) imgHome.setColorFilter(idx == 0 ? active : inactive);
-		if (imgJelajahi != null) imgJelajahi.setColorFilter(idx == 1 ? active : inactive);
-		if (imgFavorite != null) imgFavorite.setColorFilter(idx == 2 ? active : inactive);
-		if (imgSearch != null) imgSearch.setColorFilter(idx == 4 ? active : inactive);
-		syncNavbarProfileIcon();
+		syncNavbarTabIcons(idx);
 
 		if (idx == 4) {
 			if (pages[4] != null) {
@@ -2799,7 +2825,7 @@ public class MainActivity extends AppCompatActivity {
 		applyGlassCapsuleStyle(navbarExpanded, 1000f);
 		applyGlassCapsuleStyle(btnCompactHome, 1000f);
 		applyGlassCapsuleStyle(btnCircleSearch, 1000f);
-		syncNavbarProfileIcon();
+		syncNavbarTabIcons(activeNavTabIndex);
 	}
 
 	private void setupScrollResponsiveNavbar() {
