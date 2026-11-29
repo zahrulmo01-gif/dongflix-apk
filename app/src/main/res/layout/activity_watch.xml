@@ -461,7 +461,6 @@
 				android:paddingBottom="36dp"
 				android:orientation="vertical">
 
-				<!-- Baris Judul + Ditonton dengan Cover Bulat di samping -->
 				<LinearLayout
 					android:id="@+id/btnOpenDetail"
 					android:layout_width="match_parent"
@@ -494,14 +493,14 @@
 						android:orientation="vertical">
 
 						<LinearLayout
-							android:layout_width="match_parent"
+							android:layout_width="wrap_content"
 							android:layout_height="wrap_content"
 							android:gravity="center_vertical"
 							android:orientation="horizontal">
 
 							<TextView
 								android:id="@+id/textJudul"
-								android:layout_width="wrap_content"
+								android:layout_width="0dp"
 								android:layout_height="wrap_content"
 								android:layout_weight="1"
 								android:text="Memuat Judul..."
@@ -521,7 +520,6 @@
 								android:scaleType="fitCenter" />
 						</LinearLayout>
 
-						<!-- Baris menit & ditonton rapat di bawah judul (tanpa label donghua) -->
 						<LinearLayout
 							android:id="@+id/linear143"
 							android:layout_width="wrap_content"
@@ -585,7 +583,6 @@
 					</LinearLayout>
 				</LinearLayout>
 
-				<!-- Baris tombol aksi: Like | Dislike, Server, Download, Bagikan, Laporkan -->
 				<HorizontalScrollView
 					android:id="@+id/scrollActionButtons"
 					android:layout_width="match_parent"
@@ -665,6 +662,35 @@
 									android:textSize="14sp"
 									android:textColor="#E5E7EB" />
 							</LinearLayout>
+						</LinearLayout>
+
+						<!-- Tombol Simpan di samping Like -->
+						<LinearLayout
+							android:id="@+id/btnActionFavorite"
+							android:layout_width="wrap_content"
+							android:layout_height="wrap_content"
+							android:layout_marginLeft="10dp"
+							android:paddingLeft="16dp"
+							android:paddingTop="10dp"
+							android:paddingRight="16dp"
+							android:paddingBottom="10dp"
+							android:gravity="center_vertical"
+							android:orientation="horizontal">
+
+							<ImageView
+								android:id="@+id/iconActionFavorite"
+								android:layout_width="16dp"
+								android:layout_height="16dp"
+								android:scaleType="fitCenter" />
+
+							<TextView
+								android:id="@+id/textActionFavorite"
+								android:layout_width="wrap_content"
+								android:layout_height="wrap_content"
+								android:layout_marginLeft="8dp"
+								android:text="Simpan"
+								android:textSize="14sp"
+								android:textColor="#E5E7EB" />
 						</LinearLayout>
 
 						<LinearLayout
