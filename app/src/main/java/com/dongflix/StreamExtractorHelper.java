@@ -91,7 +91,11 @@ public class StreamExtractorHelper {
 						extractGeneric(finalTargetUrl, lowerUrl, mainHandler, callback);
 					}
 				} catch (Exception e) {
-					postSniffer(mainHandler, callback, finalTargetUrl, finalTargetUrl);
+					if (serverKey.contains("ok") || serverKey.contains("odnoklassniki") || lowerUrl.contains("ok.ru")) {
+						postSuccess(mainHandler, callback, new ArrayList<String>(), new ArrayList<String>(), "https://ok.ru/", "");
+					} else {
+						postSniffer(mainHandler, callback, finalTargetUrl, finalTargetUrl);
+					}
 				}
 			}
 		}).start();
@@ -202,11 +206,8 @@ public class StreamExtractorHelper {
 			}
 		}
 
-		if (!tempUrls.isEmpty()) {
-			postSuccess(mainHandler, callback, tempNames, tempUrls, "https://ok.ru/", res.cookie);
-		} else {
-			postSniffer(mainHandler, callback, embedPageUrl, "https://ok.ru/");
-		}
+		// Wajib player: tidak menggunakan iframe/embed OK.ru jika stream tidak ditemukan
+		postSuccess(mainHandler, callback, tempNames, tempUrls, "https://ok.ru/", res.cookie);
 	}
 
 	private static void extractDailymotion(String finalTargetUrl, Handler mainHandler, ExtractionCallback callback) {
@@ -770,4 +771,3 @@ public class StreamExtractorHelper {
 		return "";
 	}
 }
-
