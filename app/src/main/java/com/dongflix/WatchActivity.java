@@ -151,11 +151,11 @@ public class WatchActivity extends AppCompatActivity {
 	private FrameLayout layoutPlayer;
 	private View rootWatchView, scrollContentView, playerControlsOverlay, gradientTop, gradientBottom, topBar, bottomControls, dividerLineView, cinemaTopGlow, cinemaPlayerGlow;
 	private ImageView btnBack, btnCast, btnLock, btnSettings, btnPrevEpisode, btnRewind, btnPlay, btnForward, btnNextEpisode, btnFullscreen, imagePoster, iconCommentChevron, iconExpandDetail, imageActionReportView;
-	private ImageView iconMetaDuration, iconMetaViews, iconActionLike, iconActionDislike;
+	private ImageView iconMetaDuration, iconMetaViews, iconActionLike, iconActionDislike, iconActionFavorite;
 	private TextView textPlayerTitle, textTime, btnFullscreenEpisodes, btnQuality, textJudul, textRating, textYear, textGenre, textActionServer, textSortEpisodes, textCommentPreviewLabel, textCommentCount;
-	private TextView textDurationMeta, textViewsMeta, textLikeCount, textDislikeCount, textActionReportView;
+	private TextView textDurationMeta, textViewsMeta, textLikeCount, textDislikeCount, textActionFavorite, textActionReportView;
 	private LinearLayout animSeekLeft, animSeekRight, btnUnlockScreen, pillSpeedHold, btnFill, btnOpenDetail, btnSortEpisodes, btnActionServer, btnActionDownload, btnActionShare, btnActionReport, btnCommentSection;
-	private LinearLayout pillLikeDislike, btnActionLike, btnActionDislike;
+	private LinearLayout pillLikeDislike, btnActionLike, btnActionDislike, btnActionFavorite;
 	private ProgressBar playerLoading, miniVideoProgressBar;
 	private SeekBar playerSeekBar;
 	private RecyclerView recyclerEpisode, recyclerRekomendasi;
@@ -178,6 +178,8 @@ public class WatchActivity extends AppCompatActivity {
 	private long likeCount = 0L;
 	private long dislikeCount = 0L;
 	private String userReaction = "";
+	private boolean isFavoriteSaved = false;
+	private boolean hasRetriedExpiredStream = false;
 	private boolean isLightDimModeActive = false;
 	private boolean isAmbientCinemaActive = false;
 	private int ambientPrimaryColor = Color.parseColor("#1E3A5F");
@@ -248,6 +250,10 @@ public class WatchActivity extends AppCompatActivity {
 	private ValueEventListener commentsListener;
 	private DatabaseReference statsRef;
 	private ValueEventListener statsListener;
+	private DatabaseReference viewsTotalRef;
+	private ValueEventListener viewsTotalListener;
+	private DatabaseReference favoriteRef;
+	private ValueEventListener favoriteListener;
 	private final Map<String, HashMap<String, String>> userProfileMap = new HashMap<>();
 	private final List<HashMap<String, String>> allUsersDirectory = new ArrayList<>();
 	private final ArrayList<HashMap<String, Object>> mainCommentList = new ArrayList<>();
@@ -392,6 +398,15 @@ public class WatchActivity extends AppCompatActivity {
 					path.close();
 					canvas.drawPath(path, strokePaint);
 					canvas.drawRect(new RectF(l + w * 0.16f, t + h * 0.15f, l + w * 0.36f, t + h * 0.56f), strokePaint);
+				} else if (iconType == 8) {
+					path.reset();
+					path.moveTo(l + w * 0.24f, t + h * 0.18f);
+					path.lineTo(l + w * 0.76f, t + h * 0.18f);
+					path.lineTo(l + w * 0.76f, t + h * 0.84f);
+					path.lineTo(l + w * 0.50f, t + h * 0.66f);
+					path.lineTo(l + w * 0.24f, t + h * 0.84f);
+					path.close();
+					canvas.drawPath(path, isFavoriteSaved ? fillPaint : strokePaint);
 				}
 			}
 
@@ -408,6 +423,86 @@ public class WatchActivity extends AppCompatActivity {
 		if (iconMetaViews != null) iconMetaViews.setImageDrawable(createUiIconDrawable(4, Color.parseColor("#9CA3AF"), stroke));
 		if (iconActionLike != null) iconActionLike.setImageDrawable(createUiIconDrawable(6, Color.parseColor("#E5E7EB"), stroke));
 		if (iconActionDislike != null) iconActionDislike.setImageDrawable(createUiIconDrawable(7, Color.parseColor("#E5E7EB"), stroke));
+		if (iconActionFavorite != null) iconActionFavorite.setImageDrawable(createUiIconDrawable(8, Color.parseColor("#E5E7EB"), stroke));
+	}
+
+	private void refreshFavoriteVisuals() {
+		float d = getResources().getDisplayMetrics().density;
+		float stroke = Math.max(1.5f, 1.5f * d);
+		int col = isFavoriteSaved ? Color.parseColor("#38BDF8") : Color.parseColor("#E5E7EB");
+		if (iconActionFavorite != null) {
+			iconActionFavorite.setImageDrawable(createUiIconDrawable(8, col, stroke));
+		}
+		if (textActionFavorite != null) {
+			textActionFavorite.setText(isFavoriteSaved ? "Tersimpan" : "Simpan");
+			textActionFavorite.setTextColor(col);
+		}
+	}
+
+	private void attachFavoriteListener() {
+		if (favoriteRef != null && favoriteListener != null) {
+			favoriteRef.removeEventListener(favoriteListener);
+		}
+		String uKey = getCurrentUserKey();
+		if (uKey.isEmpty() || currentSlug.isEmpty()) {
+			isFavoriteSaved = false;
+			refreshFavoriteVisuals();
+			return;
+		}
+
+		favoriteRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("users")
+			.child(uKey)
+			.child("favorites")
+			.child(currentSlug);
+
+		favoriteListener = new ValueEventListener() {
+			@Override
+			public void onDataChange(@NonNull DataSnapshot snap) {
+				if (isFinishing() || isDestroyed()) return;
+				isFavoriteSaved = snap.exists() && snap.getValue() != null;
+				refreshFavoriteVisuals();
+			}
+
+			@Override public void onCancelled(@NonNull DatabaseError error) {}
+		};
+		favoriteRef.addValueEventListener(favoriteListener);
+	}
+
+	private void toggleFavorite() {
+		if (currentSlug.isEmpty()) return;
+		FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+		if (user == null) {
+			DongflixToast.show(this, "Silakan login untuk menyimpan ke favorit");
+			return;
+		}
+		String uKey = getCurrentUserKey();
+		if (uKey.isEmpty()) return;
+
+		DatabaseReference favSlugRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("users")
+			.child(uKey)
+			.child("favorites")
+			.child(currentSlug);
+
+		if (isFavoriteSaved) {
+			favSlugRef.removeValue();
+			isFavoriteSaved = false;
+			refreshFavoriteVisuals();
+			DongflixToast.show(this, "Dihapus dari favorit");
+		} else {
+			String titleToSave = !detailTitle.isEmpty() ? detailTitle : (textJudul != null ? textJudul.getText().toString() : currentSlug);
+			Map<String, Object> favData = new HashMap<>();
+			favData.put("slug", currentSlug);
+			favData.put("title", titleToSave);
+			favData.put("cover", detailCover);
+			favData.put("status", detailStatus);
+			favData.put("savedAt", System.currentTimeMillis());
+			favSlugRef.setValue(favData);
+			isFavoriteSaved = true;
+			refreshFavoriteVisuals();
+			DongflixToast.show(this, "Tersimpan ke favorit");
+		}
 	}
 
 	private void applyLightDimVisualState() {
@@ -551,6 +646,9 @@ public class WatchActivity extends AppCompatActivity {
 		if (statsRef != null && statsListener != null) {
 			statsRef.removeEventListener(statsListener);
 		}
+		if (viewsTotalRef != null && viewsTotalListener != null) {
+			viewsTotalRef.removeEventListener(viewsTotalListener);
+		}
 
 		String slugKey = getSanitizedSlugKey();
 		statsRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
@@ -563,7 +661,6 @@ public class WatchActivity extends AppCompatActivity {
 				if (isFinishing() || isDestroyed()) return;
 				likeCount = parseLongSafe(snap.child("likes").getValue(), 0L);
 				dislikeCount = parseLongSafe(snap.child("dislikes").getValue(), 0L);
-				detailViewsCount = parseLongSafe(snap.child("views_total").getValue(), 0L);
 
 				String uKey = getCurrentUserKey();
 				if (!uKey.isEmpty()) {
@@ -572,15 +669,30 @@ public class WatchActivity extends AppCompatActivity {
 				} else {
 					userReaction = "";
 				}
-				if (textViewsMeta != null) {
-					textViewsMeta.setText(formatViewsText(detailViewsCount));
-				}
 				refreshLikeDislikeVisuals();
 			}
 
 			@Override public void onCancelled(@NonNull DatabaseError error) {}
 		};
 		statsRef.addValueEventListener(statsListener);
+
+		viewsTotalRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("views_total")
+			.child(currentSlug);
+
+		viewsTotalListener = new ValueEventListener() {
+			@Override
+			public void onDataChange(@NonNull DataSnapshot snap) {
+				if (isFinishing() || isDestroyed()) return;
+				detailViewsCount = parseLongSafe(snap.getValue(), 0L);
+				if (textViewsMeta != null) {
+					textViewsMeta.setText(formatViewsText(detailViewsCount));
+				}
+			}
+
+			@Override public void onCancelled(@NonNull DatabaseError error) {}
+		};
+		viewsTotalRef.addValueEventListener(viewsTotalListener);
 	}
 
 	private void incrementEpisodeViewCount() {
@@ -589,13 +701,11 @@ public class WatchActivity extends AppCompatActivity {
 		if (epMarker.equals(lastViewedSlugEpisodeKey)) return;
 		lastViewedSlugEpisodeKey = epMarker;
 
-		String slugKey = getSanitizedSlugKey();
-		DatabaseReference viewsTotalRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-			.getReference("media_stats")
-			.child(slugKey)
-			.child("views_total");
+		DatabaseReference targetRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("views_total")
+			.child(currentSlug);
 
-		viewsTotalRef.runTransaction(new Transaction.Handler() {
+		targetRef.runTransaction(new Transaction.Handler() {
 			@NonNull
 			@Override
 			public Transaction.Result doTransaction(@NonNull MutableData currentData) {
@@ -687,6 +797,28 @@ public class WatchActivity extends AppCompatActivity {
 		});
 	}
 
+	private void reloadCurrentServerAfterStreamFailure() {
+		if (hasRetriedExpiredStream || currentEpisodeServerUrls == null || currentEpisodeServerUrls.isEmpty()) {
+			setCenterLoadingVisible(false);
+			if (btnPlay != null) {
+				btnPlay.setEnabled(true);
+				btnPlay.setAlpha(1.0f);
+				btnPlay.setImageResource(R.drawable.ic_play1);
+			}
+			DongflixToast.show(WatchActivity.this, "Gagal memuat stream, coba server lain");
+			return;
+		}
+		hasRetriedExpiredStream = true;
+		int idx = (selectedServerIndex >= 0 && selectedServerIndex < currentEpisodeServerUrls.size()) ? selectedServerIndex : 0;
+		String srvName = (currentEpisodeServerNames != null && idx < currentEpisodeServerNames.size()) ? currentEpisodeServerNames.get(idx) : "Server";
+		String srvUrl = currentEpisodeServerUrls.get(idx);
+		int resumeMs = 0;
+		if (mediaPlayer != null) {
+			try { resumeMs = mediaPlayer.getCurrentPosition(); } catch (Exception ignored) {}
+		}
+		if (resumeMs <= 0) resumeMs = savedSeekPosition;
+		extractStream(srvName, srvUrl, resumeMs);
+	}
 	private void setCenterLoadingVisible(boolean visible) {
 		if (playerLoading == null) return;
 		playerLoading.setVisibility(visible ? View.VISIBLE : View.GONE);
@@ -2522,6 +2654,12 @@ public class WatchActivity extends AppCompatActivity {
 		if (statsRef != null && statsListener != null) {
 			statsRef.removeEventListener(statsListener);
 		}
+		if (viewsTotalRef != null && viewsTotalListener != null) {
+			viewsTotalRef.removeEventListener(viewsTotalListener);
+		}
+		if (favoriteRef != null && favoriteListener != null) {
+			favoriteRef.removeEventListener(favoriteListener);
+		}
 	}
 
 	private void openTikTokCommentSheet() {
@@ -3886,6 +4024,10 @@ public class WatchActivity extends AppCompatActivity {
 		textLikeCount = findViewById(R.id.textLikeCount);
 		textDislikeCount = findViewById(R.id.textDislikeCount);
 
+		btnActionFavorite = findViewById(R.id.btnActionFavorite);
+		iconActionFavorite = findViewById(R.id.iconActionFavorite);
+		textActionFavorite = findViewById(R.id.textActionFavorite);
+
 		btnCommentSection = findViewById(R.id.btnCommentSection);
 		textCommentPreviewLabel = findViewById(R.id.textCommentPreviewLabel);
 		textCommentCount = findViewById(R.id.textCommentCount);
@@ -4310,6 +4452,7 @@ public class WatchActivity extends AppCompatActivity {
 		_WatchUI();
 		setupCommentSection();
 		attachStatsListener();
+		attachFavoriteListener();
 		updateBottomDividerState();
 		loadUsersAndStickersFromFirebase();
 		refreshDownloadButtonForCurrentEpisode();
@@ -4451,7 +4594,7 @@ public class WatchActivity extends AppCompatActivity {
 			btnSortEpisodes.setBackground(sortBg);
 		}
 
-		View[] actionPills = {pillLikeDislike, btnActionServer, btnActionDownload, btnActionShare, btnActionReport};
+		View[] actionPills = {pillLikeDislike, btnActionFavorite, btnActionServer, btnActionDownload, btnActionShare, btnActionReport};
 		for (View btn : actionPills) {
 			if (btn != null) {
 				GradientDrawable btnBg = new GradientDrawable();
@@ -4469,6 +4612,7 @@ public class WatchActivity extends AppCompatActivity {
 		}
 
 		refreshLikeDislikeVisuals();
+		refreshFavoriteVisuals();
 	}
 
 	private void updateBottomDividerState() {
@@ -5374,6 +5518,7 @@ public class WatchActivity extends AppCompatActivity {
 				@Override
 				public void onItemClick(int which) {
 					selectedServerIndex = which;
+					hasRetriedExpiredStream = false;
 					String chosenName = currentEpisodeServerNames.get(which);
 					String chosenUrl = currentEpisodeServerUrls.get(which);
 
@@ -5828,6 +5973,7 @@ public class WatchActivity extends AppCompatActivity {
 		if (targetIndex < 0 || targetIndex >= episodeList.size()) return;
 
 		currentEpisodeIndex = targetIndex;
+		hasRetriedExpiredStream = false;
 		savedSeekPosition = Math.max(0, initialSeekMs);
 		updateEpisodeNavButtons();
 		refreshDownloadButtonForCurrentEpisode();
@@ -6037,12 +6183,7 @@ public class WatchActivity extends AppCompatActivity {
 											showSnifferPlayerInLayout(targetEmbed);
 										} else {
 											stopHiddenSniffer();
-											setCenterLoadingVisible(false);
-											if (btnPlay != null) {
-												btnPlay.setEnabled(true);
-												btnPlay.setAlpha(1.0f);
-											}
-											DongflixToast.show(WatchActivity.this, "Stream tidak ditemukan, coba server lain");
+											reloadCurrentServerAfterStreamFailure();
 										}
 									}
 								}
@@ -6055,15 +6196,17 @@ public class WatchActivity extends AppCompatActivity {
 						hiddenSnifferWebView.loadUrl(embedUrl, extraHeaders);
 					}
 				} catch (Exception e) {
-					setCenterLoadingVisible(false);
-					DongflixToast.show(WatchActivity.this, "Gagal memuat stream server");
+					reloadCurrentServerAfterStreamFailure();
 				}
 			}
 		});
 	}
 
 	public void playVideoUrl(final String rawUrl, final int targetSeek) {
-		if (rawUrl == null || rawUrl.trim().isEmpty()) return;
+		if (rawUrl == null || rawUrl.trim().isEmpty()) {
+			reloadCurrentServerAfterStreamFailure();
+			return;
+		}
 
 		if (hiddenSnifferWebView != null && hiddenSnifferWebView.getVisibility() == View.VISIBLE) {
 			try {
@@ -6211,6 +6354,7 @@ public class WatchActivity extends AppCompatActivity {
 						public void onPrepared(MediaPlayer mp) {
 							if (playToken != extractionRequestToken || isFinishing() || isDestroyed()) return;
 							isPlayingSniffedMedia = false;
+							hasRetriedExpiredStream = false;
 							if (playerHandler != null && autoDowngradeRunnable != null) {
 								playerHandler.removeCallbacks(autoDowngradeRunnable);
 							}
@@ -6277,23 +6421,12 @@ public class WatchActivity extends AppCompatActivity {
 							if (playerHandler != null && autoDowngradeRunnable != null) {
 								playerHandler.removeCallbacks(autoDowngradeRunnable);
 							}
-							if (isPlayingSniffedMedia && !activeSnifferEmbedUrl.isEmpty()) {
-								isPlayingSniffedMedia = false;
-								showSnifferPlayerInLayout(activeSnifferEmbedUrl);
-								return true;
-							}
 							if (cleanUrl.contains("ipfs.io/ipfs/")) {
 								String altIpfs = cleanUrl.replace("https://ipfs.io/ipfs/", "https://dweb.link/ipfs/");
 								playVideoUrl(altIpfs, savedSeekPosition);
 								return true;
 							}
-							setCenterLoadingVisible(false);
-							if (btnPlay != null) {
-								btnPlay.setEnabled(true);
-								btnPlay.setAlpha(1.0f);
-								btnPlay.setImageResource(R.drawable.ic_play1);
-							}
-							DongflixToast.show(WatchActivity.this, "Gagal memutar stream, coba server lain");
+							reloadCurrentServerAfterStreamFailure();
 							return true;
 						}
 					});
@@ -6302,16 +6435,7 @@ public class WatchActivity extends AppCompatActivity {
 
 				} catch (Exception e) {
 					if (playToken != extractionRequestToken) return;
-					if (isPlayingSniffedMedia && !activeSnifferEmbedUrl.isEmpty()) {
-						isPlayingSniffedMedia = false;
-						showSnifferPlayerInLayout(activeSnifferEmbedUrl);
-						return;
-					}
-					setCenterLoadingVisible(false);
-					if (btnPlay != null) {
-						btnPlay.setEnabled(true);
-						btnPlay.setAlpha(1.0f);
-					}
+					reloadCurrentServerAfterStreamFailure();
 				}
 			}
 		});
@@ -7087,6 +7211,15 @@ public class WatchActivity extends AppCompatActivity {
 			});
 		}
 
+		if (btnActionFavorite != null) {
+			btnActionFavorite.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					toggleFavorite();
+				}
+			});
+		}
+
 		if (btnSortEpisodes != null) {
 			btnSortEpisodes.setOnClickListener(new View.OnClickListener() {
 				@Override
@@ -7215,7 +7348,7 @@ public class WatchActivity extends AppCompatActivity {
 				if (streamUrls != null) qualityUrls.addAll(streamUrls);
 
 				if (qualityUrls.isEmpty()) {
-					setCenterLoadingVisible(false);
+					reloadCurrentServerAfterStreamFailure();
 					return;
 				}
 
