@@ -162,6 +162,10 @@ public class StreamExtractorHelper {
 		};
 	}
 
+	// =====================================================================
+	// OK.RU
+	// =====================================================================
+
 	private static String extractOkId(String url) {
 		Matcher m = Pattern.compile("(?:videoembed|video|live)/(\\d+)").matcher(url);
 		if (m.find()) return m.group(1);
@@ -208,7 +212,8 @@ public class StreamExtractorHelper {
 			} catch (Exception ignored) {}
 		}
 
-		if (!hls.isEmpty()) {
+		// Hanya pakai HLS jika daftar MP4 per-resolusi kosong agar tidak bentrok dengan pilihan manual
+		if (urls.isEmpty() && !hls.isEmpty()) {
 			addUniqueQuality(names, urls, "Auto", hls);
 		}
 
@@ -247,7 +252,7 @@ public class StreamExtractorHelper {
 			while (mJson.find()) {
 				String u = cleanUrl(mJson.group(1));
 				if (!urls.contains(u)) addUniqueQuality(names, urls, guessLabel(u, names.size()), u);
-				if (urls.size() >= 5) break;
+				if (urls.size() >= 6) break;
 			}
 		}
 
@@ -256,7 +261,7 @@ public class StreamExtractorHelper {
 			while (mOk.find()) {
 				String u = cleanUrl(mOk.group(1));
 				if (!urls.contains(u)) addUniqueQuality(names, urls, guessLabel(u, names.size()), u);
-				if (urls.size() >= 4) break;
+				if (urls.size() >= 6) break;
 			}
 		}
 		return hls;
@@ -313,6 +318,10 @@ public class StreamExtractorHelper {
 		String[] resOrder = {"1080p", "720p", "480p", "360p", "240p", "144p"};
 		return resOrder[Math.min(index, resOrder.length - 1)];
 	}
+
+	// =====================================================================
+	// DAILYMOTION
+	// =====================================================================
 
 	private static void extractDailymotion(String finalTargetUrl, Handler mainHandler, ExtractionCallback callback) {
 		try {
@@ -408,11 +417,15 @@ public class StreamExtractorHelper {
 				if (!pick.isEmpty()) addUniqueQuality(names, urls, normalizeResolutionToP(qKey), pick);
 			}
 		}
-		if (!autoUrl.isEmpty()) {
+		if (urls.isEmpty() && !autoUrl.isEmpty()) {
 			addUniqueQuality(names, urls, "Auto", autoUrl);
 		}
 		return !urls.isEmpty();
 	}
+
+	// =====================================================================
+	// D.TUBE
+	// =====================================================================
 
 	private static void extractDtube(String finalTargetUrl, Handler mainHandler, ExtractionCallback callback) {
 		try {
@@ -498,6 +511,10 @@ public class StreamExtractorHelper {
 		}
 	}
 
+	// =====================================================================
+	// RUMBLE
+	// =====================================================================
+
 	private static void extractRumble(String finalTargetUrl, Handler mainHandler, ExtractionCallback callback) throws Exception {
 		String embedId = "";
 		Matcher mId = Pattern.compile("/embed/([a-zA-Z0-9]+)").matcher(finalTargetUrl);
@@ -558,6 +575,10 @@ public class StreamExtractorHelper {
 			}
 		}
 	}
+
+	// =====================================================================
+	// ODYSEE
+	// =====================================================================
 
 	private static void extractOdysee(String finalTargetUrl, Handler mainHandler, ExtractionCallback callback) throws Exception {
 		String stream = "";
@@ -642,6 +663,10 @@ public class StreamExtractorHelper {
 		} catch (Exception ignored) {}
 		return "";
 	}
+
+	// =====================================================================
+	// GENERIC
+	// =====================================================================
 
 	private static void extractGeneric(String finalTargetUrl, String lowerUrl, Handler mainHandler, ExtractionCallback callback) throws Exception {
 		if (lowerUrl.contains(".mp4") || lowerUrl.contains(".m3u8")) {
@@ -830,8 +855,8 @@ public class StreamExtractorHelper {
 			HttpURLConnection conn = (HttpURLConnection) url.openConnection();
 			try {
 				conn.setRequestMethod("GET");
-				conn.setConnectTimeout(7000);
-				conn.setReadTimeout(7000);
+				conn.setConnectTimeout(6500);
+				conn.setReadTimeout(6500);
 				conn.setInstanceFollowRedirects(false);
 				conn.setRequestProperty("User-Agent", UA);
 				conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,application/json,*/*;q=0.8");
@@ -911,8 +936,8 @@ public class StreamExtractorHelper {
 		HttpURLConnection conn = (HttpURLConnection) url.openConnection();
 		try {
 			conn.setRequestMethod("POST");
-			conn.setConnectTimeout(7000);
-			conn.setReadTimeout(7000);
+			conn.setConnectTimeout(6500);
+			conn.setReadTimeout(6500);
 			conn.setDoOutput(true);
 			conn.setRequestProperty("Content-Type", contentType);
 			conn.setRequestProperty("Accept", "application/json,*/*;q=0.8");
