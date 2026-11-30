@@ -1168,7 +1168,6 @@ public class WatchActivity extends AppCompatActivity {
 			}
 		}
 	}
-
 	private String getReporterEmail() {
 		FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
 		if (user != null && user.getEmail() != null && !user.getEmail().trim().isEmpty()) {
@@ -4076,7 +4075,6 @@ public class WatchActivity extends AppCompatActivity {
 			ViewHolder(@NonNull View itemView) { super(itemView); }
 		}
 	}
-
 	private void initialize(Bundle _savedInstanceState) {
 		req_watch = new RequestNetwork(this);
 
