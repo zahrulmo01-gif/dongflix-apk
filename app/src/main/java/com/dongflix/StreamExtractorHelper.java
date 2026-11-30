@@ -36,10 +36,10 @@ public class StreamExtractorHelper {
 		if (raw == null) return "720p";
 		String s = raw.trim().toLowerCase(Locale.US);
 		if (s.isEmpty()) return "720p";
-		if (s.equals("auto")) return "Auto";
+		if (s.equals("auto") || s.equals("hls") || s.equals("master")) return "Auto";
 
-		if (s.equals("mobile")) return "144p";
-		if (s.equals("lowest")) return "240p";
+		if (s.equals("mobile") || s.equals("ultra_low")) return "144p";
+		if (s.equals("lowest") || s.equals("very_low")) return "240p";
 		if (s.equals("low")) return "360p";
 		if (s.equals("medium") || s.equals("sd") || s.equals("standard")) return "480p";
 		if (s.equals("high") || s.equals("hd")) return "720p";
