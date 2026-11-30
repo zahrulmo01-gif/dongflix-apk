@@ -234,14 +234,14 @@ public class WatchActivity extends AppCompatActivity {
 
 	public String dmSessionCookie = "";
 	private int extractionRequestToken = 0;
-private String lastExtractTarget = "";
-private boolean webEmbedFallbackActive = false;
-private int lastMeasuredKbps = 0;
-private long lastMeasuredAtMs = 0L;
-private int lastPlayPosValue = -1;
-private long lastPlayPosChangeMs = 0L;
-private long lastStallTickMs = 0L;
-private long lastDowngradeAtMs = 0L;
+	private String lastExtractTarget = "";
+	private boolean webEmbedFallbackActive = false;
+	private int lastMeasuredKbps = 0;
+	private long lastMeasuredAtMs = 0L;
+	private int lastPlayPosValue = -1;
+	private long lastPlayPosChangeMs = 0L;
+	private long lastStallTickMs = 0L;
+	private long lastDowngradeAtMs = 0L;
 	private boolean isSnifferActive = false;
 	private boolean isPlayingSniffedMedia = false;
 	private String activeSnifferEmbedUrl = "";
@@ -807,209 +807,216 @@ private long lastDowngradeAtMs = 0L;
 	}
 
 	private void reloadCurrentServerAfterStreamFailure() {
-	if (shouldFallbackToWebEmbed()) return;
-		if (hasRetriedExpiredStream || currentEpisodeServerUrls == null || currentEpisodeServerUrls.isEmpty()) {
-			setCenterLoadingVisible(false);
-			if (btnPlay != null) {
-				btnPlay.setEnabled(true);
-				btnPlay.setAlpha(1.0f);
-				btnPlay.setImageResource(R.drawable.ic_play1);
+		if (!hasRetriedExpiredStream && currentEpisodeServerUrls != null && !currentEpisodeServerUrls.isEmpty()) {
+			hasRetriedExpiredStream = true;
+			webEmbedFallbackActive = false;
+			setCenterLoadingVisible(true);
+
+			int idx = (selectedServerIndex >= 0 && selectedServerIndex < currentEpisodeServerUrls.size()) ? selectedServerIndex : 0;
+			String srvName = (currentEpisodeServerNames != null && idx < currentEpisodeServerNames.size()) ? currentEpisodeServerNames.get(idx) : "Server";
+			String srvUrl = currentEpisodeServerUrls.get(idx);
+
+			int resumeMs = 0;
+			if (mediaPlayer != null) {
+				try { resumeMs = mediaPlayer.getCurrentPosition(); } catch (Exception ignored) {}
 			}
-			DongflixToast.show(WatchActivity.this, "Gagal memuat stream, coba server lain");
+			if (resumeMs <= 0) resumeMs = savedSeekPosition;
+
+			extractStream(srvName, srvUrl, resumeMs);
 			return;
 		}
-		hasRetriedExpiredStream = true;
-		int idx = (selectedServerIndex >= 0 && selectedServerIndex < currentEpisodeServerUrls.size()) ? selectedServerIndex : 0;
-		String srvName = (currentEpisodeServerNames != null && idx < currentEpisodeServerNames.size()) ? currentEpisodeServerNames.get(idx) : "Server";
-		String srvUrl = currentEpisodeServerUrls.get(idx);
-		int resumeMs = 0;
-		if (mediaPlayer != null) {
-			try { resumeMs = mediaPlayer.getCurrentPosition(); } catch (Exception ignored) {}
+
+		if (shouldFallbackToWebEmbed()) return;
+
+		setCenterLoadingVisible(false);
+		if (btnPlay != null) {
+			btnPlay.setEnabled(true);
+			btnPlay.setAlpha(1.0f);
+			btnPlay.setImageResource(R.drawable.ic_play1);
 		}
-		if (resumeMs <= 0) resumeMs = savedSeekPosition;
-		extractStream(srvName, srvUrl, resumeMs);
+		DongflixToast.show(WatchActivity.this, "Gagal memuat stream, coba server lain");
 	}
-	
+
 	// ===================== FIX KUALITAS & FALLBACK =====================
 
-private static int labelToInt(String label) {
-	try {
-		return Integer.parseInt(StreamExtractorHelper.normalizeResolutionToP(label).replaceAll("[^0-9]", ""));
-	} catch (Exception e) {
-		return 0;
-	}
-}
-
-/** Perkiraan kebutuhan bitrate (kbps) per resolusi untuk MP4 progresif. */
-private static int needKbpsForLabel(String label) {
-	int p = labelToInt(label);
-	if (p >= 2160) return 18000;
-	if (p >= 1440) return 9000;
-	if (p >= 1080) return 5000;
-	if (p >= 720) return 2500;
-	if (p >= 480) return 1300;
-	if (p >= 360) return 800;
-	if (p >= 240) return 450;
-	return 250;
-}
-
-/** Pilih kualitas tertinggi yang muat di 60% bandwidth; kalau tidak ada, yang terendah. */
-private int pickQualityIndexForBandwidth(List<String> names, int kbps) {
-	int budget = (int) (kbps * 0.6f);
-	int best = -1;
-	int bestVal = -1;
-	int lowest = 0;
-	int lowestVal = Integer.MAX_VALUE;
-	for (int i = 0; i < names.size(); i++) {
-		int v = labelToInt(names.get(i));
-		if (v < lowestVal) { lowestVal = v; lowest = i; }
-		if (needKbpsForLabel(names.get(i)) <= budget && v > bestVal) { bestVal = v; best = i; }
-	}
-	return best >= 0 ? best : lowest;
-}
-
-private void chooseInitialQualityAndPlay(final int seekMs, final int token) {
-	final ArrayList<String> namesSnap = new ArrayList<>(qualityNames);
-	final ArrayList<String> urlsSnap = new ArrayList<>(qualityUrls);
-	if (urlsSnap.isEmpty()) {
-		reloadCurrentServerAfterStreamFailure();
-		return;
+	private static int labelToInt(String label) {
+		try {
+			return Integer.parseInt(StreamExtractorHelper.normalizeResolutionToP(label).replaceAll("[^0-9]", ""));
+		} catch (Exception e) {
+			return 0;
+		}
 	}
 
-	boolean allHls = true;
-	for (String u : urlsSnap) {
-		if (!u.toLowerCase(Locale.US).contains(".m3u8")) { allHls = false; break; }
+	/** Perkiraan kebutuhan bitrate (kbps) per resolusi untuk MP4 progresif. */
+	private static int needKbpsForLabel(String label) {
+		int p = labelToInt(label);
+		if (p >= 2160) return 18000;
+		if (p >= 1440) return 9000;
+		if (p >= 1080) return 5000;
+		if (p >= 720) return 2500;
+		if (p >= 480) return 1300;
+		if (p >= 360) return 800;
+		if (p >= 240) return 450;
+		return 250;
 	}
-	if (urlsSnap.size() == 1 || allHls) {
-		selectedQualityIndex = 0;
-		updateQualityBadgeText();
-		playVideoUrl(urlsSnap.get(0), seekMs);
-		return;
+
+	/** Pilih kualitas tertinggi yang muat di 60% bandwidth; kalau tidak ada, yang terendah. */
+	private int pickQualityIndexForBandwidth(List<String> names, int kbps) {
+		int budget = (int) (kbps * 0.6f);
+		int best = -1;
+		int bestVal = -1;
+		int lowest = 0;
+		int lowestVal = Integer.MAX_VALUE;
+		for (int i = 0; i < names.size(); i++) {
+			int v = labelToInt(names.get(i));
+			if (v < lowestVal) { lowestVal = v; lowest = i; }
+			if (needKbpsForLabel(names.get(i)) <= budget && v > bestVal) { bestVal = v; best = i; }
+		}
+		return best >= 0 ? best : lowest;
 	}
 
-	final String refererSnap = currentStreamReferer;
-	final String cookieSnap = dmSessionCookie;
-	setCenterLoadingVisible(true);
+	private void chooseInitialQualityAndPlay(final int seekMs, final int token) {
+		final ArrayList<String> namesSnap = new ArrayList<>(qualityNames);
+		final ArrayList<String> urlsSnap = new ArrayList<>(qualityUrls);
+		if (urlsSnap.isEmpty()) {
+			reloadCurrentServerAfterStreamFailure();
+			return;
+		}
 
-	new Thread(new Runnable() {
-		@Override
-		public void run() {
-			long age = System.currentTimeMillis() - lastMeasuredAtMs;
-			final int measured = (lastMeasuredKbps > 0 && age < 90000L)
-				? lastMeasuredKbps
-				: measureBandwidthKbps(urlsSnap, namesSnap, refererSnap, cookieSnap);
+		boolean allHls = true;
+		for (String u : urlsSnap) {
+			if (!u.toLowerCase(Locale.US).contains(".m3u8")) { allHls = false; break; }
+		}
+		if (urlsSnap.size() == 1 || allHls) {
+			selectedQualityIndex = 0;
+			updateQualityBadgeText();
+			playVideoUrl(urlsSnap.get(0), seekMs);
+			return;
+		}
 
-			runOnUiThread(new Runnable() {
-				@Override
-				public void run() {
-					if (token != extractionRequestToken || isFinishing() || isDestroyed()) return;
-					int idx;
-					if (measured > 0) {
-						lastMeasuredKbps = measured;
-						lastMeasuredAtMs = System.currentTimeMillis();
-						idx = pickQualityIndexForBandwidth(namesSnap, measured);
-					} else {
-						idx = pickQualityIndexForBandwidth(namesSnap, 2200); // konservatif (~480p)
+		final String refererSnap = currentStreamReferer;
+		final String cookieSnap = dmSessionCookie;
+		setCenterLoadingVisible(true);
+
+		new Thread(new Runnable() {
+			@Override
+			public void run() {
+				long age = System.currentTimeMillis() - lastMeasuredAtMs;
+				final int measured = (lastMeasuredKbps > 0 && age < 90000L)
+					? lastMeasuredKbps
+					: measureBandwidthKbps(urlsSnap, namesSnap, refererSnap, cookieSnap);
+
+				runOnUiThread(new Runnable() {
+					@Override
+					public void run() {
+						if (token != extractionRequestToken || isFinishing() || isDestroyed()) return;
+						int idx;
+						if (measured > 0) {
+							lastMeasuredKbps = measured;
+							lastMeasuredAtMs = System.currentTimeMillis();
+							idx = pickQualityIndexForBandwidth(namesSnap, measured);
+						} else {
+							idx = pickQualityIndexForBandwidth(namesSnap, 2200); // konservatif (~480p)
+						}
+						selectedQualityIndex = idx;
+						updateQualityBadgeText();
+						playVideoUrl(urlsSnap.get(idx), seekMs);
 					}
-					selectedQualityIndex = idx;
-					updateQualityBadgeText();
-					playVideoUrl(urlsSnap.get(idx), seekMs);
-				}
-			});
-		}
-	}).start();
-}
-
-/** Unduh ~350 KB dari salah satu URL MP4 lalu hitung kbps. Mengembalikan 0 jika gagal. */
-private int measureBandwidthKbps(ArrayList<String> urls, ArrayList<String> names, String referer, String cookie) {
-	int probeIdx = -1;
-	int bestDiff = Integer.MAX_VALUE;
-	for (int i = 0; i < urls.size(); i++) {
-		if (urls.get(i).toLowerCase(Locale.US).contains(".m3u8")) continue;
-		int diff = Math.abs(labelToInt(names.get(i)) - 480);
-		if (diff < bestDiff) { bestDiff = diff; probeIdx = i; }
+				});
+			}
+		}).start();
 	}
-	if (probeIdx < 0) return 0;
 
-	HttpURLConnection conn = null;
-	InputStream in = null;
-	try {
-		conn = (HttpURLConnection) new URL(urls.get(probeIdx)).openConnection();
-		conn.setConnectTimeout(6000);
-		conn.setReadTimeout(4000);
-		conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36");
-		conn.setRequestProperty("Range", "bytes=0-399999");
-		if (referer != null && !referer.isEmpty()) conn.setRequestProperty("Referer", referer);
-		if (cookie != null && !cookie.isEmpty()) conn.setRequestProperty("Cookie", cookie);
-
-		int code = conn.getResponseCode();
-		if (code != 200 && code != 206) return 0;
-
-		in = conn.getInputStream();
-		byte[] buf = new byte[16384];
-		if (in.read(buf) <= 0) return 0; // byte pertama: latensi diabaikan
-
-		long t0 = System.nanoTime();
-		long total = 0L;
-		int n = 0;
-		while (total < 350000L && (System.nanoTime() - t0) < 2500000000L && (n = in.read(buf)) > 0) {
-			total += n;
+	/** Unduh ~350 KB dari salah satu URL MP4 lalu hitung kbps. Mengembalikan 0 jika gagal. */
+	private int measureBandwidthKbps(ArrayList<String> urls, ArrayList<String> names, String referer, String cookie) {
+		int probeIdx = -1;
+		int bestDiff = Integer.MAX_VALUE;
+		for (int i = 0; i < urls.size(); i++) {
+			if (urls.get(i).toLowerCase(Locale.US).contains(".m3u8")) continue;
+			int diff = Math.abs(labelToInt(names.get(i)) - 480);
+			if (diff < bestDiff) { bestDiff = diff; probeIdx = i; }
 		}
-		long ms = Math.max(30L, (System.nanoTime() - t0) / 1000000L);
-		return Math.max(50, (int) ((total * 8L) / ms)); // bit/ms = kbps
-	} catch (java.net.SocketTimeoutException e) {
-		return 100; // sangat lambat
-	} catch (Exception e) {
-		return 0;
-	} finally {
-		try { if (in != null) in.close(); } catch (Exception ignored) {}
-		try { if (conn != null) conn.disconnect(); } catch (Exception ignored) {}
-	}
-}
+		if (probeIdx < 0) return 0;
 
-/** Posisi tidak maju >= 3 detik saat "playing" berarti buffering -> turunkan kualitas. */
-private void detectPlaybackStall(int cur) {
-	long now = System.currentTimeMillis();
-	if (now - lastStallTickMs > 1500L || cur != lastPlayPosValue) {
-		lastPlayPosValue = cur;
-		lastPlayPosChangeMs = now;
+		HttpURLConnection conn = null;
+		InputStream in = null;
+		try {
+			conn = (HttpURLConnection) new URL(urls.get(probeIdx)).openConnection();
+			conn.setConnectTimeout(6000);
+			conn.setReadTimeout(4000);
+			conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36");
+			conn.setRequestProperty("Range", "bytes=0-399999");
+			if (referer != null && !referer.isEmpty()) conn.setRequestProperty("Referer", referer);
+			if (cookie != null && !cookie.isEmpty()) conn.setRequestProperty("Cookie", cookie);
+
+			int code = conn.getResponseCode();
+			if (code != 200 && code != 206) return 0;
+
+			in = conn.getInputStream();
+			byte[] buf = new byte[16384];
+			if (in.read(buf) <= 0) return 0; // byte pertama: latensi diabaikan
+
+			long t0 = System.nanoTime();
+			long total = 0L;
+			int n = 0;
+			while (total < 350000L && (System.nanoTime() - t0) < 2500000000L && (n = in.read(buf)) > 0) {
+				total += n;
+			}
+			long ms = Math.max(30L, (System.nanoTime() - t0) / 1000000L);
+			return Math.max(50, (int) ((total * 8L) / ms)); // bit/ms = kbps
+		} catch (java.net.SocketTimeoutException e) {
+			return 100; // sangat lambat
+		} catch (Exception e) {
+			return 0;
+		} finally {
+			try { if (in != null) in.close(); } catch (Exception ignored) {}
+			try { if (conn != null) conn.disconnect(); } catch (Exception ignored) {}
+		}
+	}
+
+	/** Posisi tidak maju >= 3 detik saat "playing" berarti buffering -> turunkan kualitas. */
+	private void detectPlaybackStall(int cur) {
+		long now = System.currentTimeMillis();
+		if (now - lastStallTickMs > 1500L || cur != lastPlayPosValue) {
+			lastPlayPosValue = cur;
+			lastPlayPosChangeMs = now;
+			lastStallTickMs = now;
+			return;
+		}
 		lastStallTickMs = now;
-		return;
-	}
-	lastStallTickMs = now;
-	if (!isAutoQualityMode) return;
-	if (now - lastPlayPosChangeMs >= 3000L && now - lastDowngradeAtMs >= 8000L) {
-		lastDowngradeAtMs = now;
-		lastPlayPosChangeMs = now;
-		triggerAutoDowngrade();
-	}
-}
-
-private String buildWebEmbedUrl(String target) {
-	String low = target.toLowerCase(Locale.US);
-	if (low.contains("dailymotion") || low.contains("dai.ly")) {
-		Uri u = Uri.parse(target);
-		String id = u.getQueryParameter("id");
-		if (id == null || id.trim().isEmpty()) id = u.getQueryParameter("video");
-		if (id != null && !id.trim().isEmpty()) {
-			return "https://geo.dailymotion.com/player/xid0t.html?video=" + Uri.encode(id.trim());
+		if (!isAutoQualityMode) return;
+		if (now - lastPlayPosChangeMs >= 3000L && now - lastDowngradeAtMs >= 8000L) {
+			lastDowngradeAtMs = now;
+			lastPlayPosChangeMs = now;
+			triggerAutoDowngrade();
 		}
 	}
-	return target;
-}
 
-/** HLS gagal di MediaPlayer (non OK.ru) -> putar lewat player web server tsb. */
-private boolean shouldFallbackToWebEmbed() {
-	if (webEmbedFallbackActive) return false;
-	String cur = currentPlayingUrl != null ? currentPlayingUrl.toLowerCase(Locale.US) : "";
-	String tgt = lastExtractTarget != null ? lastExtractTarget.trim() : "";
-	if (!cur.contains(".m3u8") || tgt.isEmpty() || tgt.toLowerCase(Locale.US).contains("ok.ru")) return false;
-	webEmbedFallbackActive = true;
-	DongflixToast.show(this, "Memutar lewat player web server ini");
-	showSnifferPlayerInLayout(buildWebEmbedUrl(tgt));
-	return true;
-}
-	
+	private String buildWebEmbedUrl(String target) {
+		String low = target.toLowerCase(Locale.US);
+		if (low.contains("dailymotion") || low.contains("dai.ly")) {
+			Uri u = Uri.parse(target);
+			String id = u.getQueryParameter("id");
+			if (id == null || id.trim().isEmpty()) id = u.getQueryParameter("video");
+			if (id != null && !id.trim().isEmpty()) {
+				return "https://geo.dailymotion.com/player/xid0t.html?video=" + Uri.encode(id.trim());
+			}
+		}
+		return target;
+	}
+
+	/** HLS gagal di MediaPlayer (non OK.ru) -> putar lewat player web server tsb. */
+	private boolean shouldFallbackToWebEmbed() {
+		if (webEmbedFallbackActive) return false;
+		String cur = currentPlayingUrl != null ? currentPlayingUrl.toLowerCase(Locale.US) : "";
+		String tgt = lastExtractTarget != null ? lastExtractTarget.trim() : "";
+		if (!cur.contains(".m3u8") || tgt.isEmpty() || tgt.toLowerCase(Locale.US).contains("ok.ru")) return false;
+		webEmbedFallbackActive = true;
+		DongflixToast.show(this, "Memutar lewat player web server ini");
+		showSnifferPlayerInLayout(buildWebEmbedUrl(tgt));
+		return true;
+	}
+
 	private void setCenterLoadingVisible(boolean visible) {
 		if (playerLoading == null) return;
 		playerLoading.setVisibility(visible ? View.VISIBLE : View.GONE);
@@ -1699,7 +1706,7 @@ private boolean shouldFallbackToWebEmbed() {
 			}
 
 			@Override public void setAlpha(int alpha) { strokePaint.setAlpha(alpha); fillPaint.setAlpha(alpha); }
-			@Override public void setColorFilter(ColorFilter cf) { strokePaint.setColorFilter(cf); fillPaint.setColorFilter(cf); }
+			@Override public void setColorFilter(ColorFilter colorFilter) { strokePaint.setColorFilter(colorFilter); fillPaint.setColorFilter(colorFilter); }
 			@Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
 		};
 	}
@@ -4682,7 +4689,7 @@ private boolean shouldFallbackToWebEmbed() {
 			if (!mgr.activeQualityNames.isEmpty()) {
 				qualityNames.clear();
 				for (String q : mgr.activeQualityNames) {
-					qualityNames.add(StreamExtractorHelper.normalizeResolutionToP(q));
+					qualityNames.add("Auto".equalsIgnoreCase(q.trim()) ? "Auto" : StreamExtractorHelper.normalizeResolutionToP(q));
 				}
 				qualityUrls = new ArrayList<>(mgr.activeQualityUrls);
 				updateQualityBadgeText();
@@ -5730,19 +5737,33 @@ private boolean shouldFallbackToWebEmbed() {
 	}
 
 	public void showQualityDialog() {
-		if (qualityNames == null || qualityNames.isEmpty()) {
+		if (qualityNames == null || qualityUrls == null || qualityNames.isEmpty() || qualityUrls.isEmpty()) {
 			DongflixToast.show(WatchActivity.this, "Pilihan resolusi belum siap");
 			return;
 		}
 
-		ArrayList<String> titles = new ArrayList<>();
-		String currentActiveRes = StreamExtractorHelper.normalizeResolutionToP(qualityNames.get(selectedQualityIndex));
-		titles.add("Auto (" + currentActiveRes + ")");
+		if (selectedQualityIndex < 0 || selectedQualityIndex >= qualityNames.size()) {
+			selectedQualityIndex = 0;
+		}
 
-		for (String q : qualityNames) {
+		final ArrayList<String> titles = new ArrayList<>();
+		final ArrayList<Integer> mappedIndices = new ArrayList<>();
+
+		String rawActive = qualityNames.get(selectedQualityIndex);
+		String currentActiveRes = "Auto".equalsIgnoreCase(rawActive.trim())
+			? "Auto"
+			: StreamExtractorHelper.normalizeResolutionToP(rawActive);
+
+		titles.add("Auto".equals(currentActiveRes) ? "Auto" : "Auto (" + currentActiveRes + ")");
+		mappedIndices.add(-1); // -1 = Mode Auto
+
+		for (int i = 0; i < qualityNames.size(); i++) {
+			String q = qualityNames.get(i);
+			if (q == null || "Auto".equalsIgnoreCase(q.trim())) continue; // Hindari "Auto" ganda
 			String normP = StreamExtractorHelper.normalizeResolutionToP(q);
 			if (!titles.contains(normP)) {
 				titles.add(normP);
+				mappedIndices.add(i);
 			}
 		}
 
@@ -5756,45 +5777,44 @@ private boolean shouldFallbackToWebEmbed() {
 			}
 		}
 
-		final ArrayList<String> finalTitles = titles;
-
 		showCleanOptionBottomSheet(
 			"Kualitas",
-			finalTitles,
+			titles,
 			activeSheetIdx,
 			new OnSheetItemClickListener() {
 				@Override
 				public void onItemClick(int which) {
+					if (which < 0 || which >= mappedIndices.size()) return;
+
 					int currentPos = 0;
 					if (mediaPlayer != null) {
 						try {
 							currentPos = mediaPlayer.getCurrentPosition();
 						} catch (Exception ignored) {}
 					}
+					if (currentPos <= 0) currentPos = savedSeekPosition;
 
-					if (which == 0) {
+					int targetRealIdx = mappedIndices.get(which);
+					webEmbedFallbackActive = false;
+					hasRetriedExpiredStream = false;
+
+					if (targetRealIdx < 0) {
+						// Pilih Mode Auto
 						isAutoQualityMode = true;
 						int recIdx = getRecommendedQualityIndex();
-						boolean needReload = (recIdx != selectedQualityIndex);
+						if (recIdx < 0 || recIdx >= qualityUrls.size()) recIdx = 0;
 						selectedQualityIndex = recIdx;
 						updateQualityBadgeText();
-
-						if (needReload) {
-							playVideoUrl(qualityUrls.get(recIdx), currentPos);
-						}
+						playVideoUrl(qualityUrls.get(recIdx), currentPos);
 					} else {
+						// Pilih Kualitas Manual
 						isAutoQualityMode = false;
-						String targetRes = finalTitles.get(which);
-						int realIdx = 0;
-						for (int k = 0; k < qualityNames.size(); k++) {
-							if (StreamExtractorHelper.normalizeResolutionToP(qualityNames.get(k)).equalsIgnoreCase(targetRes)) {
-								realIdx = k;
-								break;
-							}
+						if (playerHandler != null && autoDowngradeRunnable != null) {
+							playerHandler.removeCallbacks(autoDowngradeRunnable);
 						}
-						selectedQualityIndex = realIdx;
+						selectedQualityIndex = targetRealIdx;
 						updateQualityBadgeText();
-						playVideoUrl(qualityUrls.get(realIdx), currentPos);
+						playVideoUrl(qualityUrls.get(targetRealIdx), currentPos);
 					}
 				}
 			}
@@ -6074,8 +6094,14 @@ private boolean shouldFallbackToWebEmbed() {
 	}
 
 	public void updateQualityBadgeText() {
-		if (btnQuality == null || qualityNames.isEmpty()) return;
-		String activeRes = StreamExtractorHelper.normalizeResolutionToP(qualityNames.get(selectedQualityIndex));
+		if (btnQuality == null || qualityNames == null || qualityNames.isEmpty()) return;
+		if (selectedQualityIndex < 0 || selectedQualityIndex >= qualityNames.size()) selectedQualityIndex = 0;
+		String raw = qualityNames.get(selectedQualityIndex);
+		if ("Auto".equalsIgnoreCase(raw.trim())) {
+			btnQuality.setText("Auto");
+			return;
+		}
+		String activeRes = StreamExtractorHelper.normalizeResolutionToP(raw);
 		if (isAutoQualityMode) {
 			btnQuality.setText("Auto (" + activeRes + ")");
 		} else {
@@ -6435,34 +6461,31 @@ private boolean shouldFallbackToWebEmbed() {
 
 				if (playerHandler != null && autoDowngradeRunnable != null) {
 					playerHandler.removeCallbacks(autoDowngradeRunnable);
-					if (isAutoQualityMode) {
-						// timer dipasang ulang setelah stopActivePlayerFast (lihat bawah)
-					}
 				}
 
 				stopActivePlayerFast();
 
 				try {
 					if (playerHandler != null && autoDowngradeRunnable != null && isAutoQualityMode) {
-	playerHandler.removeCallbacks(autoDowngradeRunnable);
-	playerHandler.postDelayed(autoDowngradeRunnable, 6000);
-}
-lastPlayPosValue = -1;
-lastPlayPosChangeMs = System.currentTimeMillis();
-lastStallTickMs = 0L;
-if (cleanUrl.toLowerCase(Locale.US).contains(".m3u8") && playerHandler != null) {
-	playerHandler.postDelayed(new Runnable() {
-		@Override
-		public void run() {
-			if (playToken == extractionRequestToken && !isFinishing() && !isDestroyed()
-				&& playerLoading != null && playerLoading.getVisibility() == View.VISIBLE
-				&& cleanUrl.equals(currentPlayingUrl)) {
-				shouldFallbackToWebEmbed();
-			}
-		}
-	}, 12000L);
-}
-MediaPlayer mpInstance = new MediaPlayer();
+						playerHandler.removeCallbacks(autoDowngradeRunnable);
+						playerHandler.postDelayed(autoDowngradeRunnable, 6000);
+					}
+					lastPlayPosValue = -1;
+					lastPlayPosChangeMs = System.currentTimeMillis();
+					lastStallTickMs = 0L;
+					if (cleanUrl.toLowerCase(Locale.US).contains(".m3u8") && playerHandler != null) {
+						playerHandler.postDelayed(new Runnable() {
+							@Override
+							public void run() {
+								if (playToken == extractionRequestToken && !isFinishing() && !isDestroyed()
+									&& playerLoading != null && playerLoading.getVisibility() == View.VISIBLE
+									&& cleanUrl.equals(currentPlayingUrl)) {
+									shouldFallbackToWebEmbed();
+								}
+							}
+						}, 12000L);
+					}
+					MediaPlayer mpInstance = new MediaPlayer();
 					mediaPlayer = mpInstance;
 
 					if (playerTextureView != null && playerTextureView.isAvailable()) {
@@ -7241,7 +7264,7 @@ MediaPlayer mpInstance = new MediaPlayer();
 						}
 
 						detectPlaybackStall(cur);
-saveWatchHistoryToFirebase(cur, tot, false);
+						saveWatchHistoryToFirebase(cur, tot, false);
 					}
 				} catch (Exception ignored) {}
 
@@ -7540,8 +7563,8 @@ saveWatchHistoryToFirebase(cur, tot, false);
 		if (targetUrl == null || targetUrl.trim().isEmpty()) return;
 
 		final int reqToken = ++extractionRequestToken;
-lastExtractTarget = targetUrl != null ? targetUrl : "";
-webEmbedFallbackActive = false;
+		lastExtractTarget = targetUrl != null ? targetUrl : "";
+		webEmbedFallbackActive = false;
 		stopHiddenSniffer();
 		stopActivePlayerFast();
 		setCenterLoadingVisible(true);
