@@ -220,6 +220,7 @@ public class WatchActivity extends AppCompatActivity {
 
 	public boolean isAutoQualityMode = true;
 	public int selectedQualityIndex = 0;
+	private String manualLockedQualityLabel = "";
 	public float currentPlaybackSpeed = 1.0f;
 
 	public int currentEpisodeIndex = 0;
@@ -844,6 +845,20 @@ public class WatchActivity extends AppCompatActivity {
 		}
 	}
 
+	private int findIndexForQualityLabel(String targetLabel) {
+		if (qualityNames == null || targetLabel == null || targetLabel.isEmpty()) return -1;
+		for (int i = 0; i < qualityNames.size(); i++) {
+			String q = qualityNames.get(i);
+			if (q == null) continue;
+			if ("Auto".equalsIgnoreCase(targetLabel.trim()) && "Auto".equalsIgnoreCase(q.trim())) return i;
+			if (!"Auto".equalsIgnoreCase(q.trim())
+				&& StreamExtractorHelper.normalizeResolutionToP(q).equalsIgnoreCase(targetLabel.trim())) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
 	private void chooseInitialQualityAndPlay(final int seekMs, final int token) {
 		if (qualityUrls == null || qualityUrls.isEmpty()) {
 			reloadCurrentServerAfterStreamFailure();
@@ -851,8 +866,25 @@ public class WatchActivity extends AppCompatActivity {
 		}
 
 		hasAutoDowngradedCurrentStream = false;
-		int idx = isAutoQualityMode ? getRecommendedQualityIndex() : selectedQualityIndex;
-		if (idx < 0 || idx >= qualityUrls.size()) idx = 0;
+
+		int idx;
+		if (!isAutoQualityMode && !manualLockedQualityLabel.isEmpty()) {
+			int lockedIdx = findIndexForQualityLabel(manualLockedQualityLabel);
+			if (lockedIdx >= 0 && lockedIdx < qualityUrls.size()) {
+				idx = lockedIdx;
+			} else if (selectedQualityIndex >= 0 && selectedQualityIndex < qualityUrls.size()) {
+				idx = selectedQualityIndex;
+			} else {
+				idx = 0;
+			}
+		} else if (!isAutoQualityMode && selectedQualityIndex >= 0 && selectedQualityIndex < qualityUrls.size()) {
+			idx = selectedQualityIndex;
+		} else {
+			isAutoQualityMode = true;
+			idx = getRecommendedQualityIndex();
+			if (idx < 0 || idx >= qualityUrls.size()) idx = 0;
+		}
+
 		selectedQualityIndex = idx;
 		updateQualityBadgeText();
 		playVideoUrl(qualityUrls.get(idx), seekMs);
@@ -4576,6 +4608,9 @@ public class WatchActivity extends AppCompatActivity {
 					qualityNames.add("Auto".equalsIgnoreCase(q.trim()) ? "Auto" : StreamExtractorHelper.normalizeResolutionToP(q));
 				}
 				qualityUrls = new ArrayList<>(mgr.activeQualityUrls);
+				if (!isAutoQualityMode && selectedQualityIndex >= 0 && selectedQualityIndex < qualityNames.size()) {
+					manualLockedQualityLabel = qualityNames.get(selectedQualityIndex);
+				}
 				updateQualityBadgeText();
 			}
 			if (textActionServer != null && !mgr.activeServerName.isEmpty()) {
@@ -5658,8 +5693,9 @@ public class WatchActivity extends AppCompatActivity {
 
 		int activeSheetIdx = 0;
 		if (!isAutoQualityMode) {
+			String matchLabel = !manualLockedQualityLabel.isEmpty() ? manualLockedQualityLabel : currentActiveRes;
 			for (int i = 1; i < titles.size(); i++) {
-				if (titles.get(i).equalsIgnoreCase(currentActiveRes)) {
+				if (titles.get(i).equalsIgnoreCase(matchLabel)) {
 					activeSheetIdx = i;
 					break;
 				}
@@ -5692,6 +5728,7 @@ public class WatchActivity extends AppCompatActivity {
 
 					if (which == 0) {
 						isAutoQualityMode = true;
+						manualLockedQualityLabel = "";
 						hasAutoDowngradedCurrentStream = false;
 						int autoIdx = getRecommendedQualityIndex();
 						if (autoIdx < 0 || autoIdx >= qualityUrls.size()) autoIdx = 0;
@@ -5700,6 +5737,7 @@ public class WatchActivity extends AppCompatActivity {
 						playVideoUrl(qualityUrls.get(autoIdx), currentPos);
 					} else {
 						isAutoQualityMode = false;
+						manualLockedQualityLabel = titles.get(which);
 						hasAutoDowngradedCurrentStream = true;
 						selectedQualityIndex = targetRealIndices.get(which);
 						updateQualityBadgeText();
@@ -5991,6 +6029,10 @@ public class WatchActivity extends AppCompatActivity {
 
 	public void updateQualityBadgeText() {
 		if (btnQuality == null || qualityNames == null || qualityNames.isEmpty()) return;
+		if (!isAutoQualityMode && !manualLockedQualityLabel.isEmpty()) {
+			btnQuality.setText(manualLockedQualityLabel);
+			return;
+		}
 		if (selectedQualityIndex < 0 || selectedQualityIndex >= qualityNames.size()) selectedQualityIndex = 0;
 		String raw = qualityNames.get(selectedQualityIndex);
 		if ("Auto".equalsIgnoreCase(raw.trim())) {
@@ -6273,7 +6315,6 @@ public class WatchActivity extends AppCompatActivity {
 													qualityUrls.clear();
 													qualityNames.add(StreamExtractorHelper.normalizeResolutionToP(reqUrl));
 													qualityUrls.add(reqUrl);
-													isAutoQualityMode = true;
 													selectedQualityIndex = 0;
 													updateQualityBadgeText();
 													playVideoUrl(reqUrl, seekOnReadyMs);
@@ -7474,8 +7515,13 @@ public class WatchActivity extends AppCompatActivity {
 					return;
 				}
 
-				isAutoQualityMode = true;
-				selectedQualityIndex = getRecommendedQualityIndex();
+				if (isAutoQualityMode || manualLockedQualityLabel.isEmpty()) {
+					isAutoQualityMode = true;
+					selectedQualityIndex = getRecommendedQualityIndex();
+				} else {
+					int lockedIdx = findIndexForQualityLabel(manualLockedQualityLabel);
+					if (lockedIdx >= 0) selectedQualityIndex = lockedIdx;
+				}
 				updateQualityBadgeText();
 
 				chooseInitialQualityAndPlay(seekOnReadyMs, reqToken);
