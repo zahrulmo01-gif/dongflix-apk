@@ -10,9 +10,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -30,7 +28,6 @@ public class StreamExtractorHelper {
 	}
 
 	private static final String UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
-	private static final Pattern IPFS_HASH = Pattern.compile("(Qm[a-zA-Z0-9]{44}|bafy[a-z0-9]{50,})");
 
 	public static String normalizeResolutionToP(String raw) {
 		if (raw == null) return "720p";
@@ -92,38 +89,67 @@ public class StreamExtractorHelper {
 		final ExtractionCallback callback = onceOnly(rawCallback);
 		final String type = detectServer(serverKey, lowerUrl);
 
+		// Selain OK.ru: langsung buka pakai iframe sendiri (tanpa ekstraksi)
+		if (!"ok".equals(type) && !"okdirect".equals(type)) {
+			String embedUrl = buildEmbedUrlForNonOk(type, finalTargetUrl);
+			String ref = getRefererForType(type, finalTargetUrl);
+			postSniffer(mainHandler, callback, embedUrl, ref);
+			return;
+		}
+
 		new Thread(new Runnable() {
 			@Override
 			public void run() {
 				try {
-					dispatch(type, finalTargetUrl, lowerUrl, mainHandler, callback);
+					if ("okdirect".equals(type)) {
+						ArrayList<String> names = new ArrayList<>();
+						ArrayList<String> urls = new ArrayList<>();
+						addUniqueQuality(names, urls, "720p", finalTargetUrl);
+						postSuccess(mainHandler, callback, names, urls, "https://ok.ru/", "");
+					} else {
+						extractOkRu(finalTargetUrl, mainHandler, callback);
+					}
 				} catch (Throwable e) {
-					String ref = "ok".equals(type) ? "https://ok.ru/" : finalTargetUrl;
-					postSniffer(mainHandler, callback, finalTargetUrl, ref);
+					postSniffer(mainHandler, callback, finalTargetUrl, "https://ok.ru/");
 				}
 			}
 		}).start();
 	}
 
-	private static void dispatch(String type, String url, String lowerUrl, Handler h, ExtractionCallback cb) throws Exception {
-		if ("ok".equals(type)) {
-			extractOkRu(url, h, cb);
-		} else if ("okdirect".equals(type)) {
-			ArrayList<String> names = new ArrayList<>();
-			ArrayList<String> urls = new ArrayList<>();
-			addUniqueQuality(names, urls, "720p", url);
-			postSuccess(h, cb, names, urls, "https://ok.ru/", "");
-		} else if ("daily".equals(type)) {
-			extractDailymotion(url, h, cb);
-		} else if ("dtube".equals(type)) {
-			extractDtube(url, h, cb);
-		} else if ("rumble".equals(type)) {
-			extractRumble(url, h, cb);
-		} else if ("odysee".equals(type)) {
-			extractOdysee(url, h, cb);
-		} else {
-			extractGeneric(url, lowerUrl, h, cb);
+	private static String buildEmbedUrlForNonOk(String type, String url) {
+		if ("daily".equals(type)) {
+			try {
+				Uri parsedUri = Uri.parse(url);
+				String dailyId = "";
+				String playerId = "xid0t";
+				String qId = parsedUri.getQueryParameter("id");
+				String qVideo = parsedUri.getQueryParameter("video");
+				if (qId != null && !qId.trim().isEmpty()) {
+					dailyId = qId.trim();
+				} else if (qVideo != null && !qVideo.trim().isEmpty()) {
+					dailyId = qVideo.trim();
+				} else if (url.contains("/video/")) {
+					String[] parts = url.split("/video/");
+					if (parts.length > 1) dailyId = parts[1].split("[?&#_/]")[0].trim();
+				} else if (url.contains("dai.ly/")) {
+					String[] parts = url.split("dai.ly/");
+					if (parts.length > 1) dailyId = parts[1].split("[?&#]")[0].trim();
+				}
+				if (!dailyId.isEmpty()) {
+					return "https://geo.dailymotion.com/player/" + playerId + ".html?video=" + Uri.encode(dailyId);
+				}
+			} catch (Exception ignored) {}
 		}
+		// D-Tube, Rumble, Odysee, dan server lain pakai URL asli langsung agar tidak error domain
+		return url;
+	}
+
+	private static String getRefererForType(String type, String url) {
+		if ("daily".equals(type)) return "https://geo.dailymotion.com/";
+		if ("dtube".equals(type)) return "https://d.tube/";
+		if ("rumble".equals(type)) return "https://rumble.com/";
+		if ("odysee".equals(type)) return "https://odysee.com/";
+		return url;
 	}
 
 	private static String detectServer(String serverKey, String lowerUrl) {
@@ -140,7 +166,7 @@ public class StreamExtractorHelper {
 		if (host.equals("rumble.com") || host.endsWith(".rumble.com")) return "rumble";
 		if (host.endsWith("odysee.com") || host.endsWith("odycdn.com") || host.contains("lbryplayer")) return "odysee";
 
-		if (serverKey.matches("^ok($|[^a-z].*|ru.*)") || serverKey.contains("odnoklassniki")) return "ok";
+		if (serverKey.matches("^ok($|[^a-z].*|ru.*)") || serverKey.contains("odnoklassniki") || serverKey.contains("df server")) return "ok";
 		if (serverKey.contains("daily")) return "daily";
 		if (serverKey.contains("d-tube") || serverKey.contains("dtube")) return "dtube";
 		if (serverKey.contains("rumble")) return "rumble";
@@ -163,7 +189,7 @@ public class StreamExtractorHelper {
 	}
 
 	// =====================================================================
-	// OK.RU
+	// OK.RU (DF SERVER)
 	// =====================================================================
 
 	private static String extractOkId(String url) {
@@ -212,7 +238,6 @@ public class StreamExtractorHelper {
 			} catch (Exception ignored) {}
 		}
 
-		// Hanya pakai HLS jika daftar MP4 per-resolusi kosong agar tidak bentrok dengan pilihan manual
 		if (urls.isEmpty() && !hls.isEmpty()) {
 			addUniqueQuality(names, urls, "Auto", hls);
 		}
@@ -319,426 +344,6 @@ public class StreamExtractorHelper {
 		return resOrder[Math.min(index, resOrder.length - 1)];
 	}
 
-	// =====================================================================
-	// DAILYMOTION
-	// =====================================================================
-
-	private static void extractDailymotion(String finalTargetUrl, Handler mainHandler, ExtractionCallback callback) {
-		try {
-			String dailyId = "";
-			String playerId = "xid0t";
-			Uri parsedUri = Uri.parse(finalTargetUrl);
-
-			String qId = parsedUri.getQueryParameter("id");
-			String qVideo = parsedUri.getQueryParameter("video");
-			if (qId != null && !qId.trim().isEmpty()) {
-				dailyId = qId.trim();
-			} else if (qVideo != null && !qVideo.trim().isEmpty()) {
-				dailyId = qVideo.trim();
-			} else if (finalTargetUrl.contains("/video/")) {
-				String[] parts = finalTargetUrl.split("/video/");
-				if (parts.length > 1) dailyId = parts[1].split("[?&#_/]")[0].trim();
-			} else if (finalTargetUrl.contains("dai.ly/")) {
-				String[] parts = finalTargetUrl.split("dai.ly/");
-				if (parts.length > 1) dailyId = parts[1].split("[?&#]")[0].trim();
-			} else {
-				String cleanPath = (parsedUri.getPath() != null) ? parsedUri.getPath() : "";
-				if (!cleanPath.isEmpty() && !cleanPath.equals("/")) {
-					String lastSeg = cleanPath.substring(cleanPath.lastIndexOf('/') + 1).trim();
-					if (!lastSeg.equals("worker.js") && !lastSeg.equals("workers.js")) dailyId = lastSeg;
-				}
-			}
-
-			String path = parsedUri.getPath();
-			if (path != null && path.contains("/player/")) {
-				String afterPlayer = path.substring(path.indexOf("/player/") + 8);
-				if (afterPlayer.endsWith(".html")) afterPlayer = afterPlayer.substring(0, afterPlayer.length() - 5);
-				if (!afterPlayer.trim().isEmpty() && !afterPlayer.contains("/")) playerId = afterPlayer.trim();
-			}
-
-			String geoUrl = !dailyId.isEmpty()
-				? "https://geo.dailymotion.com/player/" + playerId + ".html?video=" + Uri.encode(dailyId)
-				: finalTargetUrl;
-
-			if (!dailyId.isEmpty()) {
-				String enc = Uri.encode(dailyId);
-				String metaUrl = "https://www.dailymotion.com/player/metadata/video/" + enc;
-				Map<String, String> extra = new LinkedHashMap<>();
-				extra.put("Origin", "https://geo.dailymotion.com");
-
-				try {
-					HttpFetchResult metaRes = fetchHttp(metaUrl, "https://geo.dailymotion.com/", true, extra);
-					if (metaRes.body != null && !metaRes.body.trim().isEmpty()) {
-						ArrayList<String> names = new ArrayList<>();
-						ArrayList<String> urls = new ArrayList<>();
-						if (parseDailymotion(metaRes.body, names, urls)) {
-							postSuccess(mainHandler, callback, names, urls, "https://geo.dailymotion.com/", metaRes.cookie);
-							return;
-						}
-					}
-				} catch (Exception ignored) {}
-			}
-
-			postSniffer(mainHandler, callback, geoUrl, "https://geo.dailymotion.com/");
-		} catch (Exception e) {
-			postSniffer(mainHandler, callback, finalTargetUrl, "https://geo.dailymotion.com/");
-		}
-	}
-
-	private static boolean parseDailymotion(String body, ArrayList<String> names, ArrayList<String> urls) throws Exception {
-		JSONObject root = new JSONObject(body);
-		JSONObject q = root.optJSONObject("qualities");
-		String autoUrl = "";
-		if (q != null) {
-			Iterator<String> keys = q.keys();
-			while (keys.hasNext()) {
-				String qKey = keys.next();
-				JSONArray arr = q.optJSONArray(qKey);
-				if (arr == null) continue;
-				String mp4 = "";
-				String m3u8 = "";
-				for (int i = 0; i < arr.length(); i++) {
-					JSONObject item = arr.optJSONObject(i);
-					if (item == null) continue;
-					String type = item.optString("type", "").toLowerCase(Locale.US);
-					String u = cleanUrl(item.optString("url", ""));
-					if (u.isEmpty()) continue;
-					if (type.contains("mpegurl") || u.contains(".m3u8")) {
-						if (m3u8.isEmpty()) m3u8 = u;
-					} else if (mp4.isEmpty()) {
-						mp4 = u;
-					}
-				}
-				if ("auto".equalsIgnoreCase(qKey)) {
-					autoUrl = !m3u8.isEmpty() ? m3u8 : mp4;
-					continue;
-				}
-				String pick = !mp4.isEmpty() ? mp4 : m3u8;
-				if (!pick.isEmpty()) addUniqueQuality(names, urls, normalizeResolutionToP(qKey), pick);
-			}
-		}
-		if (urls.isEmpty() && !autoUrl.isEmpty()) {
-			addUniqueQuality(names, urls, "Auto", autoUrl);
-		}
-		return !urls.isEmpty();
-	}
-
-	// =====================================================================
-	// D.TUBE
-	// =====================================================================
-
-	private static void extractDtube(String finalTargetUrl, Handler mainHandler, ExtractionCallback callback) {
-		try {
-			ArrayList<String> names = new ArrayList<>();
-			ArrayList<String> urls = new ArrayList<>();
-
-			Uri uri = Uri.parse(finalTargetUrl);
-			String vParam = uri.getQueryParameter("v");
-			String videoId = (vParam != null && !vParam.trim().isEmpty()) ? vParam.trim() : "";
-
-			Matcher mDirect = IPFS_HASH.matcher(finalTargetUrl);
-			if (mDirect.find()) {
-				addUniqueQuality(names, urls, "720p", "https://dweb.link/ipfs/" + mDirect.group(1));
-			}
-
-			if (urls.isEmpty() && finalTargetUrl.contains("/v/")) {
-				try {
-					String afterV = finalTargetUrl.substring(finalTargetUrl.indexOf("/v/") + 3).split("[?#]")[0];
-					String[] parts = afterV.split("/");
-					if (parts.length >= 2) {
-						String author = parts[0].trim().replace("@", "");
-						String permlink = parts[1].trim();
-						String rpcBody = "{\"jsonrpc\":\"2.0\",\"method\":\"condenser_api.get_content\",\"params\":[\"" + author + "\",\"" + permlink + "\"],\"id\":1}";
-						String rpcRes = postJsonHttp("https://api.hive.blog", rpcBody);
-						if (rpcRes != null && !rpcRes.isEmpty()) {
-							JSONObject resObj = new JSONObject(rpcRes).optJSONObject("result");
-							if (resObj != null) {
-								String metaStr = resObj.optString("json_metadata", "");
-								if (!metaStr.isEmpty()) parseDtubeHive(new JSONObject(metaStr), names, urls);
-							}
-						}
-					}
-				} catch (Exception ignored) {}
-			}
-
-			if (urls.isEmpty() && !videoId.isEmpty()) {
-				try {
-					String body = fetchHttp("https://api.d.tube/v/" + videoId, "https://d.tube/", false).body;
-					if (body != null && !body.trim().isEmpty()) {
-						collectMediaOrIpfs(body, names, urls);
-					}
-				} catch (Exception ignored) {}
-			}
-
-			if (!urls.isEmpty()) {
-				postSuccess(mainHandler, callback, names, urls, "https://emb.d.tube/", "");
-			} else {
-				String snifferUrl = !videoId.isEmpty() ? "https://emb.d.tube/#!/" + videoId : finalTargetUrl;
-				postSniffer(mainHandler, callback, snifferUrl, "https://emb.d.tube/");
-			}
-		} catch (Exception e) {
-			postSniffer(mainHandler, callback, finalTargetUrl, "https://emb.d.tube/");
-		}
-	}
-
-	private static void parseDtubeHive(JSONObject metaJson, ArrayList<String> names, ArrayList<String> urls) {
-		JSONObject video = metaJson.optJSONObject("video");
-		if (video == null) return;
-
-		JSONObject files = video.optJSONObject("files");
-		JSONObject ipfs = (files != null) ? files.optJSONObject("ipfs") : null;
-		JSONObject vid = (ipfs != null) ? ipfs.optJSONObject("vid") : null;
-		if (vid != null) {
-			String[] keys = {"1080", "720", "480", "360", "240", "src"};
-			for (String k : keys) {
-				String hash = vid.optString(k, "");
-				if (!hash.isEmpty()) addUniqueQuality(names, urls, normalizeResolutionToP(k), "https://dweb.link/ipfs/" + hash);
-			}
-		}
-	}
-
-	private static void collectMediaOrIpfs(String text, ArrayList<String> names, ArrayList<String> urls) {
-		String unescaped = text.replace("\\/", "/").replace("\\u0026", "&");
-		Matcher mMedia = Pattern.compile("(https?://[^\"'\\s<>]+\\.(?:mp4|m3u8)[^\"'\\s<>]*)").matcher(unescaped);
-		while (mMedia.find()) {
-			String mediaUrl = mMedia.group(1);
-			addQualityIfAbsent(names, urls, normalizeResolutionToP(mediaUrl), mediaUrl);
-			if (urls.size() >= 3) break;
-		}
-		if (urls.isEmpty()) {
-			Matcher mQm = IPFS_HASH.matcher(unescaped);
-			if (mQm.find()) addUniqueQuality(names, urls, "720p", "https://dweb.link/ipfs/" + mQm.group(1));
-		}
-	}
-
-	// =====================================================================
-	// RUMBLE
-	// =====================================================================
-
-	private static void extractRumble(String finalTargetUrl, Handler mainHandler, ExtractionCallback callback) throws Exception {
-		String embedId = "";
-		Matcher mId = Pattern.compile("/embed/([a-zA-Z0-9]+)").matcher(finalTargetUrl);
-		if (mId.find()) embedId = mId.group(1);
-
-		String pageHtml = "";
-		if (embedId.isEmpty()) {
-			pageHtml = fetchHttp(finalTargetUrl, "https://rumble.com/", false).body.replace("\\/", "/");
-			Matcher mEmbed = Pattern.compile("rumble\\.com/embed/([a-zA-Z0-9]+)").matcher(pageHtml);
-			if (mEmbed.find()) embedId = mEmbed.group(1);
-		}
-
-		ArrayList<String> rNames = new ArrayList<>();
-		ArrayList<String> rUrls = new ArrayList<>();
-
-		if (!embedId.isEmpty()) {
-			try {
-				String apiUrl = "https://rumble.com/embedJS/u3/?request=video&ver=2&v=" + embedId;
-				String jsonStr = fetchHttp(apiUrl, "https://rumble.com/", false).body;
-				if (jsonStr != null && !jsonStr.trim().isEmpty()) {
-					parseRumbleJson(new JSONObject(jsonStr), rNames, rUrls);
-				}
-			} catch (Exception ignored) {}
-		}
-
-		if (!rUrls.isEmpty()) {
-			postSuccess(mainHandler, callback, rNames, rUrls, "https://rumble.com/", "");
-		} else {
-			postSniffer(mainHandler, callback, finalTargetUrl, "https://rumble.com/");
-		}
-	}
-
-	private static void parseRumbleJson(JSONObject root, ArrayList<String> names, ArrayList<String> urls) {
-		JSONObject ua = root.optJSONObject("ua");
-		if (ua == null) ua = root.optJSONObject("u");
-		if (ua == null) return;
-
-		String[] fmts = {"mp4", "webm"};
-		for (String fmt : fmts) {
-			JSONObject f = ua.optJSONObject(fmt);
-			if (f == null) continue;
-
-			String direct = cleanUrl(f.optString("url", ""));
-			if (!direct.isEmpty()) addQualityIfAbsent(names, urls, "720p", direct);
-
-			Iterator<String> it = f.keys();
-			while (it.hasNext()) {
-				String rk = it.next();
-				JSONObject o = f.optJSONObject(rk);
-				if (o == null) continue;
-				String u = cleanUrl(o.optString("url", ""));
-				if (u.isEmpty()) continue;
-				int hh = 0;
-				JSONObject meta = o.optJSONObject("meta");
-				if (meta != null) hh = meta.optInt("h", 0);
-				String label = hh > 0 ? hh + "p" : normalizeResolutionToP(rk);
-				addQualityIfAbsent(names, urls, label, u);
-			}
-		}
-	}
-
-	// =====================================================================
-	// ODYSEE
-	// =====================================================================
-
-	private static void extractOdysee(String finalTargetUrl, Handler mainHandler, ExtractionCallback callback) throws Exception {
-		String stream = "";
-
-		if (finalTargetUrl.contains("odycdn.com") && (finalTargetUrl.contains(".mp4") || finalTargetUrl.contains(".m3u8") || finalTargetUrl.contains("/streams/"))) {
-			stream = finalTargetUrl;
-		}
-
-		if (stream.isEmpty() && finalTargetUrl.contains("signature=")) {
-			Uri uri = Uri.parse(finalTargetUrl);
-			String sig = uri.getQueryParameter("signature");
-			String sigTs = uri.getQueryParameter("signature_ts");
-			String p = uri.getPath();
-			if (p != null && p.contains("/embed/") && sig != null && sigTs != null) {
-				String cleanClaim = p.replace("/$/embed/", "").replace("/embed/", "");
-				stream = "https://player.odycdn.com/api/v4/streams/free/" + cleanClaim + "/" + sig + "/" + sigTs;
-			}
-		}
-
-		if (stream.isEmpty()) {
-			String lbryUri = buildLbryUri(finalTargetUrl);
-			if (!lbryUri.isEmpty()) {
-				stream = odyseeResolve(lbryUri);
-				if (stream.isEmpty()) stream = odyseeGet(lbryUri);
-			}
-		}
-
-		if (!stream.isEmpty()) {
-			ArrayList<String> names = new ArrayList<>();
-			ArrayList<String> urls = new ArrayList<>();
-			addUniqueQuality(names, urls, normalizeResolutionToP(stream), stream);
-			postSuccess(mainHandler, callback, names, urls, "https://odysee.com/", "");
-		} else {
-			postSniffer(mainHandler, callback, finalTargetUrl, "https://odysee.com/");
-		}
-	}
-
-	private static String buildLbryUri(String url) {
-		try {
-			String p = Uri.decode(Uri.parse(url).getPath());
-			if (p == null) return "";
-			int ei = p.indexOf("/embed/");
-			String rest = (ei >= 0) ? p.substring(ei + 7) : p;
-			rest = rest.replaceFirst("^/+", "").replace("$/", "");
-			if (rest.isEmpty()) return "";
-			return "lbry://" + rest.replace(":", "#");
-		} catch (Exception e) {
-			return "";
-		}
-	}
-
-	private static String odyseeResolve(String lbryUri) {
-		try {
-			String req = "{\"jsonrpc\":\"2.0\",\"method\":\"resolve\",\"params\":{\"urls\":[\"" + lbryUri + "\"]},\"id\":1}";
-			String res = postJsonHttp("https://api.na-backend.odysee.com/api/v1/proxy?m=resolve", req);
-			if (res == null || res.isEmpty()) return "";
-			JSONObject result = new JSONObject(res).optJSONObject("result");
-			if (result == null) return "";
-			Iterator<String> it = result.keys();
-			if (!it.hasNext()) return "";
-			JSONObject claim = result.optJSONObject(it.next());
-			if (claim == null) return "";
-			String name = claim.optString("name", "");
-			String claimId = claim.optString("claim_id", "");
-			JSONObject value = claim.optJSONObject("value");
-			JSONObject source = (value != null) ? value.optJSONObject("source") : null;
-			String sd = (source != null) ? source.optString("sd_hash", "") : "";
-			if (!name.isEmpty() && !claimId.isEmpty() && sd.length() >= 6) {
-				return "https://player.odycdn.com/api/v3/streams/free/" + name + "/" + claimId + "/" + sd.substring(0, 6) + ".mp4";
-			}
-		} catch (Exception ignored) {}
-		return "";
-	}
-
-	private static String odyseeGet(String lbryUri) {
-		try {
-			String req = "{\"jsonrpc\":\"2.0\",\"method\":\"get\",\"params\":{\"uri\":\"" + lbryUri + "\"},\"id\":1}";
-			String res = postJsonHttp("https://api.na-backend.odysee.com/api/v1/proxy?m=get", req);
-			if (res == null || res.isEmpty()) return "";
-			JSONObject result = new JSONObject(res).optJSONObject("result");
-			if (result != null) return cleanUrl(result.optString("streaming_url", ""));
-		} catch (Exception ignored) {}
-		return "";
-	}
-
-	// =====================================================================
-	// GENERIC
-	// =====================================================================
-
-	private static void extractGeneric(String finalTargetUrl, String lowerUrl, Handler mainHandler, ExtractionCallback callback) throws Exception {
-		if (lowerUrl.contains(".mp4") || lowerUrl.contains(".m3u8")) {
-			ArrayList<String> names = new ArrayList<>();
-			ArrayList<String> urls = new ArrayList<>();
-			addUniqueQuality(names, urls, normalizeResolutionToP(finalTargetUrl), finalTargetUrl);
-			postSuccess(mainHandler, callback, names, urls, finalTargetUrl, "");
-			return;
-		}
-
-		ArrayList<String> names = new ArrayList<>();
-		ArrayList<String> urls = new ArrayList<>();
-		String[] refOut = new String[]{finalTargetUrl};
-
-		if (scanForMedia(finalTargetUrl, finalTargetUrl, 0, names, urls, refOut)) {
-			postSuccess(mainHandler, callback, names, urls, refOut[0], "");
-		} else {
-			postSniffer(mainHandler, callback, finalTargetUrl, finalTargetUrl);
-		}
-	}
-
-	private static boolean scanForMedia(String pageUrl, String referer, int depth,
-		ArrayList<String> names, ArrayList<String> urls, String[] refOut) {
-		try {
-			String html = fetchHttp(pageUrl, referer, false).body;
-			if (html == null || html.isEmpty()) return false;
-
-			String combined = html + "\n" + unpackDeanEdwards(html);
-			String text = combined.replace("\\/", "/").replace("\\u0026", "&").replace("&amp;", "&");
-			URL base = new URL(pageUrl);
-
-			LinkedHashSet<String> found = new LinkedHashSet<>();
-
-			Matcher m1 = Pattern.compile("<(?:source|video)[^>]+src=[\"']([^\"']+)[\"']", Pattern.CASE_INSENSITIVE).matcher(text);
-			while (m1.find()) {
-				String u = m1.group(1);
-				if (u.contains(".m3u8") || u.contains(".mp4")) found.add(u);
-			}
-
-			Matcher m2 = Pattern.compile("(https?://[^\"'\\s<>\\\\]+?\\.(?:m3u8|mp4)(?:\\?[^\"'\\s<>\\\\]*)?)", Pattern.CASE_INSENSITIVE).matcher(text);
-			while (m2.find()) found.add(m2.group(1));
-
-			int count = 0;
-			for (String raw : found) {
-				try {
-					String abs = new URL(base, raw.trim()).toString();
-					addQualityIfAbsent(names, urls, normalizeResolutionToP(abs), abs);
-					if (++count >= 6) break;
-				} catch (Exception ignored) {}
-			}
-
-			if (!urls.isEmpty()) {
-				refOut[0] = pageUrl;
-				return true;
-			}
-
-			if (depth < 1) {
-				Matcher mIframe = Pattern.compile("<iframe[^>]+src=[\"']([^\"']+)[\"']", Pattern.CASE_INSENSITIVE).matcher(text);
-				int tried = 0;
-				while (mIframe.find() && tried < 3) {
-					String src = mIframe.group(1).trim();
-					if (src.startsWith("about:") || src.startsWith("javascript:") || src.isEmpty()) continue;
-					String inner;
-					try { inner = new URL(base, src).toString(); } catch (Exception e) { continue; }
-					tried++;
-					if (scanForMedia(inner, pageUrl, depth + 1, names, urls, refOut)) return true;
-				}
-			}
-		} catch (Exception ignored) {}
-		return false;
-	}
-
 	private static void addUniqueQuality(ArrayList<String> names, ArrayList<String> urls, String label, String url) {
 		if (url == null || url.trim().isEmpty()) return;
 		String cleanLabel = "Auto".equalsIgnoreCase(label.trim()) ? "Auto" : normalizeResolutionToP(label);
@@ -749,14 +354,6 @@ public class StreamExtractorHelper {
 			names.add(cleanLabel);
 			urls.add(url);
 		}
-	}
-
-	private static void addQualityIfAbsent(ArrayList<String> names, ArrayList<String> urls, String label, String url) {
-		if (url == null || url.trim().isEmpty()) return;
-		String cleanLabel = "Auto".equalsIgnoreCase(label.trim()) ? "Auto" : normalizeResolutionToP(label);
-		if (names.indexOf(cleanLabel) >= 0) return;
-		names.add(cleanLabel);
-		urls.add(url);
 	}
 
 	private static int qualityValue(String label) {
@@ -843,10 +440,6 @@ public class StreamExtractorHelper {
 	}
 
 	private static HttpFetchResult fetchHttp(String targetUrl, String referer, boolean saveCookies) throws Exception {
-		return fetchHttp(targetUrl, referer, saveCookies, null);
-	}
-
-	private static HttpFetchResult fetchHttp(String targetUrl, String referer, boolean saveCookies, Map<String, String> extraHeaders) throws Exception {
 		String currentUrl = targetUrl;
 		Map<String, String> jar = new LinkedHashMap<>();
 
@@ -862,11 +455,6 @@ public class StreamExtractorHelper {
 				conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,application/json,*/*;q=0.8");
 				if (referer != null && !referer.isEmpty()) conn.setRequestProperty("Referer", referer);
 				if (!jar.isEmpty()) conn.setRequestProperty("Cookie", joinCookies(jar));
-				if (extraHeaders != null) {
-					for (Map.Entry<String, String> e : extraHeaders.entrySet()) {
-						conn.setRequestProperty(e.getKey(), e.getValue());
-					}
-				}
 
 				int code = conn.getResponseCode();
 				collectCookies(conn, jar);
@@ -927,10 +515,6 @@ public class StreamExtractorHelper {
 		}
 	}
 
-	private static String postJsonHttp(String apiUrl, String jsonPayload) throws Exception {
-		return postHttp(apiUrl, jsonPayload, "application/json", "");
-	}
-
 	private static String postHttp(String apiUrl, String payload, String contentType, String referer) throws Exception {
 		URL url = new URL(apiUrl);
 		HttpURLConnection conn = (HttpURLConnection) url.openConnection();
@@ -959,48 +543,5 @@ public class StreamExtractorHelper {
 		} finally {
 			conn.disconnect();
 		}
-	}
-
-	private static int decodeBase(String word, int radix) {
-		if (word.isEmpty() || word.length() > 6) return -1;
-		int result = 0;
-		for (int i = 0; i < word.length(); i++) {
-			char c = word.charAt(i);
-			int d;
-			if (c >= '0' && c <= '9') d = c - '0';
-			else if (c >= 'a' && c <= 'z') d = c - 'a' + 10;
-			else if (c >= 'A' && c <= 'Z') d = c - 'A' + 36;
-			else return -1;
-			if (d >= radix) return -1;
-			result = result * radix + d;
-		}
-		return result;
-	}
-
-	private static String unpackDeanEdwards(String html) {
-		StringBuilder out = new StringBuilder();
-		try {
-			Pattern p = Pattern.compile("eval\\(function\\(p,a,c,k,e,[dr]\\)\\{.*?\\}\\('((?:[^'\\\\]|\\\\.)*)',(\\d+),(\\d+),'((?:[^'\\\\]|\\\\.)*)'\\.split\\('\\|'\\)", Pattern.DOTALL);
-			Matcher m = p.matcher(html);
-			while (m.find()) {
-				try {
-					String payload = m.group(1).replace("\\'", "'");
-					int radix = Integer.parseInt(m.group(2));
-					String[] symtab = m.group(4).split("\\|", -1);
-
-					Matcher wm = Pattern.compile("\\b\\w+\\b").matcher(payload);
-					StringBuffer sb = new StringBuffer();
-					while (wm.find()) {
-						String word = wm.group();
-						int idx = decodeBase(word, radix);
-						String rep = (idx >= 0 && idx < symtab.length && !symtab[idx].isEmpty()) ? symtab[idx] : word;
-						wm.appendReplacement(sb, Matcher.quoteReplacement(rep));
-					}
-					wm.appendTail(sb);
-					out.append(sb).append("\n");
-				} catch (Exception ignored) {}
-			}
-		} catch (Exception ignored) {}
-		return out.toString();
 	}
 }
