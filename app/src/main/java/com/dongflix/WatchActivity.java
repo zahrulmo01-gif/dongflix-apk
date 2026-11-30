@@ -104,7 +104,6 @@ import com.google.firebase.database.Transaction;
 import com.google.firebase.database.ValueEventListener;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
-import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
@@ -181,6 +180,7 @@ public class WatchActivity extends AppCompatActivity {
 	private String userReaction = "";
 	private boolean isFavoriteSaved = false;
 	private boolean hasRetriedExpiredStream = false;
+	private boolean hasAutoDowngradedCurrentStream = false;
 	private boolean isLightDimModeActive = false;
 	private boolean isAmbientCinemaActive = false;
 	private int ambientPrimaryColor = Color.parseColor("#1E3A5F");
@@ -236,8 +236,6 @@ public class WatchActivity extends AppCompatActivity {
 	private int extractionRequestToken = 0;
 	private String lastExtractTarget = "";
 	private boolean webEmbedFallbackActive = false;
-	private int lastMeasuredKbps = 0;
-	private long lastMeasuredAtMs = 0L;
 	private int lastPlayPosValue = -1;
 	private long lastPlayPosChangeMs = 0L;
 	private long lastStallTickMs = 0L;
@@ -837,8 +835,6 @@ public class WatchActivity extends AppCompatActivity {
 		DongflixToast.show(WatchActivity.this, "Gagal memuat stream, coba server lain");
 	}
 
-	// ===================== FIX KUALITAS & FALLBACK =====================
-
 	private static int labelToInt(String label) {
 		if (label == null || "Auto".equalsIgnoreCase(label.trim())) return 0;
 		try {
@@ -848,90 +844,23 @@ public class WatchActivity extends AppCompatActivity {
 		}
 	}
 
-	/** Perkiraan kebutuhan bitrate (kbps) per resolusi untuk MP4 progresif. */
-	private static int needKbpsForLabel(String label) {
-		int p = labelToInt(label);
-		if (p >= 2160) return 18000;
-		if (p >= 1440) return 9000;
-		if (p >= 1080) return 5000;
-		if (p >= 720) return 2500;
-		if (p >= 480) return 1300;
-		if (p >= 360) return 800;
-		if (p >= 240) return 450;
-		return 250;
-	}
-
-	/** Pilih kualitas tertinggi yang muat di 60% bandwidth; kalau tidak ada, yang terendah. */
-	private int pickQualityIndexForBandwidth(List<String> names, int kbps) {
-		int budget = (int) (kbps * 0.6f);
-		int best = -1;
-		int bestVal = -1;
-		int lowest = -1;
-		int lowestVal = Integer.MAX_VALUE;
-		for (int i = 0; i < names.size(); i++) {
-			String n = names.get(i);
-			if (n == null || "Auto".equalsIgnoreCase(n.trim())) continue;
-			int v = labelToInt(n);
-			if (v <= 0) continue;
-			if (v < lowestVal) { lowestVal = v; lowest = i; }
-			if (needKbpsForLabel(n) <= budget && v > bestVal) { bestVal = v; best = i; }
-		}
-		if (best >= 0) return best;
-		if (lowest >= 0) return lowest;
-		return 0;
-	}
-
-	private int getInstantBandwidthEstimateKbps() {
-		long age = System.currentTimeMillis() - lastMeasuredAtMs;
-		if (lastMeasuredKbps > 0 && age < 90000L) {
-			return lastMeasuredKbps;
-		}
-		try {
-			ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
-			if (cm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-				NetworkCapabilities caps = cm.getNetworkCapabilities(cm.getActiveNetwork());
-				if (caps != null) {
-					int downKbps = caps.getLinkDownstreamBandwidthKbps();
-					if (downKbps > 0) {
-						return caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
-							? (int) (downKbps * 0.5f) : downKbps;
-					}
-				}
-			}
-		} catch (Exception ignored) {}
-		return 2200;
-	}
-
 	private void chooseInitialQualityAndPlay(final int seekMs, final int token) {
-		final ArrayList<String> namesSnap = new ArrayList<>(qualityNames);
-		final ArrayList<String> urlsSnap = new ArrayList<>(qualityUrls);
-		if (urlsSnap.isEmpty()) {
+		if (qualityUrls == null || qualityUrls.isEmpty()) {
 			reloadCurrentServerAfterStreamFailure();
 			return;
 		}
 
-		boolean allHls = true;
-		for (String u : urlsSnap) {
-			if (!u.toLowerCase(Locale.US).contains(".m3u8")) { allHls = false; break; }
-		}
-		if (urlsSnap.size() == 1 || allHls) {
-			selectedQualityIndex = 0;
-			updateQualityBadgeText();
-			playVideoUrl(urlsSnap.get(0), seekMs);
-			return;
-		}
-
-		// Mulai pemutaran instan tanpa blokir probe HTTP agar load ekstrak cepat
-		int estKbps = getInstantBandwidthEstimateKbps();
-		int idx = pickQualityIndexForBandwidth(namesSnap, estKbps);
+		hasAutoDowngradedCurrentStream = false;
+		int idx = isAutoQualityMode ? getRecommendedQualityIndex() : selectedQualityIndex;
+		if (idx < 0 || idx >= qualityUrls.size()) idx = 0;
 		selectedQualityIndex = idx;
 		updateQualityBadgeText();
-		playVideoUrl(urlsSnap.get(idx), seekMs);
+		playVideoUrl(qualityUrls.get(idx), seekMs);
 	}
 
-	/** Posisi tidak maju >= 3 detik saat "playing" pada mode Auto -> turunkan kualitas & sinkronkan label. */
+	/** Hanya jalan di mode Auto dan maksimal 1x per pemutaran stream agar tidak naik-turun terus. */
 	private void detectPlaybackStall(int cur) {
-		if (!isAutoQualityMode) return;
+		if (!isAutoQualityMode || hasAutoDowngradedCurrentStream) return;
 		long now = System.currentTimeMillis();
 		if (now - lastStallTickMs > 1500L || cur != lastPlayPosValue) {
 			lastPlayPosValue = cur;
@@ -940,7 +869,7 @@ public class WatchActivity extends AppCompatActivity {
 			return;
 		}
 		lastStallTickMs = now;
-		if (now - lastPlayPosChangeMs >= 3000L && now - lastDowngradeAtMs >= 8000L) {
+		if (now - lastPlayPosChangeMs >= 4500L && now - lastDowngradeAtMs >= 10000L) {
 			lastDowngradeAtMs = now;
 			lastPlayPosChangeMs = now;
 			triggerAutoDowngrade();
@@ -5702,7 +5631,8 @@ public class WatchActivity extends AppCompatActivity {
 		}
 
 		final ArrayList<String> titles = new ArrayList<>();
-		final ArrayList<Integer> mappedIndices = new ArrayList<>();
+		final ArrayList<String> targetUrls = new ArrayList<>();
+		final ArrayList<Integer> targetRealIndices = new ArrayList<>();
 
 		String rawActive = qualityNames.get(selectedQualityIndex);
 		String currentActiveRes = "Auto".equalsIgnoreCase(rawActive.trim())
@@ -5710,15 +5640,19 @@ public class WatchActivity extends AppCompatActivity {
 			: StreamExtractorHelper.normalizeResolutionToP(rawActive);
 
 		titles.add("Auto".equals(currentActiveRes) ? "Auto" : "Auto (" + currentActiveRes + ")");
-		mappedIndices.add(-1); // -1 = Mode Auto
+		int recIdx = getRecommendedQualityIndex();
+		if (recIdx < 0 || recIdx >= qualityUrls.size()) recIdx = 0;
+		targetUrls.add(qualityUrls.get(recIdx));
+		targetRealIndices.add(recIdx);
 
-		for (int i = 0; i < qualityNames.size(); i++) {
+		for (int i = 0; i < qualityNames.size() && i < qualityUrls.size(); i++) {
 			String q = qualityNames.get(i);
 			if (q == null || "Auto".equalsIgnoreCase(q.trim())) continue;
 			String normP = StreamExtractorHelper.normalizeResolutionToP(q);
 			if (!titles.contains(normP)) {
 				titles.add(normP);
-				mappedIndices.add(i);
+				targetUrls.add(qualityUrls.get(i));
+				targetRealIndices.add(i);
 			}
 		}
 
@@ -5739,7 +5673,7 @@ public class WatchActivity extends AppCompatActivity {
 			new OnSheetItemClickListener() {
 				@Override
 				public void onItemClick(int which) {
-					if (which < 0 || which >= mappedIndices.size()) return;
+					if (which < 0 || which >= targetUrls.size()) return;
 
 					int currentPos = 0;
 					if (mediaPlayer != null) {
@@ -5749,26 +5683,27 @@ public class WatchActivity extends AppCompatActivity {
 					}
 					if (currentPos <= 0) currentPos = savedSeekPosition;
 
-					int targetRealIdx = mappedIndices.get(which);
 					webEmbedFallbackActive = false;
 					hasRetriedExpiredStream = false;
 
-					if (targetRealIdx < 0) {
+					if (playerHandler != null && autoDowngradeRunnable != null) {
+						playerHandler.removeCallbacks(autoDowngradeRunnable);
+					}
+
+					if (which == 0) {
 						isAutoQualityMode = true;
-						int recIdx = getRecommendedQualityIndex();
-						if (recIdx < 0 || recIdx >= qualityUrls.size()) recIdx = 0;
-						selectedQualityIndex = recIdx;
+						hasAutoDowngradedCurrentStream = false;
+						int autoIdx = getRecommendedQualityIndex();
+						if (autoIdx < 0 || autoIdx >= qualityUrls.size()) autoIdx = 0;
+						selectedQualityIndex = autoIdx;
 						updateQualityBadgeText();
-						playVideoUrl(qualityUrls.get(recIdx), currentPos);
+						playVideoUrl(qualityUrls.get(autoIdx), currentPos);
 					} else {
-						// Mode manual: matikan auto & auto-downgrade sepenuhnya
 						isAutoQualityMode = false;
-						if (playerHandler != null && autoDowngradeRunnable != null) {
-							playerHandler.removeCallbacks(autoDowngradeRunnable);
-						}
-						selectedQualityIndex = targetRealIdx;
+						hasAutoDowngradedCurrentStream = true;
+						selectedQualityIndex = targetRealIndices.get(which);
 						updateQualityBadgeText();
-						playVideoUrl(qualityUrls.get(targetRealIdx), currentPos);
+						playVideoUrl(targetUrls.get(which), currentPos);
 					}
 				}
 			}
@@ -6013,14 +5948,14 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	public void triggerAutoDowngrade() {
-		if (!isAutoQualityMode || qualityNames == null || qualityUrls == null || qualityNames.size() <= 1) return;
+		if (!isAutoQualityMode || hasAutoDowngradedCurrentStream || qualityNames == null || qualityUrls == null || qualityNames.size() <= 1) return;
 
-		int currentRes = 9999;
+		int currentRes = Integer.MAX_VALUE;
 		if (selectedQualityIndex >= 0 && selectedQualityIndex < qualityNames.size()) {
 			String curLabel = qualityNames.get(selectedQualityIndex);
 			if (!"Auto".equalsIgnoreCase(curLabel.trim())) {
-				String curNum = StreamExtractorHelper.normalizeResolutionToP(curLabel).replaceAll("[^0-9]", "");
-				if (!curNum.isEmpty()) currentRes = Integer.parseInt(curNum);
+				int parsedCur = labelToInt(curLabel);
+				if (parsedCur > 0) currentRes = parsedCur;
 			}
 		}
 
@@ -6031,17 +5966,15 @@ public class WatchActivity extends AppCompatActivity {
 			if (i == selectedQualityIndex) continue;
 			String q = qualityNames.get(i);
 			if (q == null || "Auto".equalsIgnoreCase(q.trim())) continue;
-			String numStr = StreamExtractorHelper.normalizeResolutionToP(q).replaceAll("[^0-9]", "");
-			if (!numStr.isEmpty()) {
-				int resVal = Integer.parseInt(numStr);
-				if (resVal < currentRes && resVal > closestLowerRes) {
-					closestLowerRes = resVal;
-					lowerIdx = i;
-				}
+			int resVal = labelToInt(q);
+			if (resVal > 0 && resVal < currentRes && resVal > closestLowerRes) {
+				closestLowerRes = resVal;
+				lowerIdx = i;
 			}
 		}
 
 		if (lowerIdx != -1) {
+			hasAutoDowngradedCurrentStream = true;
 			selectedQualityIndex = lowerIdx;
 			int currentPos = 0;
 			if (mediaPlayer != null) {
@@ -6429,7 +6362,7 @@ public class WatchActivity extends AppCompatActivity {
 				stopActivePlayerFast();
 
 				try {
-					if (playerHandler != null && autoDowngradeRunnable != null && isAutoQualityMode) {
+					if (playerHandler != null && autoDowngradeRunnable != null && isAutoQualityMode && !hasAutoDowngradedCurrentStream) {
 						playerHandler.removeCallbacks(autoDowngradeRunnable);
 						playerHandler.postDelayed(autoDowngradeRunnable, 6000);
 					}
@@ -6516,9 +6449,9 @@ public class WatchActivity extends AppCompatActivity {
 									btnPlay.setEnabled(false);
 									btnPlay.setAlpha(0.5f);
 								}
-								if (playerHandler != null && autoDowngradeRunnable != null && isAutoQualityMode) {
+								if (playerHandler != null && autoDowngradeRunnable != null && isAutoQualityMode && !hasAutoDowngradedCurrentStream) {
 									playerHandler.removeCallbacks(autoDowngradeRunnable);
-									playerHandler.postDelayed(autoDowngradeRunnable, 2500);
+									playerHandler.postDelayed(autoDowngradeRunnable, 3500);
 								}
 							} else if (what == MediaPlayer.MEDIA_INFO_BUFFERING_END || what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
 								if (playerHandler != null && autoDowngradeRunnable != null) {
