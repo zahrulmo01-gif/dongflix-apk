@@ -40,6 +40,7 @@ public class StreamExtractorHelper {
 		if (raw == null) return "720p";
 		String s = raw.trim().toLowerCase(Locale.US);
 		if (s.isEmpty()) return "720p";
+		if (s.equals("auto")) return "Auto";
 
 		// nama kualitas bawaan OK.ru & server lain
 		if (s.equals("mobile")) return "144p";
@@ -233,8 +234,8 @@ public class StreamExtractorHelper {
 		}
 
 		// 3) fallback HLS master
-		if (urls.isEmpty() && !hls.isEmpty()) {
-			addUniqueQuality(names, urls, "720p", hls);
+		if (!hls.isEmpty()) {
+			addUniqueQuality(names, urls, "Auto", hls);
 		}
 
 		if (!urls.isEmpty()) {
@@ -444,8 +445,8 @@ public class StreamExtractorHelper {
 				if (!pick.isEmpty()) addUniqueQuality(names, urls, normalizeResolutionToP(qKey), pick);
 			}
 		}
-		if (urls.isEmpty() && !autoUrl.isEmpty()) {
-			addUniqueQuality(names, urls, "720p", autoUrl);
+		if (!autoUrl.isEmpty()) {
+			addUniqueQuality(names, urls, "Auto", autoUrl);
 		}
 		return !urls.isEmpty();
 	}
@@ -640,7 +641,7 @@ public class StreamExtractorHelper {
 			}
 		}
 
-		if (urls.isEmpty()) {
+		{
 			JSONObject hls = ua.optJSONObject("hls");
 			if (hls != null) {
 				JSONObject auto = hls.optJSONObject("auto");
@@ -652,7 +653,7 @@ public class StreamExtractorHelper {
 						if (o != null) u = cleanUrl(o.optString("url", ""));
 					}
 				}
-				if (!u.isEmpty()) addUniqueQuality(names, urls, "720p", u);
+				if (!u.isEmpty()) addUniqueQuality(names, urls, "Auto", u);
 			}
 		}
 	}
