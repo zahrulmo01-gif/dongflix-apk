@@ -921,78 +921,17 @@ public class WatchActivity extends AppCompatActivity {
 			return;
 		}
 
-		// Mulai putar cepat menggunakan estimasi bandwidth instan agar load ekstrak tidak tertahan
+		// Mulai pemutaran instan tanpa blokir probe HTTP agar load ekstrak cepat
 		int estKbps = getInstantBandwidthEstimateKbps();
 		int idx = pickQualityIndexForBandwidth(namesSnap, estKbps);
 		selectedQualityIndex = idx;
 		updateQualityBadgeText();
 		playVideoUrl(urlsSnap.get(idx), seekMs);
-
-		// Kalibrasi bandwidth ringan di latar belakang (hanya jika belum terukur baru-baru ini)
-		long age = System.currentTimeMillis() - lastMeasuredAtMs;
-		if (lastMeasuredKbps <= 0 || age >= 90000L) {
-			final String refererSnap = currentStreamReferer;
-			final String cookieSnap = dmSessionCookie;
-			new Thread(new Runnable() {
-				@Override
-				public void run() {
-					final int measured = measureBandwidthKbps(urlsSnap, namesSnap, refererSnap, cookieSnap);
-					if (measured > 0) {
-						lastMeasuredKbps = measured;
-						lastMeasuredAtMs = System.currentTimeMillis();
-					}
-				}
-			}).start();
-		}
 	}
 
-	/** Probe cepat ~64 KB maksimal 1.2 detik agar tidak memperlambat load ekstrak. */
-	private int measureBandwidthKbps(ArrayList<String> urls, ArrayList<String> names, String referer, String cookie) {
-		int probeIdx = -1;
-		int bestDiff = Integer.MAX_VALUE;
-		for (int i = 0; i < urls.size(); i++) {
-			if (urls.get(i).toLowerCase(Locale.US).contains(".m3u8")) continue;
-			int diff = Math.abs(labelToInt(names.get(i)) - 480);
-			if (diff < bestDiff) { bestDiff = diff; probeIdx = i; }
-		}
-		if (probeIdx < 0) return 0;
-
-		HttpURLConnection conn = null;
-		InputStream in = null;
-		try {
-			conn = (HttpURLConnection) new URL(urls.get(probeIdx)).openConnection();
-			conn.setConnectTimeout(2500);
-			conn.setReadTimeout(1500);
-			conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36");
-			conn.setRequestProperty("Range", "bytes=0-81919");
-			if (referer != null && !referer.isEmpty()) conn.setRequestProperty("Referer", referer);
-			if (cookie != null && !cookie.isEmpty()) conn.setRequestProperty("Cookie", cookie);
-
-			int code = conn.getResponseCode();
-			if (code != 200 && code != 206) return 0;
-
-			in = conn.getInputStream();
-			byte[] buf = new byte[8192];
-			if (in.read(buf) <= 0) return 0;
-
-			long t0 = System.nanoTime();
-			long total = 0L;
-			int n = 0;
-			while (total < 65536L && (System.nanoTime() - t0) < 1200000000L && (n = in.read(buf)) > 0) {
-				total += n;
-			}
-			long ms = Math.max(20L, (System.nanoTime() - t0) / 1000000L);
-			return Math.max(50, (int) ((total * 8L) / ms));
-		} catch (Exception e) {
-			return 0;
-		} finally {
-			try { if (in != null) in.close(); } catch (Exception ignored) {}
-			try { if (conn != null) conn.disconnect(); } catch (Exception ignored) {}
-		}
-	}
-
-	/** Posisi tidak maju >= 3 detik saat "playing" berarti buffering -> turunkan kualitas. */
+	/** Posisi tidak maju >= 3 detik saat "playing" pada mode Auto -> turunkan kualitas & sinkronkan label. */
 	private void detectPlaybackStall(int cur) {
+		if (!isAutoQualityMode) return;
 		long now = System.currentTimeMillis();
 		if (now - lastStallTickMs > 1500L || cur != lastPlayPosValue) {
 			lastPlayPosValue = cur;
@@ -1001,7 +940,6 @@ public class WatchActivity extends AppCompatActivity {
 			return;
 		}
 		lastStallTickMs = now;
-		if (!isAutoQualityMode) return;
 		if (now - lastPlayPosChangeMs >= 3000L && now - lastDowngradeAtMs >= 8000L) {
 			lastDowngradeAtMs = now;
 			lastPlayPosChangeMs = now;
@@ -5823,6 +5761,7 @@ public class WatchActivity extends AppCompatActivity {
 						updateQualityBadgeText();
 						playVideoUrl(qualityUrls.get(recIdx), currentPos);
 					} else {
+						// Mode manual: matikan auto & auto-downgrade sepenuhnya
 						isAutoQualityMode = false;
 						if (playerHandler != null && autoDowngradeRunnable != null) {
 							playerHandler.removeCallbacks(autoDowngradeRunnable);
@@ -6074,18 +6013,25 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	public void triggerAutoDowngrade() {
-		if (!isAutoQualityMode || qualityNames == null || qualityNames.size() <= 1) return;
+		if (!isAutoQualityMode || qualityNames == null || qualityUrls == null || qualityNames.size() <= 1) return;
 
 		int currentRes = 9999;
-		String curNum = StreamExtractorHelper.normalizeResolutionToP(qualityNames.get(selectedQualityIndex)).replaceAll("[^0-9]", "");
-		if (!curNum.isEmpty()) currentRes = Integer.parseInt(curNum);
+		if (selectedQualityIndex >= 0 && selectedQualityIndex < qualityNames.size()) {
+			String curLabel = qualityNames.get(selectedQualityIndex);
+			if (!"Auto".equalsIgnoreCase(curLabel.trim())) {
+				String curNum = StreamExtractorHelper.normalizeResolutionToP(curLabel).replaceAll("[^0-9]", "");
+				if (!curNum.isEmpty()) currentRes = Integer.parseInt(curNum);
+			}
+		}
 
 		int lowerIdx = -1;
 		int closestLowerRes = -1;
 
-		for (int i = 0; i < qualityNames.size(); i++) {
+		for (int i = 0; i < qualityNames.size() && i < qualityUrls.size(); i++) {
 			if (i == selectedQualityIndex) continue;
-			String numStr = StreamExtractorHelper.normalizeResolutionToP(qualityNames.get(i)).replaceAll("[^0-9]", "");
+			String q = qualityNames.get(i);
+			if (q == null || "Auto".equalsIgnoreCase(q.trim())) continue;
+			String numStr = StreamExtractorHelper.normalizeResolutionToP(q).replaceAll("[^0-9]", "");
 			if (!numStr.isEmpty()) {
 				int resVal = Integer.parseInt(numStr);
 				if (resVal < currentRes && resVal > closestLowerRes) {
@@ -6103,8 +6049,8 @@ public class WatchActivity extends AppCompatActivity {
 					currentPos = mediaPlayer.getCurrentPosition();
 				} catch (Exception ignored) {}
 			}
-			updateQualityBadgeText();
 			String nextLabel = StreamExtractorHelper.normalizeResolutionToP(qualityNames.get(lowerIdx));
+			updateQualityBadgeText();
 			DongflixToast.show(WatchActivity.this, "Jaringan lambat, otomatis ke " + nextLabel);
 			playVideoUrl(qualityUrls.get(lowerIdx), currentPos);
 		}
