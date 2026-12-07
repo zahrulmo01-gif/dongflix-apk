@@ -10,8 +10,10 @@ import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -22,7 +24,12 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.core.content.FileProvider;
+import java.io.BufferedInputStream;
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -86,6 +93,9 @@ public class UpdateCheckerDialog {
 					final String updateNotes = obj.optString("update", "Perbaikan bug dan peningkatan performa.").trim();
 					final String closedl = obj.optString("closedl", "false").trim();
 					final String linkup = obj.optString("linkup", "dongflix.my.id").trim();
+					// Jika direct_link = false -> download langsung di dalam APK
+					// Jika direct_link = true  -> redirect ke browser
+					final boolean openInBrowser = obj.optBoolean("direct_link", false);
 					final String localVersion = getAppVersionName(activity);
 
 					if (remoteVersion.isEmpty()) return;
@@ -95,7 +105,7 @@ public class UpdateCheckerDialog {
 							@Override
 							public void run() {
 								if (!activity.isFinishing() && !activity.isDestroyed() && !isSheetShowing) {
-									showBottomSheet(activity, localVersion, remoteVersion, updateNotes, closedl, linkup);
+									showBottomSheet(activity, localVersion, remoteVersion, updateNotes, closedl, linkup, openInBrowser);
 								}
 							}
 						});
@@ -179,7 +189,6 @@ public class UpdateCheckerDialog {
 			String trimmedLine = line.trim();
 			if (trimmedLine.isEmpty()) continue;
 
-			// Pecah berdasarkan tanda titik (.) dengan menjaga versi angka (misal 1.0.3) dan domain/URL
 			StringBuilder current = new StringBuilder();
 			for (int i = 0; i < trimmedLine.length(); i++) {
 				char ch = trimmedLine.charAt(i);
@@ -208,10 +217,11 @@ public class UpdateCheckerDialog {
 	public static void showBottomSheet(
 		final Activity activity,
 		String currentVer,
-		String remoteVer,
+		final String remoteVer,
 		String updateNotes,
 		String closedl,
-		final String rawLink
+		final String rawLink,
+		final boolean openInBrowser
 	) {
 		if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
 
@@ -332,7 +342,7 @@ public class UpdateCheckerDialog {
 			tvDesc.setLayoutParams(descLp);
 			sheet.addView(tvDesc);
 
-			// Box catatan pembaruan (warna berbeda dari background sheet, tanpa stroke)
+			// Box catatan pembaruan
 			LinearLayout notesBox = new LinearLayout(activity);
 			notesBox.setOrientation(LinearLayout.VERTICAL);
 			notesBox.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
@@ -393,8 +403,8 @@ public class UpdateCheckerDialog {
 				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 			));
 
-			if (!forceUpdate) {
-				TextView btnLater = new TextView(activity);
+			final TextView btnLater = !forceUpdate ? new TextView(activity) : null;
+			if (btnLater != null) {
 				btnLater.setText("Nanti Saja");
 				btnLater.setTextColor(Color.parseColor("#94A3B8"));
 				btnLater.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
@@ -416,7 +426,7 @@ public class UpdateCheckerDialog {
 				btnRow.addView(btnLater);
 			}
 
-			TextView btnUpdate = new TextView(activity);
+			final TextView btnUpdate = new TextView(activity);
 			btnUpdate.setText("Unduh Pembaruan");
 			btnUpdate.setTextColor(Color.WHITE);
 			btnUpdate.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
@@ -429,20 +439,31 @@ public class UpdateCheckerDialog {
 			);
 			updBg.setCornerRadius(100f);
 			btnUpdate.setBackground(updBg);
+
+			final boolean[] isDownloading = {false};
 			btnUpdate.setOnClickListener(new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
+					if (isDownloading[0]) return;
+
 					if (rawLink == null || rawLink.isEmpty()) {
 						Toast.makeText(activity, "Tautan pembaruan belum tersedia", Toast.LENGTH_SHORT).show();
 						return;
 					}
 					String url = (rawLink.startsWith("http://") || rawLink.startsWith("https://"))
 						? rawLink : "https://" + rawLink;
-					try {
-						Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-						activity.startActivity(intent);
-					} catch (Throwable e) {
-						Toast.makeText(activity, "Gagal membuka tautan", Toast.LENGTH_SHORT).show();
+
+					if (openInBrowser) {
+						// Mode Redirect Browser
+						try {
+							Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+							activity.startActivity(intent);
+						} catch (Throwable e) {
+							Toast.makeText(activity, "Gagal membuka tautan", Toast.LENGTH_SHORT).show();
+						}
+					} else {
+						// Mode Direct Download di dalam APK (direct_link == false)
+						startDirectApkDownload(activity, sheetDialog, btnUpdate, btnLater, url, remoteVer, isDownloading);
 					}
 				}
 			});
@@ -462,6 +483,173 @@ public class UpdateCheckerDialog {
 			sheetDialog.show();
 		} catch (Throwable ignored) {
 			isSheetShowing = false;
+		}
+	}
+
+	private static void startDirectApkDownload(
+		final Activity activity,
+		final Dialog sheetDialog,
+		final TextView btnUpdate,
+		final TextView btnLater,
+		final String apkUrl,
+		final String remoteVer,
+		final boolean[] isDownloading
+	) {
+		isDownloading[0] = true;
+		sheetDialog.setCancelable(false);
+		sheetDialog.setCanceledOnTouchOutside(false);
+		if (btnLater != null) btnLater.setVisibility(View.GONE);
+		btnUpdate.setText("Menyiapkan unduhan...");
+
+		new Thread(new Runnable() {
+			@Override
+			public void run() {
+				HttpURLConnection conn = null;
+				InputStream input = null;
+				FileOutputStream output = null;
+				try {
+					String currentUrl = apkUrl;
+					int redirects = 0;
+					// Ikuti HTTP Redirect (penting untuk GitHub Releases asset URL)
+					while (redirects < 5) {
+						URL url = new URL(currentUrl);
+						conn = (HttpURLConnection) url.openConnection();
+						conn.setInstanceFollowRedirects(false);
+						conn.setConnectTimeout(15000);
+						conn.setReadTimeout(20000);
+						conn.connect();
+
+						int code = conn.getResponseCode();
+						if (code == HttpURLConnection.HTTP_MOVED_PERM
+							|| code == HttpURLConnection.HTTP_MOVED_TEMP
+							|| code == 307 || code == 308) {
+							String nextLocation = conn.getHeaderField("Location");
+							conn.disconnect();
+							if (nextLocation == null || nextLocation.isEmpty()) break;
+							currentUrl = nextLocation;
+							redirects++;
+						} else {
+							break;
+						}
+					}
+
+					if (conn == null || conn.getResponseCode() != HttpURLConnection.HTTP_OK) {
+						throw new Exception("HTTP Error");
+					}
+
+					final long fileLength = conn.getContentLength();
+					File updateDir = new File(activity.getCacheDir(), "updates");
+					if (!updateDir.exists()) updateDir.mkdirs();
+
+					// Bersihkan APK lama jika ada
+					File[] oldFiles = updateDir.listFiles();
+					if (oldFiles != null) {
+						for (File f : oldFiles) {
+							try { f.delete(); } catch (Throwable ignored) {}
+						}
+					}
+
+					final File apkFile = new File(updateDir, "dongflix-v" + remoteVer + ".apk");
+					input = new BufferedInputStream(conn.getInputStream());
+					output = new FileOutputStream(apkFile);
+
+					byte[] data = new byte[8192];
+					long total = 0;
+					int count;
+					int lastPercent = -1;
+
+					while ((count = input.read(data)) != -1) {
+						total += count;
+						output.write(data, 0, count);
+
+						if (fileLength > 0) {
+							final int percent = (int) (total * 100 / fileLength);
+							if (percent != lastPercent) {
+								lastPercent = percent;
+								mainHandler.post(new Runnable() {
+									@Override
+									public void run() {
+										if (!activity.isFinishing() && !activity.isDestroyed()) {
+											btnUpdate.setText("Mengunduh... " + percent + "%");
+										}
+									}
+								});
+							}
+						} else {
+							final long downloadedMb = total / (1024 * 1024);
+							mainHandler.post(new Runnable() {
+								@Override
+								public void run() {
+									if (!activity.isFinishing() && !activity.isDestroyed()) {
+										btnUpdate.setText("Mengunduh... " + downloadedMb + " MB");
+									}
+								}
+							});
+						}
+					}
+					output.flush();
+
+					mainHandler.post(new Runnable() {
+						@Override
+						public void run() {
+							isDownloading[0] = false;
+							if (!activity.isFinishing() && !activity.isDestroyed()) {
+								btnUpdate.setText("Memasang Pembaruan...");
+								installApk(activity, apkFile);
+								btnUpdate.setText("Pasang Sekarang");
+							}
+						}
+					});
+				} catch (Throwable e) {
+					mainHandler.post(new Runnable() {
+						@Override
+						public void run() {
+							isDownloading[0] = false;
+							if (!activity.isFinishing() && !activity.isDestroyed()) {
+								btnUpdate.setText("Coba Unduh Lagi");
+								Toast.makeText(activity, "Gagal mengunduh pembaruan", Toast.LENGTH_SHORT).show();
+							}
+						}
+					});
+				} finally {
+					try { if (output != null) output.close(); } catch (Throwable ignored) {}
+					try { if (input != null) input.close(); } catch (Throwable ignored) {}
+					if (conn != null) {
+						try { conn.disconnect(); } catch (Throwable ignored) {}
+					}
+				}
+			}
+		}).start();
+	}
+
+	private static void installApk(Activity activity, File apkFile) {
+		try {
+			// Cek izin "Install unknown apps" pada Android 8.0 (Oreo) ke atas
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+				if (!activity.getPackageManager().canRequestPackageInstalls()) {
+					Toast.makeText(activity, "Izinkan instalasi dari sumber ini terlebih dahulu", Toast.LENGTH_LONG).show();
+					Intent settingsIntent = new Intent(
+						Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+						Uri.parse("package:" + activity.getPackageName())
+					);
+					activity.startActivity(settingsIntent);
+					return;
+				}
+			}
+
+			Uri apkUri = FileProvider.getUriForFile(
+				activity,
+				activity.getPackageName() + ".fileprovider",
+				apkFile
+			);
+
+			Intent installIntent = new Intent(Intent.ACTION_VIEW);
+			installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+			installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+			installIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+			activity.startActivity(installIntent);
+		} catch (Throwable e) {
+			Toast.makeText(activity, "Gagal membuka pemasang APK", Toast.LENGTH_SHORT).show();
 		}
 	}
 }
