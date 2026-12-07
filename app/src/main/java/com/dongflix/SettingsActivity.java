@@ -1,10 +1,18 @@
 package com.dongflix;
 
+import android.app.Dialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.graphics.Color;
+import android.graphics.PixelFormat;
 import android.graphics.PorterDuff;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
@@ -14,6 +22,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -29,6 +38,7 @@ public class SettingsActivity extends AppCompatActivity {
 	private static final int REQ_EDIT_PROFILE = 405;
 	private static final String RAW_UPDATE_JSON_URL =
 		"https://raw.githubusercontent.com/zahrulmo01-gif/dongflixapk/main/update-apk.json";
+	private static final String SUPPORT_EMAIL = "admin@dongflix.my.id";
 
 	private String userEmail = "";
 	private String displayName = "R Z";
@@ -69,6 +79,7 @@ public class SettingsActivity extends AppCompatActivity {
 	@Override
 	protected void onDestroy() {
 		UpdateCheckerDialog.dismissActiveDialog();
+		DongflixToast.dismissCurrent();
 		super.onDestroy();
 	}
 
@@ -148,6 +159,19 @@ public class SettingsActivity extends AppCompatActivity {
 		return fallback;
 	}
 
+	private String getFormattedAppVersion() {
+		try {
+			PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+			String verName = TextUtils.isEmpty(pi.versionName) ? "1.0.0" : pi.versionName;
+			long verCode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+				? pi.getLongVersionCode()
+				: pi.versionCode;
+			return verName + " (" + verCode + ")";
+		} catch (Exception e) {
+			return "1.0.0";
+		}
+	}
+
 	private void buildUi() {
 		float d = getResources().getDisplayMetrics().density;
 		int statusH = 0;
@@ -161,28 +185,30 @@ public class SettingsActivity extends AppCompatActivity {
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));
 
-		LinearLayout topBar = new LinearLayout(this);
-		topBar.setOrientation(LinearLayout.HORIZONTAL);
-		topBar.setGravity(Gravity.CENTER_VERTICAL);
-		topBar.setPadding((int) (14 * d), statusH + (int) (10 * d), (int) (14 * d), (int) (12 * d));
+		// Top Bar ala EditProfileActivity
+		FrameLayout topBar = new FrameLayout(this);
+		topBar.setPadding((int) (14 * d), statusH + (int) (10 * d), (int) (14 * d), (int) (10 * d));
 		topBar.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 
-		TextView btnBack = new TextView(this);
-		btnBack.setText("‹");
-		btnBack.setTextColor(Color.WHITE);
-		btnBack.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f);
-		btnBack.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		btnBack.setGravity(Gravity.CENTER);
-		int backSz = (int) (36 * d);
-		LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(backSz, backSz);
-		backLp.rightMargin = (int) (10 * d);
-		btnBack.setLayoutParams(backLp);
+		FrameLayout btnBack = new FrameLayout(this);
+		int backSize = (int) (38 * d);
+		btnBack.setLayoutParams(new FrameLayout.LayoutParams(
+			backSize, backSize, Gravity.START | Gravity.CENTER_VERTICAL
+		));
 		GradientDrawable backBg = new GradientDrawable();
 		backBg.setShape(GradientDrawable.OVAL);
-		backBg.setColor(Color.parseColor("#0B0D11"));
+		backBg.setColor(Color.parseColor("#12141A"));
+		backBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
 		btnBack.setBackground(backBg);
+
+		ImageView ivBack = new ImageView(this);
+		int arrowSz = (int) (18 * d);
+		ivBack.setLayoutParams(new FrameLayout.LayoutParams(arrowSz, arrowSz, Gravity.CENTER));
+		ivBack.setImageResource(R.drawable.ic_back_arrow);
+		ivBack.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+		btnBack.addView(ivBack);
 		btnBack.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
@@ -193,8 +219,11 @@ public class SettingsActivity extends AppCompatActivity {
 		TextView tvHeaderTitle = new TextView(this);
 		tvHeaderTitle.setText("Pengaturan");
 		tvHeaderTitle.setTextColor(Color.WHITE);
-		tvHeaderTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
+		tvHeaderTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
 		tvHeaderTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvHeaderTitle.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER
+		));
 
 		topBar.addView(btnBack);
 		topBar.addView(tvHeaderTitle);
@@ -213,6 +242,7 @@ public class SettingsActivity extends AppCompatActivity {
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 
+		// Kartu Akun & Ubah Profil
 		LinearLayout accountCard = buildCardContainer(d, 0);
 		tvProfileSummaryName = new TextView(this);
 		tvProfileSummaryName.setTextColor(Color.WHITE);
@@ -255,6 +285,7 @@ public class SettingsActivity extends AppCompatActivity {
 		));
 		body.addView(accountCard);
 
+		// Kartu Pembaruan Aplikasi
 		LinearLayout updateCard = buildCardContainer(d, (int) (12 * d));
 		int icUpdate = resolveDrawableRes(new String[]{"ic_refresh", "ic_download", "ic_settings"}, R.drawable.ic_profile);
 
@@ -267,8 +298,7 @@ public class SettingsActivity extends AppCompatActivity {
 			new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
-					DongflixToast.show(SettingsActivity.this, "Memeriksa pembaruan...");
-					UpdateCheckerDialog.checkForUpdate(SettingsActivity.this, RAW_UPDATE_JSON_URL, false);
+					UpdateCheckerDialog.checkManualForUpdate(SettingsActivity.this);
 				}
 			}
 		));
@@ -284,13 +314,13 @@ public class SettingsActivity extends AppCompatActivity {
 			new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
-					DongflixToast.show(SettingsActivity.this, "Memuat update-apk.json dari raw GitHub...");
 					UpdateCheckerDialog.showTestDialog(SettingsActivity.this, RAW_UPDATE_JSON_URL);
 				}
 			}
 		));
 		body.addView(updateCard);
 
+		// Kartu Keluar Akun
 		LinearLayout sessionCard = buildCardContainer(d, (int) (12 * d));
 		int icLogout = resolveDrawableRes(new String[]{"ic_logout", "ic_exit_to_app"}, android.R.drawable.ic_lock_power_off);
 		sessionCard.addView(buildRowItem(
@@ -312,10 +342,187 @@ public class SettingsActivity extends AppCompatActivity {
 		));
 		body.addView(sessionCard);
 
+		// Bagian paling bawah: Tentang Aplikasi
+		TextView tvAboutHeader = new TextView(this);
+		tvAboutHeader.setText("Tentang Aplikasi");
+		tvAboutHeader.setTextColor(Color.parseColor("#94A3B8"));
+		tvAboutHeader.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tvAboutHeader.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		LinearLayout.LayoutParams abLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		abLp.topMargin = (int) (16 * d);
+		abLp.bottomMargin = (int) (8 * d);
+		abLp.leftMargin = (int) (4 * d);
+		tvAboutHeader.setLayoutParams(abLp);
+		body.addView(tvAboutHeader);
+
+		LinearLayout aboutCard = buildCardContainer(d, 0);
+		int icInfo = resolveDrawableRes(new String[]{"ic_info", "ic_settings"}, R.drawable.ic_profile);
+
+		aboutCard.addView(buildRowItem(
+			icInfo,
+			"Kebijakan Privasi",
+			"Informasi pengelolaan dan perlindungan data pengguna",
+			Color.WHITE,
+			d,
+			new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					showInfoDialog(
+						"Kebijakan Privasi",
+						"Dongflix menghormati privasi pengguna. Data profil seperti nama, username, bio, dan foto profil digunakan untuk menampilkan identitas akun di dalam aplikasi serta menyinkronkan preferensi pengguna.\n\nKami tidak menjual data pribadi pengguna kepada pihak ketiga. Untuk permintaan terkait data akun, silakan hubungi " + SUPPORT_EMAIL + "."
+					);
+				}
+			}
+		));
+
+		aboutCard.addView(buildDivider(d));
+
+		aboutCard.addView(buildRowItem(
+			icInfo,
+			"Syarat & Ketentuan",
+			"Ketentuan penggunaan layanan dan konten aplikasi",
+			Color.WHITE,
+			d,
+			new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					showInfoDialog(
+						"Syarat & Ketentuan",
+						"Dengan menggunakan aplikasi Dongflix, Anda setuju untuk menggunakan layanan secara wajar, tidak menyalahgunakan fitur aplikasi, serta mematuhi ketentuan yang berlaku.\n\nKetersediaan fitur dan pembaruan aplikasi dapat berubah sewaktu-waktu untuk menjaga kualitas dan stabilitas layanan."
+					);
+				}
+			}
+		));
+
+		aboutCard.addView(buildDivider(d));
+
+		aboutCard.addView(buildRowItem(
+			icInfo,
+			"Hubungi Kami",
+			SUPPORT_EMAIL,
+			Color.parseColor("#38BDF8"),
+			d,
+			new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					openSupportEmail();
+				}
+			}
+		));
+
+		aboutCard.addView(buildDivider(d));
+
+		aboutCard.addView(buildStaticInfoRow(
+			icInfo,
+			"Versi Aplikasi",
+			getFormattedAppVersion(),
+			Color.WHITE,
+			d
+		));
+
+		body.addView(aboutCard);
+
 		scroll.addView(body);
 		pageRoot.addView(scroll);
 		setContentView(pageRoot);
 		refreshSummaryTexts();
+	}
+
+	private void openSupportEmail() {
+		try {
+			ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+			if (cm != null) {
+				cm.setPrimaryClip(ClipData.newPlainText("Email Dongflix", SUPPORT_EMAIL));
+			}
+		} catch (Exception ignored) {}
+
+		try {
+			Intent emailIntent = new Intent(Intent.ACTION_SENDTO);
+			emailIntent.setData(Uri.parse("mailto:" + SUPPORT_EMAIL));
+			emailIntent.putExtra(Intent.EXTRA_EMAIL, new String[]{SUPPORT_EMAIL});
+			emailIntent.putExtra(Intent.EXTRA_SUBJECT, "Dukungan Aplikasi Dongflix");
+			startActivity(Intent.createChooser(emailIntent, "Hubungi Kami via Email"));
+		} catch (Exception e) {
+			DongflixToast.show(this, "Email disalin: " + SUPPORT_EMAIL);
+		}
+	}
+
+	private void showInfoDialog(String title, String message) {
+		float d = getResources().getDisplayMetrics().density;
+		final Dialog dialog = new Dialog(this);
+		dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+		LinearLayout root = new LinearLayout(this);
+		root.setOrientation(LinearLayout.VERTICAL);
+		root.setPadding((int) (18 * d), (int) (18 * d), (int) (18 * d), (int) (16 * d));
+		GradientDrawable bg = new GradientDrawable();
+		bg.setColor(Color.parseColor("#12141A"));
+		bg.setCornerRadius(20 * d);
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+		root.setBackground(bg);
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText(title);
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
+		tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		tLp.bottomMargin = (int) (10 * d);
+		tvTitle.setLayoutParams(tLp);
+		root.addView(tvTitle);
+
+		ScrollView sv = new ScrollView(this);
+		sv.setVerticalScrollBarEnabled(false);
+		sv.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT,
+			Math.min((int) (280 * d), getResources().getDisplayMetrics().heightPixels / 2)
+		));
+
+		TextView tvMsg = new TextView(this);
+		tvMsg.setText(message);
+		tvMsg.setTextColor(Color.parseColor("#CBD5E1"));
+		tvMsg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		tvMsg.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvMsg.setLineSpacing(3 * d, 1.15f);
+		sv.addView(tvMsg);
+		root.addView(sv);
+
+		TextView btnClose = new TextView(this);
+		btnClose.setText("Tutup");
+		btnClose.setTextColor(Color.WHITE);
+		btnClose.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		btnClose.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		btnClose.setGravity(Gravity.CENTER);
+		LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (42 * d)
+		);
+		cLp.topMargin = (int) (14 * d);
+		btnClose.setLayoutParams(cLp);
+		GradientDrawable cBg = new GradientDrawable();
+		cBg.setColor(Color.parseColor("#2563EB"));
+		cBg.setCornerRadius(100f);
+		btnClose.setBackground(cBg);
+		btnClose.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				dialog.dismiss();
+			}
+		});
+		root.addView(btnClose);
+
+		dialog.setContentView(root);
+		Window win = dialog.getWindow();
+		if (win != null) {
+			win.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+			win.setFormat(PixelFormat.TRANSLUCENT);
+			int screenW = getResources().getDisplayMetrics().widthPixels;
+			win.setLayout(Math.min((int) (355 * d), screenW - (int) (28 * d)), ViewGroup.LayoutParams.WRAP_CONTENT);
+		}
+		dialog.show();
 	}
 
 	private LinearLayout buildCardContainer(float d, int topMarginPx) {
@@ -408,6 +615,49 @@ public class SettingsActivity extends AppCompatActivity {
 		return row;
 	}
 
+	private LinearLayout buildStaticInfoRow(
+		int iconRes,
+		String title,
+		String valueText,
+		int accentColor,
+		float d
+	) {
+		LinearLayout row = new LinearLayout(this);
+		row.setOrientation(LinearLayout.HORIZONTAL);
+		row.setGravity(Gravity.CENTER_VERTICAL);
+		row.setPadding((int) (4 * d), (int) (8 * d), (int) (4 * d), (int) (8 * d));
+		row.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+
+		ImageView icon = new ImageView(this);
+		int icSz = (int) (20 * d);
+		LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(icSz, icSz);
+		icLp.rightMargin = (int) (12 * d);
+		icon.setLayoutParams(icLp);
+		icon.setImageResource(iconRes);
+		icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+		icon.setColorFilter(accentColor, PorterDuff.Mode.SRC_IN);
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText(title);
+		tvTitle.setTextColor(accentColor);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+		tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+		TextView tvVal = new TextView(this);
+		tvVal.setText(valueText);
+		tvVal.setTextColor(Color.parseColor("#94A3B8"));
+		tvVal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tvVal.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+
+		row.addView(icon);
+		row.addView(tvTitle);
+		row.addView(tvVal);
+		return row;
+	}
+
 	private void refreshSummaryTexts() {
 		if (tvProfileSummaryName != null) {
 			String cleanName = TextUtils.isEmpty(displayName) ? "R Z" : displayName.trim();
@@ -415,10 +665,7 @@ public class SettingsActivity extends AppCompatActivity {
 			tvProfileSummaryName.setText(cleanName + " (@" + cleanHandle + ")");
 		}
 		if (tvProfileSummarySub != null) {
-			String ver = "1.0.0";
-			try {
-				ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-			} catch (Exception ignored) {}
+			String ver = UpdateCheckerDialog.getAppVersionName(this);
 			String emailPart = TextUtils.isEmpty(userEmail) ? "" : userEmail + " • ";
 			tvProfileSummarySub.setText(emailPart + "Versi " + ver);
 		}
