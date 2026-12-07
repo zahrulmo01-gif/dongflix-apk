@@ -58,8 +58,22 @@ public class UpdateCheckerDialog {
 		public String linkup = "";
 	}
 
+	public static String getAppVersionName(Context ctx) {
+		if (ctx == null) return "1.0.0";
+		try {
+			String v = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName;
+			return TextUtils.isEmpty(v) ? "1.0.0" : v;
+		} catch (Exception e) {
+			return "1.0.0";
+		}
+	}
+
 	public static void checkForUpdate(Activity activity) {
 		checkForUpdate(activity, DEFAULT_RAW_UPDATE_URL, false);
+	}
+
+	public static void checkForUpdate(Activity activity, boolean forceShowForTest) {
+		checkForUpdate(activity, DEFAULT_RAW_UPDATE_URL, forceShowForTest);
 	}
 
 	public static void checkForUpdate(Activity activity, String rawUrl, boolean forceShowForTest) {
@@ -85,11 +99,13 @@ public class UpdateCheckerDialog {
 								}
 								return;
 							}
-							String currentVersion = getInstalledVersionName(activity);
+							String currentVersion = getAppVersionName(activity);
 							if (forceShowForTest || isRemoteVersionNewer(info.version, currentVersion)) {
 								showDialog(activity, info, forceShowForTest);
 							} else if (forceShowForTest) {
 								showDialog(activity, info, true);
+							} else {
+								DongflixToast.show(activity, "Aplikasi sudah versi terbaru (" + currentVersion + ")");
 							}
 						}
 					});
@@ -100,6 +116,8 @@ public class UpdateCheckerDialog {
 							if (activity.isFinishing() || activity.isDestroyed()) return;
 							if (forceShowForTest) {
 								DongflixToast.show(activity, "Gagal mengambil raw GitHub: " + e.getMessage());
+							} else {
+								DongflixToast.show(activity, "Gagal memeriksa pembaruan");
 							}
 						}
 					});
@@ -110,6 +128,27 @@ public class UpdateCheckerDialog {
 
 	public static void showTestDialog(Activity activity, String rawUrl) {
 		checkForUpdate(activity, rawUrl, true);
+	}
+
+	public static void showBottomSheet(
+		Activity activity,
+		String version,
+		String updateText,
+		String closedlStr,
+		String directUpdateStr,
+		String linkupUrl,
+		boolean isTestMode
+	) {
+		if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+		UpdateInfo info = new UpdateInfo();
+		info.version = version != null ? version.trim() : "";
+		info.updateRaw = updateText != null ? updateText : "";
+		String closeNorm = closedlStr != null ? closedlStr.trim().toLowerCase(Locale.US) : "true";
+		info.closedl = !"false".equals(closeNorm);
+		String directNorm = directUpdateStr != null ? directUpdateStr.trim().toLowerCase(Locale.US) : "false";
+		info.directUpdate = "true".equals(directNorm);
+		info.linkup = linkupUrl != null ? linkupUrl.trim() : "";
+		showDialog(activity, info, isTestMode);
 	}
 
 	private static String appendCacheBuster(String url) {
@@ -173,14 +212,6 @@ public class UpdateCheckerDialog {
 		info.directUpdate = "true".equals(directRaw);
 		info.linkup = obj.optString("linkup", obj.optString("url", "")).trim();
 		return info;
-	}
-
-	private static String getInstalledVersionName(Context ctx) {
-		try {
-			return ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName;
-		} catch (Exception e) {
-			return "1.0.0";
-		}
 	}
 
 	private static boolean isRemoteVersionNewer(String remoteVer, String currentVer) {
@@ -283,7 +314,7 @@ public class UpdateCheckerDialog {
 		root.addView(topRow);
 
 		TextView tvSub = new TextView(activity);
-		tvSub.setText("Versi terpasang: " + getInstalledVersionName(activity) + "  •  Terbaru: " + info.version);
+		tvSub.setText("Versi terpasang: " + getAppVersionName(activity) + "  •  Terbaru: " + info.version);
 		tvSub.setTextColor(Color.parseColor("#94A3B8"));
 		tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 		tvSub.setTypeface(tf, Typeface.NORMAL);
