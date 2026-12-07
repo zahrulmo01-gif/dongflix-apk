@@ -1,13 +1,22 @@
 package com.dongflix;
 
+import android.animation.AnimatorSet;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
+import android.graphics.PorterDuff;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
@@ -21,6 +30,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
+import android.view.animation.AccelerateDecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -52,6 +62,7 @@ public class UpdateCheckerDialog {
 	private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
 	private static Dialog activeDialog;
 	private static Dialog activeChangelogDialog;
+	private static AnimatorSet rocketAnimatorSet;
 
 	public static class UpdateInfo {
 		public String version = "";
@@ -71,12 +82,10 @@ public class UpdateCheckerDialog {
 		}
 	}
 
-	// Cek otomatis saat aplikasi dibuka: senyap jika sudah versi terbaru atau gagal jaringan
 	public static void checkForUpdate(Activity activity) {
 		checkForUpdate(activity, DEFAULT_RAW_UPDATE_URL, false, false);
 	}
 
-	// Cek manual dari tombol di Pengaturan: beri tahu jika sudah versi terbaru
 	public static void checkManualForUpdate(Activity activity) {
 		checkForUpdate(activity, DEFAULT_RAW_UPDATE_URL, false, true);
 	}
@@ -243,6 +252,11 @@ public class UpdateCheckerDialog {
 		return false;
 	}
 
+	private static boolean hasChangelogContent(UpdateInfo info) {
+		if (info == null) return false;
+		return !parseUpdateBullets(info.updateRaw).isEmpty();
+	}
+
 	private static List<String> parseUpdateBullets(String raw) {
 		List<String> list = new ArrayList<>();
 		if (raw == null || raw.trim().isEmpty()) return list;
@@ -280,13 +294,172 @@ public class UpdateCheckerDialog {
 		return Typeface.DEFAULT;
 	}
 
-	private static int resolveVisualIconRes(Context ctx) {
-		String[] names = {"ic_download", "ic_refresh", "ic_play1", "ic_profile"};
-		for (String n : names) {
-			int id = ctx.getResources().getIdentifier(n, "drawable", ctx.getPackageName());
-			if (id > 0) return id;
+	private static Drawable createRocketDrawable(final float d) {
+		return new Drawable() {
+			private final Paint bodyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+			private final Paint accentPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+			private final Paint flamePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+			{
+				bodyPaint.setStyle(Paint.Style.FILL);
+				bodyPaint.setColor(Color.WHITE);
+
+				accentPaint.setStyle(Paint.Style.FILL);
+				accentPaint.setColor(Color.parseColor("#2563EB"));
+
+				flamePaint.setStyle(Paint.Style.FILL);
+				flamePaint.setColor(Color.parseColor("#38BDF8"));
+			}
+
+			@Override
+			public void draw(Canvas canvas) {
+				RectF b = new RectF(getBounds());
+				float cx = b.centerX();
+				float cy = b.centerY();
+				float s = Math.min(b.width(), b.height()) / 64f;
+
+				canvas.save();
+				canvas.translate(cx, cy);
+				canvas.scale(s, s);
+				canvas.rotate(45f);
+
+				// Badan roket
+				Path hull = new Path();
+				hull.moveTo(0f, -22f);
+				hull.cubicTo(9f, -12f, 10f, 3f, 7f, 12f);
+				hull.lineTo(-7f, 12f);
+				hull.cubicTo(-10f, 3f, -9f, -12f, 0f, -22f);
+				hull.close();
+				canvas.drawPath(hull, bodyPaint);
+
+				// Sirip kiri & kanan
+				Path leftFin = new Path();
+				leftFin.moveTo(-7f, 4f);
+				leftFin.lineTo(-14f, 13f);
+				leftFin.lineTo(-6f, 12f);
+				leftFin.close();
+				canvas.drawPath(leftFin, accentPaint);
+
+				Path rightFin = new Path();
+				rightFin.moveTo(7f, 4f);
+				rightFin.lineTo(14f, 13f);
+				rightFin.lineTo(6f, 12f);
+				rightFin.close();
+				canvas.drawPath(rightFin, accentPaint);
+
+				// Jendela roket
+				canvas.drawCircle(0f, -5f, 3.8f, accentPaint);
+
+				// Api pendorong
+				Path flame = new Path();
+				flame.moveTo(-4f, 13f);
+				flame.lineTo(0f, 23f);
+				flame.lineTo(4f, 13f);
+				flame.close();
+				canvas.drawPath(flame, flamePaint);
+
+				canvas.restore();
+			}
+
+			@Override
+			public void setAlpha(int alpha) {
+				bodyPaint.setAlpha(alpha);
+				accentPaint.setAlpha(alpha);
+				flamePaint.setAlpha(alpha);
+			}
+
+			@Override
+			public void setColorFilter(android.graphics.ColorFilter colorFilter) {}
+
+			@Override
+			public int getOpacity() {
+				return PixelFormat.TRANSLUCENT;
+			}
+		};
+	}
+
+	private static Drawable createDownloadArrowDrawable() {
+		return new Drawable() {
+			private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+			{
+				paint.setColor(Color.WHITE);
+				paint.setStyle(Paint.Style.STROKE);
+				paint.setStrokeCap(Paint.Cap.ROUND);
+				paint.setStrokeJoin(Paint.Join.ROUND);
+			}
+
+			@Override
+			public void draw(Canvas canvas) {
+				RectF b = new RectF(getBounds());
+				float w = b.width();
+				float h = b.height();
+				paint.setStrokeWidth(Math.max(2f, w * 0.11f));
+
+				float cx = b.centerX();
+				float topY = b.top + h * 0.20f;
+				float midBottomY = b.top + h * 0.62f;
+				float headSpread = w * 0.22f;
+
+				// Garis panah vertikal
+				canvas.drawLine(cx, topY, cx, midBottomY, paint);
+				// Kepala panah kiri & kanan
+				canvas.drawLine(cx - headSpread, midBottomY - headSpread * 0.8f, cx, midBottomY, paint);
+				canvas.drawLine(cx + headSpread, midBottomY - headSpread * 0.8f, cx, midBottomY, paint);
+				// Garis alas
+				float baseY = b.top + h * 0.82f;
+				canvas.drawLine(b.left + w * 0.22f, baseY, b.right - w * 0.22f, baseY, paint);
+			}
+
+			@Override
+			public void setAlpha(int alpha) {
+				paint.setAlpha(alpha);
+			}
+
+			@Override
+			public void setColorFilter(android.graphics.ColorFilter colorFilter) {}
+
+			@Override
+			public int getOpacity() {
+				return PixelFormat.TRANSLUCENT;
+			}
+		};
+	}
+
+	private static void startRocketAnimation(View target, float d) {
+		stopRocketAnimation();
+		if (target == null) return;
+
+		ObjectAnimator moveY = ObjectAnimator.ofFloat(target, View.TRANSLATION_Y, -6f * d, 6f * d);
+		moveY.setDuration(1400);
+		moveY.setRepeatCount(ValueAnimator.INFINITE);
+		moveY.setRepeatMode(ValueAnimator.REVERSE);
+		moveY.setInterpolator(new AccelerateDecelerateInterpolator());
+
+		ObjectAnimator scaleX = ObjectAnimator.ofFloat(target, View.SCALE_X, 0.96f, 1.04f);
+		scaleX.setDuration(1400);
+		scaleX.setRepeatCount(ValueAnimator.INFINITE);
+		scaleX.setRepeatMode(ValueAnimator.REVERSE);
+		scaleX.setInterpolator(new AccelerateDecelerateInterpolator());
+
+		ObjectAnimator scaleY = ObjectAnimator.ofFloat(target, View.SCALE_Y, 0.96f, 1.04f);
+		scaleY.setDuration(1400);
+		scaleY.setRepeatCount(ValueAnimator.INFINITE);
+		scaleY.setRepeatMode(ValueAnimator.REVERSE);
+		scaleY.setInterpolator(new AccelerateDecelerateInterpolator());
+
+		rocketAnimatorSet = new AnimatorSet();
+		rocketAnimatorSet.playTogether(moveY, scaleX, scaleY);
+		rocketAnimatorSet.start();
+	}
+
+	private static void stopRocketAnimation() {
+		if (rocketAnimatorSet != null) {
+			try {
+				rocketAnimatorSet.cancel();
+			} catch (Exception ignored) {}
+			rocketAnimatorSet = null;
 		}
-		return R.drawable.ic_profile;
 	}
 
 	private static void showDialog(final Activity activity, final UpdateInfo info, final boolean isTestMode) {
@@ -297,99 +470,60 @@ public class UpdateCheckerDialog {
 		final Dialog dialog = new Dialog(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
 		dialog.setCancelable(info.closedl);
 		dialog.setCanceledOnTouchOutside(info.closedl);
+		dialog.setOnDismissListener(dDialog -> stopRocketAnimation());
 
 		FrameLayout screenRoot = new FrameLayout(activity);
+		screenRoot.setBackgroundColor(Color.parseColor("#000000"));
 		screenRoot.setLayoutParams(new ViewGroup.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));
-		GradientDrawable screenBg = new GradientDrawable(
-			GradientDrawable.Orientation.TOP_BOTTOM,
-			new int[]{
-				Color.parseColor("#091933"),
-				Color.parseColor("#040914"),
-				Color.parseColor("#000000")
-			}
-		);
-		screenRoot.setBackground(screenBg);
 
 		LinearLayout contentCol = new LinearLayout(activity);
 		contentCol.setOrientation(LinearLayout.VERTICAL);
 		contentCol.setGravity(Gravity.CENTER_VERTICAL);
-		contentCol.setPadding((int) (26 * d), (int) (40 * d), (int) (26 * d), (int) (40 * d));
+		contentCol.setPadding((int) (26 * d), (int) (36 * d), (int) (26 * d), (int) (36 * d));
 		contentCol.setLayoutParams(new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));
 
-		// Emblem lingkaran berlapis elegan di bagian atas
-		FrameLayout emblemWrap = new FrameLayout(activity);
-		int outerSz = (int) (164 * d);
-		LinearLayout.LayoutParams emLp = new LinearLayout.LayoutParams(outerSz, outerSz);
-		emLp.gravity = Gravity.CENTER_HORIZONTAL;
-		emLp.bottomMargin = (int) (40 * d);
-		emblemWrap.setLayoutParams(emLp);
+		// Ikon roket di atas dengan animasi
+		FrameLayout rocketHolder = new FrameLayout(activity);
+		int holderSz = (int) (112 * d);
+		LinearLayout.LayoutParams rhLp = new LinearLayout.LayoutParams(holderSz, holderSz);
+		rhLp.gravity = Gravity.CENTER_HORIZONTAL;
+		rhLp.bottomMargin = (int) (32 * d);
+		rocketHolder.setLayoutParams(rhLp);
 
-		View ringOuter = new View(activity);
-		ringOuter.setLayoutParams(new FrameLayout.LayoutParams(outerSz, outerSz, Gravity.CENTER));
-		GradientDrawable outerGrad = new GradientDrawable();
-		outerGrad.setShape(GradientDrawable.OVAL);
-		outerGrad.setColor(Color.parseColor("#142563EB"));
-		outerGrad.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#2E38BDF8"));
-		ringOuter.setBackground(outerGrad);
+		GradientDrawable circleBg = new GradientDrawable();
+		circleBg.setShape(GradientDrawable.OVAL);
+		circleBg.setColor(Color.parseColor("#0B0D11"));
+		circleBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#2638BDF8"));
+		rocketHolder.setBackground(circleBg);
 
-		View ringMid = new View(activity);
-		int midSz = (int) (118 * d);
-		ringMid.setLayoutParams(new FrameLayout.LayoutParams(midSz, midSz, Gravity.CENTER));
-		GradientDrawable midGrad = new GradientDrawable();
-		midGrad.setShape(GradientDrawable.OVAL);
-		midGrad.setColor(Color.parseColor("#241D4ED8"));
-		midGrad.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#4D38BDF8"));
-		ringMid.setBackground(midGrad);
+		ImageView ivRocket = new ImageView(activity);
+		int rSz = (int) (68 * d);
+		ivRocket.setLayoutParams(new FrameLayout.LayoutParams(rSz, rSz, Gravity.CENTER));
+		ivRocket.setImageDrawable(createRocketDrawable(d));
+		ivRocket.setScaleType(ImageView.ScaleType.FIT_CENTER);
+		rocketHolder.addView(ivRocket);
+		contentCol.addView(rocketHolder);
+		startRocketAnimation(rocketHolder, d);
 
-		FrameLayout centerCore = new FrameLayout(activity);
-		int coreSz = (int) (76 * d);
-		centerCore.setLayoutParams(new FrameLayout.LayoutParams(coreSz, coreSz, Gravity.CENTER));
-		GradientDrawable coreGrad = new GradientDrawable(
-			GradientDrawable.Orientation.TL_BR,
-			new int[]{Color.parseColor("#38BDF8"), Color.parseColor("#2563EB")}
+		// Judul versi
+		TextView tvVersion = new TextView(activity);
+		String verStr = TextUtils.isEmpty(info.version) ? "Terbaru" : "Versi " + info.version;
+		tvVersion.setText((isTestMode ? "Uji Coba • " : "") + verStr);
+		tvVersion.setTextColor(Color.parseColor("#38BDF8"));
+		tvVersion.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		tvVersion.setTypeface(tf, Typeface.NORMAL);
+		LinearLayout.LayoutParams verLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
-		coreGrad.setShape(GradientDrawable.OVAL);
-		centerCore.setBackground(coreGrad);
+		verLp.bottomMargin = (int) (8 * d);
+		tvVersion.setLayoutParams(verLp);
+		contentCol.addView(tvVersion);
 
-		ImageView ivBadge = new ImageView(activity);
-		int icSz = (int) (32 * d);
-		ivBadge.setLayoutParams(new FrameLayout.LayoutParams(icSz, icSz, Gravity.CENTER));
-		ivBadge.setImageResource(resolveVisualIconRes(activity));
-		ivBadge.setColorFilter(Color.WHITE);
-		ivBadge.setScaleType(ImageView.ScaleType.FIT_CENTER);
-		centerCore.addView(ivBadge);
-
-		emblemWrap.addView(ringOuter);
-		emblemWrap.addView(ringMid);
-		emblemWrap.addView(centerCore);
-		contentCol.addView(emblemWrap);
-
-		// Pill versi & mode ringkas di atas judul
-		TextView tvPill = new TextView(activity);
-		String verText = TextUtils.isEmpty(info.version) ? "TERBARU" : "VERSI " + info.version;
-		String modeText = info.directUpdate ? "BROWSER" : "DALAM APLIKASI";
-		tvPill.setText((isTestMode ? "UJI COBA  •  " : "") + verText + "  •  " + modeText);
-		tvPill.setTextColor(Color.parseColor("#38BDF8"));
-		tvPill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
-		tvPill.setTypeface(tf, Typeface.NORMAL);
-		tvPill.setPadding((int) (12 * d), (int) (5 * d), (int) (12 * d), (int) (5 * d));
-		LinearLayout.LayoutParams pillLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-		);
-		pillLp.bottomMargin = (int) (12 * d);
-		tvPill.setLayoutParams(pillLp);
-		GradientDrawable pillBg = new GradientDrawable();
-		pillBg.setColor(Color.parseColor("#0B0D11"));
-		pillBg.setCornerRadius(100f);
-		pillBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#2638BDF8"));
-		tvPill.setBackground(pillBg);
-		contentCol.addView(tvPill);
-
-		// Judul utama rata kiri
+		// Judul utama
 		TextView tvTitle = new TextView(activity);
 		tvTitle.setText("Pembaruan\nAplikasi\nTersedia");
 		tvTitle.setTextColor(Color.WHITE);
@@ -398,25 +532,22 @@ public class UpdateCheckerDialog {
 		tvTitle.setLineSpacing(2 * d, 1.05f);
 		contentCol.addView(tvTitle);
 
-		// Deskripsi singkat
+		// Catatan utama sesuai permintaan
 		TextView tvDesc = new TextView(activity);
-		String actionHint = info.directUpdate
-			? "Tautan pembaruan akan dibuka di browser untuk mengunduh berkas."
-			: "Berkas pembaruan akan diunduh dan dipasang langsung tanpa keluar ke browser.";
-		tvDesc.setText("Versi terpasang " + getAppVersionName(activity) + ". " + actionHint);
+		tvDesc.setText("Perbarui aplikasi untuk menikmati fitur terbaru, peningkatan performa, dan perbaikan bug.");
 		tvDesc.setTextColor(Color.parseColor("#94A3B8"));
-		tvDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		tvDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
 		tvDesc.setTypeface(tf, Typeface.NORMAL);
 		tvDesc.setLineSpacing(3 * d, 1.2f);
 		LinearLayout.LayoutParams descLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
 		descLp.topMargin = (int) (14 * d);
-		descLp.bottomMargin = (int) (20 * d);
+		descLp.bottomMargin = (int) (24 * d);
 		tvDesc.setLayoutParams(descLp);
 		contentCol.addView(tvDesc);
 
-		// Progress unduhan in-app
+		// Progress unduhan
 		final LinearLayout progressBox = new LinearLayout(activity);
 		progressBox.setOrientation(LinearLayout.VERTICAL);
 		progressBox.setVisibility(View.GONE);
@@ -433,7 +564,7 @@ public class UpdateCheckerDialog {
 		progressBox.setBackground(pBoxBg);
 
 		final TextView tvProgressStatus = new TextView(activity);
-		tvProgressStatus.setText("Mengunduh pembaruan... 0%");
+		tvProgressStatus.setText("Mengunduh... 0%");
 		tvProgressStatus.setTextColor(Color.parseColor("#38BDF8"));
 		tvProgressStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
 		tvProgressStatus.setTypeface(tf, Typeface.NORMAL);
@@ -450,47 +581,58 @@ public class UpdateCheckerDialog {
 		progressBox.addView(progressBar);
 		contentCol.addView(progressBox);
 
-		// Tombol utama
-		final TextView btnPrimary = new TextView(activity);
-		btnPrimary.setText(info.directUpdate ? "Buka di Browser" : "Update Sekarang");
-		btnPrimary.setTextColor(Color.parseColor("#040914"));
-		btnPrimary.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-		btnPrimary.setTypeface(tf, Typeface.NORMAL);
+		// Teks "Lihat Perubahan" tepat di atas tombol Update Sekarang (sembunyi jika update kosong)
+		TextView tvChangelogLink = new TextView(activity);
+		tvChangelogLink.setText("Lihat Perubahan");
+		tvChangelogLink.setTextColor(Color.parseColor("#38BDF8"));
+		tvChangelogLink.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		tvChangelogLink.setTypeface(tf, Typeface.NORMAL);
+		tvChangelogLink.setGravity(Gravity.CENTER);
+		LinearLayout.LayoutParams linkLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		linkLp.bottomMargin = (int) (14 * d);
+		tvChangelogLink.setPadding(0, (int) (6 * d), 0, (int) (6 * d));
+		tvChangelogLink.setLayoutParams(linkLp);
+		tvChangelogLink.setVisibility(hasChangelogContent(info) ? View.VISIBLE : View.GONE);
+		tvChangelogLink.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				showChangelogSheet(activity, info, tf, d);
+			}
+		});
+		contentCol.addView(tvChangelogLink);
+
+		// Tombol Update Sekarang warna biru + ikon
+		final LinearLayout btnPrimary = new LinearLayout(activity);
+		btnPrimary.setOrientation(LinearLayout.HORIZONTAL);
 		btnPrimary.setGravity(Gravity.CENTER);
 		LinearLayout.LayoutParams priLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, (int) (52 * d)
 		);
 		btnPrimary.setLayoutParams(priLp);
 		GradientDrawable priBg = new GradientDrawable();
-		priBg.setColor(Color.WHITE);
-		priBg.setCornerRadius(15 * d);
+		priBg.setColor(Color.parseColor("#2563EB"));
+		priBg.setCornerRadius(14 * d);
 		btnPrimary.setBackground(priBg);
-		contentCol.addView(btnPrimary);
 
-		// Tombol Lihat Perubahan
-		TextView btnChangelog = new TextView(activity);
-		btnChangelog.setText("Lihat Perubahan");
-		btnChangelog.setTextColor(Color.WHITE);
-		btnChangelog.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
-		btnChangelog.setTypeface(tf, Typeface.NORMAL);
-		btnChangelog.setGravity(Gravity.CENTER);
-		LinearLayout.LayoutParams chgLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, (int) (48 * d)
-		);
-		chgLp.topMargin = (int) (10 * d);
-		btnChangelog.setLayoutParams(chgLp);
-		GradientDrawable chgBg = new GradientDrawable();
-		chgBg.setColor(Color.parseColor("#0B0D11"));
-		chgBg.setCornerRadius(15 * d);
-		chgBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
-		btnChangelog.setBackground(chgBg);
-		btnChangelog.setOnClickListener(new View.OnClickListener() {
-			@Override
-			public void onClick(View v) {
-				showChangelogSheet(activity, info, tf, d);
-			}
-		});
-		contentCol.addView(btnChangelog);
+		final ImageView ivBtnIcon = new ImageView(activity);
+		int bIcSz = (int) (18 * d);
+		LinearLayout.LayoutParams bIcLp = new LinearLayout.LayoutParams(bIcSz, bIcSz);
+		bIcLp.rightMargin = (int) (8 * d);
+		ivBtnIcon.setLayoutParams(bIcLp);
+		ivBtnIcon.setImageDrawable(createDownloadArrowDrawable());
+		ivBtnIcon.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+
+		final TextView tvBtnLabel = new TextView(activity);
+		tvBtnLabel.setText("Update Sekarang");
+		tvBtnLabel.setTextColor(Color.WHITE);
+		tvBtnLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+		tvBtnLabel.setTypeface(tf, Typeface.NORMAL);
+
+		btnPrimary.addView(ivBtnIcon);
+		btnPrimary.addView(tvBtnLabel);
+		contentCol.addView(btnPrimary);
 
 		// Tombol tutup (Nanti Saja) sesuai closedl
 		final TextView btnLater = new TextView(activity);
@@ -502,7 +644,7 @@ public class UpdateCheckerDialog {
 		LinearLayout.LayoutParams latLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, (int) (42 * d)
 		);
-		latLp.topMargin = (int) (6 * d);
+		latLp.topMargin = (int) (8 * d);
 		btnLater.setLayoutParams(latLp);
 		btnLater.setVisibility(info.closedl ? View.VISIBLE : View.GONE);
 		btnLater.setOnClickListener(new View.OnClickListener() {
@@ -524,7 +666,10 @@ public class UpdateCheckerDialog {
 					openExternalLink(activity, info.linkup);
 					if (info.closedl) dialog.dismiss();
 				} else {
-					startInAppApkDownload(activity, dialog, info, btnPrimary, btnLater, progressBox, progressBar, tvProgressStatus, tf);
+					startInAppApkDownload(
+						activity, dialog, info, btnPrimary, tvBtnLabel, btnLater,
+						progressBox, progressBar, tvProgressStatus, tf
+					);
 				}
 			}
 		});
@@ -568,24 +713,16 @@ public class UpdateCheckerDialog {
 		root.setBackground(bg);
 
 		TextView tvTitle = new TextView(activity);
-		tvTitle.setText("Catatan Perubahan v" + info.version);
+		tvTitle.setText("Perubahan v" + info.version);
 		tvTitle.setTextColor(Color.WHITE);
 		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
 		tvTitle.setTypeface(tf, Typeface.NORMAL);
-		root.addView(tvTitle);
-
-		TextView tvMeta = new TextView(activity);
-		tvMeta.setText(info.directUpdate ? "Mode: Buka di Browser" : "Mode: Pasang Langsung di Aplikasi");
-		tvMeta.setTextColor(Color.parseColor("#38BDF8"));
-		tvMeta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-		tvMeta.setTypeface(tf, Typeface.NORMAL);
-		LinearLayout.LayoutParams mLp = new LinearLayout.LayoutParams(
+		LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
-		mLp.topMargin = (int) (3 * d);
-		mLp.bottomMargin = (int) (12 * d);
-		tvMeta.setLayoutParams(mLp);
-		root.addView(tvMeta);
+		tLp.bottomMargin = (int) (12 * d);
+		tvTitle.setLayoutParams(tLp);
+		root.addView(tvTitle);
 
 		ScrollView scroll = new ScrollView(activity);
 		int maxH = Math.min((int) (300 * d), activity.getResources().getDisplayMetrics().heightPixels / 2);
@@ -594,28 +731,19 @@ public class UpdateCheckerDialog {
 		LinearLayout listBox = new LinearLayout(activity);
 		listBox.setOrientation(LinearLayout.VERTICAL);
 		List<String> bullets = parseUpdateBullets(info.updateRaw);
-		if (bullets.isEmpty()) {
-			TextView empty = new TextView(activity);
-			empty.setText("Peningkatan performa dan stabilitas aplikasi.");
-			empty.setTextColor(Color.parseColor("#CBD5E1"));
-			empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-			empty.setTypeface(tf, Typeface.NORMAL);
-			listBox.addView(empty);
-		} else {
-			for (String item : bullets) {
-				TextView row = new TextView(activity);
-				row.setText("• " + item);
-				row.setTextColor(Color.parseColor("#E2E8F0"));
-				row.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-				row.setTypeface(tf, Typeface.NORMAL);
-				row.setLineSpacing(2 * d, 1.15f);
-				LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
-					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-				);
-				rLp.bottomMargin = (int) (9 * d);
-				row.setLayoutParams(rLp);
-				listBox.addView(row);
-			}
+		for (String item : bullets) {
+			TextView row = new TextView(activity);
+			row.setText("• " + item);
+			row.setTextColor(Color.parseColor("#E2E8F0"));
+			row.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+			row.setTypeface(tf, Typeface.NORMAL);
+			row.setLineSpacing(2 * d, 1.15f);
+			LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			rLp.bottomMargin = (int) (9 * d);
+			row.setLayoutParams(rLp);
+			listBox.addView(row);
 		}
 		scroll.addView(listBox);
 		root.addView(scroll);
@@ -670,16 +798,17 @@ public class UpdateCheckerDialog {
 		final Activity activity,
 		final Dialog dialog,
 		final UpdateInfo info,
-		final TextView btnAction,
-		final TextView btnClose,
+		final View btnPrimary,
+		final TextView tvBtnLabel,
+		final TextView btnLater,
 		final LinearLayout progressBox,
 		final ProgressBar progressBar,
 		final TextView tvProgressStatus,
 		final Typeface tf
 	) {
-		btnAction.setEnabled(false);
-		btnAction.setAlpha(0.6f);
-		btnClose.setEnabled(false);
+		btnPrimary.setEnabled(false);
+		btnPrimary.setAlpha(0.6f);
+		btnLater.setEnabled(false);
 		dialog.setCancelable(false);
 		dialog.setCanceledOnTouchOutside(false);
 		progressBox.setVisibility(View.VISIBLE);
@@ -766,12 +895,12 @@ public class UpdateCheckerDialog {
 							installApkInApp(activity, apkFile);
 							if (info.closedl) {
 								dialog.setCancelable(true);
-								btnClose.setEnabled(true);
+								btnLater.setEnabled(true);
 							}
-							btnAction.setEnabled(true);
-							btnAction.setAlpha(1f);
-							btnAction.setText("Pasang Ulang");
-							btnAction.setTypeface(tf, Typeface.NORMAL);
+							btnPrimary.setEnabled(true);
+							btnPrimary.setAlpha(1f);
+							tvBtnLabel.setText("Pasang Ulang");
+							tvBtnLabel.setTypeface(tf, Typeface.NORMAL);
 						}
 					});
 				} catch (final Exception ex) {
@@ -779,13 +908,13 @@ public class UpdateCheckerDialog {
 						@Override
 						public void run() {
 							tvProgressStatus.setText("Gagal: " + ex.getMessage());
-							btnAction.setEnabled(true);
-							btnAction.setAlpha(1f);
-							btnAction.setText("Coba Lagi");
-							btnAction.setTypeface(tf, Typeface.NORMAL);
+							btnPrimary.setEnabled(true);
+							btnPrimary.setAlpha(1f);
+							tvBtnLabel.setText("Coba Lagi");
+							tvBtnLabel.setTypeface(tf, Typeface.NORMAL);
 							if (info.closedl) {
 								dialog.setCancelable(true);
-								btnClose.setEnabled(true);
+								btnLater.setEnabled(true);
 							}
 							DongflixToast.show(activity, "Unduhan gagal");
 						}
@@ -842,6 +971,7 @@ public class UpdateCheckerDialog {
 	}
 
 	public static void dismissActiveDialog() {
+		stopRocketAnimation();
 		if (activeChangelogDialog != null) {
 			try {
 				if (activeChangelogDialog.isShowing()) activeChangelogDialog.dismiss();
