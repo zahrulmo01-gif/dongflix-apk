@@ -63,6 +63,8 @@ public class UpdateCheckerDialog {
 	private static Dialog activeDialog;
 	private static Dialog activeChangelogDialog;
 	private static AnimatorSet rocketAnimatorSet;
+	private static File lastDownloadedApkFile;
+	private static String lastDownloadedVersion = "";
 
 	public static class UpdateInfo {
 		public String version = "";
@@ -294,7 +296,7 @@ public class UpdateCheckerDialog {
 		return Typeface.DEFAULT;
 	}
 
-	private static Drawable createRocketDrawable(final float d) {
+	private static Drawable createRocketDrawable() {
 		return new Drawable() {
 			private final Paint bodyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 			private final Paint accentPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -323,7 +325,6 @@ public class UpdateCheckerDialog {
 				canvas.scale(s, s);
 				canvas.rotate(45f);
 
-				// Badan roket
 				Path hull = new Path();
 				hull.moveTo(0f, -22f);
 				hull.cubicTo(9f, -12f, 10f, 3f, 7f, 12f);
@@ -332,7 +333,6 @@ public class UpdateCheckerDialog {
 				hull.close();
 				canvas.drawPath(hull, bodyPaint);
 
-				// Sirip kiri & kanan
 				Path leftFin = new Path();
 				leftFin.moveTo(-7f, 4f);
 				leftFin.lineTo(-14f, 13f);
@@ -347,10 +347,8 @@ public class UpdateCheckerDialog {
 				rightFin.close();
 				canvas.drawPath(rightFin, accentPaint);
 
-				// Jendela roket
 				canvas.drawCircle(0f, -5f, 3.8f, accentPaint);
 
-				// Api pendorong
 				Path flame = new Path();
 				flame.moveTo(-4f, 13f);
 				flame.lineTo(0f, 23f);
@@ -401,12 +399,9 @@ public class UpdateCheckerDialog {
 				float midBottomY = b.top + h * 0.62f;
 				float headSpread = w * 0.22f;
 
-				// Garis panah vertikal
 				canvas.drawLine(cx, topY, cx, midBottomY, paint);
-				// Kepala panah kiri & kanan
 				canvas.drawLine(cx - headSpread, midBottomY - headSpread * 0.8f, cx, midBottomY, paint);
 				canvas.drawLine(cx + headSpread, midBottomY - headSpread * 0.8f, cx, midBottomY, paint);
-				// Garis alas
 				float baseY = b.top + h * 0.82f;
 				canvas.drawLine(b.left + w * 0.22f, baseY, b.right - w * 0.22f, baseY, paint);
 			}
@@ -486,7 +481,6 @@ public class UpdateCheckerDialog {
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));
 
-		// Ikon roket di atas dengan animasi
 		FrameLayout rocketHolder = new FrameLayout(activity);
 		int holderSz = (int) (112 * d);
 		LinearLayout.LayoutParams rhLp = new LinearLayout.LayoutParams(holderSz, holderSz);
@@ -503,13 +497,12 @@ public class UpdateCheckerDialog {
 		ImageView ivRocket = new ImageView(activity);
 		int rSz = (int) (68 * d);
 		ivRocket.setLayoutParams(new FrameLayout.LayoutParams(rSz, rSz, Gravity.CENTER));
-		ivRocket.setImageDrawable(createRocketDrawable(d));
+		ivRocket.setImageDrawable(createRocketDrawable());
 		ivRocket.setScaleType(ImageView.ScaleType.FIT_CENTER);
 		rocketHolder.addView(ivRocket);
 		contentCol.addView(rocketHolder);
 		startRocketAnimation(rocketHolder, d);
 
-		// Judul versi
 		TextView tvVersion = new TextView(activity);
 		String verStr = TextUtils.isEmpty(info.version) ? "Terbaru" : "Versi " + info.version;
 		tvVersion.setText((isTestMode ? "Uji Coba • " : "") + verStr);
@@ -523,7 +516,6 @@ public class UpdateCheckerDialog {
 		tvVersion.setLayoutParams(verLp);
 		contentCol.addView(tvVersion);
 
-		// Judul utama
 		TextView tvTitle = new TextView(activity);
 		tvTitle.setText("Pembaruan\nAplikasi\nTersedia");
 		tvTitle.setTextColor(Color.WHITE);
@@ -532,7 +524,6 @@ public class UpdateCheckerDialog {
 		tvTitle.setLineSpacing(2 * d, 1.05f);
 		contentCol.addView(tvTitle);
 
-		// Catatan utama sesuai permintaan
 		TextView tvDesc = new TextView(activity);
 		tvDesc.setText("Perbarui aplikasi untuk menikmati fitur terbaru, peningkatan performa, dan perbaikan bug.");
 		tvDesc.setTextColor(Color.parseColor("#94A3B8"));
@@ -547,7 +538,6 @@ public class UpdateCheckerDialog {
 		tvDesc.setLayoutParams(descLp);
 		contentCol.addView(tvDesc);
 
-		// Progress unduhan
 		final LinearLayout progressBox = new LinearLayout(activity);
 		progressBox.setOrientation(LinearLayout.VERTICAL);
 		progressBox.setVisibility(View.GONE);
@@ -581,7 +571,6 @@ public class UpdateCheckerDialog {
 		progressBox.addView(progressBar);
 		contentCol.addView(progressBox);
 
-		// Teks "Lihat Perubahan" tepat di atas tombol Update Sekarang (sembunyi jika update kosong)
 		TextView tvChangelogLink = new TextView(activity);
 		tvChangelogLink.setText("Lihat Perubahan");
 		tvChangelogLink.setTextColor(Color.parseColor("#38BDF8"));
@@ -603,7 +592,6 @@ public class UpdateCheckerDialog {
 		});
 		contentCol.addView(tvChangelogLink);
 
-		// Tombol Update Sekarang warna biru + ikon
 		final LinearLayout btnPrimary = new LinearLayout(activity);
 		btnPrimary.setOrientation(LinearLayout.HORIZONTAL);
 		btnPrimary.setGravity(Gravity.CENTER);
@@ -634,7 +622,6 @@ public class UpdateCheckerDialog {
 		btnPrimary.addView(tvBtnLabel);
 		contentCol.addView(btnPrimary);
 
-		// Tombol tutup (Nanti Saja) sesuai closedl
 		final TextView btnLater = new TextView(activity);
 		btnLater.setText("Nanti Saja");
 		btnLater.setTextColor(Color.parseColor("#94A3B8"));
@@ -665,12 +652,24 @@ public class UpdateCheckerDialog {
 				if (info.directUpdate) {
 					openExternalLink(activity, info.linkup);
 					if (info.closedl) dialog.dismiss();
-				} else {
-					startInAppApkDownload(
-						activity, dialog, info, btnPrimary, tvBtnLabel, btnLater,
-						progressBox, progressBar, tvProgressStatus, tf
-					);
+					return;
 				}
+				if (
+					lastDownloadedApkFile != null
+					&& lastDownloadedApkFile.exists()
+					&& lastDownloadedApkFile.length() > 1024L
+					&& TextUtils.equals(lastDownloadedVersion, info.version)
+				) {
+					progressBox.setVisibility(View.VISIBLE);
+					progressBar.setProgress(100);
+					tvProgressStatus.setText("Membuka pemasangan...");
+					installApkInApp(activity, lastDownloadedApkFile);
+					return;
+				}
+				startInAppApkDownload(
+					activity, dialog, info, btnPrimary, tvBtnLabel, btnLater,
+					progressBox, progressBar, tvProgressStatus, tf
+				);
 			}
 		});
 
@@ -887,6 +886,12 @@ public class UpdateCheckerDialog {
 					}
 					out.flush();
 
+					if (!apkFile.exists() || apkFile.length() < 1024L) {
+						throw new Exception("Berkas APK tidak valid");
+					}
+					lastDownloadedApkFile = apkFile;
+					lastDownloadedVersion = info.version;
+
 					MAIN_HANDLER.post(new Runnable() {
 						@Override
 						public void run() {
@@ -935,10 +940,13 @@ public class UpdateCheckerDialog {
 	}
 
 	private static void installApkInApp(Activity activity, File apkFile) {
-		if (activity == null || apkFile == null || !apkFile.exists()) return;
+		if (activity == null || apkFile == null || !apkFile.exists()) {
+			DongflixToast.show(activity, "Berkas APK tidak ditemukan");
+			return;
+		}
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
 			if (!activity.getPackageManager().canRequestPackageInstalls()) {
-				DongflixToast.show(activity, "Izinkan instalasi dari sumber ini");
+				DongflixToast.show(activity, "Aktifkan izin pasang lalu tekan Pasang Ulang");
 				try {
 					Intent permIntent = new Intent(
 						android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -953,11 +961,8 @@ public class UpdateCheckerDialog {
 			Intent intent = new Intent(Intent.ACTION_VIEW);
 			Uri apkUri;
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-				apkUri = FileProvider.getUriForFile(
-					activity,
-					activity.getPackageName() + ".fileprovider",
-					apkFile
-				);
+				String authority = activity.getPackageName() + ".fileprovider";
+				apkUri = FileProvider.getUriForFile(activity, authority, apkFile);
 				intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 			} else {
 				apkUri = Uri.fromFile(apkFile);
@@ -966,7 +971,7 @@ public class UpdateCheckerDialog {
 			intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 			activity.startActivity(intent);
 		} catch (Exception e) {
-			DongflixToast.show(activity, "Gagal membuka installer");
+			DongflixToast.show(activity, "Gagal membuka installer: " + e.getMessage());
 		}
 	}
 
