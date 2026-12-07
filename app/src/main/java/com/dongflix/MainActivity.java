@@ -1359,17 +1359,25 @@ public class MainActivity extends AppCompatActivity {
 		int icComment = resolveDrawableByName(new String[]{"ic_chat", "ic_comment", "ic_forum"}, android.R.drawable.sym_action_chat);
 		int icLibrary = resolveDrawableByName(new String[]{"ic_pustaka", "ic_favorite", "ic_bookmark"}, R.drawable.ic_pustaka);
 		int icCommunity = resolveDrawableByName(new String[]{"ic_chat", "ic_message"}, android.R.drawable.sym_action_chat);
-		int icUpdate = resolveDrawableByName(new String[]{"ic_notifications", "ic_sync"}, android.R.drawable.ic_popup_sync);
-		int icLogout = resolveDrawableByName(new String[]{"ic_logout", "ic_exit_to_app"}, android.R.drawable.ic_lock_power_off);
 
 		menuCard.addView(buildAccountMenuItem(
 			icSettings,
-			"Pengaturan Akun",
-			"Informasi akun, versi, dan sinkronisasi",
+			"Pengaturan",
+			"Akun, pembaruan aplikasi, dan preferensi",
 			Color.WHITE,
 			d,
 			new View.OnClickListener() {
-				@Override public void onClick(View v) { openAccountSettingsDialog(); }
+				@Override
+				public void onClick(View v) {
+					Intent intent = new Intent(MainActivity.this, SettingsActivity.class);
+					intent.putExtra("email", currentUserEmail);
+					intent.putExtra("name", currentDisplayName);
+					intent.putExtra("username", currentUsername);
+					intent.putExtra("bio", currentBio);
+					intent.putExtra("photoURL", currentPhotoUrl);
+					intent.putExtra("avatarFrame", currentFrameUrl);
+					startActivityForResult(intent, REQ_EDIT_PROFILE);
+				}
 			}
 		));
 		menuCard.addView(buildAccountMenuItem(
@@ -1402,37 +1410,6 @@ public class MainActivity extends AppCompatActivity {
 				@Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, ChatActivity.class)); }
 			}
 		));
-		menuCard.addView(buildAccountMenuItem(
-			icUpdate,
-			"Cek Pembaruan Aplikasi",
-			"Periksa versi terbaru Dongflix dari server",
-			Color.parseColor("#38BDF8"),
-			d,
-			new View.OnClickListener() {
-				@Override
-				public void onClick(View v) {
-					DongflixToast.show(MainActivity.this, "Memeriksa pembaruan...");
-					UpdateCheckerDialog.checkForUpdate(MainActivity.this, true);
-				}
-			}
-		));
-		menuCard.addView(buildAccountMenuItem(
-			icLogout,
-			"Keluar Akun",
-			"Logout dari sesi akun saat ini",
-			Color.parseColor("#F87171"),
-			d,
-			new View.OnClickListener() {
-				@Override
-				public void onClick(View v) {
-					FirebaseAuth.getInstance().signOut();
-					Intent i = new Intent(MainActivity.this, LoginActivity.class);
-					i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-					startActivity(i);
-					finish();
-				}
-			}
-		));
 		root.addView(menuCard);
 		accountScrollView.addView(root);
 		profGroup.addView(accountScrollView);
@@ -1447,82 +1424,6 @@ public class MainActivity extends AppCompatActivity {
 		intent.putExtra("photoURL", currentPhotoUrl);
 		intent.putExtra("avatarFrame", currentFrameUrl);
 		startActivityForResult(intent, REQ_EDIT_PROFILE);
-	}
-
-	private void openAccountSettingsDialog() {
-		float d = getResources().getDisplayMetrics().density;
-		final Dialog dialog = new Dialog(this);
-		dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-		LinearLayout card = new LinearLayout(this);
-		card.setOrientation(LinearLayout.VERTICAL);
-		card.setPadding((int) (20 * d), (int) (20 * d), (int) (20 * d), (int) (18 * d));
-		GradientDrawable cardBg = new GradientDrawable();
-		cardBg.setColor(Color.parseColor("#0B0D11"));
-		cardBg.setCornerRadius(20 * d);
-		card.setBackground(cardBg);
-		TextView tvTitle = new TextView(this);
-		tvTitle.setText("Pengaturan Akun");
-		tvTitle.setTextColor(Color.WHITE);
-		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-		tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		card.addView(tvTitle);
-		TextView tvInfo = new TextView(this);
-		tvInfo.setText("Email: " + (currentUserEmail.isEmpty() ? "-" : currentUserEmail)
-			+ "\nVersi Aplikasi: v" + UpdateCheckerDialog.getAppVersionName(this)
-			+ "\nStatus: Premium Aktif Seumur Hidup"
-			+ "\nSinkronisasi Riwayat & EXP: Aktif");
-		tvInfo.setTextColor(Color.parseColor("#94A3B8"));
-		tvInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-		tvInfo.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		tvInfo.setLineSpacing(4 * d, 1.05f);
-		LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		iLp.topMargin = (int) (10 * d);
-		iLp.bottomMargin = (int) (18 * d);
-		tvInfo.setLayoutParams(iLp);
-		card.addView(tvInfo);
-		LinearLayout btnRow = new LinearLayout(this);
-		btnRow.setOrientation(LinearLayout.HORIZONTAL);
-		btnRow.setGravity(Gravity.END);
-		TextView btnEdit = new TextView(this);
-		btnEdit.setText("Edit Profil");
-		btnEdit.setTextColor(Color.parseColor("#38BDF8"));
-		btnEdit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-		btnEdit.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		btnEdit.setPadding((int) (14 * d), (int) (8 * d), (int) (14 * d), (int) (8 * d));
-		btnEdit.setOnClickListener(new View.OnClickListener() {
-			@Override
-			public void onClick(View v) {
-				dialog.dismiss();
-				openEditProfileDialog();
-			}
-		});
-		TextView btnClose = new TextView(this);
-		btnClose.setText("Tutup");
-		btnClose.setTextColor(Color.WHITE);
-		btnClose.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-		btnClose.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		btnClose.setPadding((int) (18 * d), (int) (8 * d), (int) (18 * d), (int) (8 * d));
-		LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		cLp.leftMargin = (int) (8 * d);
-		btnClose.setLayoutParams(cLp);
-		GradientDrawable cBg = new GradientDrawable();
-		cBg.setColor(Color.parseColor("#2563EB"));
-		cBg.setCornerRadius(100f);
-		btnClose.setBackground(cBg);
-		btnClose.setOnClickListener(new View.OnClickListener() {
-			@Override public void onClick(View v) { dialog.dismiss(); }
-		});
-		btnRow.addView(btnEdit);
-		btnRow.addView(btnClose);
-		card.addView(btnRow);
-		dialog.setContentView(card);
-		Window win = dialog.getWindow();
-		if (win != null) {
-			win.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-			int screenW = getResources().getDisplayMetrics().widthPixels;
-			win.setLayout(Math.min((int) (340 * d), screenW - (int) (36 * d)), ViewGroup.LayoutParams.WRAP_CONTENT);
-		}
-		dialog.show();
 	}
 
 	private void openMyCommentsDialog() {
