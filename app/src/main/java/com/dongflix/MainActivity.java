@@ -2997,15 +2997,6 @@ public class MainActivity extends AppCompatActivity {
 					}
 				}
 			}
-			if (cover.isEmpty()) {
-				String lowerTitle = title.toLowerCase(Locale.US);
-				for (HashMap<String, Object> a : allAnimeList) {
-					if (cleanText(safeStr(a, "title", "")).trim().toLowerCase(Locale.US).equals(lowerTitle)) {
-						cover = safeStr(a, "cover", "");
-						if (!cover.isEmpty()) break;
-					}
-				}
-			}
 			HashMap<String, Object> summary = new HashMap<>();
 			summary.put("title", title);
 			summary.put("cover", cover);
@@ -3127,7 +3118,7 @@ public class MainActivity extends AppCompatActivity {
 			pLp.rightMargin = (int) (8 * d);
 			ivPlay.setLayoutParams(pLp);
 			ivPlay.setPadding((int) (4 * d), (int) (4 * d), (int) (4 * d), (int) (4 * d));
-			ivPlay.setImageResource(R.drawable.ic_play_arrow);
+			ivPlay.setImageResource(R.drawable.ic_play);
 			ivPlay.setColorFilter(Color.parseColor("#3B82F6"));
 			row.addView(ivPlay);
 
@@ -3135,7 +3126,7 @@ public class MainActivity extends AppCompatActivity {
 			LinearLayout.LayoutParams delLp = new LinearLayout.LayoutParams((int) (28 * d), (int) (28 * d));
 			ivDel.setLayoutParams(delLp);
 			ivDel.setPadding((int) (5 * d), (int) (5 * d), (int) (5 * d), (int) (5 * d));
-			ivDel.setImageResource(R.drawable.ic_close);
+			ivDel.setImageResource(android.R.drawable.ic_menu_close_clear_cancel);
 			ivDel.setColorFilter(Color.parseColor("#94A3B8"));
 			ivDel.setOnClickListener(new View.OnClickListener() {
 				@Override

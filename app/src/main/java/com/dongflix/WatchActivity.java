@@ -6578,7 +6578,7 @@ public class WatchActivity extends AppCompatActivity {
 
 					if (cleanUrl.startsWith("/") || cleanUrl.startsWith("file://")) {
 						String filePath = cleanUrl.startsWith("file://") ? cleanUrl.substring(7) : cleanUrl;
-						mpInstance.setDataSource(WatchActivity.this, Uri.fromFile(new File(filePath)));
+						mpInstance.setDataSource(WatchActivity.this, Uri.fromFile(new java.io.File(filePath)));
 					} else {
 						mpInstance.setDataSource(WatchActivity.this, Uri.parse(cleanUrl), headers);
 					}
