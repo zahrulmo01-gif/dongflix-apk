@@ -1570,7 +1570,7 @@ public class MainActivity extends AppCompatActivity {
 		identityCol.addView(tvAccountBio);
 
 		TextView btnEditProfile = new TextView(this);
-		btnEditProfile.setText("Ubah Profil");
+		btnEditProfile.setText("Lihat Profil");
 		btnEditProfile.setTextColor(Color.WHITE);
 		btnEditProfile.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
 		btnEditProfile.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
@@ -1582,7 +1582,7 @@ public class MainActivity extends AppCompatActivity {
 		btnEditProfile.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
-				openEditProfileDialog();
+				ProfileActivity.open(MainActivity.this, currentUserKey, currentDisplayName, currentPhotoUrl, "");
 			}
 		});
 		topRow.addView(accountPageDecorView);

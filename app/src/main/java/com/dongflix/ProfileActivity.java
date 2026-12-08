@@ -70,7 +70,8 @@ public class ProfileActivity extends AppCompatActivity {
 
 	private Typeface outfitFont;
 	private TextView tvHeaderTitle, tvName, tvLevelBadge, tvAdminBadge, tvBio, tvFollowersCount, tvFollowingCount, btnMainAction;
-	private AvatarDecorationView avatarDecor;
+	private AvatarDecorationView avatarDecor, headerMiniAvatar;
+	private LinearLayout headerMiniProfile, topSection;
 	private View tabLineKoleksi, tabLineRiwayat;
 	private ImageView ivTabKoleksi, ivTabRiwayat;
 	private LinearLayout contentContainer;
@@ -80,10 +81,15 @@ public class ProfileActivity extends AppCompatActivity {
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
-		getWindow().setStatusBarColor(Color.parseColor("#0B0C10"));
-		getWindow().setNavigationBarColor(Color.parseColor("#0B0C10"));
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-			getWindow().getDecorView().setSystemUiVisibility(0);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			android.view.Window w = getWindow();
+			w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
+			w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+			w.getDecorView().setSystemUiVisibility(
+				View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+			);
+			w.setStatusBarColor(Color.TRANSPARENT);
+			w.setNavigationBarColor(Color.parseColor("#0B0C10"));
 		}
 
 		FirebaseUser cur = FirebaseAuth.getInstance().getCurrentUser();
@@ -144,21 +150,21 @@ public class ProfileActivity extends AppCompatActivity {
 		root.setBackgroundColor(Color.parseColor("#0B0C10"));
 		root.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-		// Settings-style Header with 3-dots menu on right
+		// Settings-style Header with distinct surface color, 3-dots menu, and collapsing mini profile
 		LinearLayout header = new LinearLayout(this);
 		header.setOrientation(LinearLayout.HORIZONTAL);
 		header.setGravity(Gravity.CENTER_VERTICAL);
-		header.setPadding((int) (16 * d), statusH + (int) (12 * d), (int) (16 * d), (int) (12 * d));
-		header.setBackgroundColor(Color.parseColor("#0B0C10"));
+		header.setPadding((int) (14 * d), statusH + (int) (10 * d), (int) (14 * d), (int) (10 * d));
+		header.setBackgroundColor(Color.parseColor("#12141C"));
 
 		FrameLayout btnBack = new FrameLayout(this);
 		LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams((int) (38 * d), (int) (38 * d));
-		backLp.rightMargin = (int) (12 * d);
+		backLp.rightMargin = (int) (10 * d);
 		btnBack.setLayoutParams(backLp);
 		GradientDrawable circleBtnBg = new GradientDrawable();
 		circleBtnBg.setShape(GradientDrawable.OVAL);
-		circleBtnBg.setColor(Color.parseColor("#12141A"));
-		circleBtnBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+		circleBtnBg.setColor(Color.parseColor("#181B24"));
+		circleBtnBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#242B3D"));
 		btnBack.setBackground(circleBtnBg);
 		ImageView ivBack = new ImageView(this);
 		ivBack.setLayoutParams(new FrameLayout.LayoutParams((int) (18 * d), (int) (18 * d), Gravity.CENTER));
@@ -173,15 +179,32 @@ public class ProfileActivity extends AppCompatActivity {
 		});
 		header.addView(btnBack);
 
+		headerMiniProfile = new LinearLayout(this);
+		headerMiniProfile.setOrientation(LinearLayout.HORIZONTAL);
+		headerMiniProfile.setGravity(Gravity.CENTER_VERTICAL);
+		headerMiniProfile.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+		headerMiniAvatar = new AvatarDecorationView(this, 28, false);
+		LinearLayout.LayoutParams maLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		maLp.rightMargin = (int) (8 * d);
+		headerMiniAvatar.setLayoutParams(maLp);
+		headerMiniAvatar.setVisibility(View.GONE);
+		headerMiniAvatar.setAlpha(0f);
+		headerMiniAvatar.bind(loadedPhotoUrl, loadedName, loadedFrameUrl);
+		headerMiniProfile.addView(headerMiniAvatar);
+
 		tvHeaderTitle = new TextView(this);
-		tvHeaderTitle.setText(loadedName);
+		tvHeaderTitle.setText("Profil");
 		tvHeaderTitle.setTextColor(Color.WHITE);
 		tvHeaderTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
 		tvHeaderTitle.setTypeface(getOutfitTypeface(), Typeface.BOLD);
 		tvHeaderTitle.setMaxLines(1);
 		tvHeaderTitle.setEllipsize(TextUtils.TruncateAt.END);
 		tvHeaderTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-		header.addView(tvHeaderTitle);
+		headerMiniProfile.addView(tvHeaderTitle);
+		header.addView(headerMiniProfile);
 
 		FrameLayout btnMore = new FrameLayout(this);
 		LinearLayout.LayoutParams moreLp = new LinearLayout.LayoutParams((int) (38 * d), (int) (38 * d));
@@ -189,8 +212,8 @@ public class ProfileActivity extends AppCompatActivity {
 		btnMore.setLayoutParams(moreLp);
 		GradientDrawable moreBg = new GradientDrawable();
 		moreBg.setShape(GradientDrawable.OVAL);
-		moreBg.setColor(Color.parseColor("#12141A"));
-		moreBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+		moreBg.setColor(Color.parseColor("#181B24"));
+		moreBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#242B3D"));
 		btnMore.setBackground(moreBg);
 		ImageView ivMore = new ImageView(this);
 		ivMore.setLayoutParams(new FrameLayout.LayoutParams((int) (20 * d), (int) (20 * d), Gravity.CENTER));
@@ -205,7 +228,12 @@ public class ProfileActivity extends AppCompatActivity {
 		header.addView(btnMore);
 		root.addView(header);
 
-		ScrollView scroll = new ScrollView(this);
+		View headerDivider = new View(this);
+		headerDivider.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) (1 * d))));
+		headerDivider.setBackgroundColor(Color.parseColor("#16FFFFFF"));
+		root.addView(headerDivider);
+
+		final ScrollView scroll = new ScrollView(this);
 		scroll.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 		scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
@@ -213,7 +241,7 @@ public class ProfileActivity extends AppCompatActivity {
 		body.setOrientation(LinearLayout.VERTICAL);
 
 		// Top luxury profile section (left-aligned like web, with subtle ambient top gradient)
-		LinearLayout topSection = new LinearLayout(this);
+		topSection = new LinearLayout(this);
 		topSection.setOrientation(LinearLayout.VERTICAL);
 		topSection.setPadding((int) (20 * d), (int) (14 * d), (int) (20 * d), (int) (22 * d));
 		GradientDrawable topGlow = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
@@ -338,6 +366,35 @@ public class ProfileActivity extends AppCompatActivity {
 		root.addView(scroll);
 		setContentView(root);
 		updateTabIndicators();
+
+		final float collapseStart = 45f * d;
+		final float collapseEnd = 125f * d;
+		scroll.getViewTreeObserver().addOnScrollChangedListener(new android.view.ViewTreeObserver.OnScrollChangedListener() {
+			@Override
+			public void onScrollChanged() {
+				int sy = scroll.getScrollY();
+				float t = Math.max(0f, Math.min(1f, (sy - collapseStart) / (collapseEnd - collapseStart)));
+				if (headerMiniAvatar != null) {
+					if (t > 0.05f) {
+						if (headerMiniAvatar.getVisibility() != View.VISIBLE) {
+							headerMiniAvatar.setVisibility(View.VISIBLE);
+						}
+						headerMiniAvatar.setAlpha(t);
+						headerMiniAvatar.setScaleX(0.75f + 0.25f * t);
+						headerMiniAvatar.setScaleY(0.75f + 0.25f * t);
+					} else if (headerMiniAvatar.getVisibility() != View.GONE) {
+						headerMiniAvatar.setVisibility(View.GONE);
+						headerMiniAvatar.setAlpha(0f);
+					}
+				}
+				if (tvHeaderTitle != null) {
+					tvHeaderTitle.setText(t > 0.35f ? loadedName : "Profil");
+				}
+				if (avatarDecor != null) {
+					avatarDecor.setAlpha(1f - 0.65f * t);
+				}
+			}
+		});
 	}
 
 	private Drawable createThreeDotsDrawable(float d) {
@@ -706,10 +763,13 @@ public class ProfileActivity extends AppCompatActivity {
 				String status = strVal(snapshot, "status");
 				boolean isAdmin = ADMIN_EMAIL.equalsIgnoreCase(email) || "admin".equalsIgnoreCase(status);
 
-				if (tvHeaderTitle != null) tvHeaderTitle.setText(loadedName);
+				if (tvHeaderTitle != null && headerMiniAvatar != null && headerMiniAvatar.getVisibility() == View.VISIBLE) {
+					tvHeaderTitle.setText(loadedName);
+				}
 				if (tvName != null) tvName.setText(loadedName);
 				if (tvBio != null) tvBio.setText(loadedBio.isEmpty() ? "No bio yet" : loadedBio);
 				if (avatarDecor != null) avatarDecor.bind(loadedPhotoUrl, loadedName, loadedFrameUrl);
+				if (headerMiniAvatar != null) headerMiniAvatar.bind(loadedPhotoUrl, loadedName, loadedFrameUrl);
 
 				long exp = parseLongVal(snapshot.child("exp").getValue());
 				long level = calculateLevel(exp);
