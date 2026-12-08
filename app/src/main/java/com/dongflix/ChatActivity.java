@@ -2485,19 +2485,21 @@ public class ChatActivity extends AppCompatActivity {
 			? myEmail.trim().toLowerCase(Locale.US).replace(".", ",")
 			: currentUser.getUid();
 		if (key == null || key.isEmpty()) return;
-		DatabaseReference expRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-			.getReference("users").child(key).child("exp");
-		expRef.runTransaction(new com.google.firebase.database.Transaction.Handler() {
+		final String todayDate = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new java.util.Date());
+		DatabaseReference userRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("users").child(key);
+		userRef.runTransaction(new com.google.firebase.database.Transaction.Handler() {
 			@NonNull
 			@Override
 			public com.google.firebase.database.Transaction.Result doTransaction(@NonNull com.google.firebase.database.MutableData currentData) {
-				long cur = 0L;
-				Object val = currentData.getValue();
-				if (val instanceof Number) cur = ((Number) val).longValue();
-				else if (val != null) {
-					try { cur = Long.parseLong(val.toString().trim()); } catch (Exception ignored) {}
-				}
-				currentData.setValue(cur + amount);
+				long cur = parseLongVal(currentData.child("exp").getValue());
+				currentData.child("exp").setValue(cur + amount);
+
+				Object dObj = currentData.child("expTodayDate").getValue();
+				String savedDate = dObj != null ? dObj.toString().trim() : "";
+				long curToday = todayDate.equals(savedDate) ? parseLongVal(currentData.child("expToday").getValue()) : 0L;
+				currentData.child("expTodayDate").setValue(todayDate);
+				currentData.child("expToday").setValue(curToday + amount);
 				return com.google.firebase.database.Transaction.success(currentData);
 			}
 			@Override

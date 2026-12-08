@@ -150,12 +150,12 @@ public class ProfileActivity extends AppCompatActivity {
 		root.setBackgroundColor(Color.parseColor("#0B0C10"));
 		root.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-		// Settings-style Header with distinct surface color, 3-dots menu, and collapsing mini profile
-		LinearLayout header = new LinearLayout(this);
+		// Transparent Header without stroke; collapsing mini profile appears only when scrolled
+		final LinearLayout header = new LinearLayout(this);
 		header.setOrientation(LinearLayout.HORIZONTAL);
 		header.setGravity(Gravity.CENTER_VERTICAL);
-		header.setPadding((int) (14 * d), statusH + (int) (10 * d), (int) (14 * d), (int) (10 * d));
-		header.setBackgroundColor(Color.parseColor("#12141C"));
+		header.setPadding((int) (14 * d), statusH + (int) (8 * d), (int) (14 * d), (int) (8 * d));
+		header.setBackgroundColor(Color.TRANSPARENT);
 
 		FrameLayout btnBack = new FrameLayout(this);
 		LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams((int) (38 * d), (int) (38 * d));
@@ -196,7 +196,8 @@ public class ProfileActivity extends AppCompatActivity {
 		headerMiniProfile.addView(headerMiniAvatar);
 
 		tvHeaderTitle = new TextView(this);
-		tvHeaderTitle.setText("Profil");
+		tvHeaderTitle.setText("");
+		tvHeaderTitle.setAlpha(0f);
 		tvHeaderTitle.setTextColor(Color.WHITE);
 		tvHeaderTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
 		tvHeaderTitle.setTypeface(getOutfitTypeface(), Typeface.BOLD);
@@ -227,11 +228,6 @@ public class ProfileActivity extends AppCompatActivity {
 		});
 		header.addView(btnMore);
 		root.addView(header);
-
-		View headerDivider = new View(this);
-		headerDivider.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) (1 * d))));
-		headerDivider.setBackgroundColor(Color.parseColor("#16FFFFFF"));
-		root.addView(headerDivider);
 
 		final ScrollView scroll = new ScrollView(this);
 		scroll.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -388,7 +384,13 @@ public class ProfileActivity extends AppCompatActivity {
 					}
 				}
 				if (tvHeaderTitle != null) {
-					tvHeaderTitle.setText(t > 0.35f ? loadedName : "Profil");
+					if (t > 0.05f) {
+						tvHeaderTitle.setText(loadedName);
+						tvHeaderTitle.setAlpha(t);
+					} else {
+						tvHeaderTitle.setText("");
+						tvHeaderTitle.setAlpha(0f);
+					}
 				}
 				if (avatarDecor != null) {
 					avatarDecor.setAlpha(1f - 0.65f * t);

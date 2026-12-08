@@ -2422,30 +2422,30 @@ public class WatchActivity extends AppCompatActivity {
 		final String key = getCurrentUserKey();
 		if (key.isEmpty() || amount <= 0L) return;
 
-		DatabaseReference expRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+		final String todayDate = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new java.util.Date());
+		DatabaseReference userRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
 			.getReference("users")
-			.child(key)
-			.child("exp");
+			.child(key);
 
-		expRef.runTransaction(new Transaction.Handler() {
+		userRef.runTransaction(new Transaction.Handler() {
 			@NonNull
 			@Override
 			public Transaction.Result doTransaction(@NonNull MutableData currentData) {
-				long cur = 0L;
-				Object val = currentData.getValue();
-				if (val instanceof Number) {
-					cur = ((Number) val).longValue();
-				} else if (val != null) {
-					try { cur = Long.parseLong(val.toString().trim()); } catch (Exception ignored) {}
-				}
-				currentData.setValue(cur + amount);
+				long cur = parseLongSafe(currentData.child("exp").getValue(), 0L);
+				currentData.child("exp").setValue(cur + amount);
+
+				Object dObj = currentData.child("expTodayDate").getValue();
+				String savedDate = dObj != null ? dObj.toString().trim() : "";
+				long curToday = todayDate.equals(savedDate) ? parseLongSafe(currentData.child("expToday").getValue(), 0L) : 0L;
+				currentData.child("expTodayDate").setValue(todayDate);
+				currentData.child("expToday").setValue(curToday + amount);
 				return Transaction.success(currentData);
 			}
 
 			@Override
 			public void onComplete(DatabaseError error, boolean committed, DataSnapshot currentData) {
 				if (committed && currentData != null) {
-					long updatedExp = parseLongSafe(currentData.getValue(), 0L);
+					long updatedExp = parseLongSafe(currentData.child("exp").getValue(), 0L);
 					HashMap<String, String> prof = userProfileMap.get(key);
 					if (prof != null) {
 						prof.put("exp", String.valueOf(updatedExp));
