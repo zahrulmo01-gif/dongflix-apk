@@ -372,6 +372,26 @@ public class ProfileActivity extends AppCompatActivity {
 		return new BitmapDrawable(getResources(), bmp);
 	}
 
+	private Drawable createHistoryTabIcon(float d, int color) {
+		int size = Math.max(36, (int) (22 * d));
+		Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+		Canvas c = new Canvas(bmp);
+		Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+		p.setColor(color);
+		p.setStyle(Paint.Style.STROKE);
+		p.setStrokeWidth(Math.max(2f, size * 0.095f));
+		p.setStrokeCap(Paint.Cap.ROUND);
+		p.setStrokeJoin(Paint.Join.ROUND);
+		float pad = size * 0.18f;
+		android.graphics.RectF arc = new android.graphics.RectF(pad, pad, size - pad, size - pad);
+		c.drawArc(arc, -40f, 305f, false, p);
+		float cx = size * 0.5f;
+		float cy = size * 0.5f;
+		c.drawLine(cx, cy - size * 0.18f, cx, cy, p);
+		c.drawLine(cx, cy, cx + size * 0.14f, cy + size * 0.08f, p);
+		return new BitmapDrawable(getResources(), bmp);
+	}
+
 	private FrameLayout buildTabButton(final boolean isKoleksi, float d) {
 		FrameLayout box = new FrameLayout(this);
 		box.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
@@ -382,7 +402,7 @@ public class ProfileActivity extends AppCompatActivity {
 			iv.setImageDrawable(createGridTabIcon(d, Color.WHITE));
 			ivTabKoleksi = iv;
 		} else {
-			iv.setImageResource(R.drawable.ic_history);
+			iv.setImageDrawable(createHistoryTabIcon(d, Color.parseColor("#64748B")));
 			ivTabRiwayat = iv;
 		}
 		box.addView(iv);
@@ -419,7 +439,7 @@ public class ProfileActivity extends AppCompatActivity {
 			ivTabKoleksi.setImageDrawable(createGridTabIcon(d, activeTab == 0 ? Color.WHITE : Color.parseColor("#64748B")));
 		}
 		if (ivTabRiwayat != null) {
-			ivTabRiwayat.setColorFilter(activeTab == 1 ? Color.WHITE : Color.parseColor("#64748B"));
+			ivTabRiwayat.setImageDrawable(createHistoryTabIcon(d, activeTab == 1 ? Color.WHITE : Color.parseColor("#64748B")));
 		}
 	}
 
