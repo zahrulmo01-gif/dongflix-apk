@@ -286,65 +286,28 @@ public class CrashLogActivity extends AppCompatActivity {
 		}
 		Toast.makeText(this, "Mengirim laporan error...", Toast.LENGTH_SHORT).show();
 
-		String payloadBody = "🚨 LAPORAN ERROR APLIKASI DONGFLIX\n\n" + crashLogText;
+		String payloadBody = "LAPORAN ERROR APLIKASI DONGFLIX\n\n" + crashLogText;
 		if (payloadBody.length() > MAX_TELEGRAM_MSG_LEN) {
 			payloadBody = payloadBody.substring(0, MAX_TELEGRAM_MSG_LEN) + "\n\n...(terpotong)";
 		}
-		final String finalText = payloadBody;
-
-		new Thread(new Runnable() {
+		TelegramReportHelper.sendMessage(this, payloadBody, new TelegramReportHelper.ReportCallback() {
 			@Override
-			public void run() {
-				boolean sentOk = false;
-				HttpURLConnection conn = null;
-				try {
-					URL url = new URL("https://api.telegram.org/bot" + TELEGRAM_BOT_TOKEN + "/sendMessage");
-					conn = (HttpURLConnection) url.openConnection();
-					conn.setRequestMethod("POST");
-					conn.setConnectTimeout(15000);
-					conn.setReadTimeout(15000);
-					conn.setDoOutput(true);
-					conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
-
-					String postData = "chat_id=" + URLEncoder.encode(TELEGRAM_CHAT_ID, "UTF-8")
-						+ "&text=" + URLEncoder.encode(finalText, "UTF-8");
-
-					byte[] bytes = postData.getBytes(StandardCharsets.UTF_8);
-					conn.setFixedLengthStreamingMode(bytes.length);
-					OutputStream os = conn.getOutputStream();
-					os.write(bytes);
-					os.flush();
-					os.close();
-
-					int code = conn.getResponseCode();
-					sentOk = (code >= 200 && code < 300);
-				} catch (Throwable ignored) {
-					sentOk = false;
-				} finally {
-					try { if (conn != null) conn.disconnect(); } catch (Throwable ignored) {}
-				}
-
-				final boolean success = sentOk;
-				mainHandler.post(new Runnable() {
-					@Override
-					public void run() {
-						isSendingReport = false;
-						if (!isFinishing() && !isDestroyed()) {
-							if (btnReportError != null) {
-								btnReportError.setEnabled(true);
-								btnReportError.setAlpha(1.0f);
-								btnReportError.setText(success ? "Terkirim — Kirim Ulang" : "Laporkan Error");
-							}
-							Toast.makeText(
-								CrashLogActivity.this,
-								success ? "Laporan error berhasil dikirim ke Telegram" : "Gagal mengirim laporan error",
-								Toast.LENGTH_SHORT
-							).show();
-						}
+			public void onResult(boolean success) {
+				isSendingReport = false;
+				if (!isFinishing() && !isDestroyed()) {
+					if (btnReportError != null) {
+						btnReportError.setEnabled(true);
+						btnReportError.setAlpha(1.0f);
+						btnReportError.setText(success ? "Terkirim - Kirim Ulang" : "Laporkan Error");
 					}
-				});
+					Toast.makeText(
+						CrashLogActivity.this,
+						success ? "Laporan error berhasil dikirim ke Telegram" : "Gagal mengirim laporan error",
+						Toast.LENGTH_SHORT
+					).show();
+				}
 			}
-		}).start();
+		});
 	}
 
 	private void copyCrashLogToClipboard() {

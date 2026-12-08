@@ -1569,43 +1569,16 @@ public class WatchActivity extends AppCompatActivity {
 
 	private void dispatchTelegramMessage(final String fullMessage) {
 		DongflixToast.show(this, "Mengirim laporan...");
-		new Thread(new Runnable() {
+		TelegramReportHelper.sendMessage(this, fullMessage, new TelegramReportHelper.ReportCallback() {
 			@Override
-			public void run() {
-				boolean ok = false;
-				HttpURLConnection conn = null;
-				try {
-					String encodedText = URLEncoder.encode(fullMessage, "UTF-8");
-					String apiUrl = "https://api.telegram.org/bot" + TELEGRAM_BOT_TOKEN
-						+ "/sendMessage?chat_id=" + URLEncoder.encode(TELEGRAM_CHAT_ID, "UTF-8")
-						+ "&text=" + encodedText;
-
-					URL url = new URL(apiUrl);
-					conn = (HttpURLConnection) url.openConnection();
-					conn.setRequestMethod("GET");
-					conn.setConnectTimeout(12000);
-					conn.setReadTimeout(12000);
-					int code = conn.getResponseCode();
-					ok = (code >= 200 && code < 300);
-				} catch (Exception ignored) {
-					ok = false;
-				} finally {
-					try { if (conn != null) conn.disconnect(); } catch (Exception ignored) {}
-				}
-
-				final boolean sent = ok;
-				runOnUiThread(new Runnable() {
-					@Override
-					public void run() {
-						if (isFinishing() || isDestroyed()) return;
-						DongflixToast.show(
-							WatchActivity.this,
-							sent ? "Laporan berhasil dikirim" : "Gagal mengirim laporan, coba lagi"
-						);
-					}
-				});
+			public void onResult(boolean sent) {
+				if (isFinishing() || isDestroyed()) return;
+				DongflixToast.show(
+					WatchActivity.this,
+					sent ? "Laporan berhasil dikirim" : "Gagal mengirim laporan, coba lagi"
+				);
 			}
-		}).start();
+		});
 	}
 
 	private void sendReportToTelegramBot(final String reason, final String extraNote) {
@@ -3911,14 +3884,25 @@ public class WatchActivity extends AppCompatActivity {
 			View repliesWrapper = holder.itemView.findViewWithTag("replies_wrapper");
 			LinearLayout repliesContainer = holder.itemView.findViewWithTag("replies_container");
 
+			final String finalPhoto = photoUrl;
+			final String finalTag = isAdmin ? "Admin" : "Member";
+			View.OnClickListener openCommentProfileClick = new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					ProfileActivity.open(WatchActivity.this, ownerUserKey, displayName, finalPhoto, finalTag);
+				}
+			};
 			if (avatarDecor != null) {
 				avatarDecor.bind(photoUrl, displayName, frameUrl);
+				avatarDecor.setOnClickListener(openCommentProfileClick);
 			}
 
 			if (tvName != null) {
 				tvName.setText(displayName);
+				tvName.setOnClickListener(openCommentProfileClick);
 			}
 			if (tvAdminBadge != null) {
+				tvAdminBadge.setOnClickListener(openCommentProfileClick);
 				if (isAdmin) {
 					tvAdminBadge.setVisibility(View.VISIBLE);
 					GradientDrawable aBg = new GradientDrawable();
@@ -3933,6 +3917,7 @@ public class WatchActivity extends AppCompatActivity {
 				}
 			}
 			if (tvLevelBadge != null) {
+				tvLevelBadge.setOnClickListener(openCommentProfileClick);
 				GradientDrawable lBg = new GradientDrawable();
 				lBg.setCornerRadius(100f);
 				lBg.setColor(Color.parseColor("#0C2438"));

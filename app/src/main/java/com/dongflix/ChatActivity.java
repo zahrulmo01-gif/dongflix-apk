@@ -1624,7 +1624,25 @@ public class ChatActivity extends AppCompatActivity {
 					@Override
 					public void onClick(View v) {
 						sheet.dismiss();
-						DongflixToast.show(ChatActivity.this, "Pesan dari " + authorName + " telah dilaporkan");
+						String reporter = (currentUser != null && currentUser.getEmail() != null)
+							? currentUser.getEmail() : "Anonim";
+						String content = (text != null && !text.isEmpty()) ? text : (!stickerUrl.isEmpty() ? "[Stiker]" : "-");
+						String payload = "LAPORAN PESAN CHAT GLOBAL DONGFLIX\n\n"
+							+ "Pelapor: " + reporter + "\n"
+							+ "Pengirim: " + authorName + "\n"
+							+ "ID Pesan: " + (msgId.isEmpty() ? "-" : msgId) + "\n"
+							+ "Isi Pesan: " + content;
+						DongflixToast.show(ChatActivity.this, "Mengirim laporan pesan...");
+						TelegramReportHelper.sendMessage(ChatActivity.this, payload, new TelegramReportHelper.ReportCallback() {
+							@Override
+							public void onResult(boolean success) {
+								if (isFinishing() || isDestroyed()) return;
+								DongflixToast.show(
+									ChatActivity.this,
+									success ? "Pesan dari " + authorName + " telah dilaporkan" : "Gagal mengirim laporan"
+								);
+							}
+						});
 					}
 				}
 			));
@@ -2144,8 +2162,18 @@ public class ChatActivity extends AppCompatActivity {
 			bvLp.leftMargin = (int) (6 * d);
 			badgeView.setLayoutParams(bvLp);
 
+			final String finalPhotoUrl = photoUrl;
+			final String finalTag = isMsgAdmin ? "Admin" : "Member";
+			View.OnClickListener openProfileClick = new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					ProfileActivity.open(ChatActivity.this, senderNotifKey, authorName, finalPhotoUrl, finalTag);
+				}
+			};
+			avatarDecor.setOnClickListener(openProfileClick);
 			metaRow.addView(tvSender);
 			metaRow.addView(badgeView);
+			metaRow.setOnClickListener(openProfileClick);
 			bubble.addView(metaRow);
 
 			if (!text.isEmpty()) {

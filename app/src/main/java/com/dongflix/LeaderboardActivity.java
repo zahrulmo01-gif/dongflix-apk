@@ -599,7 +599,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 		}
 	}
 
-	private FrameLayout buildPodiumAvatar(LeaderboardEntry entry, int rank, int avatarDp, float d) {
+	private FrameLayout buildPodiumAvatar(final LeaderboardEntry entry, int rank, int avatarDp, float d) {
 		FrameLayout box = new FrameLayout(this);
 		int colW = (int) ((rank == 1 ? 108 : 88) * d);
 		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -641,10 +641,16 @@ public class LeaderboardActivity extends AppCompatActivity {
 		);
 		badge.setLayoutParams(bLp);
 		box.addView(badge);
+		box.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				ProfileActivity.open(LeaderboardActivity.this, entry.key, entry.name, entry.photoUrl, entry.roleLabel);
+			}
+		});
 		return box;
 	}
 
-	private LinearLayout buildRankRow(LeaderboardEntry entry, int rank, float d, boolean isSelfFloating) {
+	private LinearLayout buildRankRow(final LeaderboardEntry entry, int rank, float d, boolean isSelfFloating) {
 		LinearLayout row = new LinearLayout(this);
 		row.setOrientation(LinearLayout.HORIZONTAL);
 		row.setGravity(Gravity.CENTER_VERTICAL);
@@ -757,6 +763,13 @@ public class LeaderboardActivity extends AppCompatActivity {
 		sLp.leftMargin = (int) (8 * d);
 		tvScore.setLayoutParams(sLp);
 		row.addView(tvScore);
+
+		row.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				ProfileActivity.open(LeaderboardActivity.this, entry.key, entry.name, entry.photoUrl, entry.roleLabel);
+			}
+		});
 
 		return row;
 	}

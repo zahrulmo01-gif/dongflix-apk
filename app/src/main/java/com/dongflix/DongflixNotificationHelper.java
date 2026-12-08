@@ -166,14 +166,16 @@ public class DongflixNotificationHelper {
 
 			int smallIcon = context.getResources().getIdentifier("ic_notifications", "drawable", context.getPackageName());
 			if (smallIcon <= 0) {
-				smallIcon = R.drawable.logo_dongflix;
+				smallIcon = R.drawable.ic_play1;
 			}
 
 			NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
 				.setSmallIcon(smallIcon)
+				.setColor(Color.parseColor("#3B82F6"))
 				.setContentTitle(title)
 				.setContentText(message)
 				.setStyle(new NotificationCompat.BigTextStyle().bigText(message))
+				.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
 				.setPriority(NotificationCompat.PRIORITY_HIGH)
 				.setAutoCancel(true)
 				.setContentIntent(pi);

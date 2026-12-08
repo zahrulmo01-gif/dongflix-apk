@@ -79,6 +79,7 @@ public class DongflixPlayerManager {
 	private int startedActivityCount = 0;
 	private WeakReference<Activity> currentActivityRef = new WeakReference<>(null);
 	private WeakReference<Activity> miniPlayerHostRef = new WeakReference<>(null);
+	private WeakReference<ImageView> miniPlayBtnRef = new WeakReference<>(null);
 	private boolean keepPlayingAcrossSwitch = false;
 
 	public static synchronized DongflixPlayerManager getInstance() {
@@ -201,8 +202,10 @@ public class DongflixPlayerManager {
 						try {
 							if (sharedMediaPlayer.isPlaying()) {
 								sharedMediaPlayer.pause();
+								keepPlayingAcrossSwitch = false;
 							} else {
 								sharedMediaPlayer.start();
+								keepPlayingAcrossSwitch = true;
 							}
 							updatePlaybackNotification(context);
 						} catch (Exception ignored) {}
@@ -214,7 +217,7 @@ public class DongflixPlayerManager {
 		};
 
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-			ctx.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+			ctx.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
 		} else {
 			ctx.registerReceiver(receiver, filter);
 		}
@@ -228,6 +231,20 @@ public class DongflixPlayerManager {
 		try {
 			isPlaying = sharedMediaPlayer.isPlaying();
 		} catch (Exception ignored) {}
+
+		ImageView miniBtn = miniPlayBtnRef.get();
+		if (miniBtn != null) {
+			try {
+				miniBtn.setImageResource(isPlaying ? R.drawable.ic_pause : R.drawable.ic_play1);
+				miniBtn.setColorFilter(Color.WHITE);
+			} catch (Exception ignored) {}
+		}
+
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+			&& ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+				!= android.content.pm.PackageManager.PERMISSION_GRANTED) {
+			return;
+		}
 
 		Intent openWatchIntent = new Intent(ctx, WatchActivity.class);
 		openWatchIntent.putExtra("slug", activeSlug);
@@ -253,12 +270,15 @@ public class DongflixPlayerManager {
 
 		NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, CHANNEL_ID)
 			.setSmallIcon(R.drawable.ic_play1)
+			.setColor(Color.parseColor("#3B82F6"))
 			.setContentTitle(activeTitle.isEmpty() ? "Dongflix" : activeTitle)
 			.setContentText(subText)
 			.setContentIntent(contentPi)
-			.setOngoing(isPlaying)
+			.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+			.setOngoing(isMiniPlayerActive)
+			.setSilent(true)
 			.setOnlyAlertOnce(true)
-			.setPriority(NotificationCompat.PRIORITY_LOW)
+			.setPriority(NotificationCompat.PRIORITY_DEFAULT)
 			.addAction(
 				isPlaying ? R.drawable.ic_pause : R.drawable.ic_play1,
 				isPlaying ? "Jeda" : "Putar",
@@ -320,6 +340,12 @@ public class DongflixPlayerManager {
 
 	public void removeMiniPlayerFromActivity(Activity activity) {
 		if (activity == null) return;
+		if (sharedMediaPlayer != null) {
+			try {
+				keepPlayingAcrossSwitch = keepPlayingAcrossSwitch || sharedMediaPlayer.isPlaying();
+				sharedMediaPlayer.setSurface(null);
+			} catch (Exception ignored) {}
+		}
 		ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
 		View existing = decor.findViewWithTag("DONGFLIX_MINI_PLAYER");
 		if (existing != null && existing.getParent() instanceof ViewGroup) {
@@ -535,6 +561,7 @@ public class DongflixPlayerManager {
 		row.addView(infoCol);
 
 		final ImageView btnMiniPlay = new ImageView(activity);
+		miniPlayBtnRef = new WeakReference<>(btnMiniPlay);
 		LinearLayout.LayoutParams playLp = new LinearLayout.LayoutParams((int) (34 * d), (int) (34 * d));
 		btnMiniPlay.setLayoutParams(playLp);
 		btnMiniPlay.setPadding((int) (7 * d), (int) (7 * d), (int) (7 * d), (int) (7 * d));
