@@ -5,6 +5,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
@@ -27,18 +28,33 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import com.google.android.gms.tasks.OnCompleteListener;
+import com.google.android.gms.tasks.Task;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.database.DataSnapshot;
+import com.google.firebase.database.DatabaseError;
+import com.google.firebase.database.DatabaseReference;
+import com.google.firebase.database.FirebaseDatabase;
+import com.google.firebase.database.ValueEventListener;
 import java.util.LinkedList;
+import java.util.Locale;
 import java.util.Queue;
 
 public class SettingsActivity extends AppCompatActivity {
 
 	private static final int REQ_EDIT_PROFILE = 405;
+	private static final String FIREBASE_DB_URL =
+		"https://donghu-91808-default-rtdb.asia-southeast1.firebasedatabase.app";
 	private static final String RAW_UPDATE_JSON_URL =
 		"https://raw.githubusercontent.com/zahrulmo01-gif/dongflixapk/main/update-apk.json";
 	private static final String SUPPORT_EMAIL = "admin@dongflix.my.id";
+	private static final String PREFS_NAME = "dongflix_prefs";
+	private static final String KEY_THEME = "app_theme";
+	private static final String KEY_DEFAULT_QUALITY = "default_quality";
 
 	private String userEmail = "";
 	private String displayName = "R Z";
@@ -46,10 +62,13 @@ public class SettingsActivity extends AppCompatActivity {
 	private String bio = "";
 	private String photoUrl = "";
 	private String avatarFrame = "";
+	private String frameName = "Tanpa bingkai";
 	private Typeface outfitFont;
 
 	private TextView tvProfileSummaryName;
 	private TextView tvProfileSummarySub;
+	private TextView tvThemeValue;
+	private TextView tvQualityValue;
 
 	@Override
 	protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -58,19 +77,14 @@ public class SettingsActivity extends AppCompatActivity {
 		readIntentExtras();
 		buildUi();
 		applyFontsWithoutBold();
+		loadLatestProfileFromFirebase();
 	}
 
 	@Override
 	protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
 		super.onActivityResult(requestCode, resultCode, data);
 		if (requestCode == REQ_EDIT_PROFILE && resultCode == RESULT_OK) {
-			if (data != null) {
-				if (data.hasExtra("name")) displayName = safeExtra(data, "name", displayName);
-				if (data.hasExtra("username")) username = safeExtra(data, "username", username);
-				if (data.hasExtra("bio")) bio = safeExtra(data, "bio", bio);
-				if (data.hasExtra("photoURL")) photoUrl = safeExtra(data, "photoURL", photoUrl);
-				if (data.hasExtra("avatarFrame")) avatarFrame = safeExtra(data, "avatarFrame", avatarFrame);
-			}
+			loadLatestProfileFromFirebase();
 			refreshSummaryTexts();
 			setResult(RESULT_OK);
 		}
@@ -99,6 +113,10 @@ public class SettingsActivity extends AppCompatActivity {
 		Intent in = getIntent();
 		if (in == null) return;
 		userEmail = safeExtra(in, "email", "");
+		if (userEmail.isEmpty() && FirebaseAuth.getInstance().getCurrentUser() != null) {
+			String em = FirebaseAuth.getInstance().getCurrentUser().getEmail();
+			if (em != null) userEmail = em;
+		}
 		displayName = safeExtra(in, "name", "R Z");
 		username = safeExtra(in, "username", "rulsz");
 		bio = safeExtra(in, "bio", "");
@@ -109,6 +127,18 @@ public class SettingsActivity extends AppCompatActivity {
 	private String safeExtra(Intent intent, String key, String fallback) {
 		String val = intent.getStringExtra(key);
 		return val != null ? val : fallback;
+	}
+
+	private SharedPreferences getPrefs() {
+		return getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+	}
+
+	private String getSavedTheme() {
+		return getPrefs().getString(KEY_THEME, "Gelap");
+	}
+
+	private String getSavedDefaultQuality() {
+		return getPrefs().getString(KEY_DEFAULT_QUALITY, "Otomatis");
 	}
 
 	private Typeface getOutfitTypeface() {
@@ -172,6 +202,48 @@ public class SettingsActivity extends AppCompatActivity {
 		}
 	}
 
+	private void loadLatestProfileFromFirebase() {
+		FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+		if (user == null || TextUtils.isEmpty(user.getEmail())) return;
+		String em = user.getEmail().trim().toLowerCase(Locale.US);
+		userEmail = em;
+		String key = em.replace(".", ",");
+		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("users")
+			.child(key)
+			.addListenerForSingleValueEvent(new ValueEventListener() {
+				@Override
+				public void onDataChange(@NonNull DataSnapshot snap) {
+					if (isFinishing() || isDestroyed() || !snap.exists()) return;
+					if (snap.child("name").getValue() != null) {
+						String n = snap.child("name").getValue().toString().trim();
+						if (!n.isEmpty()) displayName = n;
+					}
+					if (snap.child("username").getValue() != null) {
+						String u = snap.child("username").getValue().toString().trim().replaceFirst("^@", "");
+						if (!u.isEmpty()) username = u;
+					}
+					if (snap.child("bio").getValue() != null) {
+						bio = snap.child("bio").getValue().toString().trim();
+					}
+					if (snap.child("photoURL").getValue() != null) {
+						photoUrl = snap.child("photoURL").getValue().toString().trim();
+					}
+					if (snap.child("avatarFrame").getValue() != null) {
+						avatarFrame = snap.child("avatarFrame").getValue().toString().trim();
+					}
+					if (snap.child("avatarFrameName").getValue() != null) {
+						String fn = snap.child("avatarFrameName").getValue().toString().trim();
+						if (!fn.isEmpty()) frameName = fn;
+					}
+					refreshSummaryTexts();
+				}
+
+				@Override
+				public void onCancelled(@NonNull DatabaseError error) {}
+			});
+	}
+
 	private void buildUi() {
 		float d = getResources().getDisplayMetrics().density;
 		int statusH = 0;
@@ -185,7 +257,7 @@ public class SettingsActivity extends AppCompatActivity {
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));
 
-		// Top Bar ala EditProfileActivity
+		// Top Bar selaras EditProfileActivity
 		FrameLayout topBar = new FrameLayout(this);
 		topBar.setPadding((int) (14 * d), statusH + (int) (10 * d), (int) (14 * d), (int) (10 * d));
 		topBar.setLayoutParams(new LinearLayout.LayoutParams(
@@ -237,63 +309,131 @@ public class SettingsActivity extends AppCompatActivity {
 
 		LinearLayout body = new LinearLayout(this);
 		body.setOrientation(LinearLayout.VERTICAL);
-		body.setPadding((int) (14 * d), (int) (4 * d), (int) (14 * d), (int) (28 * d));
-		body.setLayoutParams(new ViewGroup.LayoutParams(
+		body.setPadding((int) (16 * d), (int) (6 * d), (int) (16 * d), (int) (32 * d));
+		body.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 
-		// Kartu Akun & Ubah Profil
-		LinearLayout accountCard = buildCardContainer(d, 0);
+		// 1. Menu pertama: Akun -> Detail Akun (BottomSheet Dialog)
+		body.addView(buildSectionLabel("Akun", d, 8));
+		LinearLayout accountCard = createSectionCard(d);
+
+		LinearLayout summaryBox = new LinearLayout(this);
+		summaryBox.setOrientation(LinearLayout.VERTICAL);
+		summaryBox.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (12 * d));
+
 		tvProfileSummaryName = new TextView(this);
 		tvProfileSummaryName.setTextColor(Color.WHITE);
-		tvProfileSummaryName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
+		tvProfileSummaryName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
 		tvProfileSummaryName.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 
 		tvProfileSummarySub = new TextView(this);
 		tvProfileSummarySub.setTextColor(Color.parseColor("#94A3B8"));
 		tvProfileSummarySub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 		tvProfileSummarySub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		LinearLayout.LayoutParams sumSubLp = new LinearLayout.LayoutParams(
+		LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
-		sumSubLp.topMargin = (int) (2 * d);
-		sumSubLp.bottomMargin = (int) (10 * d);
-		tvProfileSummarySub.setLayoutParams(sumSubLp);
+		subLp.topMargin = (int) (2 * d);
+		tvProfileSummarySub.setLayoutParams(subLp);
 
-		accountCard.addView(tvProfileSummaryName);
-		accountCard.addView(tvProfileSummarySub);
+		summaryBox.addView(tvProfileSummaryName);
+		summaryBox.addView(tvProfileSummarySub);
+		accountCard.addView(summaryBox);
+		accountCard.addView(buildRowDivider(d));
 
 		int icProfile = resolveDrawableRes(new String[]{"ic_profile"}, R.drawable.ic_profile);
 		accountCard.addView(buildRowItem(
 			icProfile,
-			"Ubah Profil",
-			"Perbarui nama, username, bio, dan foto profil",
+			"Detail Akun",
+			"Email, username, nama tampilan, dan hapus akun",
+			"Buka",
 			Color.WHITE,
+			Color.parseColor("#38BDF8"),
 			d,
 			new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
-					Intent intent = new Intent(SettingsActivity.this, EditProfileActivity.class);
-					intent.putExtra("name", displayName);
-					intent.putExtra("username", username);
-					intent.putExtra("bio", bio);
-					intent.putExtra("photoURL", photoUrl);
-					intent.putExtra("avatarFrame", avatarFrame);
-					startActivityForResult(intent, REQ_EDIT_PROFILE);
+					showAccountDetailBottomSheet();
 				}
 			}
 		));
 		body.addView(accountCard);
 
-		// Kartu Pembaruan Aplikasi
-		LinearLayout updateCard = buildCardContainer(d, (int) (12 * d));
+		// 2. Di bawahnya: Pengaturan Aplikasi -> Tema, Kualitas Default
+		body.addView(buildSectionLabel("Pengaturan aplikasi", d, 18));
+		LinearLayout appPrefsCard = createSectionCard(d);
+		int icPref = resolveDrawableRes(new String[]{"ic_settings", "ic_refresh"}, R.drawable.ic_profile);
+
+		tvThemeValue = new TextView(this);
+		appPrefsCard.addView(buildValueRowItem(
+			icPref,
+			"Tema",
+			"Tampilan warna aplikasi",
+			tvThemeValue,
+			d,
+			new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					openOptionPickerDialog(
+						"Pilih Tema",
+						new String[]{"Gelap", "Hitam Pekat", "Otomatis"},
+						getSavedTheme(),
+						new OptionSelectedCallback() {
+							@Override
+							public void onSelected(String chosen) {
+								getPrefs().edit().putString(KEY_THEME, chosen).apply();
+								refreshPreferencesTexts();
+								DongflixToast.show(SettingsActivity.this, "Tema: " + chosen);
+							}
+						}
+					);
+				}
+			}
+		));
+
+		appPrefsCard.addView(buildRowDivider(d));
+
+		tvQualityValue = new TextView(this);
+		appPrefsCard.addView(buildValueRowItem(
+			icPref,
+			"Kualitas Default",
+			"Resolusi pemutaran bawaan",
+			tvQualityValue,
+			d,
+			new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					openOptionPickerDialog(
+						"Kualitas Default",
+						new String[]{"Otomatis", "1080p", "720p", "480p"},
+						getSavedDefaultQuality(),
+						new OptionSelectedCallback() {
+							@Override
+							public void onSelected(String chosen) {
+								getPrefs().edit().putString(KEY_DEFAULT_QUALITY, chosen).apply();
+								refreshPreferencesTexts();
+								DongflixToast.show(SettingsActivity.this, "Kualitas default: " + chosen);
+							}
+						}
+					);
+				}
+			}
+		));
+		body.addView(appPrefsCard);
+
+		// Pembaruan Aplikasi
+		body.addView(buildSectionLabel("Pembaruan aplikasi", d, 18));
+		LinearLayout updateCard = createSectionCard(d);
 		int icUpdate = resolveDrawableRes(new String[]{"ic_refresh", "ic_download", "ic_settings"}, R.drawable.ic_profile);
 
 		updateCard.addView(buildRowItem(
 			icUpdate,
 			"Cek Pembaruan Aplikasi",
 			"Periksa versi terbaru dari update-apk.json",
+			"Cek",
 			Color.WHITE,
+			Color.parseColor("#94A3B8"),
 			d,
 			new View.OnClickListener() {
 				@Override
@@ -303,12 +443,14 @@ public class SettingsActivity extends AppCompatActivity {
 			}
 		));
 
-		updateCard.addView(buildDivider(d));
+		updateCard.addView(buildRowDivider(d));
 
 		updateCard.addView(buildRowItem(
 			icUpdate,
 			"Uji Coba Dialog Update",
 			"Muat langsung raw GitHub & tampilkan dialog asli",
+			"Uji",
+			Color.parseColor("#38BDF8"),
 			Color.parseColor("#38BDF8"),
 			d,
 			new View.OnClickListener() {
@@ -320,13 +462,16 @@ public class SettingsActivity extends AppCompatActivity {
 		));
 		body.addView(updateCard);
 
-		// Kartu Keluar Akun
-		LinearLayout sessionCard = buildCardContainer(d, (int) (12 * d));
+		// Sesi Akun
+		body.addView(buildSectionLabel("Sesi akun", d, 18));
+		LinearLayout sessionCard = createSectionCard(d);
 		int icLogout = resolveDrawableRes(new String[]{"ic_logout", "ic_exit_to_app"}, android.R.drawable.ic_lock_power_off);
 		sessionCard.addView(buildRowItem(
 			icLogout,
 			"Keluar Akun",
 			"Keluar dari sesi akun saat ini",
+			"Keluar",
+			Color.parseColor("#F87171"),
 			Color.parseColor("#F87171"),
 			d,
 			new View.OnClickListener() {
@@ -343,28 +488,17 @@ public class SettingsActivity extends AppCompatActivity {
 		body.addView(sessionCard);
 
 		// Bagian paling bawah: Tentang Aplikasi
-		TextView tvAboutHeader = new TextView(this);
-		tvAboutHeader.setText("Tentang Aplikasi");
-		tvAboutHeader.setTextColor(Color.parseColor("#94A3B8"));
-		tvAboutHeader.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-		tvAboutHeader.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		LinearLayout.LayoutParams abLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-		);
-		abLp.topMargin = (int) (16 * d);
-		abLp.bottomMargin = (int) (8 * d);
-		abLp.leftMargin = (int) (4 * d);
-		tvAboutHeader.setLayoutParams(abLp);
-		body.addView(tvAboutHeader);
-
-		LinearLayout aboutCard = buildCardContainer(d, 0);
+		body.addView(buildSectionLabel("Tentang aplikasi", d, 18));
+		LinearLayout aboutCard = createSectionCard(d);
 		int icInfo = resolveDrawableRes(new String[]{"ic_info", "ic_settings"}, R.drawable.ic_profile);
 
 		aboutCard.addView(buildRowItem(
 			icInfo,
 			"Kebijakan Privasi",
 			"Informasi pengelolaan dan perlindungan data pengguna",
+			null,
 			Color.WHITE,
+			Color.parseColor("#64748B"),
 			d,
 			new View.OnClickListener() {
 				@Override
@@ -377,13 +511,15 @@ public class SettingsActivity extends AppCompatActivity {
 			}
 		));
 
-		aboutCard.addView(buildDivider(d));
+		aboutCard.addView(buildRowDivider(d));
 
 		aboutCard.addView(buildRowItem(
 			icInfo,
 			"Syarat & Ketentuan",
 			"Ketentuan penggunaan layanan dan konten aplikasi",
+			null,
 			Color.WHITE,
+			Color.parseColor("#64748B"),
 			d,
 			new View.OnClickListener() {
 				@Override
@@ -396,12 +532,14 @@ public class SettingsActivity extends AppCompatActivity {
 			}
 		));
 
-		aboutCard.addView(buildDivider(d));
+		aboutCard.addView(buildRowDivider(d));
 
 		aboutCard.addView(buildRowItem(
 			icInfo,
 			"Hubungi Kami",
 			SUPPORT_EMAIL,
+			"Email",
+			Color.parseColor("#38BDF8"),
 			Color.parseColor("#38BDF8"),
 			d,
 			new View.OnClickListener() {
@@ -412,7 +550,7 @@ public class SettingsActivity extends AppCompatActivity {
 			}
 		));
 
-		aboutCard.addView(buildDivider(d));
+		aboutCard.addView(buildRowDivider(d));
 
 		aboutCard.addView(buildStaticInfoRow(
 			icInfo,
@@ -428,6 +566,729 @@ public class SettingsActivity extends AppCompatActivity {
 		pageRoot.addView(scroll);
 		setContentView(pageRoot);
 		refreshSummaryTexts();
+		refreshPreferencesTexts();
+	}
+
+	private void showAccountDetailBottomSheet() {
+		float d = getResources().getDisplayMetrics().density;
+		final Dialog sheet = new Dialog(this);
+		sheet.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+		LinearLayout root = new LinearLayout(this);
+		root.setOrientation(LinearLayout.VERTICAL);
+		root.setPadding((int) (20 * d), (int) (12 * d), (int) (20 * d), (int) (22 * d));
+		GradientDrawable bg = new GradientDrawable();
+		bg.setColor(Color.parseColor("#12141A"));
+		float r = 24 * d;
+		bg.setCornerRadii(new float[]{r, r, r, r, 0f, 0f, 0f, 0f});
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+		root.setBackground(bg);
+
+		// Handle bar bottom sheet
+		View handle = new View(this);
+		LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams((int) (40 * d), (int) (4 * d));
+		hLp.gravity = Gravity.CENTER_HORIZONTAL;
+		hLp.bottomMargin = (int) (14 * d);
+		handle.setLayoutParams(hLp);
+		GradientDrawable hBg = new GradientDrawable();
+		hBg.setColor(Color.parseColor("#334155"));
+		hBg.setCornerRadius(100f);
+		handle.setBackground(hBg);
+		root.addView(handle);
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText("Detail Akun");
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
+		tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		tLp.bottomMargin = (int) (14 * d);
+		tvTitle.setLayoutParams(tLp);
+		root.addView(tvTitle);
+
+		// Avatar + ringkasan
+		LinearLayout topInfo = new LinearLayout(this);
+		topInfo.setOrientation(LinearLayout.HORIZONTAL);
+		topInfo.setGravity(Gravity.CENTER_VERTICAL);
+		LinearLayout.LayoutParams tiLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		tiLp.bottomMargin = (int) (14 * d);
+		topInfo.setLayoutParams(tiLp);
+
+		AvatarDecorationView avView = new AvatarDecorationView(this, 56, false);
+		LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		avLp.rightMargin = (int) (12 * d);
+		avView.setLayoutParams(avLp);
+		avView.bind(photoUrl, displayName, avatarFrame);
+
+		LinearLayout nameCol = new LinearLayout(this);
+		nameCol.setOrientation(LinearLayout.VERTICAL);
+		nameCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+		TextView tvNameBig = new TextView(this);
+		tvNameBig.setText(TextUtils.isEmpty(displayName) ? "R Z" : displayName);
+		tvNameBig.setTextColor(Color.WHITE);
+		tvNameBig.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
+		tvNameBig.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+
+		TextView tvUserSub = new TextView(this);
+		tvUserSub.setText("@" + (TextUtils.isEmpty(username) ? "rulsz" : username));
+		tvUserSub.setTextColor(Color.parseColor("#38BDF8"));
+		tvUserSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tvUserSub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+
+		nameCol.addView(tvNameBig);
+		nameCol.addView(tvUserSub);
+
+		topInfo.addView(avView);
+		topInfo.addView(nameCol);
+		root.addView(topInfo);
+
+		// Kartu rincian field akun
+		LinearLayout detailCard = new LinearLayout(this);
+		detailCard.setOrientation(LinearLayout.VERTICAL);
+		GradientDrawable dcBg = new GradientDrawable();
+		dcBg.setColor(Color.parseColor("#0B0D11"));
+		dcBg.setCornerRadius(16 * d);
+		dcBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+		detailCard.setBackground(dcBg);
+
+		detailCard.addView(buildSheetInfoRow("Email", TextUtils.isEmpty(userEmail) ? "-" : userEmail, "Salin", d, new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				if (!TextUtils.isEmpty(userEmail)) {
+					ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+					if (cm != null) {
+						cm.setPrimaryClip(ClipData.newPlainText("Email", userEmail));
+						DongflixToast.show(SettingsActivity.this, "Email disalin");
+					}
+				}
+			}
+		}));
+		detailCard.addView(buildRowDivider(d));
+		detailCard.addView(buildSheetInfoRow("Username", "@" + (TextUtils.isEmpty(username) ? "rulsz" : username), null, d, null));
+		detailCard.addView(buildRowDivider(d));
+		detailCard.addView(buildSheetInfoRow("Nama Tampilan", TextUtils.isEmpty(displayName) ? "-" : displayName, null, d, null));
+		detailCard.addView(buildRowDivider(d));
+		detailCard.addView(buildSheetInfoRow("Bingkai", TextUtils.isEmpty(avatarFrame) ? "Tanpa bingkai" : frameName, null, d, null));
+		detailCard.addView(buildRowDivider(d));
+		detailCard.addView(buildSheetInfoRow("Bio", TextUtils.isEmpty(bio) ? "Belum ada bio" : bio, null, d, null));
+
+		root.addView(detailCard);
+
+		// Tombol Ubah Profil
+		TextView btnEdit = new TextView(this);
+		btnEdit.setText("Ubah Profil");
+		btnEdit.setTextColor(Color.WHITE);
+		btnEdit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		btnEdit.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		btnEdit.setGravity(Gravity.CENTER);
+		LinearLayout.LayoutParams edLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (46 * d)
+		);
+		edLp.topMargin = (int) (14 * d);
+		btnEdit.setLayoutParams(edLp);
+		GradientDrawable edBg = new GradientDrawable();
+		edBg.setColor(Color.parseColor("#2563EB"));
+		edBg.setCornerRadius(14 * d);
+		btnEdit.setBackground(edBg);
+		btnEdit.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				sheet.dismiss();
+				Intent intent = new Intent(SettingsActivity.this, EditProfileActivity.class);
+				intent.putExtra("name", displayName);
+				intent.putExtra("username", username);
+				intent.putExtra("bio", bio);
+				intent.putExtra("photoURL", photoUrl);
+				intent.putExtra("avatarFrame", avatarFrame);
+				startActivityForResult(intent, REQ_EDIT_PROFILE);
+			}
+		});
+		root.addView(btnEdit);
+
+		// Tombol Hapus Akun
+		TextView btnDelete = new TextView(this);
+		btnDelete.setText("Hapus Akun");
+		btnDelete.setTextColor(Color.parseColor("#F87171"));
+		btnDelete.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		btnDelete.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		btnDelete.setGravity(Gravity.CENTER);
+		LinearLayout.LayoutParams delLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (46 * d)
+		);
+		delLp.topMargin = (int) (10 * d);
+		btnDelete.setLayoutParams(delLp);
+		GradientDrawable delBg = new GradientDrawable();
+		delBg.setColor(Color.parseColor("#0B0D11"));
+		delBg.setCornerRadius(14 * d);
+		delBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#44F87171"));
+		btnDelete.setBackground(delBg);
+		btnDelete.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				sheet.dismiss();
+				showDeleteAccountConfirmation();
+			}
+		});
+		root.addView(btnDelete);
+
+		sheet.setContentView(root);
+		Window win = sheet.getWindow();
+		if (win != null) {
+			win.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+			win.setFormat(PixelFormat.TRANSLUCENT);
+			win.setGravity(Gravity.BOTTOM);
+			win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			win.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+			win.setDimAmount(0.7f);
+		}
+		sheet.show();
+	}
+
+	private LinearLayout buildSheetInfoRow(
+		String label,
+		String val,
+		@Nullable String pill,
+		float d,
+		@Nullable View.OnClickListener listener
+	) {
+		LinearLayout row = new LinearLayout(this);
+		row.setOrientation(LinearLayout.HORIZONTAL);
+		row.setGravity(Gravity.CENTER_VERTICAL);
+		row.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
+		row.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+		if (listener != null) row.setOnClickListener(listener);
+
+		TextView tvL = new TextView(this);
+		tvL.setText(label);
+		tvL.setTextColor(Color.parseColor("#94A3B8"));
+		tvL.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tvL.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvL.setLayoutParams(new LinearLayout.LayoutParams((int) (102 * d), ViewGroup.LayoutParams.WRAP_CONTENT));
+
+		TextView tvV = new TextView(this);
+		tvV.setText(val);
+		tvV.setTextColor(Color.WHITE);
+		tvV.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		tvV.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvV.setMaxLines(3);
+		tvV.setEllipsize(TextUtils.TruncateAt.END);
+		LinearLayout.LayoutParams vLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+		vLp.rightMargin = (int) (8 * d);
+		tvV.setLayoutParams(vLp);
+
+		row.addView(tvL);
+		row.addView(tvV);
+
+		if (!TextUtils.isEmpty(pill)) {
+			TextView p = new TextView(this);
+			p.setText(pill);
+			p.setTextColor(Color.parseColor("#38BDF8"));
+			p.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+			p.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			p.setPadding((int) (10 * d), (int) (3 * d), (int) (10 * d), (int) (3 * d));
+			GradientDrawable pBg = new GradientDrawable();
+			pBg.setColor(Color.parseColor("#181C26"));
+			pBg.setCornerRadius(100f);
+			pBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+			p.setBackground(pBg);
+			row.addView(p);
+		}
+		return row;
+	}
+
+	private void showDeleteAccountConfirmation() {
+		float d = getResources().getDisplayMetrics().density;
+		final Dialog dialog = new Dialog(this);
+		dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+		LinearLayout card = new LinearLayout(this);
+		card.setOrientation(LinearLayout.VERTICAL);
+		card.setPadding((int) (20 * d), (int) (20 * d), (int) (20 * d), (int) (18 * d));
+		GradientDrawable bg = new GradientDrawable();
+		bg.setColor(Color.parseColor("#12141A"));
+		bg.setCornerRadius(20 * d);
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
+		card.setBackground(bg);
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText("Hapus Akun?");
+		tvTitle.setTextColor(Color.parseColor("#F87171"));
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
+		tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		card.addView(tvTitle);
+
+		TextView tvMsg = new TextView(this);
+		tvMsg.setText("Tindakan ini akan menghapus data profil dan akun Anda secara permanen dan tidak dapat dibatalkan.");
+		tvMsg.setTextColor(Color.parseColor("#CBD5E1"));
+		tvMsg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		tvMsg.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvMsg.setLineSpacing(3 * d, 1.15f);
+		LinearLayout.LayoutParams mLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		mLp.topMargin = (int) (10 * d);
+		mLp.bottomMargin = (int) (18 * d);
+		tvMsg.setLayoutParams(mLp);
+		card.addView(tvMsg);
+
+		LinearLayout btnRow = new LinearLayout(this);
+		btnRow.setOrientation(LinearLayout.HORIZONTAL);
+		btnRow.setGravity(Gravity.END);
+
+		TextView btnCancel = new TextView(this);
+		btnCancel.setText("Batal");
+		btnCancel.setTextColor(Color.parseColor("#94A3B8"));
+		btnCancel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		btnCancel.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		btnCancel.setPadding((int) (16 * d), (int) (9 * d), (int) (16 * d), (int) (9 * d));
+		btnCancel.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				dialog.dismiss();
+			}
+		});
+
+		TextView btnConfirm = new TextView(this);
+		btnConfirm.setText("Hapus");
+		btnConfirm.setTextColor(Color.WHITE);
+		btnConfirm.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		btnConfirm.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		btnConfirm.setPadding((int) (18 * d), (int) (9 * d), (int) (18 * d), (int) (9 * d));
+		LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		cLp.leftMargin = (int) (8 * d);
+		btnConfirm.setLayoutParams(cLp);
+		GradientDrawable cBg = new GradientDrawable();
+		cBg.setColor(Color.parseColor("#DC2626"));
+		cBg.setCornerRadius(100f);
+		btnConfirm.setBackground(cBg);
+		btnConfirm.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				dialog.dismiss();
+				executeDeleteAccount();
+			}
+		});
+
+		btnRow.addView(btnCancel);
+		btnRow.addView(btnConfirm);
+		card.addView(btnRow);
+
+		dialog.setContentView(card);
+		Window win = dialog.getWindow();
+		if (win != null) {
+			win.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+			int screenW = getResources().getDisplayMetrics().widthPixels;
+			win.setLayout(Math.min((int) (345 * d), screenW - (int) (32 * d)), ViewGroup.LayoutParams.WRAP_CONTENT);
+		}
+		dialog.show();
+	}
+
+	private void executeDeleteAccount() {
+		DongflixToast.show(this, "Menghapus akun...");
+		FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+		if (user != null && !TextUtils.isEmpty(user.getEmail())) {
+			String key = user.getEmail().trim().toLowerCase(Locale.US).replace(".", ",");
+			FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+				.getReference("users")
+				.child(key)
+				.removeValue();
+		}
+		if (user != null) {
+			user.delete().addOnCompleteListener(new OnCompleteListener<Void>() {
+				@Override
+				public void onComplete(@NonNull Task<Void> task) {
+					if (isFinishing() || isDestroyed()) return;
+					FirebaseAuth.getInstance().signOut();
+					if (task.isSuccessful()) {
+						DongflixToast.show(SettingsActivity.this, "Akun berhasil dihapus");
+					} else {
+						DongflixToast.show(SettingsActivity.this, "Data dihapus. Silakan masuk ulang jika perlu re-auth.");
+					}
+					Intent loginIntent = new Intent(SettingsActivity.this, LoginActivity.class);
+					loginIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+					startActivity(loginIntent);
+					finish();
+				}
+			});
+		} else {
+			Intent loginIntent = new Intent(this, LoginActivity.class);
+			loginIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+			startActivity(loginIntent);
+			finish();
+		}
+	}
+
+	private interface OptionSelectedCallback {
+		void onSelected(String chosen);
+	}
+
+	private void openOptionPickerDialog(
+		String title,
+		final String[] options,
+		String currentSelected,
+		final OptionSelectedCallback callback
+	) {
+		float d = getResources().getDisplayMetrics().density;
+		final Dialog dialog = new Dialog(this);
+		dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+		LinearLayout root = new LinearLayout(this);
+		root.setOrientation(LinearLayout.VERTICAL);
+		root.setPadding((int) (20 * d), (int) (20 * d), (int) (20 * d), (int) (18 * d));
+		GradientDrawable bg = new GradientDrawable();
+		bg.setColor(Color.parseColor("#12141A"));
+		bg.setCornerRadius(20 * d);
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
+		root.setBackground(bg);
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText(title);
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
+		tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		tLp.bottomMargin = (int) (14 * d);
+		tvTitle.setLayoutParams(tLp);
+		root.addView(tvTitle);
+
+		for (final String opt : options) {
+			boolean isSelected = opt.equalsIgnoreCase(currentSelected);
+			LinearLayout row = new LinearLayout(this);
+			row.setOrientation(LinearLayout.HORIZONTAL);
+			row.setGravity(Gravity.CENTER_VERTICAL);
+			row.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
+			LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			rLp.bottomMargin = (int) (8 * d);
+			row.setLayoutParams(rLp);
+
+			GradientDrawable rBg = new GradientDrawable();
+			rBg.setColor(isSelected ? Color.parseColor("#0C2438") : Color.parseColor("#181C26"));
+			rBg.setCornerRadius(12 * d);
+			rBg.setStroke(
+				Math.max(1, (int) (1 * d)),
+				isSelected ? Color.parseColor("#38BDF8") : Color.parseColor("#1FFFFFFF")
+			);
+			row.setBackground(rBg);
+
+			TextView tvOpt = new TextView(this);
+			tvOpt.setText(opt);
+			tvOpt.setTextColor(Color.WHITE);
+			tvOpt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+			tvOpt.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			tvOpt.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+			TextView tvBadge = new TextView(this);
+			tvBadge.setText(isSelected ? "Aktif" : "Pilih");
+			tvBadge.setTextColor(isSelected ? Color.parseColor("#38BDF8") : Color.parseColor("#94A3B8"));
+			tvBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+			tvBadge.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+
+			row.addView(tvOpt);
+			row.addView(tvBadge);
+			row.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					dialog.dismiss();
+					if (callback != null) callback.onSelected(opt);
+				}
+			});
+			root.addView(row);
+		}
+
+		LinearLayout btnRow = new LinearLayout(this);
+		btnRow.setOrientation(LinearLayout.HORIZONTAL);
+		btnRow.setGravity(Gravity.END);
+		LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		bLp.topMargin = (int) (8 * d);
+		btnRow.setLayoutParams(bLp);
+
+		TextView btnClose = new TextView(this);
+		btnClose.setText("Tutup");
+		btnClose.setTextColor(Color.WHITE);
+		btnClose.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		btnClose.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		btnClose.setGravity(Gravity.CENTER);
+		btnClose.setPadding((int) (18 * d), (int) (9 * d), (int) (18 * d), (int) (9 * d));
+		GradientDrawable cBg = new GradientDrawable();
+		cBg.setColor(Color.parseColor("#2563EB"));
+		cBg.setCornerRadius(100f);
+		btnClose.setBackground(cBg);
+		btnClose.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				dialog.dismiss();
+			}
+		});
+		btnRow.addView(btnClose);
+		root.addView(btnRow);
+
+		dialog.setContentView(root);
+		Window win = dialog.getWindow();
+		if (win != null) {
+			win.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+			win.setFormat(PixelFormat.TRANSLUCENT);
+			int screenW = getResources().getDisplayMetrics().widthPixels;
+			win.setLayout(Math.min((int) (345 * d), screenW - (int) (32 * d)), ViewGroup.LayoutParams.WRAP_CONTENT);
+		}
+		dialog.show();
+	}
+
+	private TextView buildSectionLabel(String title, float d, int topMarginDp) {
+		TextView tv = new TextView(this);
+		tv.setText(title);
+		tv.setTextColor(Color.parseColor("#94A3B8"));
+		tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tv.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		lp.topMargin = (int) (topMarginDp * d);
+		lp.bottomMargin = (int) (8 * d);
+		lp.leftMargin = (int) (4 * d);
+		tv.setLayoutParams(lp);
+		return tv;
+	}
+
+	private LinearLayout createSectionCard(float d) {
+		LinearLayout card = new LinearLayout(this);
+		card.setOrientation(LinearLayout.VERTICAL);
+		card.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+		GradientDrawable bg = new GradientDrawable();
+		bg.setColor(Color.parseColor("#12141A"));
+		bg.setCornerRadius(16 * d);
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+		card.setBackground(bg);
+		return card;
+	}
+
+	private View buildRowDivider(float d) {
+		View div = new View(this);
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) (1 * d))
+		);
+		lp.leftMargin = (int) (16 * d);
+		lp.rightMargin = (int) (16 * d);
+		div.setLayoutParams(lp);
+		div.setBackgroundColor(Color.parseColor("#1AFFFFFF"));
+		return div;
+	}
+
+	private LinearLayout buildValueRowItem(
+		int iconRes,
+		String title,
+		String subtitle,
+		TextView valueView,
+		float d,
+		View.OnClickListener listener
+	) {
+		LinearLayout row = new LinearLayout(this);
+		row.setOrientation(LinearLayout.HORIZONTAL);
+		row.setGravity(Gravity.CENTER_VERTICAL);
+		row.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (14 * d));
+		row.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+		row.setOnClickListener(listener);
+
+		ImageView icon = new ImageView(this);
+		int icSz = (int) (20 * d);
+		LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(icSz, icSz);
+		icLp.rightMargin = (int) (12 * d);
+		icon.setLayoutParams(icLp);
+		icon.setImageResource(iconRes);
+		icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+		icon.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+
+		LinearLayout col = new LinearLayout(this);
+		col.setOrientation(LinearLayout.VERTICAL);
+		LinearLayout.LayoutParams colLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+		colLp.rightMargin = (int) (8 * d);
+		col.setLayoutParams(colLp);
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText(title);
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+
+		TextView tvSub = new TextView(this);
+		tvSub.setText(subtitle);
+		tvSub.setTextColor(Color.parseColor("#64748B"));
+		tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+		tvSub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		sLp.topMargin = (int) (2 * d);
+		tvSub.setLayoutParams(sLp);
+
+		col.addView(tvTitle);
+		col.addView(tvSub);
+
+		valueView.setTextColor(Color.parseColor("#38BDF8"));
+		valueView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		valueView.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		LinearLayout.LayoutParams vLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		vLp.rightMargin = (int) (6 * d);
+		valueView.setLayoutParams(vLp);
+
+		TextView chev = new TextView(this);
+		chev.setText("›");
+		chev.setTextColor(Color.parseColor("#64748B"));
+		chev.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+		chev.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+
+		row.addView(icon);
+		row.addView(col);
+		row.addView(valueView);
+		row.addView(chev);
+		return row;
+	}
+
+	private LinearLayout buildRowItem(
+		int iconRes,
+		String title,
+		String subtitle,
+		String pillLabel,
+		int accentColor,
+		int pillTextColor,
+		float d,
+		View.OnClickListener listener
+	) {
+		LinearLayout row = new LinearLayout(this);
+		row.setOrientation(LinearLayout.HORIZONTAL);
+		row.setGravity(Gravity.CENTER_VERTICAL);
+		row.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (14 * d));
+		row.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+		row.setOnClickListener(listener);
+
+		ImageView icon = new ImageView(this);
+		int icSz = (int) (20 * d);
+		LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(icSz, icSz);
+		icLp.rightMargin = (int) (12 * d);
+		icon.setLayoutParams(icLp);
+		icon.setImageResource(iconRes);
+		icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+		icon.setColorFilter(accentColor, PorterDuff.Mode.SRC_IN);
+
+		LinearLayout col = new LinearLayout(this);
+		col.setOrientation(LinearLayout.VERTICAL);
+		LinearLayout.LayoutParams colLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+		colLp.rightMargin = (int) (8 * d);
+		col.setLayoutParams(colLp);
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText(title);
+		tvTitle.setTextColor(accentColor);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+
+		TextView tvSub = new TextView(this);
+		tvSub.setText(subtitle);
+		tvSub.setTextColor(Color.parseColor("#64748B"));
+		tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+		tvSub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		sLp.topMargin = (int) (2 * d);
+		tvSub.setLayoutParams(sLp);
+
+		col.addView(tvTitle);
+		col.addView(tvSub);
+
+		row.addView(icon);
+		row.addView(col);
+
+		if (!TextUtils.isEmpty(pillLabel)) {
+			TextView pill = new TextView(this);
+			pill.setText(pillLabel);
+			pill.setTextColor(pillTextColor);
+			pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+			pill.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			pill.setPadding((int) (10 * d), (int) (4 * d), (int) (10 * d), (int) (4 * d));
+			GradientDrawable pillBg = new GradientDrawable();
+			pillBg.setColor(Color.parseColor("#181C26"));
+			pillBg.setCornerRadius(100f);
+			pillBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+			pill.setBackground(pillBg);
+			row.addView(pill);
+		} else {
+			TextView chev = new TextView(this);
+			chev.setText("›");
+			chev.setTextColor(Color.parseColor("#64748B"));
+			chev.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+			chev.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			row.addView(chev);
+		}
+
+		return row;
+	}
+
+	private LinearLayout buildStaticInfoRow(
+		int iconRes,
+		String title,
+		String valueText,
+		int accentColor,
+		float d
+	) {
+		LinearLayout row = new LinearLayout(this);
+		row.setOrientation(LinearLayout.HORIZONTAL);
+		row.setGravity(Gravity.CENTER_VERTICAL);
+		row.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (14 * d));
+		row.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+
+		ImageView icon = new ImageView(this);
+		int icSz = (int) (20 * d);
+		LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(icSz, icSz);
+		icLp.rightMargin = (int) (12 * d);
+		icon.setLayoutParams(icLp);
+		icon.setImageResource(iconRes);
+		icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+		icon.setColorFilter(accentColor, PorterDuff.Mode.SRC_IN);
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText(title);
+		tvTitle.setTextColor(accentColor);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+		TextView tvVal = new TextView(this);
+		tvVal.setText(valueText);
+		tvVal.setTextColor(Color.parseColor("#94A3B8"));
+		tvVal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		tvVal.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+
+		row.addView(icon);
+		row.addView(tvTitle);
+		row.addView(tvVal);
+		return row;
 	}
 
 	private void openSupportEmail() {
@@ -456,11 +1317,11 @@ public class SettingsActivity extends AppCompatActivity {
 
 		LinearLayout root = new LinearLayout(this);
 		root.setOrientation(LinearLayout.VERTICAL);
-		root.setPadding((int) (18 * d), (int) (18 * d), (int) (18 * d), (int) (16 * d));
+		root.setPadding((int) (20 * d), (int) (20 * d), (int) (20 * d), (int) (18 * d));
 		GradientDrawable bg = new GradientDrawable();
 		bg.setColor(Color.parseColor("#12141A"));
 		bg.setCornerRadius(20 * d);
-		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
 		root.setBackground(bg);
 
 		TextView tvTitle = new TextView(this);
@@ -491,17 +1352,22 @@ public class SettingsActivity extends AppCompatActivity {
 		sv.addView(tvMsg);
 		root.addView(sv);
 
+		LinearLayout btnRow = new LinearLayout(this);
+		btnRow.setOrientation(LinearLayout.HORIZONTAL);
+		btnRow.setGravity(Gravity.END);
+		LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		rowLp.topMargin = (int) (16 * d);
+		btnRow.setLayoutParams(rowLp);
+
 		TextView btnClose = new TextView(this);
 		btnClose.setText("Tutup");
 		btnClose.setTextColor(Color.WHITE);
 		btnClose.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
 		btnClose.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		btnClose.setGravity(Gravity.CENTER);
-		LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, (int) (42 * d)
-		);
-		cLp.topMargin = (int) (14 * d);
-		btnClose.setLayoutParams(cLp);
+		btnClose.setPadding((int) (18 * d), (int) (9 * d), (int) (18 * d), (int) (9 * d));
 		GradientDrawable cBg = new GradientDrawable();
 		cBg.setColor(Color.parseColor("#2563EB"));
 		cBg.setCornerRadius(100f);
@@ -512,7 +1378,8 @@ public class SettingsActivity extends AppCompatActivity {
 				dialog.dismiss();
 			}
 		});
-		root.addView(btnClose);
+		btnRow.addView(btnClose);
+		root.addView(btnRow);
 
 		dialog.setContentView(root);
 		Window win = dialog.getWindow();
@@ -520,142 +1387,9 @@ public class SettingsActivity extends AppCompatActivity {
 			win.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
 			win.setFormat(PixelFormat.TRANSLUCENT);
 			int screenW = getResources().getDisplayMetrics().widthPixels;
-			win.setLayout(Math.min((int) (355 * d), screenW - (int) (28 * d)), ViewGroup.LayoutParams.WRAP_CONTENT);
+			win.setLayout(Math.min((int) (350 * d), screenW - (int) (32 * d)), ViewGroup.LayoutParams.WRAP_CONTENT);
 		}
 		dialog.show();
-	}
-
-	private LinearLayout buildCardContainer(float d, int topMarginPx) {
-		LinearLayout card = new LinearLayout(this);
-		card.setOrientation(LinearLayout.VERTICAL);
-		card.setPadding((int) (14 * d), (int) (14 * d), (int) (14 * d), (int) (14 * d));
-		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-		);
-		lp.topMargin = topMarginPx;
-		card.setLayoutParams(lp);
-		GradientDrawable bg = new GradientDrawable();
-		bg.setColor(Color.parseColor("#0B0D11"));
-		bg.setCornerRadius(18 * d);
-		card.setBackground(bg);
-		return card;
-	}
-
-	private View buildDivider(float d) {
-		View div = new View(this);
-		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) (1 * d))
-		);
-		lp.topMargin = (int) (8 * d);
-		lp.bottomMargin = (int) (8 * d);
-		div.setLayoutParams(lp);
-		div.setBackgroundColor(Color.parseColor("#14FFFFFF"));
-		return div;
-	}
-
-	private LinearLayout buildRowItem(
-		int iconRes,
-		String title,
-		String subtitle,
-		int accentColor,
-		float d,
-		View.OnClickListener listener
-	) {
-		LinearLayout row = new LinearLayout(this);
-		row.setOrientation(LinearLayout.HORIZONTAL);
-		row.setGravity(Gravity.CENTER_VERTICAL);
-		row.setPadding((int) (4 * d), (int) (8 * d), (int) (4 * d), (int) (8 * d));
-		row.setLayoutParams(new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-		));
-		row.setOnClickListener(listener);
-
-		ImageView icon = new ImageView(this);
-		int icSz = (int) (20 * d);
-		LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(icSz, icSz);
-		icLp.rightMargin = (int) (12 * d);
-		icon.setLayoutParams(icLp);
-		icon.setImageResource(iconRes);
-		icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-		icon.setColorFilter(accentColor, PorterDuff.Mode.SRC_IN);
-
-		LinearLayout col = new LinearLayout(this);
-		col.setOrientation(LinearLayout.VERTICAL);
-		col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-		TextView tvTitle = new TextView(this);
-		tvTitle.setText(title);
-		tvTitle.setTextColor(accentColor);
-		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
-		tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-
-		TextView tvSub = new TextView(this);
-		tvSub.setText(subtitle);
-		tvSub.setTextColor(Color.parseColor("#64748B"));
-		tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-		tvSub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-		);
-		sLp.topMargin = (int) (2 * d);
-		tvSub.setLayoutParams(sLp);
-
-		col.addView(tvTitle);
-		col.addView(tvSub);
-
-		TextView chev = new TextView(this);
-		chev.setText("›");
-		chev.setTextColor(Color.parseColor("#64748B"));
-		chev.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
-		chev.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-
-		row.addView(icon);
-		row.addView(col);
-		row.addView(chev);
-		return row;
-	}
-
-	private LinearLayout buildStaticInfoRow(
-		int iconRes,
-		String title,
-		String valueText,
-		int accentColor,
-		float d
-	) {
-		LinearLayout row = new LinearLayout(this);
-		row.setOrientation(LinearLayout.HORIZONTAL);
-		row.setGravity(Gravity.CENTER_VERTICAL);
-		row.setPadding((int) (4 * d), (int) (8 * d), (int) (4 * d), (int) (8 * d));
-		row.setLayoutParams(new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-		));
-
-		ImageView icon = new ImageView(this);
-		int icSz = (int) (20 * d);
-		LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(icSz, icSz);
-		icLp.rightMargin = (int) (12 * d);
-		icon.setLayoutParams(icLp);
-		icon.setImageResource(iconRes);
-		icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-		icon.setColorFilter(accentColor, PorterDuff.Mode.SRC_IN);
-
-		TextView tvTitle = new TextView(this);
-		tvTitle.setText(title);
-		tvTitle.setTextColor(accentColor);
-		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
-		tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		tvTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-		TextView tvVal = new TextView(this);
-		tvVal.setText(valueText);
-		tvVal.setTextColor(Color.parseColor("#94A3B8"));
-		tvVal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-		tvVal.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-
-		row.addView(icon);
-		row.addView(tvTitle);
-		row.addView(tvVal);
-		return row;
 	}
 
 	private void refreshSummaryTexts() {
@@ -668,6 +1402,15 @@ public class SettingsActivity extends AppCompatActivity {
 			String ver = UpdateCheckerDialog.getAppVersionName(this);
 			String emailPart = TextUtils.isEmpty(userEmail) ? "" : userEmail + " • ";
 			tvProfileSummarySub.setText(emailPart + "Versi " + ver);
+		}
+	}
+
+	private void refreshPreferencesTexts() {
+		if (tvThemeValue != null) {
+			tvThemeValue.setText(getSavedTheme());
+		}
+		if (tvQualityValue != null) {
+			tvQualityValue.setText(getSavedDefaultQuality());
 		}
 	}
 }
