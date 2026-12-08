@@ -141,66 +141,44 @@
 
 		<FrameLayout
 			android:id="@+id/btn_catalog_back"
-			android:layout_width="42dp"
-			android:layout_height="42dp"
-			android:layout_marginEnd="10dp">
-
-			<eightbitlab.com.blurview.BlurView
-				android:id="@+id/catalog_back_blur_bg"
-				android:layout_width="match_parent"
-				android:layout_height="match_parent"
-				app:blurOverlayColor="#66141824" />
+			android:layout_width="38dp"
+			android:layout_height="38dp"
+			android:layout_marginEnd="12dp">
 
 			<ImageView
 				android:id="@+id/img_catalog_back_arrow"
-				android:layout_width="20dp"
-				android:layout_height="20dp"
+				android:layout_width="18dp"
+				android:layout_height="18dp"
 				android:layout_gravity="center"
 				android:contentDescription="Kembali"
 				android:scaleType="fitCenter"
 				android:src="@drawable/ic_back_arrow" />
 		</FrameLayout>
 
-		<FrameLayout
+		<LinearLayout
 			android:id="@+id/catalog_header_pill"
 			android:layout_width="0dp"
-			android:layout_height="52dp"
-			android:layout_weight="1">
+			android:layout_height="wrap_content"
+			android:layout_weight="1"
+			android:gravity="center_vertical|start"
+			android:orientation="vertical">
 
-			<eightbitlab.com.blurview.BlurView
-				android:id="@+id/catalog_header_blur_bg"
-				android:layout_width="match_parent"
-				android:layout_height="match_parent"
-				app:blurOverlayColor="#66141824" />
+			<TextView
+				android:id="@+id/text_catalog_title"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:text="Katalog Donghua"
+				android:textColor="#FFFFFF"
+				android:textSize="17sp" />
 
-			<LinearLayout
-				android:id="@+id/catalog_header_titles"
-				android:layout_width="match_parent"
-				android:layout_height="match_parent"
-				android:gravity="center_vertical|start"
-				android:orientation="vertical"
-				android:paddingLeft="16dp"
-				android:paddingRight="16dp">
-
-				<TextView
-					android:id="@+id/text_catalog_title"
-					android:layout_width="wrap_content"
-					android:layout_height="wrap_content"
-					android:text="Katalog Donghua"
-					android:textColor="#FFFFFF"
-					android:textSize="15sp"
-					android:textStyle="bold" />
-
-				<TextView
-					android:id="@+id/text_catalog_subtitle"
-					android:layout_width="wrap_content"
-					android:layout_height="wrap_content"
-					android:text="Terbaru"
-					android:textColor="#94A3B8"
-					android:textSize="11sp"
-					android:textStyle="bold" />
-			</LinearLayout>
-		</FrameLayout>
+			<TextView
+				android:id="@+id/text_catalog_subtitle"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:text="Terbaru"
+				android:textColor="#94A3B8"
+				android:textSize="11.5sp" />
+		</LinearLayout>
 	</LinearLayout>
 
 	<!-- Tombol OnTop di Kanan Bawah -->
@@ -213,12 +191,6 @@
 		android:layout_marginBottom="28dp"
 		android:alpha="0"
 		android:visibility="gone">
-
-		<eightbitlab.com.blurview.BlurView
-			android:id="@+id/scroll_top_blur_bg"
-			android:layout_width="match_parent"
-			android:layout_height="match_parent"
-			app:blurOverlayColor="#66141824" />
 
 		<ImageView
 			android:id="@+id/img_scroll_top_arrow"

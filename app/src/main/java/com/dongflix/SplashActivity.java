@@ -1,9 +1,13 @@
 package com.dongflix;
 
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
+import android.net.NetworkInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -62,10 +66,23 @@ public class SplashActivity extends AppCompatActivity {
 			tvVersion.setText(resolveAppVersionText());
 		}
 
+		final boolean isOnline = isNetworkAvailable();
+		if (!isOnline && tvStatus != null) {
+			tvStatus.setText("Mode offline - memuat unduhan...");
+		}
+
 		handler.postDelayed(new Runnable() {
 			@Override
 			public void run() {
 				if (isFinishing() || isDestroyed()) return;
+				if (!isOnline) {
+					Intent offlineIntent = new Intent(SplashActivity.this, MainActivity.class);
+					offlineIntent.putExtra("offline_mode", true);
+					startActivity(offlineIntent);
+					overridePendingTransition(android.R.anim.fade_in, 0);
+					finish();
+					return;
+				}
 				FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
 				Intent next = new Intent(SplashActivity.this, user != null ? MainActivity.class : LoginActivity.class);
 				startActivity(next);
@@ -73,6 +90,26 @@ public class SplashActivity extends AppCompatActivity {
 				finish();
 			}
 		}, 1200L);
+	}
+
+	private boolean isNetworkAvailable() {
+		try {
+			ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+			if (cm == null) return false;
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+				NetworkCapabilities caps = cm.getNetworkCapabilities(cm.getActiveNetwork());
+				return caps != null && (
+					caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+					|| caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+					|| caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+				);
+			} else {
+				NetworkInfo info = cm.getActiveNetworkInfo();
+				return info != null && info.isConnected();
+			}
+		} catch (Exception e) {
+			return false;
+		}
 	}
 
 	private String resolveAppVersionText() {

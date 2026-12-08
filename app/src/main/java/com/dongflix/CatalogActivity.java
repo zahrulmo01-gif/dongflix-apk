@@ -15,6 +15,7 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -153,6 +154,7 @@ public class CatalogActivity extends AppCompatActivity {
 				View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
 			);
 			w.setStatusBarColor(Color.TRANSPARENT);
+			w.setNavigationBarColor(Color.parseColor("#0B0C10"));
 		}
 
 		catalogRoot = findViewById(R.id.catalog_root);
@@ -465,16 +467,20 @@ public class CatalogActivity extends AppCompatActivity {
 
 	private void setupScrollTopButton() {
 		if (btnScrollTop == null) return;
-		BlurView topBlur = findViewById(R.id.scroll_top_blur_bg);
+		float d = getResources().getDisplayMetrics().density;
 		ImageView topArrow = findViewById(R.id.img_scroll_top_arrow);
 
 		if (topArrow != null) {
 			topArrow.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
 		}
+		GradientDrawable topBg = new GradientDrawable();
+		topBg.setShape(GradientDrawable.OVAL);
+		topBg.setColor(Color.parseColor("#111318"));
+		topBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+		btnScrollTop.setBackground(topBg);
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-			btnScrollTop.setElevation(16f);
+			btnScrollTop.setElevation(14f);
 		}
-		setupGlassBlur(topBlur, catalogRoot, 20f, Color.parseColor("#33FFFFFF"));
 
 		btnScrollTop.setOnClickListener(new View.OnClickListener() {
 			@Override
@@ -563,13 +569,12 @@ public class CatalogActivity extends AppCompatActivity {
 		container.setOrientation(LinearLayout.VERTICAL);
 		container.setPadding((int) (18 * d), (int) (14 * d), (int) (18 * d), (int) (24 * d));
 		GradientDrawable sheetBg = new GradientDrawable();
-		sheetBg.setColor(Color.parseColor("#0D111A"));
+		sheetBg.setColor(Color.parseColor("#111318"));
 		sheetBg.setCornerRadii(new float[]{
 			24 * d, 24 * d,
 			24 * d, 24 * d,
 			0f, 0f, 0f, 0f
 		});
-		sheetBg.setStroke((int) (1 * d), Color.parseColor("#24FFFFFF"));
 		container.setBackground(sheetBg);
 
 		View handle = new View(this);
@@ -779,6 +784,18 @@ public class CatalogActivity extends AppCompatActivity {
 
 		scroll.addView(container);
 		sheet.setContentView(scroll);
+		if (sheet.getWindow() != null) {
+			sheet.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+		}
+		sheet.setOnShowListener(new android.content.DialogInterface.OnShowListener() {
+			@Override
+			public void onShow(android.content.DialogInterface dialog) {
+				View bottomSheet = sheet.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+				if (bottomSheet != null) {
+					bottomSheet.setBackgroundColor(Color.TRANSPARENT);
+				}
+			}
+		});
 		sheet.show();
 	}
 
@@ -844,16 +861,28 @@ public class CatalogActivity extends AppCompatActivity {
 			GradientDrawable menuBg = new GradientDrawable();
 			menuBg.setShape(GradientDrawable.RECTANGLE);
 			menuBg.setCornerRadius(100f);
+			int iconTint;
 			if (hasExtraFilter) {
 				menuBg.setColor(Color.parseColor("#1E3A8A"));
 				menuBg.setStroke((int) (1 * d), Color.parseColor("#38BDF8"));
 				filterMenu.setTextColor(Color.WHITE);
+				iconTint = Color.WHITE;
 			} else {
-				menuBg.setColor(Color.parseColor("#141822"));
+				menuBg.setColor(Color.parseColor("#111318"));
 				menuBg.setStroke((int) (1 * d), Color.parseColor("#24FFFFFF"));
 				filterMenu.setTextColor(Color.parseColor("#CBD5E1"));
+				iconTint = Color.parseColor("#CBD5E1");
 			}
 			filterMenu.setBackground(menuBg);
+			Drawable filterIcon = getResources().getDrawable(R.drawable.ic_sort);
+			if (filterIcon != null) {
+				filterIcon = filterIcon.mutate();
+				filterIcon.setColorFilter(iconTint, PorterDuff.Mode.SRC_IN);
+				int icSz = (int) (14 * d);
+				filterIcon.setBounds(0, 0, icSz, icSz);
+				filterMenu.setCompoundDrawables(filterIcon, null, null, null);
+				filterMenu.setCompoundDrawablePadding((int) (6 * d));
+			}
 		}
 
 		TextView[] tabs = {filterSemua, filterDonghua};
@@ -1056,6 +1085,7 @@ public class CatalogActivity extends AppCompatActivity {
 		if (resId > 0) statusBarHeight = getResources().getDimensionPixelSize(resId);
 
 		if (catalogHeader != null) {
+			catalogHeader.setBackgroundColor(Color.parseColor("#0B0C10"));
 			catalogHeader.setPadding(
 				(int) (14 * d),
 				statusBarHeight + (int) (10 * d),
@@ -1066,54 +1096,23 @@ public class CatalogActivity extends AppCompatActivity {
 		if (catalogScrollView != null) {
 			catalogScrollView.setPadding(
 				catalogScrollView.getPaddingLeft(),
-				statusBarHeight + (int) (72 * d),
+				statusBarHeight + (int) (64 * d),
 				catalogScrollView.getPaddingRight(),
 				catalogScrollView.getPaddingBottom()
 			);
 		}
 
-		BlurView backBlur = findViewById(R.id.catalog_back_blur_bg);
-		BlurView headerBlur = findViewById(R.id.catalog_header_blur_bg);
 		ImageView backArrow = findViewById(R.id.img_catalog_back_arrow);
-
 		if (backArrow != null) {
 			backArrow.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
 		}
-		if (btnBack != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-			btnBack.setElevation(14f);
+		if (btnBack != null) {
+			GradientDrawable backBg = new GradientDrawable();
+			backBg.setShape(GradientDrawable.OVAL);
+			backBg.setColor(Color.parseColor("#12141A"));
+			backBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+			btnBack.setBackground(backBg);
 		}
-		View headerPill = findViewById(R.id.catalog_header_pill);
-		if (headerPill != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-			headerPill.setElevation(14f);
-		}
-
-		setupGlassBlur(backBlur, catalogRoot, 20f, Color.parseColor("#33FFFFFF"));
-		setupGlassBlur(headerBlur, catalogRoot, 20f, Color.parseColor("#33FFFFFF"));
-	}
-
-	private void setupGlassBlur(BlurView blurView, ViewGroup rootContainer, float radius, int strokeColor) {
-		if (blurView == null || rootContainer == null) return;
-		float d = getResources().getDisplayMetrics().density;
-
-		blurView.setOutlineProvider(new ViewOutlineProvider() {
-			@Override
-			public void getOutline(View view, Outline outline) {
-				outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), 1000f);
-			}
-		});
-		blurView.setClipToOutline(true);
-
-		Drawable winBg = getWindow().getDecorView().getBackground();
-		blurView.setupWith(rootContainer, new RenderScriptBlur(this))
-			.setFrameClearDrawable(winBg)
-			.setBlurRadius(radius);
-		blurView.setOverlayColor(Color.parseColor("#66141824"));
-
-		GradientDrawable glassBorder = new GradientDrawable();
-		glassBorder.setColor(Color.TRANSPARENT);
-		glassBorder.setCornerRadius(1000f);
-		glassBorder.setStroke((int) (1 * d), strokeColor);
-		blurView.setForeground(glassBorder);
 	}
 
 	private void updateBottomSpacingForMiniPlayer() {
@@ -1152,84 +1151,15 @@ public class CatalogActivity extends AppCompatActivity {
 	}
 
 	private Drawable createCatalogShimmerDrawable(final float cornerRadiusPx) {
-		return new Drawable() {
-			private final Paint basePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-			private final Paint shimmerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-			private final Matrix shaderMatrix = new Matrix();
-			private LinearGradient gradient;
-			private int lastWidth = -1;
-
-			{
-				basePaint.setColor(Color.parseColor("#141822"));
-			}
-
-			@Override
-			public void draw(Canvas canvas) {
-				Rect b = getBounds();
-				int w = b.width();
-				int h = b.height();
-				if (w <= 0 || h <= 0) return;
-
-				RectF rect = new RectF(b);
-				canvas.drawRoundRect(rect, cornerRadiusPx, cornerRadiusPx, basePaint);
-
-				if (gradient == null || lastWidth != w) {
-					lastWidth = w;
-					gradient = new LinearGradient(
-						0, 0, w, 0,
-						new int[]{
-							Color.TRANSPARENT,
-							Color.parseColor("#1AFFFFFF"),
-							Color.parseColor("#33FFFFFF"),
-							Color.parseColor("#1AFFFFFF"),
-							Color.TRANSPARENT
-						},
-						new float[]{0f, 0.35f, 0.5f, 0.65f, 1f},
-						Shader.TileMode.CLAMP
-					);
-					shimmerPaint.setShader(gradient);
-				}
-
-				float translateX = -w + (2f * w * catalogShimmerPhase);
-				shaderMatrix.setTranslate(translateX, 0);
-				gradient.setLocalMatrix(shaderMatrix);
-				canvas.drawRoundRect(rect, cornerRadiusPx, cornerRadiusPx, shimmerPaint);
-			}
-
-			@Override public void setAlpha(int alpha) {}
-			@Override public void setColorFilter(ColorFilter colorFilter) {}
-			@Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
-		};
+		GradientDrawable placeholder = new GradientDrawable();
+		placeholder.setShape(GradientDrawable.RECTANGLE);
+		placeholder.setColor(Color.parseColor("#111318"));
+		placeholder.setCornerRadius(cornerRadiusPx);
+		return placeholder;
 	}
 
 	private void startCatalogShimmer() {
-		stopCatalogShimmerOnly();
-		catalogShimmerAnimator = ValueAnimator.ofFloat(0f, 1f);
-		catalogShimmerAnimator.setDuration(1200);
-		catalogShimmerAnimator.setRepeatCount(ValueAnimator.INFINITE);
-		catalogShimmerAnimator.setInterpolator(new LinearInterpolator());
-		catalogShimmerAnimator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
-			@Override
-			public void onAnimationUpdate(ValueAnimator animation) {
-				if (!isCatalogLoading || gridCatalog == null) return;
-				catalogShimmerPhase = (float) animation.getAnimatedValue();
-				for (int i = 0; i < gridCatalog.getChildCount(); i++) {
-					invalidateShimmerRecursive(gridCatalog.getChildAt(i));
-				}
-			}
-		});
-		catalogShimmerAnimator.start();
-	}
-
-	private void invalidateShimmerRecursive(View v) {
-		if (v == null) return;
-		v.invalidate();
-		if (v instanceof ViewGroup) {
-			ViewGroup vg = (ViewGroup) v;
-			for (int k = 0; k < vg.getChildCount(); k++) {
-				invalidateShimmerRecursive(vg.getChildAt(k));
-			}
-		}
+		isCatalogLoading = true;
 	}
 
 	private void stopCatalogShimmerOnly() {

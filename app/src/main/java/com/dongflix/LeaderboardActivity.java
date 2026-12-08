@@ -434,9 +434,9 @@ public class LeaderboardActivity extends AppCompatActivity {
 					entry.frameUrl = frame;
 					entry.role = role;
 					entry.exp = exp;
-					entry.todayExp = todayExp > 0L ? todayExp : (todayWatch > 0L ? Math.max(10L, todayWatch / 60000L * 5L) : exp);
+					entry.todayExp = todayExp;
 					entry.watchTotalMs = totalWatch;
-					entry.watchTodayMs = todayWatch > 0L ? todayWatch : totalWatch;
+					entry.watchTodayMs = todayWatch;
 					entry.level = exp <= 0L ? 1 : (int) ((exp - 1L) / 1000L) + 1;
 					allEntries.add(entry);
 				}
@@ -492,7 +492,19 @@ public class LeaderboardActivity extends AppCompatActivity {
 		}
 		if (tvEmptyState != null) tvEmptyState.setVisibility(View.GONE);
 
-		ArrayList<LeaderboardEntry> sorted = new ArrayList<>(allEntries);
+		ArrayList<LeaderboardEntry> sorted = new ArrayList<>();
+		for (LeaderboardEntry e : allEntries) {
+			if (activePeriod == 0 && getEntryScore(e) <= 0L) continue;
+			sorted.add(e);
+		}
+		if (sorted.isEmpty()) {
+			if (tvEmptyState != null) {
+				tvEmptyState.setText(activePeriod == 0 ? "Belum ada aktivitas hari ini." : "Belum ada data peringkat.");
+				tvEmptyState.setVisibility(View.VISIBLE);
+			}
+			if (selfRankFloatingBar != null) selfRankFloatingBar.setVisibility(View.GONE);
+			return;
+		}
 		Collections.sort(sorted, new Comparator<LeaderboardEntry>() {
 			@Override
 			public int compare(LeaderboardEntry a, LeaderboardEntry b) {
@@ -566,6 +578,15 @@ public class LeaderboardActivity extends AppCompatActivity {
 				rankingListContainer.addView(buildRankRow(item, i + 1, d, false));
 			}
 		}
+
+		TextView tvTop30Note = new TextView(this);
+		tvTop30Note.setText("Hanya menampilkan Top 30 peringkat teratas");
+		tvTop30Note.setTextColor(Color.parseColor("#64748B"));
+		tvTop30Note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+		tvTop30Note.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvTop30Note.setGravity(Gravity.CENTER);
+		tvTop30Note.setPadding(0, (int) (8 * d), 0, (int) (8 * d));
+		rankingListContainer.addView(tvTop30Note);
 
 		if (selfRankFloatingBar != null) {
 			selfRankFloatingBar.removeAllViews();

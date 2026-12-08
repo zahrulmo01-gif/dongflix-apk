@@ -102,6 +102,20 @@ public class MainActivity extends AppCompatActivity {
 	private TextView textJelajahiCountBadge;
 	private final ArrayList<TextView> jelajahiChipViews = new ArrayList<>();
 	private String activeJelajahiFilter = "all";
+	private int jelajahiVisibleLimit = 15;
+	private boolean isJelajahiLoadingMore = false;
+	private final ArrayList<HashMap<String, Object>> jelajahiFilteredList = new ArrayList<>();
+	private final Handler jelajahiPagingHandler = new Handler(Looper.getMainLooper());
+	// Chat Global Ticker
+	private LinearLayout layoutChatTicker, chatTickerSlot;
+	private ImageView imgChatTickerIcon, imgChatTickerAvatar, imgChatTickerArrow;
+	private View viewChatOnlineDot;
+	private TextView tvChatTickerAuthor, tvChatTickerMsg;
+	private final ArrayList<HashMap<String, String>> chatTickerMessages = new ArrayList<>();
+	private final Handler chatTickerHandler = new Handler(Looper.getMainLooper());
+	private Runnable chatTickerRunnable;
+	private int chatTickerIndex = 0;
+	private boolean isOfflineMode = false;
 	// Pustaka UI
 	private TextView tabPustakaRiwayat, tabPustakaDaftarku, tabPustakaUnduhan;
 	private TextView textPustakaCountBadge;
@@ -153,8 +167,9 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
+		isOfflineMode = getIntent().getBooleanExtra("offline_mode", false);
 		FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
-		if (currentUser == null) {
+		if (currentUser == null && !isOfflineMode) {
 			Intent loginIntent = new Intent(this, LoginActivity.class);
 			loginIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
 			startActivity(loginIntent);
@@ -170,18 +185,37 @@ public class MainActivity extends AppCompatActivity {
 		}
 		registerDownloadReceiverSafely();
 		initialize();
+		setupChatGlobalTicker();
 		setupContinueWatchingSection();
 		setupPullToRefresh();
 		setupJelajahiSection();
 		setupPustakaSection();
 		setupAccountSection();
 		initializeLogic();
-		loadLoggedInUserProfile(currentUser);
-		loadUserHistoryAndFavoritesFromFirebase(currentUser);
-		attachFirebasePopularityListeners();
-		DongflixNotificationHelper.attachUnreadBadgeAndSystemPush(this, btnTopNotif);
 		loadLocalDownloads();
-		UpdateCheckerDialog.checkForUpdate(this);
+		if (isOfflineMode) {
+			applyOfflineOnlyMode();
+		} else {
+			loadLoggedInUserProfile(currentUser);
+			loadUserHistoryAndFavoritesFromFirebase(currentUser);
+			attachFirebasePopularityListeners();
+			attachGlobalChatTickerListener();
+			DongflixNotificationHelper.attachUnreadBadgeAndSystemPush(this, btnTopNotif);
+			UpdateCheckerDialog.checkForUpdate(this);
+		}
+	}
+
+	private void applyOfflineOnlyMode() {
+		activeNavTabIndex = 2;
+		activePustakaTab = 2;
+		View navWrap = findViewById(R.id.navbar_wrapper);
+		if (navWrap != null) navWrap.setVisibility(View.GONE);
+		if (tabPustakaRiwayat != null) tabPustakaRiwayat.setVisibility(View.GONE);
+		if (tabPustakaDaftarku != null) tabPustakaDaftarku.setVisibility(View.GONE);
+		updatePustakaTabVisual(2);
+		selectNavTabByIndex(2, false);
+		renderActivePustakaTab();
+		DongflixToast.show(this, "Mode Offline: hanya menampilkan unduhan");
 	}
 
 	@Override
@@ -1156,12 +1190,38 @@ public class MainActivity extends AppCompatActivity {
 			chipRow.addView(chip);
 		}
 		root.addView(chipScroll);
+		GridLayoutManager jelajahiLm = new GridLayoutManager(this, 3);
+		jelajahiLm.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
+			@Override
+			public int getSpanSize(int position) {
+				if (recyclerJelajahiGrid != null && recyclerJelajahiGrid.getAdapter() != null
+					&& recyclerJelajahiGrid.getAdapter().getItemViewType(position) == 1) {
+					return 3;
+				}
+				return 1;
+			}
+		});
 		recyclerJelajahiGrid = new RecyclerView(this);
-		recyclerJelajahiGrid.setLayoutManager(new GridLayoutManager(this, 3));
+		recyclerJelajahiGrid.setLayoutManager(jelajahiLm);
 		recyclerJelajahiGrid.setClipToPadding(false);
 		recyclerJelajahiGrid.setPadding(0, (int) (4 * d), 0, (int) (145 * d));
 		recyclerJelajahiGrid.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 		attachRecyclerScrollListener(recyclerJelajahiGrid);
+		recyclerJelajahiGrid.addOnScrollListener(new RecyclerView.OnScrollListener() {
+			@Override
+			public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
+				if (dy <= 0 || isJelajahiLoadingMore) return;
+				if (jelajahiVisibleLimit >= jelajahiFilteredList.size()) return;
+				RecyclerView.LayoutManager lm = rv.getLayoutManager();
+				if (lm instanceof GridLayoutManager) {
+					int lastVisible = ((GridLayoutManager) lm).findLastVisibleItemPosition();
+					int totalCount = rv.getAdapter() != null ? rv.getAdapter().getItemCount() : 0;
+					if (lastVisible >= totalCount - 3) {
+						loadMoreJelajahiItems();
+					}
+				}
+			}
+		});
 		root.addView(recyclerJelajahiGrid);
 		jelajahiGroup.addView(root);
 		updateJelajahiChipVisuals();
@@ -1227,8 +1287,40 @@ public class MainActivity extends AppCompatActivity {
 			}
 			if (match) filtered.add(item);
 		}
-		if (textJelajahiCountBadge != null) textJelajahiCountBadge.setText(filtered.size() + " judul");
-		recyclerJelajahiGrid.setAdapter(new JelajahiGridAdapter(filtered));
+		jelajahiFilteredList.clear();
+		jelajahiFilteredList.addAll(filtered);
+		jelajahiVisibleLimit = 15;
+		isJelajahiLoadingMore = false;
+		if (textJelajahiCountBadge != null) textJelajahiCountBadge.setText(jelajahiFilteredList.size() + " judul");
+		updateJelajahiDisplayedAdapter();
+	}
+
+	private void loadMoreJelajahiItems() {
+		if (isJelajahiLoadingMore || jelajahiVisibleLimit >= jelajahiFilteredList.size()) return;
+		isJelajahiLoadingMore = true;
+		updateJelajahiDisplayedAdapter();
+		jelajahiPagingHandler.postDelayed(new Runnable() {
+			@Override
+			public void run() {
+				if (isFinishing() || isDestroyed()) return;
+				jelajahiVisibleLimit = Math.min(jelajahiFilteredList.size(), jelajahiVisibleLimit + 15);
+				isJelajahiLoadingMore = false;
+				updateJelajahiDisplayedAdapter();
+			}
+		}, 380);
+	}
+
+	private void updateJelajahiDisplayedAdapter() {
+		if (recyclerJelajahiGrid == null) return;
+		int limit = Math.min(jelajahiVisibleLimit, jelajahiFilteredList.size());
+		ArrayList<HashMap<String, Object>> pageItems = new ArrayList<>(jelajahiFilteredList.subList(0, limit));
+		boolean hasMore = limit < jelajahiFilteredList.size();
+		if (hasMore) {
+			HashMap<String, Object> loader = new HashMap<>();
+			loader.put("is_paging_loader", true);
+			pageItems.add(loader);
+		}
+		recyclerJelajahiGrid.setAdapter(new JelajahiGridAdapter(pageItems));
 	}
 
 	private void setupPustakaSection() {
@@ -1514,30 +1606,75 @@ public class MainActivity extends AppCompatActivity {
 		profileCard.addView(statsRow);
 		root.addView(profileCard);
 
-		LinearLayout lifetimeBanner = new LinearLayout(this);
-		lifetimeBanner.setOrientation(LinearLayout.HORIZONTAL);
-		lifetimeBanner.setGravity(Gravity.CENTER_VERTICAL);
-		lifetimeBanner.setPadding((int) (16 * d), (int) (12 * d), (int) (16 * d), (int) (12 * d));
+		FrameLayout lifetimeBanner = new FrameLayout(this);
 		LinearLayout.LayoutParams lifeBannerLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 		lifeBannerLp.topMargin = (int) (12 * d);
 		lifetimeBanner.setLayoutParams(lifeBannerLp);
-		GradientDrawable lifeBannerBg = new GradientDrawable();
-		lifeBannerBg.setColor(Color.parseColor("#111318"));
-		lifeBannerBg.setCornerRadius(16 * d);
+		GradientDrawable lifeBannerBg = new GradientDrawable(
+			GradientDrawable.Orientation.TL_BR,
+			new int[]{Color.parseColor("#0F2340"), Color.parseColor("#111726"), Color.parseColor("#111318")}
+		);
+		lifeBannerBg.setCornerRadius(18 * d);
+		lifeBannerBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#4038BDF8"));
 		lifetimeBanner.setBackground(lifeBannerBg);
+		lifetimeBanner.setClipToOutline(true);
+
+		SparkleOverlayView premiumSparkles = new SparkleOverlayView(this, Color.parseColor("#8838BDF8"));
+		premiumSparkles.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		lifetimeBanner.addView(premiumSparkles);
+
+		LinearLayout lifeInner = new LinearLayout(this);
+		lifeInner.setOrientation(LinearLayout.HORIZONTAL);
+		lifeInner.setGravity(Gravity.CENTER_VERTICAL);
+		lifeInner.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (14 * d));
+		lifeInner.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+		FrameLayout premIconBox = new FrameLayout(this);
+		int premBoxPx = (int) (36 * d);
+		LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(premBoxPx, premBoxPx);
+		pbLp.rightMargin = (int) (12 * d);
+		premIconBox.setLayoutParams(pbLp);
+		GradientDrawable pbBg = new GradientDrawable();
+		pbBg.setShape(GradientDrawable.OVAL);
+		pbBg.setColor(Color.parseColor("#1E3A5F"));
+		premIconBox.setBackground(pbBg);
+		ImageView ivPremSparkle = new ImageView(this);
+		ivPremSparkle.setLayoutParams(new FrameLayout.LayoutParams((int) (18 * d), (int) (18 * d), Gravity.CENTER));
+		ivPremSparkle.setImageDrawable(createSparkleIconDrawable(Color.parseColor("#38BDF8")));
+		premIconBox.addView(ivPremSparkle);
+		lifeInner.addView(premIconBox);
+
+		LinearLayout lifeTextCol = new LinearLayout(this);
+		lifeTextCol.setOrientation(LinearLayout.VERTICAL);
+		lifeTextCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 		TextView tvLifetimeTitle = new TextView(this);
 		tvLifetimeTitle.setText("Premium Aktif Seumur Hidup");
 		tvLifetimeTitle.setTextColor(Color.WHITE);
-		tvLifetimeTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		tvLifetimeTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
 		tvLifetimeTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		tvLifetimeTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		TextView tvLifetimeDesc = new TextView(this);
+		tvLifetimeDesc.setText("Streaming bebas iklan & unduhan offline");
+		tvLifetimeDesc.setTextColor(Color.parseColor("#94A3B8"));
+		tvLifetimeDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+		tvLifetimeDesc.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		lifeTextCol.addView(tvLifetimeTitle);
+		lifeTextCol.addView(tvLifetimeDesc);
+		lifeInner.addView(lifeTextCol);
+
 		TextView tvLifetimeSub = new TextView(this);
-		tvLifetimeSub.setText("Aktif");
+		tvLifetimeSub.setText("AKTIF");
 		tvLifetimeSub.setTextColor(Color.parseColor("#38BDF8"));
-		tvLifetimeSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		tvLifetimeSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
 		tvLifetimeSub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		lifetimeBanner.addView(tvLifetimeTitle);
-		lifetimeBanner.addView(tvLifetimeSub);
+		tvLifetimeSub.setPadding((int) (10 * d), (int) (4 * d), (int) (10 * d), (int) (4 * d));
+		GradientDrawable actBg = new GradientDrawable();
+		actBg.setColor(Color.parseColor("#1838BDF8"));
+		actBg.setCornerRadius(1000f);
+		actBg.setStroke(1, Color.parseColor("#4438BDF8"));
+		tvLifetimeSub.setBackground(actBg);
+		lifeInner.addView(tvLifetimeSub);
+
+		lifetimeBanner.addView(lifeInner);
 		root.addView(lifetimeBanner);
 
 		FrameLayout levelCard = new FrameLayout(this);
@@ -2724,10 +2861,10 @@ public class MainActivity extends AppCompatActivity {
 			emptyDesc = "Simpan donghua favoritmu untuk ditonton nanti.";
 		} else {
 			loadLocalDownloads();
-			activeData = downloadsList != null ? downloadsList : new ArrayList<HashMap<String, Object>>();
+			activeData = buildGroupedDownloads();
 			sectionLabel = "Unduhan & Video Offline";
 			emptyTitle = "Belum ada unduhan";
-			emptyDesc = "Video yang kamu unduh akan tersimpan dan terlihat progress-nya di sini.";
+			emptyDesc = "Video yang kamu unduh akan tersimpan di sini.";
 		}
 		if (textPustakaCountBadge != null) textPustakaCountBadge.setText(activeData.size() + " item");
 		if (activeData.isEmpty()) {
@@ -2814,6 +2951,245 @@ public class MainActivity extends AppCompatActivity {
 			loadLocalDownloads();
 			renderActivePustakaTab();
 		}
+	}
+
+	private ArrayList<HashMap<String, Object>> buildGroupedDownloads() {
+		LinkedHashMap<String, ArrayList<HashMap<String, Object>>> grouped = new LinkedHashMap<>();
+		for (HashMap<String, Object> item : downloadsList) {
+			if (item == null) continue;
+			String title = cleanText(safeStr(item, "title", "Video Offline")).trim();
+			if (title.isEmpty()) title = "Video Offline";
+			String key = title.toLowerCase(Locale.US);
+			ArrayList<HashMap<String, Object>> eps = grouped.get(key);
+			if (eps == null) {
+				eps = new ArrayList<>();
+				grouped.put(key, eps);
+			}
+			eps.add(item);
+		}
+		ArrayList<HashMap<String, Object>> result = new ArrayList<>();
+		for (ArrayList<HashMap<String, Object>> eps : grouped.values()) {
+			if (eps == null || eps.isEmpty()) continue;
+			HashMap<String, Object> first = eps.get(0);
+			String title = cleanText(safeStr(first, "title", "Video Offline")).trim();
+			if (title.isEmpty()) title = "Video Offline";
+			String cover = "";
+			for (HashMap<String, Object> ep : eps) {
+				String c = safeStr(ep, "cover", "");
+				if (c.isEmpty()) c = safeStr(ep, "poster", "");
+				if (!c.isEmpty()) { cover = c; break; }
+			}
+			if (cover.isEmpty()) {
+				String lowerTitle = title.toLowerCase(Locale.US);
+				for (HashMap<String, Object> h : historyList) {
+					if (cleanText(safeStr(h, "title", "")).trim().toLowerCase(Locale.US).equals(lowerTitle)) {
+						cover = safeStr(h, "cover", "");
+						if (!cover.isEmpty()) break;
+					}
+				}
+			}
+			if (cover.isEmpty()) {
+				String lowerTitle = title.toLowerCase(Locale.US);
+				for (HashMap<String, Object> f : favoritesList) {
+					if (cleanText(safeStr(f, "title", "")).trim().toLowerCase(Locale.US).equals(lowerTitle)) {
+						cover = safeStr(f, "cover", "");
+						if (!cover.isEmpty()) break;
+					}
+				}
+			}
+			if (cover.isEmpty()) {
+				String lowerTitle = title.toLowerCase(Locale.US);
+				for (HashMap<String, Object> a : allAnimeList) {
+					if (cleanText(safeStr(a, "title", "")).trim().toLowerCase(Locale.US).equals(lowerTitle)) {
+						cover = safeStr(a, "cover", "");
+						if (!cover.isEmpty()) break;
+					}
+				}
+			}
+			HashMap<String, Object> summary = new HashMap<>();
+			summary.put("title", title);
+			summary.put("cover", cover);
+			summary.put("episodes", eps);
+			result.add(summary);
+		}
+		return result;
+	}
+
+	@SuppressWarnings("unchecked")
+	private void showDownloadedEpisodesBottomSheet(final String title, final String cover, final ArrayList<HashMap<String, Object>> episodes) {
+		if (episodes == null || episodes.isEmpty() || isFinishing() || isDestroyed()) {
+			DongflixToast.show(this, "Belum ada episode yang diunduh");
+			return;
+		}
+		final com.google.android.material.bottomsheet.BottomSheetDialog dialog =
+			new com.google.android.material.bottomsheet.BottomSheetDialog(this);
+		float d = getResources().getDisplayMetrics().density;
+		LinearLayout root = new LinearLayout(this);
+		root.setOrientation(LinearLayout.VERTICAL);
+		root.setPadding((int) (18 * d), (int) (14 * d), (int) (18 * d), (int) (22 * d));
+		GradientDrawable sheetBg = new GradientDrawable();
+		sheetBg.setColor(Color.parseColor("#111318"));
+		sheetBg.setCornerRadii(new float[]{22 * d, 22 * d, 22 * d, 22 * d, 0, 0, 0, 0});
+		root.setBackground(sheetBg);
+
+		View handle = new View(this);
+		LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams((int) (40 * d), (int) (4 * d));
+		hLp.gravity = Gravity.CENTER_HORIZONTAL;
+		hLp.bottomMargin = (int) (14 * d);
+		handle.setLayoutParams(hLp);
+		GradientDrawable hBg = new GradientDrawable();
+		hBg.setColor(Color.parseColor("#2A3040"));
+		hBg.setCornerRadius(99f);
+		handle.setBackground(hBg);
+		root.addView(handle);
+
+		TextView tvHead = new TextView(this);
+		tvHead.setText(title);
+		tvHead.setTextColor(Color.WHITE);
+		tvHead.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+		tvHead.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tvHead.setMaxLines(2);
+		tvHead.setEllipsize(TextUtils.TruncateAt.END);
+		root.addView(tvHead);
+
+		TextView tvCount = new TextView(this);
+		tvCount.setText(episodes.size() + " Episode Tersedia Offline");
+		tvCount.setTextColor(Color.parseColor("#94A3B8"));
+		tvCount.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+		tvCount.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		cLp.topMargin = (int) (4 * d);
+		cLp.bottomMargin = (int) (14 * d);
+		tvCount.setLayoutParams(cLp);
+		root.addView(tvCount);
+
+		ScrollView sv = new ScrollView(this);
+		sv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+		sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+		LinearLayout list = new LinearLayout(this);
+		list.setOrientation(LinearLayout.VERTICAL);
+
+		for (final HashMap<String, Object> epItem : episodes) {
+			if (epItem == null) continue;
+			final String epLabel = safeStr(epItem, "episode", "Episode");
+			final String path = safeStr(epItem, "file_path", "");
+			final String url = safeStr(epItem, "url", "");
+			final String st = safeStr(epItem, "status", "completed");
+			final boolean isActive = Boolean.TRUE.equals(epItem.get("is_active_download"));
+			final int pct = (int) Math.max(0L, Math.min(100L, parseLongSafe(epItem.get("progress"))));
+			String sizeMb = safeStr(epItem, "size_mb", "");
+
+			LinearLayout row = new LinearLayout(this);
+			row.setOrientation(LinearLayout.HORIZONTAL);
+			row.setGravity(Gravity.CENTER_VERTICAL);
+			row.setPadding((int) (14 * d), (int) (12 * d), (int) (12 * d), (int) (12 * d));
+			LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			rLp.bottomMargin = (int) (8 * d);
+			row.setLayoutParams(rLp);
+			GradientDrawable rBg = new GradientDrawable();
+			rBg.setColor(Color.parseColor("#181B22"));
+			rBg.setCornerRadius(14 * d);
+			rBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1EFFFFFF"));
+			row.setBackground(rBg);
+
+			LinearLayout col = new LinearLayout(this);
+			col.setOrientation(LinearLayout.VERTICAL);
+			col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+			TextView tvEpTitle = new TextView(this);
+			tvEpTitle.setText(epLabel);
+			tvEpTitle.setTextColor(Color.WHITE);
+			tvEpTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+			tvEpTitle.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+			col.addView(tvEpTitle);
+
+			TextView tvEpSub = new TextView(this);
+			if ("failed".equals(st)) {
+				tvEpSub.setText("Unduhan gagal - Ketuk untuk coba lagi");
+				tvEpSub.setTextColor(Color.parseColor("#F87171"));
+			} else if (isActive) {
+				tvEpSub.setText("Mengunduh " + pct + "%");
+				tvEpSub.setTextColor(Color.parseColor("#38BDF8"));
+			} else {
+				tvEpSub.setText("Offline" + (sizeMb.isEmpty() ? "" : " - " + sizeMb));
+				tvEpSub.setTextColor(Color.parseColor("#94A3B8"));
+			}
+			tvEpSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+			tvEpSub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			subLp.topMargin = (int) (2 * d);
+			tvEpSub.setLayoutParams(subLp);
+			col.addView(tvEpSub);
+			row.addView(col);
+
+			ImageView ivPlay = new ImageView(this);
+			LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams((int) (28 * d), (int) (28 * d));
+			pLp.rightMargin = (int) (8 * d);
+			ivPlay.setLayoutParams(pLp);
+			ivPlay.setPadding((int) (4 * d), (int) (4 * d), (int) (4 * d), (int) (4 * d));
+			ivPlay.setImageResource(R.drawable.ic_play_arrow);
+			ivPlay.setColorFilter(Color.parseColor("#3B82F6"));
+			row.addView(ivPlay);
+
+			ImageView ivDel = new ImageView(this);
+			LinearLayout.LayoutParams delLp = new LinearLayout.LayoutParams((int) (28 * d), (int) (28 * d));
+			ivDel.setLayoutParams(delLp);
+			ivDel.setPadding((int) (5 * d), (int) (5 * d), (int) (5 * d), (int) (5 * d));
+			ivDel.setImageResource(R.drawable.ic_close);
+			ivDel.setColorFilter(Color.parseColor("#94A3B8"));
+			ivDel.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					dialog.dismiss();
+					removePustakaItem(2, epItem);
+					DongflixToast.show(MainActivity.this, "Episode offline dihapus");
+				}
+			});
+			row.addView(ivDel);
+
+			row.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					if ("failed".equals(st) && !url.isEmpty()) {
+						dialog.dismiss();
+						DongflixToast.show(MainActivity.this, "Mengulang unduhan di latar belakang...");
+						DongflixDownloadManager.getInstance().startDownload(MainActivity.this, title, epLabel, url);
+						return;
+					}
+					if (isActive) {
+						DongflixToast.show(MainActivity.this, "Unduhan masih berjalan (" + pct + "%)");
+						return;
+					}
+					File videoFile = new File(path);
+					if (path.isEmpty() || !videoFile.exists() || videoFile.length() <= 0L) {
+						DongflixToast.show(MainActivity.this, "File video tidak ditemukan atau rusak");
+						return;
+					}
+					dialog.dismiss();
+					Intent intent = new Intent(MainActivity.this, WatchActivity.class);
+					intent.putExtra("local_file_path", path);
+					intent.putExtra("local_title", title);
+					intent.putExtra("local_episode", epLabel);
+					intent.putExtra("fullscreen_only", true);
+					startActivity(intent);
+				}
+			});
+			list.addView(row);
+		}
+
+		sv.addView(list);
+		root.addView(sv);
+		dialog.setContentView(root);
+		dialog.setOnShowListener(new android.content.DialogInterface.OnShowListener() {
+			@Override
+			public void onShow(android.content.DialogInterface dIfc) {
+				View bs = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+				if (bs != null) {
+					bs.setBackgroundColor(Color.TRANSPARENT);
+				}
+			}
+		});
+		dialog.show();
 	}
 
 	private ArrayList<HashMap<String, Object>> getMergedFavoritesList() {
@@ -3032,7 +3408,168 @@ public class MainActivity extends AppCompatActivity {
 		if (userProfileRef != null && userProfileListener != null) {
 			userProfileRef.removeEventListener(userProfileListener);
 		}
+		chatTickerHandler.removeCallbacksAndMessages(null);
+		jelajahiPagingHandler.removeCallbacksAndMessages(null);
 		super.onDestroy();
+	}
+
+	private void setupChatGlobalTicker() {
+		layoutChatTicker = findViewById(R.id.layout_chat_global_ticker);
+		chatTickerSlot = findViewById(R.id.chat_ticker_slot);
+		imgChatTickerIcon = findViewById(R.id.img_chat_ticker_icon);
+		imgChatTickerAvatar = findViewById(R.id.img_chat_ticker_avatar);
+		imgChatTickerArrow = findViewById(R.id.img_chat_ticker_arrow);
+		viewChatOnlineDot = findViewById(R.id.view_chat_online_dot);
+		tvChatTickerAuthor = findViewById(R.id.tv_chat_ticker_author);
+		tvChatTickerMsg = findViewById(R.id.tv_chat_ticker_msg);
+		TextView tvLabel = findViewById(R.id.tv_chat_ticker_label);
+		if (layoutChatTicker == null) return;
+		float d = getResources().getDisplayMetrics().density;
+		GradientDrawable pillBg = new GradientDrawable();
+		pillBg.setColor(Color.parseColor("#111318"));
+		pillBg.setCornerRadius(999f);
+		pillBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1EFFFFFF"));
+		layoutChatTicker.setBackground(pillBg);
+		if (viewChatOnlineDot != null) {
+			GradientDrawable dotBg = new GradientDrawable();
+			dotBg.setShape(GradientDrawable.OVAL);
+			dotBg.setColor(Color.parseColor("#22C55E"));
+			dotBg.setStroke(Math.max(1, (int) (1.5f * d)), Color.parseColor("#111318"));
+			viewChatOnlineDot.setBackground(dotBg);
+		}
+		if (imgChatTickerAvatar != null) {
+			imgChatTickerAvatar.setOutlineProvider(new ViewOutlineProvider() {
+				@Override
+				public void getOutline(View view, Outline outline) {
+					outline.setOval(0, 0, view.getWidth(), view.getHeight());
+				}
+			});
+			imgChatTickerAvatar.setClipToOutline(true);
+		}
+		if (tvLabel != null) tvLabel.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		if (tvChatTickerAuthor != null) tvChatTickerAuthor.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		if (tvChatTickerMsg != null) tvChatTickerMsg.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		layoutChatTicker.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				startActivity(new Intent(MainActivity.this, ChatActivity.class));
+			}
+		});
+	}
+
+	private void attachGlobalChatTickerListener() {
+		if (layoutChatTicker == null) return;
+		if (isOfflineMode) {
+			layoutChatTicker.setVisibility(View.GONE);
+			return;
+		}
+		try {
+			FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+				.getReference("live_chat")
+				.limitToLast(5)
+				.addValueEventListener(new ValueEventListener() {
+					@Override
+					public void onDataChange(@NonNull DataSnapshot snapshot) {
+						chatTickerMessages.clear();
+						for (DataSnapshot child : snapshot.getChildren()) {
+							String author = "";
+							Object aObj = child.child("author").getValue();
+							if (aObj != null) author = String.valueOf(aObj).trim();
+							if (author.isEmpty()) {
+								Object uObj = child.child("username").getValue();
+								if (uObj != null) author = String.valueOf(uObj).trim();
+							}
+							if (author.isEmpty()) author = "Anonim";
+							String text = "";
+							Object tObj = child.child("text").getValue();
+							if (tObj != null) text = String.valueOf(tObj).trim();
+							String stickerUrl = "";
+							Object sObj = child.child("stickerUrl").getValue();
+							if (sObj != null) stickerUrl = String.valueOf(sObj).trim();
+							if (text.isEmpty() && !stickerUrl.isEmpty()) text = "[Stiker]";
+							if (text.isEmpty()) continue;
+							String photo = "";
+							Object pObj = child.child("photoURL").getValue();
+							if (pObj != null) photo = String.valueOf(pObj).trim();
+							HashMap<String, String> msg = new HashMap<>();
+							msg.put("author", author);
+							msg.put("text", text);
+							msg.put("photoURL", photo);
+							chatTickerMessages.add(msg);
+						}
+						chatTickerHandler.removeCallbacksAndMessages(null);
+						if (chatTickerMessages.isEmpty()) {
+							if (tvChatTickerAuthor != null) tvChatTickerAuthor.setText("");
+							if (tvChatTickerMsg != null) tvChatTickerMsg.setText("Belum ada pesan. Mulai ngobrol yuk");
+							if (imgChatTickerAvatar != null) imgChatTickerAvatar.setVisibility(View.GONE);
+							return;
+						}
+						chatTickerIndex = 0;
+						showNextChatTickerMessage(false);
+						if (chatTickerMessages.size() > 1) {
+							chatTickerRunnable = new Runnable() {
+								@Override
+								public void run() {
+									if (isFinishing() || isDestroyed() || chatTickerMessages.isEmpty()) return;
+									chatTickerIndex = (chatTickerIndex + 1) % chatTickerMessages.size();
+									showNextChatTickerMessage(true);
+									chatTickerHandler.postDelayed(this, 3500L);
+								}
+							};
+							chatTickerHandler.postDelayed(chatTickerRunnable, 3500L);
+						}
+					}
+					@Override
+					public void onCancelled(@NonNull DatabaseError error) {}
+				});
+		} catch (Exception ignored) {}
+	}
+
+	private void showNextChatTickerMessage(boolean animate) {
+		if (chatTickerMessages.isEmpty() || isFinishing() || isDestroyed()) return;
+		if (chatTickerIndex < 0 || chatTickerIndex >= chatTickerMessages.size()) chatTickerIndex = 0;
+		final HashMap<String, String> msg = chatTickerMessages.get(chatTickerIndex);
+		final String author = msg.get("author") != null ? msg.get("author") : "Anonim";
+		final String text = msg.get("text") != null ? msg.get("text") : "";
+		final String photo = msg.get("photoURL") != null ? msg.get("photoURL") : "";
+		Runnable applyMsg = new Runnable() {
+			@Override
+			public void run() {
+				if (tvChatTickerAuthor != null) tvChatTickerAuthor.setText(author + " : ");
+				if (tvChatTickerMsg != null) tvChatTickerMsg.setText(text);
+				if (imgChatTickerAvatar != null) {
+					imgChatTickerAvatar.setVisibility(View.VISIBLE);
+					if (!photo.isEmpty() && !isFinishing() && !isDestroyed()) {
+						Glide.with(MainActivity.this).load(Uri.parse(photo)).circleCrop().into(imgChatTickerAvatar);
+					} else {
+						imgChatTickerAvatar.setImageResource(R.drawable.default_image);
+					}
+				}
+			}
+		};
+		if (!animate || chatTickerSlot == null) {
+			applyMsg.run();
+			return;
+		}
+		float d = getResources().getDisplayMetrics().density;
+		chatTickerSlot.animate().cancel();
+		chatTickerSlot.animate()
+			.alpha(0f)
+			.translationY(-8f * d)
+			.setDuration(180L)
+			.withEndAction(new Runnable() {
+				@Override
+				public void run() {
+					applyMsg.run();
+					chatTickerSlot.setTranslationY(8f * d);
+					chatTickerSlot.animate()
+						.alpha(1f)
+						.translationY(0f)
+						.setDuration(220L)
+						.start();
+				}
+			})
+			.start();
 	}
 
 	private void initialize() {
@@ -3305,7 +3842,8 @@ public class MainActivity extends AppCompatActivity {
 			recyclerSearchList.setAdapter(new ListPopularAdapter(dummy));
 			attachRecyclerScrollListener(recyclerSearchList);
 		}
-		startMainShimmer();
+		if (isOfflineMode) return;
+		stopMainShimmer();
 		dongflix_req.startRequestNetwork("GET", CATALOG_URL, "", _dongflix_req_request_listener);
 	}
 
@@ -3699,12 +4237,38 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	public class JelajahiGridAdapter extends RecyclerView.Adapter<JelajahiGridAdapter.ViewHolder> {
+		private static final int VIEW_TYPE_ITEM = 0;
+		private static final int VIEW_TYPE_LOADER = 1;
 		private final ArrayList<HashMap<String, Object>> data;
 		public JelajahiGridAdapter(ArrayList<HashMap<String, Object>> arr) { this.data = arr; }
+		@Override
+		public int getItemViewType(int position) {
+			if (position >= 0 && position < data.size() && data.get(position) != null
+					&& Boolean.TRUE.equals(data.get(position).get("is_paging_loader"))) {
+				return VIEW_TYPE_LOADER;
+			}
+			return VIEW_TYPE_ITEM;
+		}
 		@NonNull @Override
 		public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-			View v = getLayoutInflater().inflate(R.layout.custom_anime, parent, false);
 			float d = parent.getResources().getDisplayMetrics().density;
+			if (viewType == VIEW_TYPE_LOADER) {
+				FrameLayout box = new FrameLayout(parent.getContext());
+				box.setLayoutParams(new RecyclerView.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+				box.setPadding(0, (int) (14 * d), 0, (int) (20 * d));
+				ProgressBar pb = new ProgressBar(parent.getContext());
+				int sz = (int) (24 * d);
+				FrameLayout.LayoutParams pLp = new FrameLayout.LayoutParams(sz, sz);
+				pLp.gravity = Gravity.CENTER;
+				pb.setLayoutParams(pLp);
+				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+					pb.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#3B82F6")));
+				}
+				box.addView(pb);
+				return new ViewHolder(box);
+			}
+			View v = getLayoutInflater().inflate(R.layout.custom_anime, parent, false);
 			RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 			);
@@ -3715,6 +4279,7 @@ public class MainActivity extends AppCompatActivity {
 		}
 		@Override
 		public void onBindViewHolder(@NonNull ViewHolder holder, int pos) {
+			if (getItemViewType(pos) == VIEW_TYPE_LOADER) return;
 			View v = holder.itemView;
 			float d = v.getResources().getDisplayMetrics().density;
 			TextView tvTitle = v.findViewById(R.id.text_title);
@@ -4174,38 +4739,31 @@ public class MainActivity extends AppCompatActivity {
 			if (dlTrack != null) dlTrack.setVisibility(View.GONE);
 			if (mode == 0) {
 				String epRaw = safeStr(item, "episode", "1").trim();
-				if (tvEp != null) tvEp.setText(epRaw.toUpperCase(Locale.US).startsWith("EP") ? epRaw.toUpperCase(Locale.US) : "EP " + epRaw);
-				if (tvSub != null) tvSub.setText(formatRemainingMinutesText(item));
-			} else if (mode == 1) {
-				String ep = safeStr(item, "episode", "");
-				if (tvEp != null) tvEp.setText(ep.isEmpty() ? "Favorit" : ep);
-				if (tvSub != null) tvSub.setText(safeStr(item, "status", "Tersimpan di Daftarku"));
-			} else {
-				boolean isActive = Boolean.TRUE.equals(item.get("is_active_download"));
-				String st = safeStr(item, "status", "completed");
-				final int pct = (int) Math.max(0L, Math.min(100L, parseLongSafe(item.get("progress"))));
 				if (tvEp != null) {
-					tvEp.setText((isActive ? "MENGUNDUH • " : "OFFLINE • ") + safeStr(item, "size_mb", ""));
+					tvEp.setVisibility(View.VISIBLE);
+					tvEp.setText(epRaw.toUpperCase(Locale.US).startsWith("EP") ? epRaw.toUpperCase(Locale.US) : "EP " + epRaw);
 				}
 				if (tvSub != null) {
-					if ("failed".equals(st)) {
-						tvSub.setText("Unduhan gagal • Ketuk untuk coba lagi");
-					} else if (isActive) {
-						tvSub.setText("Progress latar belakang: " + pct + "%");
-					} else {
-						tvSub.setText("Selesai • Ketuk untuk memutar video");
-					}
+					tvSub.setVisibility(View.VISIBLE);
+					tvSub.setText(formatRemainingMinutesText(item));
 				}
-				if (dlTrack != null && dlFill != null && (isActive || "failed".equals(st))) {
-					dlTrack.setVisibility(View.VISIBLE);
-					dlTrack.post(new Runnable() {
-						@Override
-						public void run() {
-							int w = Math.round(dlTrack.getWidth() * (pct / 100f));
-							dlFill.setLayoutParams(new FrameLayout.LayoutParams(w, ViewGroup.LayoutParams.MATCH_PARENT));
-						}
-					});
+				if (btnRemove != null) btnRemove.setVisibility(View.VISIBLE);
+			} else if (mode == 1) {
+				String ep = safeStr(item, "episode", "");
+				if (tvEp != null) {
+					tvEp.setVisibility(View.VISIBLE);
+					tvEp.setText(ep.isEmpty() ? "Favorit" : ep);
 				}
+				if (tvSub != null) {
+					tvSub.setVisibility(View.VISIBLE);
+					tvSub.setText(safeStr(item, "status", "Tersimpan di Daftarku"));
+				}
+				if (btnRemove != null) btnRemove.setVisibility(View.VISIBLE);
+			} else {
+				if (tvEp != null) tvEp.setVisibility(View.GONE);
+				if (tvSub != null) tvSub.setVisibility(View.GONE);
+				if (dlTrack != null) dlTrack.setVisibility(View.GONE);
+				if (btnRemove != null) btnRemove.setVisibility(View.GONE);
 			}
 			if (btnRemove != null) {
 				btnRemove.setOnClickListener(new View.OnClickListener() {
@@ -4216,20 +4774,21 @@ public class MainActivity extends AppCompatActivity {
 				});
 			}
 			if (mode == 2) {
-				if (img != null) img.setImageResource(R.drawable.default_image);
-				final String path = safeStr(item, "file_path", "");
-				final String url = safeStr(item, "url", "");
-				final String epLabel = safeStr(item, "episode", "EP");
-				final String st = safeStr(item, "status", "completed");
+				final String cov = normalizeCoverUrl(safeStr(item, "cover", ""));
+				if (img != null) {
+					if (!cov.isEmpty() && !isFinishing() && !isDestroyed()) {
+						Glide.with(MainActivity.this).load(Uri.parse(cov)).placeholder(R.drawable.default_image).error(R.drawable.default_image).into(img);
+					} else {
+						img.setImageResource(R.drawable.default_image);
+					}
+				}
+				@SuppressWarnings("unchecked")
+				final ArrayList<HashMap<String, Object>> episodes =
+					item.get("episodes") instanceof ArrayList ? (ArrayList<HashMap<String, Object>>) item.get("episodes") : new ArrayList<HashMap<String, Object>>();
 				holder.itemView.setOnClickListener(new View.OnClickListener() {
 					@Override
 					public void onClick(View v) {
-						if ("failed".equals(st) && !url.isEmpty()) {
-							DongflixToast.show(MainActivity.this, "Mengulang unduhan di latar belakang...");
-							DongflixDownloadManager.getInstance().startDownload(MainActivity.this, title, epLabel, url);
-							return;
-						}
-						openDownloadedVideoSafely(path, title);
+						showDownloadedEpisodesBottomSheet(title, cov, episodes);
 					}
 				});
 			} else {

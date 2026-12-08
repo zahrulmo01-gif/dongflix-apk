@@ -4677,6 +4677,10 @@ public class WatchActivity extends AppCompatActivity {
 
 		String slug = getIntent().getStringExtra("slug");
 		currentSlug = slug != null ? slug.trim() : "";
+		final String localFilePath = getIntent().getStringExtra("local_file_path");
+		final boolean isFullscreenOnly = getIntent().getBooleanExtra("fullscreen_only", false);
+		final String localTitle = getIntent().getStringExtra("local_title");
+		final String localEpisode = getIntent().getStringExtra("local_episode");
 
 		_WatchUI();
 		setupCommentSection();
@@ -4765,6 +4769,35 @@ public class WatchActivity extends AppCompatActivity {
 				}
 			}
 			refreshDownloadButtonForCurrentEpisode();
+		} else if (localFilePath != null && !localFilePath.trim().isEmpty()) {
+			isResumingFromMiniPlayer = false;
+			initialEpisodeStarted = true;
+			detailTitle = (localTitle != null && !localTitle.trim().isEmpty()) ? localTitle.trim() : "Video Offline";
+			String epDisp = (localEpisode != null && !localEpisode.trim().isEmpty()) ? localEpisode.trim() : "";
+			if (textPlayerTitle != null) {
+				textPlayerTitle.setText(epDisp.isEmpty() ? detailTitle : (detailTitle + " - " + epDisp));
+			}
+			if (textJudul != null) textJudul.setText(detailTitle);
+			currentPlayingUrl = localFilePath.trim();
+			View postRoot = playerTextureView != null ? playerTextureView : rootWatchView;
+			if (postRoot != null) {
+				postRoot.post(new Runnable() {
+					@Override
+					public void run() {
+						if (isFinishing() || isDestroyed()) return;
+						if (isFullscreenOnly && !isFullscreen) {
+							toggleFullscreen();
+						}
+						if (btnFullscreen != null) {
+							btnFullscreen.setVisibility(isFullscreenOnly ? View.GONE : View.VISIBLE);
+						}
+						if (btnFullscreenEpisodes != null && isFullscreenOnly) {
+							btnFullscreenEpisodes.setVisibility(View.GONE);
+						}
+						playVideoUrl(currentPlayingUrl, 0);
+					}
+				});
+			}
 		} else {
 			mgr.stopAndCloseEverything(this);
 			startLoadingShimmer();
@@ -5662,7 +5695,10 @@ public class WatchActivity extends AppCompatActivity {
 
 					GradientDrawable cellBg = new GradientDrawable();
 					cellBg.setCornerRadius(10 * d);
-					cellBg.setColor(isActive ? Color.parseColor("#3B82F6") : Color.parseColor("#12141A"));
+					cellBg.setColor(isActive ? Color.parseColor("#3B82F6") : Color.parseColor("#1B1F2A"));
+					if (!isActive) {
+						cellBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1FFFFFFF"));
+					}
 					cellBtn.setBackground(cellBg);
 
 					cellBtn.setOnClickListener(new View.OnClickListener() {
@@ -6008,6 +6044,10 @@ public class WatchActivity extends AppCompatActivity {
 	public void onBackPressed() {
 		if (isScreenLocked) {
 			showUnlockPillTemporarily();
+			return;
+		}
+		if (getIntent().getBooleanExtra("fullscreen_only", false)) {
+			finish();
 			return;
 		}
 		if (isFullscreen) {
@@ -6536,7 +6576,12 @@ public class WatchActivity extends AppCompatActivity {
 
 					headers.put("Accept", "*/*");
 
-					mpInstance.setDataSource(WatchActivity.this, Uri.parse(cleanUrl), headers);
+					if (cleanUrl.startsWith("/") || cleanUrl.startsWith("file://")) {
+						String filePath = cleanUrl.startsWith("file://") ? cleanUrl.substring(7) : cleanUrl;
+						mpInstance.setDataSource(WatchActivity.this, Uri.fromFile(new File(filePath)));
+					} else {
+						mpInstance.setDataSource(WatchActivity.this, Uri.parse(cleanUrl), headers);
+					}
 					mpInstance.setAudioStreamType(AudioManager.STREAM_MUSIC);
 
 					mpInstance.setOnVideoSizeChangedListener(new MediaPlayer.OnVideoSizeChangedListener() {
@@ -6736,6 +6781,9 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	public void toggleFullscreen() {
+		if (getIntent().getBooleanExtra("fullscreen_only", false) && isFullscreen) {
+			return;
+		}
 		final View rootWatch = findViewById(R.id.rootWatchLayout);
 		final View scrollContent = findViewById(R.id.vscroll16);
 		final FrameLayout playContainer = findViewById(R.id.frame_layout5);

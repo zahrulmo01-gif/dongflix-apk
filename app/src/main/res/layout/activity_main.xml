@@ -307,6 +307,105 @@
 				</RelativeLayout>
 			</RelativeLayout>
 
+			<!-- CHAT GLOBAL TICKER -->
+			<LinearLayout
+				android:id="@+id/layout_chat_global_ticker"
+				android:layout_width="match_parent"
+				android:layout_height="48dp"
+				android:layout_marginLeft="16dp"
+				android:layout_marginTop="12dp"
+				android:layout_marginRight="16dp"
+				android:layout_marginBottom="4dp"
+				android:paddingLeft="14dp"
+				android:paddingRight="14dp"
+				android:gravity="center_vertical"
+				android:orientation="horizontal">
+
+				<FrameLayout
+					android:layout_width="24dp"
+					android:layout_height="24dp">
+
+					<ImageView
+						android:id="@+id/img_chat_ticker_icon"
+						android:layout_width="19dp"
+						android:layout_height="19dp"
+						android:layout_gravity="center"
+						android:src="@drawable/ic_chat"
+						android:scaleType="fitCenter" />
+
+					<View
+						android:id="@+id/view_chat_online_dot"
+						android:layout_width="7dp"
+						android:layout_height="7dp"
+						android:layout_gravity="top|end"
+						android:background="#22C55E" />
+				</FrameLayout>
+
+				<TextView
+					android:id="@+id/tv_chat_ticker_label"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:layout_marginLeft="8dp"
+					android:text="Chat Global"
+					android:textColor="#FFFFFF"
+					android:textSize="13.5sp" />
+
+				<View
+					android:layout_width="1dp"
+					android:layout_height="16dp"
+					android:layout_marginLeft="10dp"
+					android:layout_marginRight="10dp"
+					android:background="#24FFFFFF" />
+
+				<LinearLayout
+					android:id="@+id/chat_ticker_slot"
+					android:layout_width="0dp"
+					android:layout_height="match_parent"
+					android:layout_weight="1"
+					android:gravity="center_vertical"
+					android:orientation="horizontal">
+
+					<ImageView
+						android:id="@+id/img_chat_ticker_avatar"
+						android:layout_width="20dp"
+						android:layout_height="20dp"
+						android:src="@drawable/ic_profile"
+						android:scaleType="centerCrop" />
+
+					<TextView
+						android:id="@+id/tv_chat_ticker_author"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:layout_marginLeft="7dp"
+						android:text="Dongflix"
+						android:textColor="#38BDF8"
+						android:textSize="12sp"
+						android:maxLines="1"
+						android:singleLine="true" />
+
+					<TextView
+						android:id="@+id/tv_chat_ticker_msg"
+						android:layout_width="0dp"
+						android:layout_height="wrap_content"
+						android:layout_weight="1"
+						android:layout_marginLeft="4dp"
+						android:text=": Ketuk untuk buka obrolan..."
+						android:textColor="#CBD5E1"
+						android:textSize="12sp"
+						android:maxLines="1"
+						android:singleLine="true"
+						android:ellipsize="end" />
+				</LinearLayout>
+
+				<ImageView
+					android:id="@+id/img_chat_ticker_arrow"
+					android:layout_width="14dp"
+					android:layout_height="14dp"
+					android:layout_marginLeft="8dp"
+					android:src="@drawable/ic_chevron_right"
+					android:scaleType="fitCenter" />
+			</LinearLayout>
+
 			<!-- LANJUTKAN MENONTON -->
 			<LinearLayout
 				android:id="@+id/layout_section_continue"
