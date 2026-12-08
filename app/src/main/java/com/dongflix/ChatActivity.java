@@ -2466,6 +2466,7 @@ public class ChatActivity extends AppCompatActivity {
 			public void onComplete(@NonNull Task<Void> task) {
 				if (task.isSuccessful()) {
 					dispatchChatNotifications(sentText, sentSticker, author, username, email, exp, isAdm, nowTs);
+					addExpToCurrentUser(500L + new java.util.Random().nextInt(100));
 					chatInput.setText("");
 					selectedStickerUrl = "";
 					if (stickerPreviewBox != null) stickerPreviewBox.setVisibility(View.GONE);
@@ -2474,6 +2475,33 @@ public class ChatActivity extends AppCompatActivity {
 					DongflixToast.show(ChatActivity.this, "Gagal mengirim pesan");
 				}
 			}
+		});
+	}
+
+	private void addExpToCurrentUser(final long amount) {
+		if (currentUser == null || amount <= 0L) return;
+		String myEmail = currentUser.getEmail();
+		String key = (myEmail != null && !myEmail.trim().isEmpty())
+			? myEmail.trim().toLowerCase(Locale.US).replace(".", ",")
+			: currentUser.getUid();
+		if (key == null || key.isEmpty()) return;
+		DatabaseReference expRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("users").child(key).child("exp");
+		expRef.runTransaction(new com.google.firebase.database.Transaction.Handler() {
+			@NonNull
+			@Override
+			public com.google.firebase.database.Transaction.Result doTransaction(@NonNull com.google.firebase.database.MutableData currentData) {
+				long cur = 0L;
+				Object val = currentData.getValue();
+				if (val instanceof Number) cur = ((Number) val).longValue();
+				else if (val != null) {
+					try { cur = Long.parseLong(val.toString().trim()); } catch (Exception ignored) {}
+				}
+				currentData.setValue(cur + amount);
+				return com.google.firebase.database.Transaction.success(currentData);
+			}
+			@Override
+			public void onComplete(DatabaseError error, boolean committed, DataSnapshot currentData) {}
 		});
 	}
 

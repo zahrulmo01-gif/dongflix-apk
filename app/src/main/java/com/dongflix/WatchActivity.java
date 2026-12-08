@@ -793,6 +793,7 @@ public class WatchActivity extends AppCompatActivity {
 			.getReference("media_stats")
 			.child(slugKey);
 
+		final String prevReactionBeforeClick = userReaction;
 		slugStatsRef.runTransaction(new Transaction.Handler() {
 			@NonNull
 			@Override
@@ -833,6 +834,9 @@ public class WatchActivity extends AppCompatActivity {
 					dislikeCount = parseLongSafe(currentData.child("dislikes").getValue(), dislikeCount);
 					Object rObj = currentData.child("reactions").child(uKey).getValue();
 					userReaction = rObj != null ? rObj.toString().trim() : "";
+					if ("like".equals(userReaction) && !"like".equals(prevReactionBeforeClick)) {
+						addExpToCurrentUser(300L + new java.util.Random().nextInt(100));
+					}
 					runOnUiThread(new Runnable() {
 						@Override
 						public void run() {
@@ -3398,7 +3402,7 @@ public class WatchActivity extends AppCompatActivity {
 						}
 					});
 
-				addExpToCurrentUser(500L);
+				addExpToCurrentUser(500L + new java.util.Random().nextInt(100));
 
 				etInput.setText("");
 				selectedStickerUrl[0] = "";
@@ -6687,7 +6691,7 @@ public class WatchActivity extends AppCompatActivity {
 
 							if (!hasRewardedWatchExp) {
 								hasRewardedWatchExp = true;
-								addExpToCurrentUser(100L);
+								addExpToCurrentUser(100L + new java.util.Random().nextInt(100));
 							}
 
 							float targetSpeed = isHolding2xSpeed ? 2.0f : currentPlaybackSpeed;
