@@ -1577,6 +1577,47 @@ public class MainActivity extends AppCompatActivity {
 		});
 		root.addView(levelCard);
 
+		LinearLayout leaderboardCard = new LinearLayout(this);
+		leaderboardCard.setOrientation(LinearLayout.HORIZONTAL);
+		leaderboardCard.setGravity(Gravity.CENTER_VERTICAL);
+		leaderboardCard.setPadding((int) (16 * d), (int) (13 * d), (int) (16 * d), (int) (13 * d));
+		LinearLayout.LayoutParams lbCardLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		lbCardLp.topMargin = (int) (12 * d);
+		leaderboardCard.setLayoutParams(lbCardLp);
+		GradientDrawable lbCardBg = new GradientDrawable();
+		lbCardBg.setColor(Color.parseColor("#111318"));
+		lbCardBg.setCornerRadius(16 * d);
+		leaderboardCard.setBackground(lbCardBg);
+		LinearLayout lbTextCol = new LinearLayout(this);
+		lbTextCol.setOrientation(LinearLayout.VERTICAL);
+		lbTextCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		TextView tvLbTitle = new TextView(this);
+		tvLbTitle.setText("Leaderboard");
+		tvLbTitle.setTextColor(Color.WHITE);
+		tvLbTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		tvLbTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		TextView tvLbSub = new TextView(this);
+		tvLbSub.setText("Lihat peringkat EXP & waktu tonton");
+		tvLbSub.setTextColor(Color.parseColor("#94A3B8"));
+		tvLbSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+		tvLbSub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		lbTextCol.addView(tvLbTitle);
+		lbTextCol.addView(tvLbSub);
+		TextView tvLbAction = new TextView(this);
+		tvLbAction.setText("Lihat ›");
+		tvLbAction.setTextColor(Color.parseColor("#38BDF8"));
+		tvLbAction.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tvLbAction.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		leaderboardCard.addView(lbTextCol);
+		leaderboardCard.addView(tvLbAction);
+		leaderboardCard.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				startActivity(new Intent(MainActivity.this, LeaderboardActivity.class));
+			}
+		});
+		root.addView(leaderboardCard);
+
 		LinearLayout menuCard = new LinearLayout(this);
 		menuCard.setOrientation(LinearLayout.VERTICAL);
 		menuCard.setPadding((int) (6 * d), (int) (6 * d), (int) (6 * d), (int) (6 * d));
@@ -3164,7 +3205,7 @@ public class MainActivity extends AppCompatActivity {
 				if (tvStatus != null) {
 					GradientDrawable badge = new GradientDrawable();
 					badge.setCornerRadius(50f);
-					badge.setColor(0xFF3B82F6);
+					badge.setColor(0xB33B82F6);
 					tvStatus.setBackground(badge);
 					tvStatus.setText(safeStr(item, "status", ""));
 				}
@@ -3424,7 +3465,7 @@ public class MainActivity extends AppCompatActivity {
 					tvStatus.setVisibility(View.VISIBLE);
 					GradientDrawable badge = new GradientDrawable();
 					badge.setCornerRadius(100f);
-					badge.setColor(Color.parseColor("#3B82F6"));
+					badge.setColor(Color.parseColor("#B33B82F6"));
 					tvStatus.setBackground(badge);
 					tvStatus.setText(safeStr(item, "status", ""));
 				}
@@ -3703,7 +3744,7 @@ public class MainActivity extends AppCompatActivity {
 				if (tvStatus != null) {
 					GradientDrawable badge = new GradientDrawable();
 					badge.setCornerRadius(50f);
-					badge.setColor(0xFF3B82F6);
+					badge.setColor(0xB33B82F6);
 					tvStatus.setBackground(badge);
 					tvStatus.setText(safeStr(item, "status", ""));
 				}

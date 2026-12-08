@@ -78,6 +78,8 @@ public class DongflixPlayerManager {
 	private Application appContext;
 	private int startedActivityCount = 0;
 	private WeakReference<Activity> currentActivityRef = new WeakReference<>(null);
+	private WeakReference<Activity> miniPlayerHostRef = new WeakReference<>(null);
+	private boolean keepPlayingAcrossSwitch = false;
 
 	public static synchronized DongflixPlayerManager getInstance() {
 		if (instance == null) {
@@ -132,7 +134,14 @@ public class DongflixPlayerManager {
 			}
 
 			@Override public void onActivityCreated(Activity activity, Bundle savedInstanceState) {}
-			@Override public void onActivityPaused(Activity activity) {}
+			@Override
+			public void onActivityPaused(Activity activity) {
+				if (isMiniPlayerActive && sharedMediaPlayer != null && !(activity instanceof WatchActivity)) {
+					try {
+						keepPlayingAcrossSwitch = sharedMediaPlayer.isPlaying();
+					} catch (Exception ignored) {}
+				}
+			}
 			@Override public void onActivitySaveInstanceState(Activity activity, Bundle outState) {}
 			@Override
 			public void onActivityDestroyed(Activity activity) {
@@ -376,9 +385,7 @@ public class DongflixPlayerManager {
 		if (activity == null) return;
 		isMiniPlayerActive = false;
 		isScrolledDownCompact = false;
-		removeMiniPlayerFromActivity(activity);
-		NotificationManager nm = (NotificationManager) activity.getSystemService(Context.NOTIFICATION_SERVICE);
-		if (nm != null) nm.cancel(NOTIF_ID);
+		keepPlayingAcrossSwitch = false;
 
 		Intent intent = new Intent(activity, WatchActivity.class);
 		intent.putExtra("slug", activeSlug);
@@ -388,6 +395,10 @@ public class DongflixPlayerManager {
 		intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
 		activity.startActivity(intent);
 		activity.overridePendingTransition(R.anim.slide_up_enter, R.anim.no_anim);
+
+		removeMiniPlayerFromActivity(activity);
+		NotificationManager nm = (NotificationManager) activity.getSystemService(Context.NOTIFICATION_SERVICE);
+		if (nm != null) nm.cancel(NOTIF_ID);
 	}
 
 	public static void configureGlassBlur(Activity activity, BlurView blurView, float radius) {
@@ -459,22 +470,42 @@ public class DongflixPlayerManager {
 			ViewGroup.LayoutParams.MATCH_PARENT
 		));
 		miniTexture.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+			private int lastW = -1;
+			private int lastH = -1;
 			@Override
 			public void onSurfaceTextureAvailable(SurfaceTexture surface, int width, int height) {
+				lastW = width;
+				lastH = height;
 				applyCenterCropMatrix(miniTexture, width > 0 ? width : thumbW, height > 0 ? height : thumbH);
 				if (sharedMediaPlayer != null) {
 					try {
+						boolean shouldResume = keepPlayingAcrossSwitch;
+						try {
+							if (sharedMediaPlayer.isPlaying()) shouldResume = true;
+						} catch (Exception ignored) {}
 						sharedMediaPlayer.setSurface(new Surface(surface));
+						if (shouldResume && !sharedMediaPlayer.isPlaying()) {
+							sharedMediaPlayer.start();
+						}
+						keepPlayingAcrossSwitch = false;
 					} catch (Exception ignored) {}
 				}
 			}
 			@Override
 			public void onSurfaceTextureSizeChanged(SurfaceTexture s, int w, int h) {
+				lastW = w;
+				lastH = h;
 				applyCenterCropMatrix(miniTexture, w, h);
 			}
 			@Override public boolean onSurfaceTextureDestroyed(SurfaceTexture s) { return true; }
 			@Override public void onSurfaceTextureUpdated(SurfaceTexture s) {
-				applyCenterCropMatrix(miniTexture, miniTexture.getWidth(), miniTexture.getHeight());
+				int curW = miniTexture.getWidth();
+				int curH = miniTexture.getHeight();
+				if (curW > 0 && curH > 0 && (curW != lastW || curH != lastH)) {
+					lastW = curW;
+					lastH = curH;
+					applyCenterCropMatrix(miniTexture, curW, curH);
+				}
 			}
 		});
 		thumbCard.addView(miniTexture);
@@ -580,6 +611,11 @@ public class DongflixPlayerManager {
 			return;
 		}
 
+		Activity prevHost = miniPlayerHostRef.get();
+		if (prevHost != null && prevHost != activity && !prevHost.isFinishing() && !prevHost.isDestroyed()) {
+			removeMiniPlayerFromActivity(prevHost);
+		}
+		miniPlayerHostRef = new WeakReference<>(activity);
 		removeMiniPlayerFromActivity(activity);
 		float d = activity.getResources().getDisplayMetrics().density;
 

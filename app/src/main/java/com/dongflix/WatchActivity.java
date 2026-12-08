@@ -2778,9 +2778,9 @@ public class WatchActivity extends AppCompatActivity {
 
 		GradientDrawable pillBg = new GradientDrawable();
 		pillBg.setShape(GradientDrawable.RECTANGLE);
-		pillBg.setColor(Color.parseColor("#161A24"));
+		pillBg.setColor(Color.parseColor("#181C26"));
 		pillBg.setCornerRadius(1000f);
-		pillBg.setStroke((int) (1 * d), Color.parseColor("#1FFFFFFF"));
+		pillBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#26FFFFFF"));
 		btnCommentSection.setBackground(pillBg);
 
 		if (iconCommentChevron != null) {
@@ -3221,7 +3221,7 @@ public class WatchActivity extends AppCompatActivity {
 		bottomBar.setOrientation(LinearLayout.HORIZONTAL);
 		bottomBar.setGravity(Gravity.CENTER_VERTICAL);
 		bottomBar.setPadding((int) (14 * d), (int) (8 * d), (int) (14 * d), (int) (12 * d));
-		bottomBar.setBackgroundColor(Color.parseColor("#111318"));
+		bottomBar.setBackgroundColor(Color.parseColor("#0D0F14"));
 
 		FirebaseUser curUser = FirebaseAuth.getInstance().getCurrentUser();
 		HashMap<String, String> myProf = curUser != null
@@ -3247,8 +3247,9 @@ public class WatchActivity extends AppCompatActivity {
 		LinearLayout.LayoutParams pillLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
 		inputPill.setLayoutParams(pillLp);
 		GradientDrawable pillInputBg = new GradientDrawable();
-		pillInputBg.setColor(Color.parseColor("#111318"));
+		pillInputBg.setColor(Color.parseColor("#1B1F2A"));
 		pillInputBg.setCornerRadius(1000f);
+		pillInputBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#26FFFFFF"));
 		inputPill.setBackground(pillInputBg);
 
 		final ImageView btnSendIcon = new ImageView(this);
@@ -4731,16 +4732,37 @@ public class WatchActivity extends AppCompatActivity {
 				textActionServer.setText(formatServerDisplayName(mgr.activeServerName));
 			}
 
-			if (!mgr.cachedAllCatalogJson.isEmpty()) {
-				handleCatalogJson(mgr.cachedAllCatalogJson);
+			final String cachedCatalogSnap = mgr.cachedAllCatalogJson;
+			final String cachedEpisodesSnap = mgr.cachedEpisodesJson;
+			View postTarget = playerTextureView != null ? playerTextureView : rootWatchView;
+			if (postTarget != null) {
+				postTarget.post(new Runnable() {
+					@Override
+					public void run() {
+						if (isFinishing() || isDestroyed()) return;
+						if (!cachedCatalogSnap.isEmpty()) {
+							handleCatalogJson(cachedCatalogSnap);
+						} else {
+							req_watch.startRequestNetwork("GET", CATALOG_URL, "", _req_watch_request_listener);
+						}
+						if (!cachedEpisodesSnap.isEmpty()) {
+							handleEpisodesJson(cachedEpisodesSnap, true);
+						} else {
+							req_watch.startRequestNetwork("GET", CATALOG_URL + "?slug=" + currentSlug, "slug", _req_watch_request_listener);
+						}
+					}
+				});
 			} else {
-				req_watch.startRequestNetwork("GET", CATALOG_URL, "", _req_watch_request_listener);
-			}
-
-			if (!mgr.cachedEpisodesJson.isEmpty()) {
-				handleEpisodesJson(mgr.cachedEpisodesJson, true);
-			} else {
-				req_watch.startRequestNetwork("GET", CATALOG_URL + "?slug=" + currentSlug, "slug", _req_watch_request_listener);
+				if (!cachedCatalogSnap.isEmpty()) {
+					handleCatalogJson(cachedCatalogSnap);
+				} else {
+					req_watch.startRequestNetwork("GET", CATALOG_URL, "", _req_watch_request_listener);
+				}
+				if (!cachedEpisodesSnap.isEmpty()) {
+					handleEpisodesJson(cachedEpisodesSnap, true);
+				} else {
+					req_watch.startRequestNetwork("GET", CATALOG_URL + "?slug=" + currentSlug, "slug", _req_watch_request_listener);
+				}
 			}
 			refreshDownloadButtonForCurrentEpisode();
 		} else {
@@ -5872,6 +5894,9 @@ public class WatchActivity extends AppCompatActivity {
 			}
 
 			mgr.updatePlaybackNotification(this);
+			try {
+				mediaPlayer.setSurface(null);
+			} catch (Exception ignored) {}
 			mediaPlayer = null;
 		}
 		finish();
