@@ -113,8 +113,8 @@ public class LoginActivity extends AppCompatActivity {
 			Window w = getWindow();
 			w.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
 			w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-			w.setStatusBarColor(Color.parseColor("#0F172A"));
-			w.setNavigationBarColor(Color.parseColor("#0F172A"));
+			w.setStatusBarColor(Color.parseColor("#101216"));
+			w.setNavigationBarColor(Color.parseColor("#101216"));
 		}
 
 		setContentView(R.layout.activity_login);
@@ -212,7 +212,7 @@ public class LoginActivity extends AppCompatActivity {
 		root.setLayoutParams(new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));
-		root.setBackgroundColor(Color.parseColor("#0F172A"));
+		root.setBackgroundColor(Color.parseColor("#101216"));
 
 		pageScrollView = new HorizontalScrollView(this) {
 			@Override
@@ -250,7 +250,7 @@ public class LoginActivity extends AppCompatActivity {
 		pagesStrip.setLayoutParams(new FrameLayout.LayoutParams(
 			screenWidthPx * 3, ViewGroup.LayoutParams.MATCH_PARENT
 		));
-		pagesStrip.setBackgroundColor(Color.parseColor("#0F172A"));
+		pagesStrip.setBackgroundColor(Color.parseColor("#101216"));
 
 		pageContainers[0] = createIntroSlide(d);
 		pageContainers[1] = createNoticeSlide(d);
@@ -349,7 +349,7 @@ public class LoginActivity extends AppCompatActivity {
 	private View createIntroSlide(float d) {
 		LinearLayout slide = new LinearLayout(this);
 		slide.setOrientation(LinearLayout.VERTICAL);
-		slide.setBackgroundColor(Color.parseColor("#0F172A"));
+		slide.setBackgroundColor(Color.parseColor("#101216"));
 		slide.setPadding((int) (24 * d), (int) (46 * d), (int) (24 * d), (int) (126 * d));
 
 		LinearLayout topMeta = new LinearLayout(this);
@@ -425,7 +425,7 @@ public class LoginActivity extends AppCompatActivity {
 		csLp.bottomMargin = (int) (12 * d);
 		centerSurface.setLayoutParams(csLp);
 		GradientDrawable csBg = new GradientDrawable();
-		csBg.setColor(Color.parseColor("#1E293B"));
+		csBg.setColor(Color.parseColor("#181B22"));
 		csBg.setCornerRadius(24 * d);
 		csBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#22FFFFFF"));
 		centerSurface.setBackground(csBg);
@@ -475,7 +475,7 @@ public class LoginActivity extends AppCompatActivity {
 	private View createNoticeSlide(float d) {
 		LinearLayout slide = new LinearLayout(this);
 		slide.setOrientation(LinearLayout.VERTICAL);
-		slide.setBackgroundColor(Color.parseColor("#0F172A"));
+		slide.setBackgroundColor(Color.parseColor("#101216"));
 		slide.setPadding((int) (24 * d), (int) (46 * d), (int) (24 * d), (int) (126 * d));
 
 		TextView tvStep = new TextView(this);
@@ -522,7 +522,7 @@ public class LoginActivity extends AppCompatActivity {
 		cLp.topMargin = (int) (18 * d);
 		card.setLayoutParams(cLp);
 		GradientDrawable cBg = new GradientDrawable();
-		cBg.setColor(Color.parseColor("#1E293B"));
+		cBg.setColor(Color.parseColor("#181B22"));
 		cBg.setCornerRadius(20 * d);
 		cBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#22FFFFFF"));
 		card.setBackground(cBg);
@@ -590,7 +590,7 @@ public class LoginActivity extends AppCompatActivity {
 		));
 		sv.setFillViewport(true);
 		sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
-		sv.setBackgroundColor(Color.parseColor("#0F172A"));
+		sv.setBackgroundColor(Color.parseColor("#101216"));
 
 		LinearLayout col = new LinearLayout(this);
 		col.setOrientation(LinearLayout.VERTICAL);

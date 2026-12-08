@@ -5,7 +5,7 @@
 	android:id="@+id/root_main_container"
 	android:layout_width="match_parent"
 	android:layout_height="match_parent"
-	android:background="#0F172A">
+	android:background="#101216">
 
 	<androidx.core.widget.NestedScrollView
 		android:id="@+id/main_scroll_view"
@@ -719,7 +719,7 @@
 		android:id="@+id/layout_jelajahi"
 		android:layout_width="match_parent"
 		android:layout_height="match_parent"
-		android:background="#0F172A"
+		android:background="#101216"
 		android:orientation="vertical"
 		android:visibility="gone" />
 
@@ -728,7 +728,7 @@
 		android:id="@+id/layout_search"
 		android:layout_width="match_parent"
 		android:layout_height="match_parent"
-		android:background="#0F172A"
+		android:background="#101216"
 		android:orientation="vertical"
 		android:visibility="gone">
 
@@ -804,7 +804,7 @@
 		android:id="@+id/layout_favorite"
 		android:layout_width="match_parent"
 		android:layout_height="match_parent"
-		android:background="#0F172A"
+		android:background="#101216"
 		android:padding="16dp"
 		android:orientation="vertical"
 		android:visibility="gone">
@@ -835,7 +835,7 @@
 		android:id="@+id/layout_profile"
 		android:layout_width="match_parent"
 		android:layout_height="match_parent"
-		android:background="#0F172A"
+		android:background="#101216"
 		android:gravity="center_horizontal"
 		android:orientation="vertical"
 		android:visibility="gone" />

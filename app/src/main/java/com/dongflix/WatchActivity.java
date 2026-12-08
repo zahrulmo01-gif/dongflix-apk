@@ -649,7 +649,7 @@ public class WatchActivity extends AppCompatActivity {
 
 	private void refreshChipVisuals() {
 		if (rootWatchView != null) {
-			rootWatchView.setBackgroundColor(Color.parseColor("#0F172A"));
+			rootWatchView.setBackgroundColor(Color.parseColor("#101216"));
 		}
 		if (scrollContentView != null) {
 			scrollContentView.setBackgroundColor(Color.TRANSPARENT);
@@ -1317,7 +1317,7 @@ public class WatchActivity extends AppCompatActivity {
 		root.setPadding((int) (18 * d), (int) (12 * d), (int) (18 * d), (int) (22 * d));
 
 		GradientDrawable sheetBg = new GradientDrawable();
-		sheetBg.setColor(Color.parseColor("#1E293B"));
+		sheetBg.setColor(Color.parseColor("#181B22"));
 		sheetBg.setCornerRadii(new float[]{22 * d, 22 * d, 22 * d, 22 * d, 0f, 0f, 0f, 0f});
 		root.setBackground(sheetBg);
 
@@ -1427,7 +1427,7 @@ public class WatchActivity extends AppCompatActivity {
 						cBg.setColor(Color.parseColor("#38BDF8"));
 						badge.setBackground(cBg);
 						badge.setText("✓");
-						badge.setTextColor(Color.parseColor("#1E293B"));
+						badge.setTextColor(Color.parseColor("#181B22"));
 					} else {
 						GradientDrawable cBg = new GradientDrawable();
 						cBg.setShape(GradientDrawable.OVAL);
@@ -1921,7 +1921,7 @@ public class WatchActivity extends AppCompatActivity {
 		root.setPadding((int) (14 * d), (int) (10 * d), (int) (14 * d), (int) (18 * d));
 
 		GradientDrawable bg = new GradientDrawable();
-		bg.setColor(Color.parseColor("#1E293B"));
+		bg.setColor(Color.parseColor("#181B22"));
 		bg.setCornerRadii(new float[]{22 * d, 22 * d, 22 * d, 22 * d, 0f, 0f, 0f, 0f});
 		root.setBackground(bg);
 
@@ -2916,7 +2916,7 @@ public class WatchActivity extends AppCompatActivity {
 		root.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, baseSheetHeight));
 
 		GradientDrawable sheetBg = new GradientDrawable();
-		sheetBg.setColor(Color.parseColor("#1E293B"));
+		sheetBg.setColor(Color.parseColor("#181B22"));
 		sheetBg.setCornerRadii(new float[]{22 * d, 22 * d, 22 * d, 22 * d, 0f, 0f, 0f, 0f});
 		root.setBackground(sheetBg);
 
@@ -3221,7 +3221,7 @@ public class WatchActivity extends AppCompatActivity {
 		bottomBar.setOrientation(LinearLayout.HORIZONTAL);
 		bottomBar.setGravity(Gravity.CENTER_VERTICAL);
 		bottomBar.setPadding((int) (14 * d), (int) (8 * d), (int) (14 * d), (int) (12 * d));
-		bottomBar.setBackgroundColor(Color.parseColor("#1E293B"));
+		bottomBar.setBackgroundColor(Color.parseColor("#181B22"));
 
 		FirebaseUser curUser = FirebaseAuth.getInstance().getCurrentUser();
 		HashMap<String, String> myProf = curUser != null
@@ -3551,7 +3551,7 @@ public class WatchActivity extends AppCompatActivity {
 		root.setPadding((int) (18 * d), (int) (12 * d), (int) (18 * d), (int) (22 * d));
 
 		GradientDrawable bg = new GradientDrawable();
-		bg.setColor(Color.parseColor("#1E293B"));
+		bg.setColor(Color.parseColor("#181B22"));
 		bg.setCornerRadii(new float[]{22 * d, 22 * d, 22 * d, 22 * d, 0f, 0f, 0f, 0f});
 		root.setBackground(bg);
 
@@ -5030,7 +5030,7 @@ public class WatchActivity extends AppCompatActivity {
 			sideDialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
 			GradientDrawable panelBg = new GradientDrawable();
-			panelBg.setColor(Color.parseColor("#1E293B"));
+			panelBg.setColor(Color.parseColor("#181B22"));
 			panelBg.setCornerRadii(new float[]{18 * d, 18 * d, 0, 0, 0, 0, 18 * d, 18 * d});
 			contentView.setBackground(panelBg);
 
@@ -5207,7 +5207,7 @@ public class WatchActivity extends AppCompatActivity {
 		root.setPadding((int)(20 * d), (int)(12 * d), (int)(20 * d), (int)(24 * d));
 
 		GradientDrawable sheetBg = new GradientDrawable();
-		sheetBg.setColor(Color.parseColor("#1E293B"));
+		sheetBg.setColor(Color.parseColor("#181B22"));
 		sheetBg.setCornerRadii(new float[]{22 * d, 22 * d, 22 * d, 22 * d, 0, 0, 0, 0});
 		root.setBackground(sheetBg);
 
@@ -5318,7 +5318,7 @@ public class WatchActivity extends AppCompatActivity {
 		root.setPadding((int)(20 * d), (int)(12 * d), (int)(20 * d), (int)(28 * d));
 
 		GradientDrawable sheetBg = new GradientDrawable();
-		sheetBg.setColor(Color.parseColor("#1E293B"));
+		sheetBg.setColor(Color.parseColor("#181B22"));
 		sheetBg.setCornerRadii(new float[]{22 * d, 22 * d, 22 * d, 22 * d, 0, 0, 0, 0});
 		root.setBackground(sheetBg);
 
@@ -5471,7 +5471,7 @@ public class WatchActivity extends AppCompatActivity {
 		root.setPadding((int)(20 * d), (int)(12 * d), (int)(20 * d), (int)(24 * d));
 
 		GradientDrawable sheetBg = new GradientDrawable();
-		sheetBg.setColor(Color.parseColor("#1E293B"));
+		sheetBg.setColor(Color.parseColor("#181B22"));
 		sheetBg.setCornerRadii(new float[]{22 * d, 22 * d, 22 * d, 22 * d, 0, 0, 0, 0});
 		root.setBackground(sheetBg);
 
@@ -5534,7 +5534,7 @@ public class WatchActivity extends AppCompatActivity {
 				checkCircle.setLayoutParams(checkLp);
 				checkCircle.setGravity(Gravity.CENTER);
 				checkCircle.setText("✓");
-				checkCircle.setTextColor(Color.parseColor("#1E293B"));
+				checkCircle.setTextColor(Color.parseColor("#181B22"));
 				checkCircle.setTextSize(11f);
 				checkCircle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 
@@ -5575,7 +5575,7 @@ public class WatchActivity extends AppCompatActivity {
 		root.setPadding((int)(20 * d), (int)(12 * d), (int)(20 * d), (int)(24 * d));
 
 		GradientDrawable sheetBg = new GradientDrawable();
-		sheetBg.setColor(Color.parseColor("#1E293B"));
+		sheetBg.setColor(Color.parseColor("#181B22"));
 		sheetBg.setCornerRadii(new float[]{22 * d, 22 * d, 22 * d, 22 * d, 0, 0, 0, 0});
 		root.setBackground(sheetBg);
 

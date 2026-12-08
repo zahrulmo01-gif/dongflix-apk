@@ -54,8 +54,8 @@ public class CrashLogActivity extends AppCompatActivity {
 			Window w = getWindow();
 			w.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
 			w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-			w.setStatusBarColor(Color.parseColor("#0F172A"));
-			w.setNavigationBarColor(Color.parseColor("#0F172A"));
+			w.setStatusBarColor(Color.parseColor("#101216"));
+			w.setNavigationBarColor(Color.parseColor("#101216"));
 		}
 
 		String rawLog = getIntent() != null ? getIntent().getStringExtra(EXTRA_CRASH_LOG) : null;
@@ -68,7 +68,7 @@ public class CrashLogActivity extends AppCompatActivity {
 
 		LinearLayout root = new LinearLayout(this);
 		root.setOrientation(LinearLayout.VERTICAL);
-		root.setBackgroundColor(Color.parseColor("#0F172A"));
+		root.setBackgroundColor(Color.parseColor("#101216"));
 		root.setPadding((int) (16 * d), (int) (20 * d), (int) (16 * d), (int) (20 * d));
 		root.setLayoutParams(new ViewGroup.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
@@ -123,7 +123,7 @@ public class CrashLogActivity extends AppCompatActivity {
 		boxLp.bottomMargin = (int) (14 * d);
 		logBox.setLayoutParams(boxLp);
 		GradientDrawable boxBg = new GradientDrawable();
-		boxBg.setColor(Color.parseColor("#0F172A"));
+		boxBg.setColor(Color.parseColor("#101216"));
 		boxBg.setCornerRadius(18 * d);
 		boxBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#26FFFFFF"));
 		logBox.setBackground(boxBg);

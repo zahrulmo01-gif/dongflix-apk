@@ -3,8 +3,8 @@
         <item name="colorPrimary">#3B82F6</item>
         <item name="colorPrimaryVariant">#1D4ED8</item>
         <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="android:windowBackground">#0F172A</item>
+        <item name="android:windowBackground">#101216</item>
         <item name="android:statusBarColor" tools:targetApi="lollipop">@android:color/transparent</item>
-        <item name="android:navigationBarColor" tools:targetApi="lollipop">#0F172A</item>
+        <item name="android:navigationBarColor" tools:targetApi="lollipop">#101216</item>
     </style>
 </resources>

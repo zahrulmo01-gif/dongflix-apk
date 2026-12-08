@@ -345,7 +345,7 @@ public class NotificationActivity extends AppCompatActivity {
 			w.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
 			w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
 			w.setStatusBarColor(Color.TRANSPARENT);
-			w.setNavigationBarColor(Color.parseColor("#0F172A"));
+			w.setNavigationBarColor(Color.parseColor("#101216"));
 		}
 
 		float d = getResources().getDisplayMetrics().density;

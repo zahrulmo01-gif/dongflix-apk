@@ -445,7 +445,7 @@ public class DongflixPlayerManager {
 		thumbCard.setLayoutParams(new LinearLayout.LayoutParams(thumbW, thumbH));
 		thumbCard.setRadius(isInlineCompact ? 23 * d : 12 * d);
 		thumbCard.setCardElevation(0f);
-		thumbCard.setCardBackgroundColor(Color.parseColor("#0F172A"));
+		thumbCard.setCardBackgroundColor(Color.parseColor("#101216"));
 
 		final TextureView miniTexture = new TextureView(activity);
 		miniTexture.setLayoutParams(new FrameLayout.LayoutParams(

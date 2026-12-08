@@ -5,7 +5,7 @@
 	android:id="@+id/chat_root"
 	android:layout_width="match_parent"
 	android:layout_height="match_parent"
-	android:background="#0F172A">
+	android:background="#101216">
 
 	<!-- Daftar Pesan (Fullscreen di bawah Header & Bilah Chat Blur) -->
 	<ScrollView
