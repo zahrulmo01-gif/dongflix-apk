@@ -105,6 +105,8 @@ public class MainActivity extends AppCompatActivity {
 	private int jelajahiVisibleLimit = 15;
 	private boolean isJelajahiLoadingMore = false;
 	private final ArrayList<HashMap<String, Object>> jelajahiFilteredList = new ArrayList<>();
+	private final ArrayList<HashMap<String, Object>> jelajahiDisplayedList = new ArrayList<>();
+	private JelajahiGridAdapter jelajahiGridAdapter;
 	private final Handler jelajahiPagingHandler = new Handler(Looper.getMainLooper());
 	// Chat Global Ticker
 	private LinearLayout layoutChatTicker, chatTickerSlot;
@@ -1320,7 +1322,14 @@ public class MainActivity extends AppCompatActivity {
 			loader.put("is_paging_loader", true);
 			pageItems.add(loader);
 		}
-		recyclerJelajahiGrid.setAdapter(new JelajahiGridAdapter(pageItems));
+		jelajahiDisplayedList.clear();
+		jelajahiDisplayedList.addAll(pageItems);
+		if (jelajahiGridAdapter == null || recyclerJelajahiGrid.getAdapter() != jelajahiGridAdapter) {
+			jelajahiGridAdapter = new JelajahiGridAdapter(jelajahiDisplayedList);
+			recyclerJelajahiGrid.setAdapter(jelajahiGridAdapter);
+		} else {
+			jelajahiGridAdapter.notifyDataSetChanged();
+		}
 	}
 
 	private void setupPustakaSection() {
@@ -3427,6 +3436,11 @@ public class MainActivity extends AppCompatActivity {
 			dotBg.setColor(Color.parseColor("#22C55E"));
 			dotBg.setStroke(Math.max(1, (int) (1.5f * d)), Color.parseColor("#111318"));
 			viewChatOnlineDot.setBackground(dotBg);
+			ObjectAnimator dotBlink = ObjectAnimator.ofFloat(viewChatOnlineDot, "alpha", 1f, 0.2f);
+			dotBlink.setDuration(750L);
+			dotBlink.setRepeatMode(ValueAnimator.REVERSE);
+			dotBlink.setRepeatCount(ValueAnimator.INFINITE);
+			dotBlink.start();
 		}
 		if (imgChatTickerAvatar != null) {
 			imgChatTickerAvatar.setOutlineProvider(new ViewOutlineProvider() {
@@ -3516,6 +3530,37 @@ public class MainActivity extends AppCompatActivity {
 		} catch (Exception ignored) {}
 	}
 
+	private android.graphics.drawable.Drawable createInitialAvatarDrawable(String name) {
+		float d = getResources().getDisplayMetrics().density;
+		int size = Math.max(48, (int) (24 * d));
+		Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+		Canvas canvas = new Canvas(bmp);
+		int[] palette = new int[]{
+			Color.parseColor("#2563EB"),
+			Color.parseColor("#0284C7"),
+			Color.parseColor("#7C3AED"),
+			Color.parseColor("#059669"),
+			Color.parseColor("#D97706"),
+			Color.parseColor("#DB2777")
+		};
+		String clean = name != null ? name.trim() : "";
+		int idx = clean.isEmpty() ? 0 : Math.abs(clean.hashCode()) % palette.length;
+		Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+		bgPaint.setColor(palette[idx]);
+		float r = size / 2f;
+		canvas.drawCircle(r, r, r, bgPaint);
+		String initial = clean.isEmpty() ? "?" : clean.substring(0, 1).toUpperCase(Locale.US);
+		Paint txtPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+		txtPaint.setColor(Color.WHITE);
+		txtPaint.setTextSize(size * 0.48f);
+		txtPaint.setTypeface(Typeface.create(getOutfitTypeface(), Typeface.BOLD));
+		txtPaint.setTextAlign(Paint.Align.CENTER);
+		Paint.FontMetrics fm = txtPaint.getFontMetrics();
+		float textY = r - (fm.ascent + fm.descent) / 2f;
+		canvas.drawText(initial, r, textY, txtPaint);
+		return new android.graphics.drawable.BitmapDrawable(getResources(), bmp);
+	}
+
 	private void showNextChatTickerMessage(boolean animate) {
 		if (chatTickerMessages.isEmpty() || isFinishing() || isDestroyed()) return;
 		if (chatTickerIndex < 0 || chatTickerIndex >= chatTickerMessages.size()) chatTickerIndex = 0;
@@ -3530,10 +3575,16 @@ public class MainActivity extends AppCompatActivity {
 				if (tvChatTickerMsg != null) tvChatTickerMsg.setText(text);
 				if (imgChatTickerAvatar != null) {
 					imgChatTickerAvatar.setVisibility(View.VISIBLE);
+					android.graphics.drawable.Drawable fallback = createInitialAvatarDrawable(author);
 					if (!photo.isEmpty() && !isFinishing() && !isDestroyed()) {
-						Glide.with(MainActivity.this).load(Uri.parse(photo)).circleCrop().into(imgChatTickerAvatar);
+						Glide.with(MainActivity.this)
+							.load(Uri.parse(photo))
+							.circleCrop()
+							.placeholder(fallback)
+							.error(fallback)
+							.into(imgChatTickerAvatar);
 					} else {
-						imgChatTickerAvatar.setImageResource(R.drawable.default_image);
+						imgChatTickerAvatar.setImageDrawable(fallback);
 					}
 				}
 			}

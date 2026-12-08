@@ -387,6 +387,12 @@ public class DongflixPlayerManager {
 		isScrolledDownCompact = false;
 		keepPlayingAcrossSwitch = false;
 
+		if (sharedMediaPlayer != null) {
+			try {
+				sharedMediaPlayer.setSurface(null);
+			} catch (Exception ignored) {}
+		}
+
 		Intent intent = new Intent(activity, WatchActivity.class);
 		intent.putExtra("slug", activeSlug);
 		intent.putExtra("resume_mini_player", true);
@@ -427,6 +433,11 @@ public class DongflixPlayerManager {
 
 		final FrameLayout glassRoot = new FrameLayout(activity);
 		glassRoot.setTag("DONGFLIX_MINI_PLAYER");
+		GradientDrawable pillBg = new GradientDrawable();
+		pillBg.setColor(Color.parseColor("#EB111318"));
+		pillBg.setCornerRadius(1000f);
+		pillBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
+		glassRoot.setBackground(pillBg);
 		glassRoot.setOutlineProvider(new ViewOutlineProvider() {
 			@Override
 			public void getOutline(View view, Outline outline) {
@@ -434,19 +445,6 @@ public class DongflixPlayerManager {
 			}
 		});
 		glassRoot.setClipToOutline(true);
-		GradientDrawable strokeDrawable = new GradientDrawable();
-		strokeDrawable.setColor(Color.TRANSPARENT);
-		strokeDrawable.setCornerRadius(1000f);
-		strokeDrawable.setStroke(1, Color.parseColor("#1EFFFFFF"));
-		glassRoot.setForeground(strokeDrawable);
-
-		BlurView blurBg = new BlurView(activity);
-		blurBg.setLayoutParams(new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT,
-			ViewGroup.LayoutParams.MATCH_PARENT
-		));
-		configureGlassBlur(activity, blurBg, 18f);
-		glassRoot.addView(blurBg);
 
 		LinearLayout row = new LinearLayout(activity);
 		row.setOrientation(LinearLayout.HORIZONTAL);
@@ -566,15 +564,13 @@ public class DongflixPlayerManager {
 		row.addView(btnMiniPlay);
 
 		if (!isInlineCompact) {
-			TextView btnClose = new TextView(activity);
+			ImageView btnClose = new ImageView(activity);
 			LinearLayout.LayoutParams closeLp = new LinearLayout.LayoutParams((int) (30 * d), (int) (30 * d));
 			closeLp.leftMargin = (int) (2 * d);
 			btnClose.setLayoutParams(closeLp);
-			btnClose.setGravity(Gravity.CENTER);
-			btnClose.setText("✕");
-			btnClose.setTextColor(Color.parseColor("#CBD5E1"));
-			btnClose.setTextSize(13f);
-			btnClose.setTypeface(null, Typeface.BOLD);
+			btnClose.setPadding((int) (6 * d), (int) (6 * d), (int) (6 * d), (int) (6 * d));
+			btnClose.setImageResource(android.R.drawable.ic_menu_close_clear_cancel);
+			btnClose.setColorFilter(Color.parseColor("#CBD5E1"));
 			btnClose.setOnClickListener(new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
@@ -592,11 +588,11 @@ public class DongflixPlayerManager {
 		});
 
 		glassRoot.setAlpha(0f);
-		glassRoot.setTranslationY(10 * d);
+		glassRoot.setTranslationY(6 * d);
 		glassRoot.animate()
 			.alpha(1f)
 			.translationY(0f)
-			.setDuration(180)
+			.setDuration(140)
 			.setInterpolator(new DecelerateInterpolator())
 			.start();
 

@@ -561,9 +561,10 @@ public class CatalogActivity extends AppCompatActivity {
 		final int[] tempSort = {activeSortMode};
 		final String[] tempCategory = {selectedCategory};
 
-		ScrollView scroll = new ScrollView(this);
+		androidx.core.widget.NestedScrollView scroll = new androidx.core.widget.NestedScrollView(this);
 		scroll.setFillViewport(true);
 		scroll.setVerticalScrollBarEnabled(false);
+		scroll.setNestedScrollingEnabled(true);
 
 		LinearLayout container = new LinearLayout(this);
 		container.setOrientation(LinearLayout.VERTICAL);
@@ -793,6 +794,10 @@ public class CatalogActivity extends AppCompatActivity {
 				View bottomSheet = sheet.findViewById(com.google.android.material.R.id.design_bottom_sheet);
 				if (bottomSheet != null) {
 					bottomSheet.setBackgroundColor(Color.TRANSPARENT);
+					com.google.android.material.bottomsheet.BottomSheetBehavior<View> behavior =
+						com.google.android.material.bottomsheet.BottomSheetBehavior.from(bottomSheet);
+					behavior.setSkipCollapsed(true);
+					behavior.setState(com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED);
 				}
 			}
 		});

@@ -4740,7 +4740,7 @@ public class WatchActivity extends AppCompatActivity {
 			final String cachedEpisodesSnap = mgr.cachedEpisodesJson;
 			View postTarget = playerTextureView != null ? playerTextureView : rootWatchView;
 			if (postTarget != null) {
-				postTarget.post(new Runnable() {
+				postTarget.postDelayed(new Runnable() {
 					@Override
 					public void run() {
 						if (isFinishing() || isDestroyed()) return;
@@ -4755,7 +4755,7 @@ public class WatchActivity extends AppCompatActivity {
 							req_watch.startRequestNetwork("GET", CATALOG_URL + "?slug=" + currentSlug, "slug", _req_watch_request_listener);
 						}
 					}
-				});
+				}, 220L);
 			} else {
 				if (!cachedCatalogSnap.isEmpty()) {
 					handleCatalogJson(cachedCatalogSnap);
@@ -4811,6 +4811,16 @@ public class WatchActivity extends AppCompatActivity {
 
 		if (isResumingFromMiniPlayer && mediaPlayer != null) {
 			try {
+				mediaPlayer.setOnVideoSizeChangedListener(new MediaPlayer.OnVideoSizeChangedListener() {
+					@Override
+					public void onVideoSizeChanged(MediaPlayer mp, int width, int height) {
+						if (width > 0 && height > 0) {
+							currentVideoWidth = width;
+							currentVideoHeight = height;
+							adjustVideoAspectRatio();
+						}
+					}
+				});
 				int dur = mediaPlayer.getDuration();
 				if (playerSeekBar != null && dur > 0) playerSeekBar.setMax(dur);
 				if (btnPlay != null) {
@@ -7302,7 +7312,9 @@ public class WatchActivity extends AppCompatActivity {
 					return true;
 				}
 				@Override public void onSurfaceTextureUpdated(SurfaceTexture surface) {
-					sampleAmbientColorsFromTextureView();
+					if (isAmbientCinemaActive) {
+						sampleAmbientColorsFromTextureView();
+					}
 				}
 			});
 		}
