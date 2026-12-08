@@ -69,10 +69,11 @@ public class ProfileActivity extends AppCompatActivity {
 	private DataSnapshot latestSnapshot;
 
 	private Typeface outfitFont;
-	private TextView tvHeaderTitle, tvName, tvLevelBadge, tvAdminBadge, tvBio, tvFollowersCount, tvFollowingCount, btnMainAction;
+	private TextView tvHeaderTitle, tvName, tvBio, tvFollowersCount, tvFollowingCount, btnMainAction;
+	private UserBadgeView userBadgeView;
 	private AvatarDecorationView avatarDecor, headerMiniAvatar;
 	private LinearLayout headerMiniProfile, topSection;
-	private View tabLineKoleksi, tabLineRiwayat;
+	private View tabLineKoleksi, tabLineRiwayat, headerStroke;
 	private ImageView ivTabKoleksi, ivTabRiwayat;
 	private LinearLayout contentContainer;
 	private DatabaseReference targetUserRef;
@@ -145,12 +146,30 @@ public class ProfileActivity extends AppCompatActivity {
 		int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
 		if (resId > 0) statusH = getResources().getDimensionPixelSize(resId);
 
-		LinearLayout root = new LinearLayout(this);
-		root.setOrientation(LinearLayout.VERTICAL);
+		FrameLayout root = new FrameLayout(this);
 		root.setBackgroundColor(Color.parseColor("#0B0C10"));
 		root.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-		// Transparent Header without stroke; collapsing mini profile appears only when scrolled
+		final ScrollView scroll = new ScrollView(this);
+		scroll.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+
+		LinearLayout body = new LinearLayout(this);
+		body.setOrientation(LinearLayout.VERTICAL);
+
+		// Top luxury profile section (left-aligned like web, with rich blue ambient top glow behind transparent header)
+		topSection = new LinearLayout(this);
+		topSection.setOrientation(LinearLayout.VERTICAL);
+		topSection.setPadding((int) (20 * d), statusH + (int) (68 * d), (int) (20 * d), (int) (22 * d));
+		GradientDrawable topGlow = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+			new int[]{Color.parseColor("#162B50"), Color.parseColor("#0F1A30"), Color.parseColor("#0B0C10")});
+		topSection.setBackground(topGlow);
+
+		// Overlay headerWrap (transparent at top so blue glow shows through; gains dark color + thin stroke on scroll)
+		LinearLayout headerWrap = new LinearLayout(this);
+		headerWrap.setOrientation(LinearLayout.VERTICAL);
+		headerWrap.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+
 		final LinearLayout header = new LinearLayout(this);
 		header.setOrientation(LinearLayout.HORIZONTAL);
 		header.setGravity(Gravity.CENTER_VERTICAL);
@@ -163,8 +182,8 @@ public class ProfileActivity extends AppCompatActivity {
 		btnBack.setLayoutParams(backLp);
 		GradientDrawable circleBtnBg = new GradientDrawable();
 		circleBtnBg.setShape(GradientDrawable.OVAL);
-		circleBtnBg.setColor(Color.parseColor("#181B24"));
-		circleBtnBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#242B3D"));
+		circleBtnBg.setColor(Color.parseColor("#9912141A"));
+		circleBtnBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#2EFFFFFF"));
 		btnBack.setBackground(circleBtnBg);
 		ImageView ivBack = new ImageView(this);
 		ivBack.setLayoutParams(new FrameLayout.LayoutParams((int) (18 * d), (int) (18 * d), Gravity.CENTER));
@@ -213,8 +232,8 @@ public class ProfileActivity extends AppCompatActivity {
 		btnMore.setLayoutParams(moreLp);
 		GradientDrawable moreBg = new GradientDrawable();
 		moreBg.setShape(GradientDrawable.OVAL);
-		moreBg.setColor(Color.parseColor("#181B24"));
-		moreBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#242B3D"));
+		moreBg.setColor(Color.parseColor("#9912141A"));
+		moreBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#2EFFFFFF"));
 		btnMore.setBackground(moreBg);
 		ImageView ivMore = new ImageView(this);
 		ivMore.setLayoutParams(new FrameLayout.LayoutParams((int) (20 * d), (int) (20 * d), Gravity.CENTER));
@@ -227,22 +246,13 @@ public class ProfileActivity extends AppCompatActivity {
 			}
 		});
 		header.addView(btnMore);
-		root.addView(header);
+		headerWrap.addView(header);
 
-		final ScrollView scroll = new ScrollView(this);
-		scroll.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-		scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-
-		LinearLayout body = new LinearLayout(this);
-		body.setOrientation(LinearLayout.VERTICAL);
-
-		// Top luxury profile section (left-aligned like web, with subtle ambient top gradient)
-		topSection = new LinearLayout(this);
-		topSection.setOrientation(LinearLayout.VERTICAL);
-		topSection.setPadding((int) (20 * d), (int) (14 * d), (int) (20 * d), (int) (22 * d));
-		GradientDrawable topGlow = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-			new int[]{Color.parseColor("#101726"), Color.parseColor("#0B0C10")});
-		topSection.setBackground(topGlow);
+		headerStroke = new View(this);
+		headerStroke.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) (1 * d))));
+		headerStroke.setBackgroundColor(Color.parseColor("#1EFFFFFF"));
+		headerStroke.setAlpha(0f);
+		headerWrap.addView(headerStroke);
 
 		avatarDecor = new AvatarDecorationView(this, 86, false);
 		LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(
@@ -266,34 +276,12 @@ public class ProfileActivity extends AppCompatActivity {
 		tvName.setEllipsize(TextUtils.TruncateAt.END);
 		nameRow.addView(tvName);
 
-		tvLevelBadge = new TextView(this);
-		tvLevelBadge.setText("Lv1");
-		tvLevelBadge.setTextColor(Color.parseColor("#38BDF8"));
-		tvLevelBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
-		tvLevelBadge.setTypeface(getOutfitTypeface(), Typeface.BOLD);
-		tvLevelBadge.setPadding((int) (8 * d), (int) (3 * d), (int) (8 * d), (int) (3 * d));
-		LinearLayout.LayoutParams lvLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		lvLp.leftMargin = (int) (8 * d);
-		tvLevelBadge.setLayoutParams(lvLp);
-		styleLevelBadge(false, d);
-		nameRow.addView(tvLevelBadge);
-
-		tvAdminBadge = new TextView(this);
-		tvAdminBadge.setText("ADMIN");
-		tvAdminBadge.setTextColor(Color.WHITE);
-		tvAdminBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
-		tvAdminBadge.setTypeface(getOutfitTypeface(), Typeface.BOLD);
-		tvAdminBadge.setPadding((int) (8 * d), (int) (3 * d), (int) (8 * d), (int) (3 * d));
-		LinearLayout.LayoutParams admLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		admLp.leftMargin = (int) (6 * d);
-		tvAdminBadge.setLayoutParams(admLp);
-		GradientDrawable admBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-			new int[]{Color.parseColor("#F59E0B"), Color.parseColor("#B45309")});
-		admBg.setCornerRadius(6 * d);
-		admBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#99FBBF24"));
-		tvAdminBadge.setBackground(admBg);
-		tvAdminBadge.setVisibility(View.GONE);
-		nameRow.addView(tvAdminBadge);
+		userBadgeView = new UserBadgeView(this);
+		LinearLayout.LayoutParams bvLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		bvLp.leftMargin = (int) (8 * d);
+		userBadgeView.setLayoutParams(bvLp);
+		userBadgeView.bindUserBadges(0L, false);
+		nameRow.addView(userBadgeView);
 		topSection.addView(nameRow);
 
 		tvBio = new TextView(this);
@@ -360,6 +348,7 @@ public class ProfileActivity extends AppCompatActivity {
 
 		scroll.addView(body);
 		root.addView(scroll);
+		root.addView(headerWrap);
 		setContentView(root);
 		updateTabIndicators();
 
@@ -370,6 +359,10 @@ public class ProfileActivity extends AppCompatActivity {
 			public void onScrollChanged() {
 				int sy = scroll.getScrollY();
 				float t = Math.max(0f, Math.min(1f, (sy - collapseStart) / (collapseEnd - collapseStart)));
+				header.setBackgroundColor(t <= 0.01f ? Color.TRANSPARENT : Color.argb(Math.round(238 * t), 16, 19, 26));
+				if (headerStroke != null) {
+					headerStroke.setAlpha(t);
+				}
 				if (headerMiniAvatar != null) {
 					if (t > 0.05f) {
 						if (headerMiniAvatar.getVisibility() != View.VISIBLE) {
@@ -774,14 +767,8 @@ public class ProfileActivity extends AppCompatActivity {
 				if (headerMiniAvatar != null) headerMiniAvatar.bind(loadedPhotoUrl, loadedName, loadedFrameUrl);
 
 				long exp = parseLongVal(snapshot.child("exp").getValue());
-				long level = calculateLevel(exp);
-				float d = getResources().getDisplayMetrics().density;
-				if (tvLevelBadge != null) {
-					tvLevelBadge.setText(isAdmin ? "Lv999+" : ("Lv" + level));
-					styleLevelBadge(isAdmin, d);
-				}
-				if (tvAdminBadge != null) {
-					tvAdminBadge.setVisibility(isAdmin ? View.VISIBLE : View.GONE);
+				if (userBadgeView != null) {
+					userBadgeView.bindUserBadges(exp, isAdmin);
 				}
 
 				long fCount = parseLongVal(snapshot.child("followersCount").getValue());
