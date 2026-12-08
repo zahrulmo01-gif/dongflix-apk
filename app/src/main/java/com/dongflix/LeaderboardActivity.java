@@ -644,7 +644,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 		box.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
-				ProfileActivity.open(LeaderboardActivity.this, entry.key, entry.name, entry.photoUrl, entry.isAdmin ? "Admin" : "Member");
+				ProfileActivity.open(LeaderboardActivity.this, entry.key, entry.name, entry.photoUrl, "");
 			}
 		});
 		return box;
@@ -767,7 +767,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 		row.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
-				ProfileActivity.open(LeaderboardActivity.this, entry.key, entry.name, entry.photoUrl, entry.isAdmin ? "Admin" : "Member");
+				ProfileActivity.open(LeaderboardActivity.this, entry.key, entry.name, entry.photoUrl, "");
 			}
 		});
 
