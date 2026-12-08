@@ -20,6 +20,9 @@ import androidx.annotation.*;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.cardview.widget.CardView;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.OnApplyWindowInsetsListener;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.core.widget.NestedScrollView;
 import androidx.recyclerview.widget.*;
 import com.bumptech.glide.Glide;
@@ -2665,19 +2668,42 @@ public class MainActivity extends AppCompatActivity {
 	public void _UI() {
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
 			Window w = getWindow();
-			w.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
+			w.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
+				| WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
 			w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-			w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+			w.getDecorView().setSystemUiVisibility(
+				View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+					| View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+					| View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+			);
 			w.setStatusBarColor(Color.TRANSPARENT);
+			w.setNavigationBarColor(Color.TRANSPARENT);
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+				w.setNavigationBarContrastEnforced(false);
+			}
 		}
 		int statusH = 0;
 		int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
 		if (resId > 0) statusH = getResources().getDimensionPixelSize(resId);
-		float d = getResources().getDisplayMetrics().density;
+		final float d = getResources().getDisplayMetrics().density;
 
-		View navWrapper = findViewById(R.id.navbar_wrapper);
+		final View navWrapper = findViewById(R.id.navbar_wrapper);
 		if (navWrapper != null) {
-			navWrapper.setPadding((int) (18 * d), 0, (int) (18 * d), (int) (18 * d));
+			final int hPad = (int) (18 * d);
+			final int minBottomPad = (int) (8 * d);
+			final int extraBottomGap = (int) (6 * d);
+			navWrapper.setPadding(hPad, 0, hPad, minBottomPad);
+			ViewCompat.setOnApplyWindowInsetsListener(navWrapper, new OnApplyWindowInsetsListener() {
+				@NonNull
+				@Override
+				public WindowInsetsCompat onApplyWindowInsets(@NonNull View v, @NonNull WindowInsetsCompat insets) {
+					int navInsetBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+					int targetBottomPad = navInsetBottom > 0 ? (navInsetBottom + extraBottomGap) : minBottomPad;
+					v.setPadding(hPad, 0, hPad, targetBottomPad);
+					return insets;
+				}
+			});
+			ViewCompat.requestApplyInsets(navWrapper);
 		}
 
 		View topHeader = findViewById(R.id.relativelayout69);

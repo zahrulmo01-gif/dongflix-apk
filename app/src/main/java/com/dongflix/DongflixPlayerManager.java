@@ -600,9 +600,10 @@ public class DongflixPlayerManager {
 		int bottomMarginPx;
 
 		if (isMainScreen) {
+			int navPadBottom = bottomNav != null ? bottomNav.getPaddingBottom() : (int) (8 * d);
 			bottomMarginPx = navVisible
-				? (int) (98 * d)
-				: (int) (18 * d);
+				? (navPadBottom + (int) (80 * d))
+				: navPadBottom;
 		} else {
 			bottomMarginPx = (bottomNav != null && bottomNav.getVisibility() == View.VISIBLE)
 				? (int) (102 * d)
