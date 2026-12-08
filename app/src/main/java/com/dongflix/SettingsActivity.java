@@ -69,6 +69,7 @@ public class SettingsActivity extends AppCompatActivity {
 	private TextView tvProfileSummarySub;
 	private TextView tvThemeValue;
 	private TextView tvQualityValue;
+	private LinearLayout settingsBody;
 
 	@Override
 	protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -78,6 +79,21 @@ public class SettingsActivity extends AppCompatActivity {
 		buildUi();
 		applyFontsWithoutBold();
 		loadLatestProfileFromFirebase();
+	}
+
+	@Override
+	protected void onResume() {
+		super.onResume();
+		updateBottomPaddingForMiniPlayer();
+	}
+
+	private void updateBottomPaddingForMiniPlayer() {
+		if (settingsBody == null) return;
+		float d = getResources().getDisplayMetrics().density;
+		boolean miniActive = DongflixPlayerManager.getInstance().isMiniPlayerActive
+			&& DongflixPlayerManager.getInstance().sharedMediaPlayer != null;
+		int bottomPad = miniActive ? (int) (104 * d) : (int) (32 * d);
+		settingsBody.setPadding((int) (16 * d), (int) (6 * d), (int) (16 * d), bottomPad);
 	}
 
 	@Override
@@ -308,6 +324,7 @@ public class SettingsActivity extends AppCompatActivity {
 		));
 
 		LinearLayout body = new LinearLayout(this);
+		settingsBody = body;
 		body.setOrientation(LinearLayout.VERTICAL);
 		body.setPadding((int) (16 * d), (int) (6 * d), (int) (16 * d), (int) (32 * d));
 		body.setLayoutParams(new LinearLayout.LayoutParams(
@@ -363,11 +380,12 @@ public class SettingsActivity extends AppCompatActivity {
 		// 2. Di bawahnya: Pengaturan Aplikasi -> Tema, Kualitas Default
 		body.addView(buildSectionLabel("Pengaturan aplikasi", d, 18));
 		LinearLayout appPrefsCard = createSectionCard(d);
-		int icPref = resolveDrawableRes(new String[]{"ic_settings", "ic_refresh"}, R.drawable.ic_profile);
+		int icTheme = resolveDrawableRes(new String[]{"ic_fill", "ic_settings"}, R.drawable.ic_fill);
+		int icQuality = resolveDrawableRes(new String[]{"ic_server", "ic_sort"}, R.drawable.ic_server);
 
 		tvThemeValue = new TextView(this);
 		appPrefsCard.addView(buildValueRowItem(
-			icPref,
+			icTheme,
 			"Tema",
 			"Tampilan warna aplikasi",
 			tvThemeValue,
@@ -375,19 +393,7 @@ public class SettingsActivity extends AppCompatActivity {
 			new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
-					openOptionPickerDialog(
-						"Pilih Tema",
-						new String[]{"Gelap", "Hitam Pekat", "Otomatis"},
-						getSavedTheme(),
-						new OptionSelectedCallback() {
-							@Override
-							public void onSelected(String chosen) {
-								getPrefs().edit().putString(KEY_THEME, chosen).apply();
-								refreshPreferencesTexts();
-								DongflixToast.show(SettingsActivity.this, "Tema: " + chosen);
-							}
-						}
-					);
+					DongflixToast.show(SettingsActivity.this, "Fitur ini masih beta");
 				}
 			}
 		));
@@ -396,7 +402,7 @@ public class SettingsActivity extends AppCompatActivity {
 
 		tvQualityValue = new TextView(this);
 		appPrefsCard.addView(buildValueRowItem(
-			icPref,
+			icQuality,
 			"Kualitas Default",
 			"Resolusi pemutaran bawaan",
 			tvQualityValue,
@@ -404,19 +410,7 @@ public class SettingsActivity extends AppCompatActivity {
 			new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
-					openOptionPickerDialog(
-						"Kualitas Default",
-						new String[]{"Otomatis", "1080p", "720p", "480p"},
-						getSavedDefaultQuality(),
-						new OptionSelectedCallback() {
-							@Override
-							public void onSelected(String chosen) {
-								getPrefs().edit().putString(KEY_DEFAULT_QUALITY, chosen).apply();
-								refreshPreferencesTexts();
-								DongflixToast.show(SettingsActivity.this, "Kualitas default: " + chosen);
-							}
-						}
-					);
+					DongflixToast.show(SettingsActivity.this, "Fitur ini masih beta");
 				}
 			}
 		));
@@ -425,7 +419,7 @@ public class SettingsActivity extends AppCompatActivity {
 		// Pembaruan Aplikasi
 		body.addView(buildSectionLabel("Pembaruan aplikasi", d, 18));
 		LinearLayout updateCard = createSectionCard(d);
-		int icUpdate = resolveDrawableRes(new String[]{"ic_refresh", "ic_download", "ic_settings"}, R.drawable.ic_profile);
+		int icUpdate = resolveDrawableRes(new String[]{"ic_download", "ic_refresh"}, R.drawable.ic_download);
 
 		updateCard.addView(buildRowItem(
 			icUpdate,
@@ -439,24 +433,6 @@ public class SettingsActivity extends AppCompatActivity {
 				@Override
 				public void onClick(View v) {
 					UpdateCheckerDialog.checkManualForUpdate(SettingsActivity.this);
-				}
-			}
-		));
-
-		updateCard.addView(buildRowDivider(d));
-
-		updateCard.addView(buildRowItem(
-			icUpdate,
-			"Uji Coba Dialog Update",
-			"Muat langsung raw GitHub & tampilkan dialog asli",
-			"Uji",
-			Color.parseColor("#38BDF8"),
-			Color.parseColor("#38BDF8"),
-			d,
-			new View.OnClickListener() {
-				@Override
-				public void onClick(View v) {
-					UpdateCheckerDialog.showTestDialog(SettingsActivity.this, RAW_UPDATE_JSON_URL);
 				}
 			}
 		));
@@ -490,10 +466,13 @@ public class SettingsActivity extends AppCompatActivity {
 		// Bagian paling bawah: Tentang Aplikasi
 		body.addView(buildSectionLabel("Tentang aplikasi", d, 18));
 		LinearLayout aboutCard = createSectionCard(d);
-		int icInfo = resolveDrawableRes(new String[]{"ic_info", "ic_settings"}, R.drawable.ic_profile);
+		int icPrivacy = resolveDrawableRes(new String[]{"ic_lock"}, R.drawable.ic_lock);
+		int icTerms = resolveDrawableRes(new String[]{"ic_bookmark"}, R.drawable.ic_bookmark);
+		int icContact = resolveDrawableRes(new String[]{"ic_chat"}, R.drawable.ic_chat);
+		int icVersion = android.R.drawable.ic_dialog_info;
 
 		aboutCard.addView(buildRowItem(
-			icInfo,
+			icPrivacy,
 			"Kebijakan Privasi",
 			"Informasi pengelolaan dan perlindungan data pengguna",
 			null,
@@ -514,7 +493,7 @@ public class SettingsActivity extends AppCompatActivity {
 		aboutCard.addView(buildRowDivider(d));
 
 		aboutCard.addView(buildRowItem(
-			icInfo,
+			icTerms,
 			"Syarat & Ketentuan",
 			"Ketentuan penggunaan layanan dan konten aplikasi",
 			null,
@@ -535,7 +514,7 @@ public class SettingsActivity extends AppCompatActivity {
 		aboutCard.addView(buildRowDivider(d));
 
 		aboutCard.addView(buildRowItem(
-			icInfo,
+			icContact,
 			"Hubungi Kami",
 			SUPPORT_EMAIL,
 			"Email",
@@ -553,7 +532,7 @@ public class SettingsActivity extends AppCompatActivity {
 		aboutCard.addView(buildRowDivider(d));
 
 		aboutCard.addView(buildStaticInfoRow(
-			icInfo,
+			icVersion,
 			"Versi Aplikasi",
 			getFormattedAppVersion(),
 			Color.WHITE,
@@ -565,6 +544,7 @@ public class SettingsActivity extends AppCompatActivity {
 		scroll.addView(body);
 		pageRoot.addView(scroll);
 		setContentView(pageRoot);
+		updateBottomPaddingForMiniPlayer();
 		refreshSummaryTexts();
 		refreshPreferencesTexts();
 	}

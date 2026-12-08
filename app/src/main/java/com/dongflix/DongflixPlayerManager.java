@@ -648,6 +648,8 @@ public class DongflixPlayerManager {
 			bottomMarginPx = navVisible
 				? (navPadBottom + (int) (82 * d))
 				: navPadBottom;
+		} else if (activity instanceof LeaderboardActivity) {
+			bottomMarginPx = (int) (96 * d);
 		} else {
 			bottomMarginPx = (bottomNav != null && bottomNav.getVisibility() == View.VISIBLE)
 				? (int) (102 * d)

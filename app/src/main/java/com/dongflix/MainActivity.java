@@ -48,7 +48,12 @@ public class MainActivity extends AppCompatActivity {
 	private String currentBio = "";
 	private String currentPhotoUrl = "";
 	private String currentFrameUrl = "";
+	private String currentUserRole = "Member";
 	private long currentUserExp = 0L;
+	private long currentTodayExp = 0L;
+	private String currentTodayExpDate = "";
+	private final Set<String> checkedInDates = new HashSet<>();
+	private boolean isClaimingCheckin = false;
 	private ArrayList<HashMap<String, Object>> listMap = new ArrayList<>();
 	private ArrayList<HashMap<String, Object>> fullCatalogList = new ArrayList<>();
 	private ArrayList<HashMap<String, Object>> historyList = new ArrayList<>();
@@ -110,6 +115,12 @@ public class MainActivity extends AppCompatActivity {
 	private TextView tvAccountName, tvAccountHandle, tvAccountBio;
 	private TextView tvStatWatchTime, tvStatSavedCount, tvStatExpCount;
 	private TextView tvAccountLevelTitle, tvAccountExpProgressLabel, tvAccountExpPercent;
+	private TextView tvAccountLevelNum, tvAccountRoleBadge, tvCheckinStreak, tvCheckinStatus, tvCheckinClaimLabel;
+	private LinearLayout btnCheckinClaim;
+	private ImageView ivCheckinClaimIcon;
+	private CircularRingView levelRingView, checkinRingView;
+	private final ImageView[] checkinDayIcons = new ImageView[7];
+	private final FrameLayout[] checkinDayCircles = new FrameLayout[7];
 	private View viewAccountExpTrack, viewAccountExpFill;
 	// Navbar & Search terintegrasi
 	private FrameLayout navbarExpanded, btnCompactHome, miniPlayerInlineSlot, btnCircleSearch;
@@ -664,7 +675,21 @@ public class MainActivity extends AppCompatActivity {
 				currentPhotoUrl = photoObj != null ? photoObj.toString().trim() : "";
 				Object frameObj = snap.child("avatarFrame").getValue();
 				currentFrameUrl = frameObj != null ? frameObj.toString().trim() : "";
+				Object roleObj = snap.child("role").getValue();
+				currentUserRole = (roleObj != null && !roleObj.toString().trim().isEmpty()) ? roleObj.toString().trim() : "Member";
 				currentUserExp = parseLongSafe(snap.child("exp").getValue());
+				Object expDateObj = snap.child("expTodayDate").getValue();
+				currentTodayExpDate = expDateObj != null ? expDateObj.toString().trim() : "";
+				currentTodayExp = parseLongSafe(snap.child("expToday").getValue());
+				checkedInDates.clear();
+				DataSnapshot daysSnap = snap.child("checkin").child("days");
+				if (daysSnap.exists()) {
+					for (DataSnapshot dSnap : daysSnap.getChildren()) {
+						if (dSnap.getKey() != null && Boolean.TRUE.equals(dSnap.getValue(Boolean.class))) {
+							checkedInDates.add(dSnap.getKey());
+						}
+					}
+				}
 				TextView tvHeader = findViewById(R.id.text_username);
 				if (tvHeader != null) tvHeader.setText(currentDisplayName);
 				applyCircularAvatar(imgUserAvatar, currentPhotoUrl);
@@ -1515,108 +1540,328 @@ public class MainActivity extends AppCompatActivity {
 		lifetimeBanner.addView(tvLifetimeSub);
 		root.addView(lifetimeBanner);
 
-		LinearLayout levelCard = new LinearLayout(this);
-		levelCard.setOrientation(LinearLayout.VERTICAL);
-		levelCard.setPadding((int) (16 * d), (int) (15 * d), (int) (16 * d), (int) (15 * d));
+		FrameLayout levelCard = new FrameLayout(this);
 		LinearLayout.LayoutParams lvlCardLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 		lvlCardLp.topMargin = (int) (12 * d);
 		levelCard.setLayoutParams(lvlCardLp);
-		GradientDrawable lvlCardBg = new GradientDrawable();
-		lvlCardBg.setColor(Color.parseColor("#111318"));
+		GradientDrawable lvlCardBg = new GradientDrawable(
+			GradientDrawable.Orientation.TL_BR,
+			new int[]{Color.parseColor("#211C10"), Color.parseColor("#13120F"), Color.parseColor("#111318")}
+		);
 		lvlCardBg.setCornerRadius(18 * d);
+		lvlCardBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#38D4AF37"));
 		levelCard.setBackground(lvlCardBg);
+		levelCard.setClipToOutline(true);
+
+		SparkleOverlayView levelSparkles = new SparkleOverlayView(this, Color.parseColor("#88FBBF24"));
+		levelSparkles.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		levelCard.addView(levelSparkles);
+
+		LinearLayout levelInner = new LinearLayout(this);
+		levelInner.setOrientation(LinearLayout.VERTICAL);
+		levelInner.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (16 * d));
+		levelInner.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
 		LinearLayout lvlTopRow = new LinearLayout(this);
 		lvlTopRow.setOrientation(LinearLayout.HORIZONTAL);
 		lvlTopRow.setGravity(Gravity.CENTER_VERTICAL);
-		tvAccountLevelTitle = new TextView(this);
-		tvAccountLevelTitle.setText("Level 1");
-		tvAccountLevelTitle.setTextColor(Color.WHITE);
-		tvAccountLevelTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-		tvAccountLevelTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		tvAccountLevelTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-		tvAccountExpPercent = new TextView(this);
-		tvAccountExpPercent.setText("0%");
-		tvAccountExpPercent.setTextColor(Color.parseColor("#38BDF8"));
-		tvAccountExpPercent.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-		tvAccountExpPercent.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		lvlTopRow.addView(tvAccountLevelTitle);
-		lvlTopRow.addView(tvAccountExpPercent);
-		levelCard.addView(lvlTopRow);
-		tvAccountExpProgressLabel = new TextView(this);
-		tvAccountExpProgressLabel.setText("0 / 1000 XP menuju level berikutnya");
-		tvAccountExpProgressLabel.setTextColor(Color.parseColor("#94A3B8"));
-		tvAccountExpProgressLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-		tvAccountExpProgressLabel.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		LinearLayout.LayoutParams pLblLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		pLblLp.topMargin = (int) (4 * d);
-		pLblLp.bottomMargin = (int) (10 * d);
-		tvAccountExpProgressLabel.setLayoutParams(pLblLp);
-		levelCard.addView(tvAccountExpProgressLabel);
-		final FrameLayout barFrame = new FrameLayout(this);
-		barFrame.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (7 * d)));
-		viewAccountExpTrack = new View(this);
-		viewAccountExpTrack.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-		GradientDrawable trackBg = new GradientDrawable();
-		trackBg.setColor(Color.parseColor("#181B22"));
-		trackBg.setCornerRadius(100f);
-		viewAccountExpTrack.setBackground(trackBg);
-		viewAccountExpFill = new View(this);
-		viewAccountExpFill.setLayoutParams(new FrameLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT));
-		GradientDrawable fillBg = new GradientDrawable();
-		fillBg.setColor(Color.parseColor("#38BDF8"));
-		fillBg.setCornerRadius(100f);
-		viewAccountExpFill.setBackground(fillBg);
-		barFrame.addView(viewAccountExpTrack);
-		barFrame.addView(viewAccountExpFill);
-		levelCard.addView(barFrame);
-		barFrame.post(new Runnable() {
-			@Override
-			public void run() {
-				updateAccountExpBarWidth(barFrame.getWidth());
-			}
-		});
-		root.addView(levelCard);
 
-		LinearLayout leaderboardCard = new LinearLayout(this);
-		leaderboardCard.setOrientation(LinearLayout.HORIZONTAL);
-		leaderboardCard.setGravity(Gravity.CENTER_VERTICAL);
-		leaderboardCard.setPadding((int) (16 * d), (int) (13 * d), (int) (16 * d), (int) (13 * d));
-		LinearLayout.LayoutParams lbCardLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		lbCardLp.topMargin = (int) (12 * d);
-		leaderboardCard.setLayoutParams(lbCardLp);
-		GradientDrawable lbCardBg = new GradientDrawable();
-		lbCardBg.setColor(Color.parseColor("#111318"));
-		lbCardBg.setCornerRadius(16 * d);
-		leaderboardCard.setBackground(lbCardBg);
-		LinearLayout lbTextCol = new LinearLayout(this);
-		lbTextCol.setOrientation(LinearLayout.VERTICAL);
-		lbTextCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-		TextView tvLbTitle = new TextView(this);
-		tvLbTitle.setText("Leaderboard");
-		tvLbTitle.setTextColor(Color.WHITE);
-		tvLbTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-		tvLbTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		TextView tvLbSub = new TextView(this);
-		tvLbSub.setText("Lihat peringkat EXP & waktu tonton");
-		tvLbSub.setTextColor(Color.parseColor("#94A3B8"));
-		tvLbSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-		tvLbSub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		lbTextCol.addView(tvLbTitle);
-		lbTextCol.addView(tvLbSub);
-		TextView tvLbAction = new TextView(this);
-		tvLbAction.setText("Lihat ›");
-		tvLbAction.setTextColor(Color.parseColor("#38BDF8"));
-		tvLbAction.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-		tvLbAction.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		leaderboardCard.addView(lbTextCol);
-		leaderboardCard.addView(tvLbAction);
-		leaderboardCard.setOnClickListener(new View.OnClickListener() {
+		TextView tvLvlHeading = new TextView(this);
+		tvLvlHeading.setText("Level kamu");
+		tvLvlHeading.setTextColor(Color.parseColor("#E5D7B2"));
+		tvLvlHeading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		tvLvlHeading.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		lvlTopRow.addView(tvLvlHeading);
+
+		tvAccountRoleBadge = new TextView(this);
+		tvAccountRoleBadge.setText(currentUserRole);
+		tvAccountRoleBadge.setTextColor(Color.parseColor("#CBD5E1"));
+		tvAccountRoleBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+		tvAccountRoleBadge.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvAccountRoleBadge.setPadding((int) (9 * d), (int) (2 * d), (int) (9 * d), (int) (2 * d));
+		LinearLayout.LayoutParams roleLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		roleLp.leftMargin = (int) (8 * d);
+		tvAccountRoleBadge.setLayoutParams(roleLp);
+		GradientDrawable roleBadgeBg = new GradientDrawable();
+		roleBadgeBg.setColor(Color.parseColor("#242833"));
+		roleBadgeBg.setCornerRadius(6 * d);
+		tvAccountRoleBadge.setBackground(roleBadgeBg);
+		lvlTopRow.addView(tvAccountRoleBadge);
+
+		View lvlSpacer = new View(this);
+		lvlSpacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
+		lvlTopRow.addView(lvlSpacer);
+
+		LinearLayout btnOpenLeaderboard = new LinearLayout(this);
+		btnOpenLeaderboard.setOrientation(LinearLayout.HORIZONTAL);
+		btnOpenLeaderboard.setGravity(Gravity.CENTER_VERTICAL);
+		btnOpenLeaderboard.setPadding((int) (11 * d), (int) (5 * d), (int) (9 * d), (int) (5 * d));
+		GradientDrawable lbPillBg = new GradientDrawable();
+		lbPillBg.setColor(Color.parseColor("#2B2415"));
+		lbPillBg.setCornerRadius(1000f);
+		lbPillBg.setStroke(1, Color.parseColor("#38D4AF37"));
+		btnOpenLeaderboard.setBackground(lbPillBg);
+
+		TextView tvLbBtn = new TextView(this);
+		tvLbBtn.setText("Lihat Leaderboard");
+		tvLbBtn.setTextColor(Color.parseColor("#E5C77B"));
+		tvLbBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+		tvLbBtn.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		btnOpenLeaderboard.addView(tvLbBtn);
+
+		ImageView ivLbChev = new ImageView(this);
+		LinearLayout.LayoutParams lbChevLp = new LinearLayout.LayoutParams((int) (13 * d), (int) (13 * d));
+		lbChevLp.leftMargin = (int) (3 * d);
+		ivLbChev.setLayoutParams(lbChevLp);
+		ivLbChev.setImageResource(R.drawable.ic_chevron_right);
+		ivLbChev.setColorFilter(Color.parseColor("#E5C77B"), PorterDuff.Mode.SRC_IN);
+		btnOpenLeaderboard.addView(ivLbChev);
+		btnOpenLeaderboard.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
 				startActivity(new Intent(MainActivity.this, LeaderboardActivity.class));
 			}
 		});
-		root.addView(leaderboardCard);
+		lvlTopRow.addView(btnOpenLeaderboard);
+		levelInner.addView(lvlTopRow);
+
+		LinearLayout lvlMainRow = new LinearLayout(this);
+		lvlMainRow.setOrientation(LinearLayout.HORIZONTAL);
+		lvlMainRow.setGravity(Gravity.CENTER_VERTICAL);
+		LinearLayout.LayoutParams lvlMainLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		lvlMainLp.topMargin = (int) (14 * d);
+		lvlMainRow.setLayoutParams(lvlMainLp);
+
+		FrameLayout levelRingBox = new FrameLayout(this);
+		int ringPx = (int) (60 * d);
+		levelRingBox.setLayoutParams(new LinearLayout.LayoutParams(ringPx, ringPx));
+		levelRingView = new CircularRingView(this, Color.parseColor("#2F2818"), Color.parseColor("#D4AF37"), 5f * d);
+		levelRingView.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		levelRingBox.addView(levelRingView);
+
+		LinearLayout levelCenterCol = new LinearLayout(this);
+		levelCenterCol.setOrientation(LinearLayout.VERTICAL);
+		levelCenterCol.setGravity(Gravity.CENTER);
+		levelCenterCol.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+		TextView tvLvCap = new TextView(this);
+		tvLvCap.setText("LV");
+		tvLvCap.setTextColor(Color.parseColor("#BFA874"));
+		tvLvCap.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f);
+		tvLvCap.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvAccountLevelNum = new TextView(this);
+		tvAccountLevelNum.setText("1");
+		tvAccountLevelNum.setTextColor(Color.WHITE);
+		tvAccountLevelNum.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f);
+		tvAccountLevelNum.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		levelCenterCol.addView(tvLvCap);
+		levelCenterCol.addView(tvAccountLevelNum);
+		levelRingBox.addView(levelCenterCol);
+		lvlMainRow.addView(levelRingBox);
+
+		LinearLayout lvlTextCol = new LinearLayout(this);
+		lvlTextCol.setOrientation(LinearLayout.VERTICAL);
+		LinearLayout.LayoutParams ltcLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+		ltcLp.leftMargin = (int) (14 * d);
+		lvlTextCol.setLayoutParams(ltcLp);
+		tvAccountLevelTitle = new TextView(this);
+		tvAccountLevelTitle.setText("Kumpulkan EXP");
+		tvAccountLevelTitle.setTextColor(Color.WHITE);
+		tvAccountLevelTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+		tvAccountLevelTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvAccountExpProgressLabel = new TextView(this);
+		tvAccountExpProgressLabel.setText("1000 XP lagi - 0%");
+		tvAccountExpProgressLabel.setTextColor(Color.parseColor("#BFA874"));
+		tvAccountExpProgressLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tvAccountExpProgressLabel.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		LinearLayout.LayoutParams pLblLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		pLblLp.topMargin = (int) (3 * d);
+		tvAccountExpProgressLabel.setLayoutParams(pLblLp);
+		lvlTextCol.addView(tvAccountLevelTitle);
+		lvlTextCol.addView(tvAccountExpProgressLabel);
+		lvlMainRow.addView(lvlTextCol);
+		levelInner.addView(lvlMainRow);
+
+		levelCard.addView(levelInner);
+		root.addView(levelCard);
+
+		// Check-in Harian Card
+		FrameLayout checkinCard = new FrameLayout(this);
+		LinearLayout.LayoutParams chkCardLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		chkCardLp.topMargin = (int) (12 * d);
+		checkinCard.setLayoutParams(chkCardLp);
+		GradientDrawable chkBg = new GradientDrawable(
+			GradientDrawable.Orientation.TL_BR,
+			new int[]{Color.parseColor("#8E1E0A"), Color.parseColor("#4C1208"), Color.parseColor("#1D0B08")}
+		);
+		chkBg.setCornerRadius(18 * d);
+		chkBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#44FF5722"));
+		checkinCard.setBackground(chkBg);
+		checkinCard.setClipToOutline(true);
+
+		SparkleOverlayView checkinSparkles = new SparkleOverlayView(this, Color.parseColor("#AAFFFFFF"));
+		checkinSparkles.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		checkinCard.addView(checkinSparkles);
+
+		LinearLayout checkinInner = new LinearLayout(this);
+		checkinInner.setOrientation(LinearLayout.VERTICAL);
+		checkinInner.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (14 * d));
+		checkinInner.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+		LinearLayout chkMainRow = new LinearLayout(this);
+		chkMainRow.setOrientation(LinearLayout.HORIZONTAL);
+		chkMainRow.setGravity(Gravity.CENTER_VERTICAL);
+
+		FrameLayout chkRingBox = new FrameLayout(this);
+		int chkRingPx = (int) (58 * d);
+		chkRingBox.setLayoutParams(new LinearLayout.LayoutParams(chkRingPx, chkRingPx));
+		checkinRingView = new CircularRingView(this, Color.parseColor("#40FFFFFF"), Color.parseColor("#FF5722"), 5f * d);
+		checkinRingView.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		chkRingBox.addView(checkinRingView);
+
+		tvCheckinStreak = new TextView(this);
+		tvCheckinStreak.setText("0/7");
+		tvCheckinStreak.setTextColor(Color.WHITE);
+		tvCheckinStreak.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		tvCheckinStreak.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvCheckinStreak.setGravity(Gravity.CENTER);
+		tvCheckinStreak.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+		chkRingBox.addView(tvCheckinStreak);
+		chkMainRow.addView(chkRingBox);
+
+		LinearLayout chkTextCol = new LinearLayout(this);
+		chkTextCol.setOrientation(LinearLayout.VERTICAL);
+		LinearLayout.LayoutParams ctcLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+		ctcLp.leftMargin = (int) (12 * d);
+		ctcLp.rightMargin = (int) (8 * d);
+		chkTextCol.setLayoutParams(ctcLp);
+
+		LinearLayout eventBadge = new LinearLayout(this);
+		eventBadge.setOrientation(LinearLayout.HORIZONTAL);
+		eventBadge.setGravity(Gravity.CENTER_VERTICAL);
+		eventBadge.setPadding((int) (8 * d), (int) (3 * d), (int) (9 * d), (int) (3 * d));
+		eventBadge.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+		GradientDrawable evBg = new GradientDrawable();
+		evBg.setColor(Color.parseColor("#2AFFFFFF"));
+		evBg.setCornerRadius(1000f);
+		eventBadge.setBackground(evBg);
+
+		ImageView ivEvSparkle = new ImageView(this);
+		LinearLayout.LayoutParams evSpLp = new LinearLayout.LayoutParams((int) (11 * d), (int) (11 * d));
+		evSpLp.rightMargin = (int) (5 * d);
+		ivEvSparkle.setLayoutParams(evSpLp);
+		ivEvSparkle.setImageDrawable(createSparkleIconDrawable(Color.WHITE));
+		eventBadge.addView(ivEvSparkle);
+
+		TextView tvEvLabel = new TextView(this);
+		tvEvLabel.setText("EVENT MINGGUAN");
+		tvEvLabel.setTextColor(Color.WHITE);
+		tvEvLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
+		tvEvLabel.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		eventBadge.addView(tvEvLabel);
+		chkTextCol.addView(eventBadge);
+
+		TextView tvChkTitle = new TextView(this);
+		tvChkTitle.setText("Cek-in Harian");
+		tvChkTitle.setTextColor(Color.WHITE);
+		tvChkTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
+		tvChkTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		LinearLayout.LayoutParams ctLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		ctLp.topMargin = (int) (5 * d);
+		tvChkTitle.setLayoutParams(ctLp);
+		chkTextCol.addView(tvChkTitle);
+
+		tvCheckinStatus = new TextView(this);
+		tvCheckinStatus.setText("Cek-in hari ini siap diklaim");
+		tvCheckinStatus.setTextColor(Color.parseColor("#FDE2DA"));
+		tvCheckinStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+		tvCheckinStatus.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		chkTextCol.addView(tvCheckinStatus);
+
+		TextView tvChkReward = new TextView(this);
+		tvChkReward.setText("+100 EXP");
+		tvChkReward.setTextColor(Color.parseColor("#FFE4DC"));
+		tvChkReward.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		tvChkReward.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		chkTextCol.addView(tvChkReward);
+
+		chkMainRow.addView(chkTextCol);
+
+		btnCheckinClaim = new LinearLayout(this);
+		btnCheckinClaim.setOrientation(LinearLayout.HORIZONTAL);
+		btnCheckinClaim.setGravity(Gravity.CENTER_VERTICAL);
+		btnCheckinClaim.setPadding((int) (12 * d), (int) (8 * d), (int) (13 * d), (int) (8 * d));
+		ivCheckinClaimIcon = new ImageView(this);
+		LinearLayout.LayoutParams ciLp = new LinearLayout.LayoutParams((int) (14 * d), (int) (14 * d));
+		ciLp.rightMargin = (int) (5 * d);
+		ivCheckinClaimIcon.setLayoutParams(ciLp);
+		tvCheckinClaimLabel = new TextView(this);
+		tvCheckinClaimLabel.setText("KLAIM");
+		tvCheckinClaimLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+		tvCheckinClaimLabel.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		btnCheckinClaim.addView(ivCheckinClaimIcon);
+		btnCheckinClaim.addView(tvCheckinClaimLabel);
+		btnCheckinClaim.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				claimDailyCheckin();
+			}
+		});
+		chkMainRow.addView(btnCheckinClaim);
+		checkinInner.addView(chkMainRow);
+
+		// 7-day timeline
+		FrameLayout timelineWrap = new FrameLayout(this);
+		LinearLayout.LayoutParams tlWrapLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		tlWrapLp.topMargin = (int) (14 * d);
+		timelineWrap.setLayoutParams(tlWrapLp);
+
+		View timelineLine = new View(this);
+		FrameLayout.LayoutParams lineLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) (1.5f * d)));
+		lineLp.topMargin = (int) (11 * d);
+		lineLp.leftMargin = (int) (18 * d);
+		lineLp.rightMargin = (int) (18 * d);
+		timelineLine.setLayoutParams(lineLp);
+		timelineLine.setBackgroundColor(Color.parseColor("#3DFFFFFF"));
+		timelineWrap.addView(timelineLine);
+
+		LinearLayout daysRow = new LinearLayout(this);
+		daysRow.setOrientation(LinearLayout.HORIZONTAL);
+		daysRow.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+		String[] dayLabels = {"S", "S", "R", "K", "J", "S", "M"};
+		for (int i = 0; i < 7; i++) {
+			LinearLayout dayCol = new LinearLayout(this);
+			dayCol.setOrientation(LinearLayout.VERTICAL);
+			dayCol.setGravity(Gravity.CENTER_HORIZONTAL);
+			dayCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+			FrameLayout circle = new FrameLayout(this);
+			int cPx = (int) (23 * d);
+			circle.setLayoutParams(new LinearLayout.LayoutParams(cPx, cPx));
+			ImageView icon = new ImageView(this);
+			int icPx = (int) (12 * d);
+			icon.setLayoutParams(new FrameLayout.LayoutParams(icPx, icPx, Gravity.CENTER));
+			circle.addView(icon);
+			checkinDayCircles[i] = circle;
+			checkinDayIcons[i] = icon;
+
+			TextView tvDay = new TextView(this);
+			tvDay.setText(dayLabels[i]);
+			tvDay.setTextColor(Color.parseColor("#CBD5E1"));
+			tvDay.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+			tvDay.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			LinearLayout.LayoutParams dlLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			dlLp.topMargin = (int) (4 * d);
+			tvDay.setLayoutParams(dlLp);
+
+			dayCol.addView(circle);
+			dayCol.addView(tvDay);
+			daysRow.addView(dayCol);
+		}
+		timelineWrap.addView(daysRow);
+		checkinInner.addView(timelineWrap);
+
+		checkinCard.addView(checkinInner);
+		root.addView(checkinCard);
 
 		LinearLayout menuCard = new LinearLayout(this);
 		menuCard.setOrientation(LinearLayout.VERTICAL);
@@ -1930,16 +2175,241 @@ public class MainActivity extends AppCompatActivity {
 		txtCol.addView(tvTitle);
 		txtCol.addView(tvSub);
 
-		TextView chev = new TextView(this);
-		chev.setText("›");
-		chev.setTextColor(Color.parseColor("#64748B"));
-		chev.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
-		chev.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		ImageView chev = new ImageView(this);
+		chev.setLayoutParams(new LinearLayout.LayoutParams((int) (14 * d), (int) (14 * d)));
+		chev.setImageResource(R.drawable.ic_chevron_right);
+		chev.setColorFilter(Color.parseColor("#64748B"), PorterDuff.Mode.SRC_IN);
 
 		row.addView(ivIcon);
 		row.addView(txtCol);
 		row.addView(chev);
 		return row;
+	}
+
+	private void claimDailyCheckin() {
+		if (isClaimingCheckin) return;
+		FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+		if (user == null || currentUserKey.isEmpty()) return;
+		String todayStr = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+		if (checkedInDates.contains(todayStr)) {
+			DongflixToast.show(this, "Cek-in hari ini sudah diklaim");
+			return;
+		}
+		isClaimingCheckin = true;
+		checkedInDates.add(todayStr);
+		long newExp = currentUserExp + 100L;
+		long newTodayExp = todayStr.equals(currentTodayExpDate) ? (currentTodayExp + 100L) : 100L;
+		currentUserExp = newExp;
+		currentTodayExp = newTodayExp;
+		currentTodayExpDate = todayStr;
+		refreshAccountUi();
+
+		DatabaseReference userNode = FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users").child(currentUserKey);
+		Map<String, Object> updates = new HashMap<>();
+		updates.put("exp", newExp);
+		updates.put("expToday", newTodayExp);
+		updates.put("expTodayDate", todayStr);
+		updates.put("checkin/lastDate", todayStr);
+		updates.put("checkin/days/" + todayStr, true);
+		userNode.updateChildren(updates);
+
+		isClaimingCheckin = false;
+		DongflixToast.show(this, "Cek-in berhasil! +100 EXP");
+	}
+
+	private static class CircularRingView extends View {
+		private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final Paint progressPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final RectF arcBounds = new RectF();
+		private final float strokePx;
+		private float progress = 0f;
+
+		CircularRingView(Context ctx, int trackColor, int progressColor, float strokePx) {
+			super(ctx);
+			this.strokePx = strokePx;
+			trackPaint.setStyle(Paint.Style.STROKE);
+			trackPaint.setStrokeWidth(strokePx);
+			trackPaint.setColor(trackColor);
+			progressPaint.setStyle(Paint.Style.STROKE);
+			progressPaint.setStrokeWidth(strokePx);
+			progressPaint.setStrokeCap(Paint.Cap.ROUND);
+			progressPaint.setColor(progressColor);
+		}
+
+		void setProgress(float ratio) {
+			this.progress = Math.max(0f, Math.min(1f, ratio));
+			invalidate();
+		}
+
+		@Override
+		protected void onDraw(Canvas canvas) {
+			super.onDraw(canvas);
+			float half = strokePx / 2f;
+			arcBounds.set(half, half, getWidth() - half, getHeight() - half);
+			canvas.drawOval(arcBounds, trackPaint);
+			if (progress > 0f) {
+				canvas.drawArc(arcBounds, -90f, 360f * progress, false, progressPaint);
+			}
+		}
+	}
+
+	private static class SparkleOverlayView extends View {
+		private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final Path starPath = new Path();
+		private final float[][] points = {
+			{0.18f, 0.22f, 6.5f},
+			{0.84f, 0.16f, 5.0f},
+			{0.93f, 0.54f, 7.5f},
+			{0.26f, 0.86f, 5.5f},
+			{0.08f, 0.58f, 6.0f}
+		};
+		private float animPhase = 0f;
+		private ValueAnimator animator;
+
+		SparkleOverlayView(Context ctx, int color) {
+			super(ctx);
+			paint.setStyle(Paint.Style.FILL);
+			paint.setColor(color);
+		}
+
+		@Override
+		protected void onAttachedToWindow() {
+			super.onAttachedToWindow();
+			if (animator == null) {
+				animator = ValueAnimator.ofFloat(0f, 1f);
+				animator.setDuration(2400);
+				animator.setRepeatCount(ValueAnimator.INFINITE);
+				animator.setRepeatMode(ValueAnimator.REVERSE);
+				animator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+					@Override
+					public void onAnimationUpdate(ValueAnimator animation) {
+						animPhase = (float) animation.getAnimatedValue();
+						invalidate();
+					}
+				});
+				animator.start();
+			}
+		}
+
+		@Override
+		protected void onDetachedFromWindow() {
+			if (animator != null) {
+				animator.cancel();
+				animator = null;
+			}
+			super.onDetachedFromWindow();
+		}
+
+		@Override
+		protected void onDraw(Canvas canvas) {
+			super.onDraw(canvas);
+			int w = getWidth(), h = getHeight();
+			if (w <= 0 || h <= 0) return;
+			float d = getResources().getDisplayMetrics().density;
+			for (int i = 0; i < points.length; i++) {
+				float cx = w * points[i][0];
+				float cy = h * points[i][1];
+				float wave = (float) (0.5f + 0.5f * Math.sin((animPhase * Math.PI * 2.0) + (i * 1.3)));
+				float r = points[i][2] * d * (0.55f + 0.45f * wave);
+				paint.setAlpha((int) (60 + 180 * wave));
+				starPath.reset();
+				starPath.moveTo(cx, cy - r);
+				starPath.quadTo(cx, cy, cx + r, cy);
+				starPath.quadTo(cx, cy, cx, cy + r);
+				starPath.quadTo(cx, cy, cx - r, cy);
+				starPath.quadTo(cx, cy, cx, cy - r);
+				starPath.close();
+				canvas.drawPath(starPath, paint);
+			}
+		}
+	}
+
+	private Drawable createSparkleIconDrawable(final int color) {
+		return new Drawable() {
+			private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+			private final Path path = new Path();
+			@Override
+			public void draw(@NonNull Canvas canvas) {
+				Rect b = getBounds();
+				float cx = b.exactCenterX(), cy = b.exactCenterY();
+				float r = Math.min(b.width(), b.height()) * 0.46f;
+				p.setColor(color);
+				p.setStyle(Paint.Style.FILL);
+				path.reset();
+				path.moveTo(cx, cy - r);
+				path.quadTo(cx, cy, cx + r, cy);
+				path.quadTo(cx, cy, cx, cy + r);
+				path.quadTo(cx, cy, cx - r, cy);
+				path.quadTo(cx, cy, cx, cy - r);
+				path.close();
+				canvas.drawPath(path, p);
+			}
+			@Override public void setAlpha(int alpha) {}
+			@Override public void setColorFilter(ColorFilter colorFilter) {}
+			@Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+		};
+	}
+
+	private Drawable createCheckIconDrawable(final int color) {
+		return new Drawable() {
+			private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+			@Override
+			public void draw(@NonNull Canvas canvas) {
+				Rect b = getBounds();
+				p.setColor(color);
+				p.setStyle(Paint.Style.STROKE);
+				p.setStrokeCap(Paint.Cap.ROUND);
+				p.setStrokeJoin(Paint.Join.ROUND);
+				p.setStrokeWidth(Math.max(2f, b.width() * 0.16f));
+				canvas.drawLine(b.left + b.width() * 0.22f, b.top + b.height() * 0.52f, b.left + b.width() * 0.44f, b.top + b.height() * 0.74f, p);
+				canvas.drawLine(b.left + b.width() * 0.44f, b.top + b.height() * 0.74f, b.left + b.width() * 0.78f, b.top + b.height() * 0.30f, p);
+			}
+			@Override public void setAlpha(int alpha) {}
+			@Override public void setColorFilter(ColorFilter colorFilter) {}
+			@Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+		};
+	}
+
+	private Drawable createCrossIconDrawable(final int color) {
+		return new Drawable() {
+			private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+			@Override
+			public void draw(@NonNull Canvas canvas) {
+				Rect b = getBounds();
+				p.setColor(color);
+				p.setStyle(Paint.Style.STROKE);
+				p.setStrokeCap(Paint.Cap.ROUND);
+				p.setStrokeWidth(Math.max(2f, b.width() * 0.14f));
+				float pad = b.width() * 0.28f;
+				canvas.drawLine(b.left + pad, b.top + pad, b.right - pad, b.bottom - pad, p);
+				canvas.drawLine(b.right - pad, b.top + pad, b.left + pad, b.bottom - pad, p);
+			}
+			@Override public void setAlpha(int alpha) {}
+			@Override public void setColorFilter(ColorFilter colorFilter) {}
+			@Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+		};
+	}
+
+	private Drawable createGiftIconDrawable(final int color) {
+		return new Drawable() {
+			private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+			@Override
+			public void draw(@NonNull Canvas canvas) {
+				Rect b = getBounds();
+				p.setColor(color);
+				p.setStyle(Paint.Style.STROKE);
+				p.setStrokeWidth(Math.max(1.5f, b.width() * 0.11f));
+				float w = b.width(), h = b.height();
+				canvas.drawRect(b.left + w * 0.22f, b.top + h * 0.40f, b.right - w * 0.22f, b.bottom - h * 0.16f, p);
+				canvas.drawLine(b.left + w * 0.16f, b.top + h * 0.40f, b.right - w * 0.16f, b.top + h * 0.40f, p);
+				canvas.drawLine(b.centerX(), b.top + h * 0.26f, b.centerX(), b.bottom - h * 0.16f, p);
+				canvas.drawCircle(b.centerX() - w * 0.11f, b.top + h * 0.28f, w * 0.10f, p);
+				canvas.drawCircle(b.centerX() + w * 0.11f, b.top + h * 0.28f, w * 0.10f, p);
+			}
+			@Override public void setAlpha(int alpha) {}
+			@Override public void setColorFilter(ColorFilter colorFilter) {}
+			@Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+		};
 	}
 
 	private void refreshAccountUi() {
@@ -1971,17 +2441,89 @@ public class MainActivity extends AppCompatActivity {
 		if (tvStatExpCount != null) tvStatExpCount.setText(String.format(new Locale("id", "ID"), "%,d", currentUserExp));
 		int level = currentUserExp <= 0L ? 1 : (int) ((currentUserExp - 1L) / 1000L) + 1;
 		long expInLevel = currentUserExp <= 0L ? 0L : ((currentUserExp - 1L) % 1000L) + 1L;
+		long expRemaining = Math.max(0L, 1000L - expInLevel);
 		int percent = (int) Math.max(0L, Math.min(100L, (expInLevel * 100L) / 1000L));
-		if (tvAccountLevelTitle != null) tvAccountLevelTitle.setText("Level " + level);
+		if (tvAccountRoleBadge != null) tvAccountRoleBadge.setText(currentUserRole);
+		if (tvAccountLevelNum != null) tvAccountLevelNum.setText(String.valueOf(level));
+		if (levelRingView != null) levelRingView.setProgress(expInLevel / 1000f);
+		if (tvAccountLevelTitle != null) tvAccountLevelTitle.setText("Kumpulkan EXP");
 		if (tvAccountExpProgressLabel != null) {
-			tvAccountExpProgressLabel.setText(expInLevel + " / 1000 XP menuju level " + (level + 1));
+			tvAccountExpProgressLabel.setText(expRemaining + " XP lagi - " + percent + "%");
 		}
 		if (tvAccountExpPercent != null) tvAccountExpPercent.setText(percent + "%");
-		if (viewAccountExpTrack != null && viewAccountExpTrack.getParent() instanceof View) {
-			View parentBar = (View) viewAccountExpTrack.getParent();
-			if (parentBar.getWidth() > 0) {
-				updateAccountExpBarWidth(parentBar.getWidth());
+
+		// Update Cek-in Harian UI (Senin..Minggu minggu ini)
+		java.text.SimpleDateFormat df = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US);
+		String todayStr = df.format(new Date());
+		Calendar cal = Calendar.getInstance();
+		cal.setFirstDayOfWeek(Calendar.MONDAY);
+		int dow = cal.get(Calendar.DAY_OF_WEEK);
+		int todayIdx = (dow == Calendar.SUNDAY) ? 6 : (dow - Calendar.MONDAY);
+		Calendar weekStart = (Calendar) cal.clone();
+		weekStart.add(Calendar.DAY_OF_MONTH, -todayIdx);
+
+		int weekStreakCount = 0;
+		float d = getResources().getDisplayMetrics().density;
+		for (int i = 0; i < 7; i++) {
+			Calendar dayCal = (Calendar) weekStart.clone();
+			dayCal.add(Calendar.DAY_OF_MONTH, i);
+			String dayKey = df.format(dayCal.getTime());
+			boolean isClaimed = checkedInDates.contains(dayKey);
+			if (isClaimed) weekStreakCount++;
+
+			FrameLayout circle = checkinDayCircles[i];
+			ImageView icon = checkinDayIcons[i];
+			if (circle != null && icon != null) {
+				GradientDrawable cBg = new GradientDrawable();
+				cBg.setShape(GradientDrawable.OVAL);
+				if (isClaimed) {
+					cBg.setColor(Color.parseColor("#FF5722"));
+					icon.setVisibility(View.VISIBLE);
+					icon.setImageDrawable(createCheckIconDrawable(Color.parseColor("#1D0B08")));
+				} else if (i == todayIdx) {
+					cBg.setColor(Color.parseColor("#2A100B"));
+					cBg.setStroke(Math.max(2, (int) (1.8f * d)), Color.WHITE);
+					icon.setVisibility(View.GONE);
+				} else if (i < todayIdx) {
+					cBg.setColor(Color.parseColor("#2B110B"));
+					icon.setVisibility(View.VISIBLE);
+					icon.setImageDrawable(createCrossIconDrawable(Color.parseColor("#88CBD5E1")));
+				} else if (i == 6) {
+					cBg.setColor(Color.parseColor("#2B110B"));
+					cBg.setStroke(1, Color.parseColor("#44FFFFFF"));
+					icon.setVisibility(View.VISIBLE);
+					icon.setImageDrawable(createGiftIconDrawable(Color.parseColor("#B3FFFFFF")));
+				} else {
+					cBg.setColor(Color.parseColor("#2B110B"));
+					cBg.setStroke(1, Color.parseColor("#33FFFFFF"));
+					icon.setVisibility(View.GONE);
+				}
+				circle.setBackground(cBg);
 			}
+		}
+		boolean claimedToday = checkedInDates.contains(todayStr);
+		if (tvCheckinStreak != null) tvCheckinStreak.setText(weekStreakCount + "/7");
+		if (checkinRingView != null) checkinRingView.setProgress(weekStreakCount / 7f);
+		if (tvCheckinStatus != null) {
+			tvCheckinStatus.setText(claimedToday ? "Cek-in hari ini sudah diklaim" : "Cek-in hari ini siap diklaim");
+		}
+		if (btnCheckinClaim != null && tvCheckinClaimLabel != null && ivCheckinClaimIcon != null) {
+			GradientDrawable cBtnBg = new GradientDrawable();
+			cBtnBg.setCornerRadius(1000f);
+			if (claimedToday) {
+				cBtnBg.setColor(Color.parseColor("#26FFFFFF"));
+				tvCheckinClaimLabel.setText("DIKLAIM");
+				tvCheckinClaimLabel.setTextColor(Color.parseColor("#CBD5E1"));
+				ivCheckinClaimIcon.setImageDrawable(createCheckIconDrawable(Color.parseColor("#CBD5E1")));
+				btnCheckinClaim.setEnabled(false);
+			} else {
+				cBtnBg.setColor(Color.parseColor("#FFE4DC"));
+				tvCheckinClaimLabel.setText("KLAIM");
+				tvCheckinClaimLabel.setTextColor(Color.parseColor("#1D0B08"));
+				ivCheckinClaimIcon.setImageDrawable(createCheckIconDrawable(Color.parseColor("#1D0B08")));
+				btnCheckinClaim.setEnabled(true);
+			}
+			btnCheckinClaim.setBackground(cBtnBg);
 		}
 	}
 

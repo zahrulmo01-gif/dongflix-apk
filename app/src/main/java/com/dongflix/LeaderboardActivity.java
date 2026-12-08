@@ -1,6 +1,7 @@
 package com.dongflix;
 
 import android.graphics.Color;
+import android.graphics.PorterDuff;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
@@ -13,12 +14,15 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
@@ -27,7 +31,6 @@ import com.google.firebase.database.ValueEventListener;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
@@ -42,21 +45,22 @@ public class LeaderboardActivity extends AppCompatActivity {
 		String frameUrl;
 		String role;
 		long exp;
+		long todayExp;
 		long watchTodayMs;
-		long watchWeekMs;
-		long watchMonthMs;
 		long watchTotalMs;
 		int level;
 	}
 
 	private final ArrayList<LeaderboardEntry> allEntries = new ArrayList<>();
 	private String activeMetric = "EXP";
-	private int activePeriod = 0; // 0 = Today, 1 = Week, 2 = Month
+	private int activePeriod = 0; // 0 = Today, 1 = All Time
+	private String currentUserKey = "";
 
 	private Typeface outfitFont;
-	private TextView btnMetricToggle;
-	private TextView tabToday, tabWeek, tabMonth;
-	private LinearLayout top3Container, rankingListContainer;
+	private TextView tvMetricLabel;
+	private TextView tabToday, tabAllTime;
+	private LinearLayout top3Container, rankingListContainer, listContentLayout;
+	private FrameLayout selfRankFloatingBar;
 	private ProgressBar loadingBar;
 	private TextView tvEmptyState;
 
@@ -75,86 +79,119 @@ public class LeaderboardActivity extends AppCompatActivity {
 			w.setNavigationBarColor(Color.parseColor("#0B0C10"));
 		}
 
+		FirebaseUser curUser = FirebaseAuth.getInstance().getCurrentUser();
+		if (curUser != null && curUser.getEmail() != null) {
+			currentUserKey = curUser.getEmail().trim().toLowerCase(Locale.US).replace(".", ",");
+		}
+
 		float d = getResources().getDisplayMetrics().density;
 		int statusH = 0;
 		int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
 		if (resId > 0) statusH = getResources().getDimensionPixelSize(resId);
 
-		LinearLayout root = new LinearLayout(this);
-		root.setOrientation(LinearLayout.VERTICAL);
-		root.setBackgroundColor(Color.parseColor("#0B0C10"));
-		root.setLayoutParams(new ViewGroup.LayoutParams(
+		FrameLayout rootFrame = new FrameLayout(this);
+		rootFrame.setBackgroundColor(Color.parseColor("#0B0C10"));
+		rootFrame.setLayoutParams(new ViewGroup.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT,
 			ViewGroup.LayoutParams.MATCH_PARENT
 		));
 
-		// Top Header
-		LinearLayout header = new LinearLayout(this);
-		header.setOrientation(LinearLayout.HORIZONTAL);
-		header.setGravity(Gravity.CENTER_VERTICAL);
-		header.setPadding((int) (16 * d), statusH + (int) (12 * d), (int) (16 * d), (int) (12 * d));
+		LinearLayout mainCol = new LinearLayout(this);
+		mainCol.setOrientation(LinearLayout.VERTICAL);
+		mainCol.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT,
+			ViewGroup.LayoutParams.MATCH_PARENT
+		));
 
-		TextView btnBack = new TextView(this);
-		btnBack.setText("←");
-		btnBack.setTextColor(Color.WHITE);
-		btnBack.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
-		btnBack.setGravity(Gravity.CENTER);
-		btnBack.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams((int) (40 * d), (int) (40 * d));
-		btnBack.setLayoutParams(backLp);
+		// Top Bar selaras SettingsActivity
+		FrameLayout topBar = new FrameLayout(this);
+		topBar.setPadding((int) (14 * d), statusH + (int) (10 * d), (int) (14 * d), (int) (10 * d));
+		topBar.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+
+		FrameLayout btnBack = new FrameLayout(this);
+		int backSize = (int) (38 * d);
+		btnBack.setLayoutParams(new FrameLayout.LayoutParams(
+			backSize, backSize, Gravity.START | Gravity.CENTER_VERTICAL
+		));
 		GradientDrawable backBg = new GradientDrawable();
 		backBg.setShape(GradientDrawable.OVAL);
-		backBg.setColor(Color.parseColor("#111318"));
-		backBg.setStroke(1, Color.parseColor("#1EFFFFFF"));
+		backBg.setColor(Color.parseColor("#12141A"));
+		backBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
 		btnBack.setBackground(backBg);
+
+		ImageView ivBack = new ImageView(this);
+		int arrowSz = (int) (18 * d);
+		ivBack.setLayoutParams(new FrameLayout.LayoutParams(arrowSz, arrowSz, Gravity.CENTER));
+		ivBack.setImageResource(R.drawable.ic_back_arrow);
+		ivBack.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+		btnBack.addView(ivBack);
 		btnBack.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
 				finish();
 			}
 		});
-		header.addView(btnBack);
 
 		TextView tvTitle = new TextView(this);
 		tvTitle.setText("Leaderboard");
 		tvTitle.setTextColor(Color.WHITE);
-		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
 		tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-		titleLp.leftMargin = (int) (14 * d);
-		tvTitle.setLayoutParams(titleLp);
-		header.addView(tvTitle);
+		tvTitle.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER
+		));
 
-		btnMetricToggle = new TextView(this);
-		btnMetricToggle.setText("EXP ▾");
-		btnMetricToggle.setTextColor(Color.parseColor("#0B0C10"));
-		btnMetricToggle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-		btnMetricToggle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		btnMetricToggle.setGravity(Gravity.CENTER);
-		btnMetricToggle.setPadding((int) (14 * d), (int) (8 * d), (int) (14 * d), (int) (8 * d));
+		LinearLayout btnMetricToggle = new LinearLayout(this);
+		btnMetricToggle.setOrientation(LinearLayout.HORIZONTAL);
+		btnMetricToggle.setGravity(Gravity.CENTER_VERTICAL);
+		btnMetricToggle.setPadding((int) (12 * d), (int) (7 * d), (int) (10 * d), (int) (7 * d));
+		btnMetricToggle.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END | Gravity.CENTER_VERTICAL
+		));
 		GradientDrawable metricBg = new GradientDrawable();
 		metricBg.setColor(Color.WHITE);
 		metricBg.setCornerRadius(1000f);
 		btnMetricToggle.setBackground(metricBg);
+
+		tvMetricLabel = new TextView(this);
+		tvMetricLabel.setText("EXP");
+		tvMetricLabel.setTextColor(Color.parseColor("#0B0C10"));
+		tvMetricLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		tvMetricLabel.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		btnMetricToggle.addView(tvMetricLabel);
+
+		ImageView ivMetricChevron = new ImageView(this);
+		LinearLayout.LayoutParams chevLp = new LinearLayout.LayoutParams((int) (14 * d), (int) (14 * d));
+		chevLp.leftMargin = (int) (4 * d);
+		ivMetricChevron.setLayoutParams(chevLp);
+		ivMetricChevron.setImageResource(R.drawable.ic_chevron_down);
+		ivMetricChevron.setColorFilter(Color.parseColor("#0B0C10"), PorterDuff.Mode.SRC_IN);
+		btnMetricToggle.addView(ivMetricChevron);
+
 		btnMetricToggle.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
 				activeMetric = "EXP".equals(activeMetric) ? "Watch" : "EXP";
-				btnMetricToggle.setText("EXP".equals(activeMetric) ? "EXP ▾" : "Watch ▾");
+				tvMetricLabel.setText(activeMetric);
 				renderLeaderboard();
 			}
 		});
-		header.addView(btnMetricToggle);
-		root.addView(header);
 
-		// Period Tabs (Today / Week / Month)
+		topBar.addView(btnBack);
+		topBar.addView(tvTitle);
+		topBar.addView(btnMetricToggle);
+		mainCol.addView(topBar);
+
+		// Period Tabs (Today / All Time)
 		LinearLayout tabsBar = new LinearLayout(this);
 		tabsBar.setOrientation(LinearLayout.HORIZONTAL);
 		tabsBar.setPadding((int) (4 * d), (int) (4 * d), (int) (4 * d), (int) (4 * d));
 		LinearLayout.LayoutParams tabsBarLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, (int) (42 * d)
 		);
-		tabsBarLp.setMargins((int) (16 * d), (int) (2 * d), (int) (16 * d), (int) (14 * d));
+		tabsBarLp.setMargins((int) (16 * d), (int) (4 * d), (int) (16 * d), (int) (14 * d));
 		tabsBar.setLayoutParams(tabsBarLp);
 		GradientDrawable tabsBarBg = new GradientDrawable();
 		tabsBarBg.setColor(Color.parseColor("#111318"));
@@ -163,12 +200,10 @@ public class LeaderboardActivity extends AppCompatActivity {
 		tabsBar.setBackground(tabsBarBg);
 
 		tabToday = buildPeriodTab("Today", 0);
-		tabWeek = buildPeriodTab("Week", 1);
-		tabMonth = buildPeriodTab("Month", 2);
+		tabAllTime = buildPeriodTab("All Time", 1);
 		tabsBar.addView(tabToday);
-		tabsBar.addView(tabWeek);
-		tabsBar.addView(tabMonth);
-		root.addView(tabsBar);
+		tabsBar.addView(tabAllTime);
+		mainCol.addView(tabsBar);
 
 		ScrollView scroll = new ScrollView(this);
 		scroll.setFillViewport(true);
@@ -177,18 +212,17 @@ public class LeaderboardActivity extends AppCompatActivity {
 			ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
 		));
 
-		LinearLayout content = new LinearLayout(this);
-		content.setOrientation(LinearLayout.VERTICAL);
-		content.setPadding((int) (16 * d), 0, (int) (16 * d), (int) (32 * d));
+		listContentLayout = new LinearLayout(this);
+		listContentLayout.setOrientation(LinearLayout.VERTICAL);
+		listContentLayout.setPadding((int) (16 * d), 0, (int) (16 * d), (int) (110 * d));
 
 		// Top 3 Card
 		LinearLayout top3Card = new LinearLayout(this);
 		top3Card.setOrientation(LinearLayout.VERTICAL);
 		top3Card.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (16 * d));
-		LinearLayout.LayoutParams top3CardLp = new LinearLayout.LayoutParams(
+		top3Card.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-		);
-		top3Card.setLayoutParams(top3CardLp);
+		));
 		GradientDrawable top3Bg = new GradientDrawable(
 			GradientDrawable.Orientation.TR_BL,
 			new int[]{Color.parseColor("#1E1813"), Color.parseColor("#111318")}
@@ -213,7 +247,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 		t3Lp.topMargin = (int) (10 * d);
 		top3Container.setLayoutParams(t3Lp);
 		top3Card.addView(top3Container);
-		content.addView(top3Card);
+		listContentLayout.addView(top3Card);
 
 		// Ranking Header
 		LinearLayout rankHeader = new LinearLayout(this);
@@ -233,19 +267,12 @@ public class LeaderboardActivity extends AppCompatActivity {
 		tvRankHeading.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		rankHeader.addView(tvRankHeading);
 
-		TextView btnRankHelp = new TextView(this);
-		btnRankHelp.setText("?");
-		btnRankHelp.setTextColor(Color.parseColor("#94A3B8"));
-		btnRankHelp.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
-		btnRankHelp.setGravity(Gravity.CENTER);
-		LinearLayout.LayoutParams helpLp = new LinearLayout.LayoutParams((int) (18 * d), (int) (18 * d));
+		ImageView btnRankHelp = new ImageView(this);
+		LinearLayout.LayoutParams helpLp = new LinearLayout.LayoutParams((int) (17 * d), (int) (17 * d));
 		helpLp.leftMargin = (int) (8 * d);
 		btnRankHelp.setLayoutParams(helpLp);
-		GradientDrawable helpBg = new GradientDrawable();
-		helpBg.setShape(GradientDrawable.OVAL);
-		helpBg.setColor(Color.TRANSPARENT);
-		helpBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#64748B"));
-		btnRankHelp.setBackground(helpBg);
+		btnRankHelp.setImageResource(android.R.drawable.ic_menu_help);
+		btnRankHelp.setColorFilter(Color.parseColor("#94A3B8"), PorterDuff.Mode.SRC_IN);
 		btnRankHelp.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
@@ -253,7 +280,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 			}
 		});
 		rankHeader.addView(btnRankHelp);
-		content.addView(rankHeader);
+		listContentLayout.addView(rankHeader);
 
 		loadingBar = new ProgressBar(this);
 		loadingBar.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#3B82F6")));
@@ -261,7 +288,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 		lbLp.gravity = Gravity.CENTER_HORIZONTAL;
 		lbLp.topMargin = (int) (24 * d);
 		loadingBar.setLayoutParams(lbLp);
-		content.addView(loadingBar);
+		listContentLayout.addView(loadingBar);
 
 		tvEmptyState = new TextView(this);
 		tvEmptyState.setText("Belum ada data peringkat.");
@@ -270,18 +297,49 @@ public class LeaderboardActivity extends AppCompatActivity {
 		tvEmptyState.setGravity(Gravity.CENTER);
 		tvEmptyState.setPadding(0, (int) (24 * d), 0, (int) (24 * d));
 		tvEmptyState.setVisibility(View.GONE);
-		content.addView(tvEmptyState);
+		listContentLayout.addView(tvEmptyState);
 
 		rankingListContainer = new LinearLayout(this);
 		rankingListContainer.setOrientation(LinearLayout.VERTICAL);
-		content.addView(rankingListContainer);
+		listContentLayout.addView(rankingListContainer);
 
-		scroll.addView(content);
-		root.addView(scroll);
-		setContentView(root);
+		scroll.addView(listContentLayout);
+		mainCol.addView(scroll);
+		rootFrame.addView(mainCol);
+
+		// Floating self-rank bar at bottom
+		selfRankFloatingBar = new FrameLayout(this);
+		FrameLayout.LayoutParams selfLp = new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM
+		);
+		selfLp.setMargins((int) (16 * d), 0, (int) (16 * d), (int) (14 * d));
+		selfRankFloatingBar.setLayoutParams(selfLp);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			selfRankFloatingBar.setElevation(16f);
+		}
+		selfRankFloatingBar.setVisibility(View.GONE);
+		rootFrame.addView(selfRankFloatingBar);
+
+		setContentView(rootFrame);
 
 		updatePeriodTabVisuals();
+		updateScrollPaddingForMiniPlayer();
 		fetchLeaderboardFromFirebase();
+	}
+
+	@Override
+	protected void onResume() {
+		super.onResume();
+		updateScrollPaddingForMiniPlayer();
+	}
+
+	private void updateScrollPaddingForMiniPlayer() {
+		if (listContentLayout == null) return;
+		float d = getResources().getDisplayMetrics().density;
+		boolean miniActive = DongflixPlayerManager.getInstance().isMiniPlayerActive
+			&& DongflixPlayerManager.getInstance().sharedMediaPlayer != null;
+		int bottomPad = miniActive ? (int) (185 * d) : (int) (110 * d);
+		listContentLayout.setPadding((int) (16 * d), 0, (int) (16 * d), bottomPad);
 	}
 
 	private TextView buildPeriodTab(String label, final int periodIndex) {
@@ -303,7 +361,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 	}
 
 	private void updatePeriodTabVisuals() {
-		TextView[] tabs = {tabToday, tabWeek, tabMonth};
+		TextView[] tabs = {tabToday, tabAllTime};
 		for (int i = 0; i < tabs.length; i++) {
 			if (tabs[i] == null) continue;
 			boolean active = (i == activePeriod);
@@ -331,8 +389,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 
 				long now = System.currentTimeMillis();
 				long dayMs = 24L * 60L * 60L * 1000L;
-				long weekMs = 7L * dayMs;
-				long monthMs = 30L * dayMs;
+				String todayDate = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new java.util.Date());
 
 				for (DataSnapshot userSnap : snapshot.getChildren()) {
 					String name = safeSnapStr(userSnap.child("name").getValue());
@@ -344,11 +401,14 @@ public class LeaderboardActivity extends AppCompatActivity {
 					if (role.isEmpty()) role = "Member";
 
 					long exp = parseLongSafe(userSnap.child("exp").getValue());
+					long todayExp = 0L;
+					String expDate = safeSnapStr(userSnap.child("expTodayDate").getValue());
+					if (todayDate.equals(expDate)) {
+						todayExp = parseLongSafe(userSnap.child("expToday").getValue());
+					}
+
 					long totalWatch = 0L;
 					long todayWatch = 0L;
-					long weekWatch = 0L;
-					long monthWatch = 0L;
-
 					DataSnapshot historySnap = userSnap.child("history");
 					if (historySnap.exists()) {
 						for (DataSnapshot h : historySnap.getChildren()) {
@@ -361,11 +421,8 @@ public class LeaderboardActivity extends AppCompatActivity {
 								updatedAt = parseLongSafe(m.get("updatedAt") != null ? m.get("updatedAt") : m.get("timestamp"));
 							}
 							totalWatch += posMs;
-							if (updatedAt > 0L) {
-								long age = now - updatedAt;
-								if (age <= dayMs) todayWatch += posMs;
-								if (age <= weekMs) weekWatch += posMs;
-								if (age <= monthMs) monthWatch += posMs;
+							if (updatedAt > 0L && (now - updatedAt) <= dayMs) {
+								todayWatch += posMs;
 							}
 						}
 					}
@@ -377,10 +434,9 @@ public class LeaderboardActivity extends AppCompatActivity {
 					entry.frameUrl = frame;
 					entry.role = role;
 					entry.exp = exp;
+					entry.todayExp = todayExp > 0L ? todayExp : (todayWatch > 0L ? Math.max(10L, todayWatch / 60000L * 5L) : exp);
 					entry.watchTotalMs = totalWatch;
 					entry.watchTodayMs = todayWatch > 0L ? todayWatch : totalWatch;
-					entry.watchWeekMs = weekWatch > 0L ? weekWatch : totalWatch;
-					entry.watchMonthMs = monthWatch > 0L ? monthWatch : totalWatch;
 					entry.level = exp <= 0L ? 1 : (int) ((exp - 1L) / 1000L) + 1;
 					allEntries.add(entry);
 				}
@@ -402,11 +458,9 @@ public class LeaderboardActivity extends AppCompatActivity {
 
 	private long getEntryScore(LeaderboardEntry e) {
 		if ("Watch".equals(activeMetric)) {
-			if (activePeriod == 0) return e.watchTodayMs;
-			if (activePeriod == 1) return e.watchWeekMs;
-			return e.watchMonthMs;
+			return activePeriod == 0 ? e.watchTodayMs : e.watchTotalMs;
 		}
-		return e.exp;
+		return activePeriod == 0 ? e.todayExp : e.exp;
 	}
 
 	private String formatScoreLabel(LeaderboardEntry e) {
@@ -415,15 +469,15 @@ public class LeaderboardActivity extends AppCompatActivity {
 			if (mins >= 60L) return (mins / 60L) + "j " + (mins % 60L) + "m";
 			return mins + "m";
 		}
-		long exp = e.exp;
-		if (exp >= 1000L) {
-			double rb = exp / 1000.0;
+		long val = getEntryScore(e);
+		if (val >= 1000L) {
+			double rb = val / 1000.0;
 			if (Math.abs(rb - Math.round(rb)) < 0.05) {
 				return Math.round(rb) + "rb";
 			}
 			return String.format(new Locale("id", "ID"), "%.1frb", rb);
 		}
-		return String.valueOf(exp);
+		return String.valueOf(val);
 	}
 
 	private void renderLeaderboard() {
@@ -433,6 +487,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 
 		if (allEntries.isEmpty()) {
 			if (tvEmptyState != null) tvEmptyState.setVisibility(View.VISIBLE);
+			if (selfRankFloatingBar != null) selfRankFloatingBar.setVisibility(View.GONE);
 			return;
 		}
 		if (tvEmptyState != null) tvEmptyState.setVisibility(View.GONE);
@@ -458,7 +513,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 		));
 
 		if (sorted.size() >= 2) podiumRow.addView(buildPodiumAvatar(sorted.get(1), 2, 54, d));
-		podiumRow.addView(buildPodiumAvatar(sorted.get(0), 1, 74, d));
+		podiumRow.addView(buildPodiumAvatar(sorted.get(0), 1, 72, d));
 		if (sorted.size() >= 3) podiumRow.addView(buildPodiumAvatar(sorted.get(2), 3, 54, d));
 		top3Container.addView(podiumRow);
 
@@ -482,42 +537,70 @@ public class LeaderboardActivity extends AppCompatActivity {
 		winnerLine.addView(tvWinnerName);
 
 		TextView tvWinnerScore = new TextView(this);
-		tvWinnerScore.setText("  •  " + formatScoreLabel(first));
-		tvWinnerScore.setTextColor(Color.parseColor("#CBD5E1"));
-		tvWinnerScore.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		tvWinnerScore.setText(formatScoreLabel(first));
+		tvWinnerScore.setTextColor(Color.parseColor("#FBBF24"));
+		tvWinnerScore.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
 		tvWinnerScore.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvWinnerScore.setPadding((int) (8 * d), (int) (2 * d), (int) (8 * d), (int) (2 * d));
+		LinearLayout.LayoutParams wsLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		wsLp.leftMargin = (int) (8 * d);
+		tvWinnerScore.setLayoutParams(wsLp);
+		GradientDrawable wsBg = new GradientDrawable();
+		wsBg.setColor(Color.parseColor("#241E12"));
+		wsBg.setCornerRadius(1000f);
+		tvWinnerScore.setBackground(wsBg);
 		winnerLine.addView(tvWinnerScore);
 		top3Container.addView(winnerLine);
 
-		int limit = Math.min(30, sorted.size());
-		for (int i = 0; i < limit; i++) {
-			rankingListContainer.addView(buildRankRow(sorted.get(i), i + 1, d));
+		int myRank = -1;
+		LeaderboardEntry myEntry = null;
+		for (int i = 0; i < sorted.size(); i++) {
+			LeaderboardEntry item = sorted.get(i);
+			if (!currentUserKey.isEmpty() && currentUserKey.equals(item.key)) {
+				myRank = i + 1;
+				myEntry = item;
+			}
+			if (i < 30) {
+				rankingListContainer.addView(buildRankRow(item, i + 1, d, false));
+			}
+		}
+
+		if (selfRankFloatingBar != null) {
+			selfRankFloatingBar.removeAllViews();
+			if (myEntry != null && myRank > 0) {
+				selfRankFloatingBar.addView(buildRankRow(myEntry, myRank, d, true));
+				selfRankFloatingBar.setVisibility(View.VISIBLE);
+			} else {
+				selfRankFloatingBar.setVisibility(View.GONE);
+			}
 		}
 	}
 
 	private FrameLayout buildPodiumAvatar(LeaderboardEntry entry, int rank, int avatarDp, float d) {
 		FrameLayout box = new FrameLayout(this);
-		int sideMargin = (int) (8 * d);
+		int colW = (int) ((rank == 1 ? 108 : 88) * d);
 		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			colW, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
-		lp.setMargins(sideMargin, 0, sideMargin, 0);
 		box.setLayoutParams(lp);
 
 		AvatarDecorationView av = new AvatarDecorationView(this, avatarDp, false);
+		int avFramePx = Math.round(Math.max(1, Math.round(avatarDp * d)) * 1.40f);
 		FrameLayout.LayoutParams avLp = new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL
+			avFramePx, avFramePx, Gravity.CENTER_HORIZONTAL | Gravity.TOP
 		);
-		avLp.bottomMargin = (int) (8 * d);
+		avLp.bottomMargin = (int) (10 * d);
 		av.setLayoutParams(avLp);
 		av.bind(entry.photoUrl, entry.name, entry.frameUrl);
 		box.addView(av);
 
 		TextView badge = new TextView(this);
-		badge.setText("#" + rank);
+		badge.setText(String.valueOf(rank));
 		badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
 		badge.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		badge.setPadding((int) (8 * d), (int) (2 * d), (int) (8 * d), (int) (2 * d));
+		badge.setPadding((int) (9 * d), (int) (2 * d), (int) (9 * d), (int) (2 * d));
 		badge.setGravity(Gravity.CENTER);
 		GradientDrawable bBg = new GradientDrawable();
 		bBg.setCornerRadius(1000f);
@@ -540,50 +623,64 @@ public class LeaderboardActivity extends AppCompatActivity {
 		return box;
 	}
 
-	private LinearLayout buildRankRow(LeaderboardEntry entry, int rank, float d) {
+	private LinearLayout buildRankRow(LeaderboardEntry entry, int rank, float d, boolean isSelfFloating) {
 		LinearLayout row = new LinearLayout(this);
 		row.setOrientation(LinearLayout.HORIZONTAL);
 		row.setGravity(Gravity.CENTER_VERTICAL);
-		row.setPadding((int) (14 * d), (int) (11 * d), (int) (14 * d), (int) (11 * d));
+		row.setPadding((int) (12 * d), (int) (8 * d), (int) (14 * d), (int) (8 * d));
 		LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
-		rowLp.bottomMargin = (int) (9 * d);
+		if (!isSelfFloating) {
+			rowLp.bottomMargin = (int) (9 * d);
+		}
 		row.setLayoutParams(rowLp);
 
 		GradientDrawable rowBg = new GradientDrawable();
-		rowBg.setColor(Color.parseColor(rank == 1 ? "#171411" : "#111318"));
-		rowBg.setCornerRadius(16 * d);
-		rowBg.setStroke(1, Color.parseColor(rank == 1 ? "#33FBBF24" : "#16FFFFFF"));
+		if (isSelfFloating) {
+			rowBg.setColor(Color.parseColor("#151923"));
+			rowBg.setCornerRadius(16 * d);
+			rowBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#4D3B82F6"));
+		} else {
+			rowBg.setColor(Color.parseColor(rank == 1 ? "#171411" : "#111318"));
+			rowBg.setCornerRadius(16 * d);
+			rowBg.setStroke(1, Color.parseColor(rank == 1 ? "#33FBBF24" : "#16FFFFFF"));
+		}
 		row.setBackground(rowBg);
 
 		TextView tvRank = new TextView(this);
-		tvRank.setText("#" + rank);
+		tvRank.setText(String.valueOf(rank));
 		tvRank.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
 		tvRank.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		tvRank.setGravity(Gravity.CENTER_VERTICAL);
-		tvRank.setMinWidth((int) (32 * d));
+		tvRank.setGravity(Gravity.CENTER);
+		tvRank.setLayoutParams(new LinearLayout.LayoutParams((int) (28 * d), ViewGroup.LayoutParams.WRAP_CONTENT));
 		if (rank == 1) tvRank.setTextColor(Color.parseColor("#FBBF24"));
 		else if (rank == 2) tvRank.setTextColor(Color.parseColor("#E2E8F0"));
 		else if (rank == 3) tvRank.setTextColor(Color.parseColor("#FB923C"));
 		else tvRank.setTextColor(Color.parseColor("#94A3B8"));
 		row.addView(tvRank);
 
-		AvatarDecorationView av = new AvatarDecorationView(this, 42, false);
-		LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-		);
-		avLp.rightMargin = (int) (10 * d);
-		av.setLayoutParams(avLp);
+		// Fixed-size centered container so framed and unframed avatars align identically
+		int avatarDp = 40;
+		int frameBoxPx = Math.round(Math.max(1, Math.round(avatarDp * d)) * 1.40f);
+		FrameLayout avatarSlot = new FrameLayout(this);
+		LinearLayout.LayoutParams slotLp = new LinearLayout.LayoutParams(frameBoxPx, frameBoxPx);
+		slotLp.leftMargin = (int) (4 * d);
+		slotLp.rightMargin = (int) (8 * d);
+		avatarSlot.setLayoutParams(slotLp);
+
+		AvatarDecorationView av = new AvatarDecorationView(this, avatarDp, false);
+		av.setLayoutParams(new FrameLayout.LayoutParams(frameBoxPx, frameBoxPx, Gravity.CENTER));
 		av.bind(entry.photoUrl, entry.name, entry.frameUrl);
-		row.addView(av);
+		avatarSlot.addView(av);
+		row.addView(avatarSlot);
 
 		LinearLayout mid = new LinearLayout(this);
 		mid.setOrientation(LinearLayout.VERTICAL);
 		mid.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
 		TextView tvName = new TextView(this);
-		tvName.setText(entry.name);
+		tvName.setText(isSelfFloating ? entry.name + " (Kamu)" : entry.name);
 		tvName.setTextColor(Color.WHITE);
 		tvName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
 		tvName.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
