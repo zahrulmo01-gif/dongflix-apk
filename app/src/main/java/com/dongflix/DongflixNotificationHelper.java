@@ -126,7 +126,7 @@ public class DongflixNotificationHelper {
 		GradientDrawable circle = new GradientDrawable();
 		circle.setShape(GradientDrawable.OVAL);
 		circle.setColor(Color.parseColor("#EF4444"));
-		circle.setStroke(Math.max(1, (int) (1.2f * d)), Color.parseColor("#101216"));
+		circle.setStroke(Math.max(1, (int) (1.2f * d)), Color.parseColor("#0B0C10"));
 		dot.setBackground(circle);
 		dot.setVisibility(View.GONE);
 

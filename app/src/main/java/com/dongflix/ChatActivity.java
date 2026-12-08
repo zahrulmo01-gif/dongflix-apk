@@ -1544,7 +1544,7 @@ public class ChatActivity extends AppCompatActivity {
 			ICON_REPLY,
 			Color.parseColor("#F1F5F9"),
 			Color.parseColor("#38BDF8"),
-			Color.parseColor("#181B22"),
+			Color.parseColor("#111318"),
 			d,
 			new View.OnClickListener() {
 				@Override
@@ -1572,7 +1572,7 @@ public class ChatActivity extends AppCompatActivity {
 				ICON_EDIT,
 				Color.parseColor("#F1F5F9"),
 				Color.parseColor("#38BDF8"),
-				Color.parseColor("#181B22"),
+				Color.parseColor("#111318"),
 				d,
 				new View.OnClickListener() {
 					@Override
@@ -1591,7 +1591,7 @@ public class ChatActivity extends AppCompatActivity {
 				ICON_COPY,
 				Color.parseColor("#F1F5F9"),
 				Color.parseColor("#38BDF8"),
-				Color.parseColor("#181B22"),
+				Color.parseColor("#111318"),
 				d,
 				new View.OnClickListener() {
 					@Override

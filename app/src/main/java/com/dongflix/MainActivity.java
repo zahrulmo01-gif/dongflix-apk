@@ -764,7 +764,7 @@ public class MainActivity extends AppCompatActivity {
 		if (pullRefreshIndicator != null) {
 			GradientDrawable pillBg = new GradientDrawable();
 			pillBg.setShape(GradientDrawable.OVAL);
-			pillBg.setColor(Color.parseColor("#181B22"));
+			pillBg.setColor(Color.parseColor("#111318"));
 			pullRefreshIndicator.setBackground(pillBg);
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) pullRefreshIndicator.setElevation(20f);
 			if (pullRefreshIndicator.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
@@ -1054,7 +1054,7 @@ public class MainActivity extends AppCompatActivity {
 		if (!(pageJelajahi instanceof ViewGroup)) return;
 		ViewGroup jelajahiGroup = (ViewGroup) pageJelajahi;
 		jelajahiGroup.removeAllViews();
-		jelajahiGroup.setBackgroundColor(Color.parseColor("#101216"));
+		jelajahiGroup.setBackgroundColor(Color.parseColor("#0B0C10"));
 		jelajahiGroup.setPadding(0, 0, 0, 0);
 		float d = getResources().getDisplayMetrics().density;
 		int statusH = 0;
@@ -1081,7 +1081,7 @@ public class MainActivity extends AppCompatActivity {
 		textJelajahiCountBadge.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		textJelajahiCountBadge.setPadding((int) (10 * d), (int) (4 * d), (int) (10 * d), (int) (4 * d));
 		GradientDrawable badgeBg = new GradientDrawable();
-		badgeBg.setColor(Color.parseColor("#181B22"));
+		badgeBg.setColor(Color.parseColor("#111318"));
 		badgeBg.setCornerRadius(100f);
 		textJelajahiCountBadge.setBackground(badgeBg);
 		headerRow.addView(tvTitle);
@@ -1152,7 +1152,7 @@ public class MainActivity extends AppCompatActivity {
 				bg.setColor(Color.parseColor("#2563EB"));
 				chip.setTextColor(Color.WHITE);
 			} else {
-				bg.setColor(Color.parseColor("#181B22"));
+				bg.setColor(Color.parseColor("#111318"));
 				chip.setTextColor(Color.parseColor("#94A3B8"));
 			}
 			chip.setBackground(bg);
@@ -1211,7 +1211,7 @@ public class MainActivity extends AppCompatActivity {
 		if (!(pageFavorite instanceof ViewGroup)) return;
 		ViewGroup favGroup = (ViewGroup) pageFavorite;
 		favGroup.removeAllViews();
-		favGroup.setBackgroundColor(Color.parseColor("#101216"));
+		favGroup.setBackgroundColor(Color.parseColor("#0B0C10"));
 		favGroup.setPadding(0, 0, 0, 0);
 		if (favGroup.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
 			ViewGroup.MarginLayoutParams pLp = (ViewGroup.MarginLayoutParams) favGroup.getLayoutParams();
@@ -1244,7 +1244,7 @@ public class MainActivity extends AppCompatActivity {
 		textPustakaCountBadge.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		textPustakaCountBadge.setPadding((int) (10 * d), (int) (4 * d), (int) (10 * d), (int) (4 * d));
 		GradientDrawable badgeBg = new GradientDrawable();
-		badgeBg.setColor(Color.parseColor("#181B22"));
+		badgeBg.setColor(Color.parseColor("#111318"));
 		badgeBg.setCornerRadius(100f);
 		textPustakaCountBadge.setBackground(badgeBg);
 		headerRow.addView(tvTitle);
@@ -1258,7 +1258,7 @@ public class MainActivity extends AppCompatActivity {
 		tabsLp.bottomMargin = (int) (6 * d);
 		tabsPillContainer.setLayoutParams(tabsLp);
 		GradientDrawable containerBg = new GradientDrawable();
-		containerBg.setColor(Color.parseColor("#181B22"));
+		containerBg.setColor(Color.parseColor("#111318"));
 		containerBg.setCornerRadius(100f);
 		tabsPillContainer.setBackground(containerBg);
 		tabPustakaRiwayat = buildPustakaPillTab("Riwayat", 0);
@@ -1352,7 +1352,7 @@ public class MainActivity extends AppCompatActivity {
 		if (!(pageProfile instanceof ViewGroup)) return;
 		ViewGroup profGroup = (ViewGroup) pageProfile;
 		profGroup.removeAllViews();
-		profGroup.setBackgroundColor(Color.parseColor("#101216"));
+		profGroup.setBackgroundColor(Color.parseColor("#0B0C10"));
 		profGroup.setPadding(0, 0, 0, 0);
 		if (profGroup.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
 			ViewGroup.MarginLayoutParams pLp = (ViewGroup.MarginLayoutParams) profGroup.getLayoutParams();
@@ -1396,7 +1396,7 @@ public class MainActivity extends AppCompatActivity {
 		profileCard.setOrientation(LinearLayout.VERTICAL);
 		profileCard.setPadding((int) (16 * d), (int) (16 * d), (int) (16 * d), (int) (16 * d));
 		GradientDrawable profCardBg = new GradientDrawable();
-		profCardBg.setColor(Color.parseColor("#181B22"));
+		profCardBg.setColor(Color.parseColor("#111318"));
 		profCardBg.setCornerRadius(18 * d);
 		profileCard.setBackground(profCardBg);
 
@@ -1497,7 +1497,7 @@ public class MainActivity extends AppCompatActivity {
 		lifeBannerLp.topMargin = (int) (12 * d);
 		lifetimeBanner.setLayoutParams(lifeBannerLp);
 		GradientDrawable lifeBannerBg = new GradientDrawable();
-		lifeBannerBg.setColor(Color.parseColor("#181B22"));
+		lifeBannerBg.setColor(Color.parseColor("#111318"));
 		lifeBannerBg.setCornerRadius(16 * d);
 		lifetimeBanner.setBackground(lifeBannerBg);
 		TextView tvLifetimeTitle = new TextView(this);
@@ -1522,7 +1522,7 @@ public class MainActivity extends AppCompatActivity {
 		lvlCardLp.topMargin = (int) (12 * d);
 		levelCard.setLayoutParams(lvlCardLp);
 		GradientDrawable lvlCardBg = new GradientDrawable();
-		lvlCardBg.setColor(Color.parseColor("#181B22"));
+		lvlCardBg.setColor(Color.parseColor("#111318"));
 		lvlCardBg.setCornerRadius(18 * d);
 		levelCard.setBackground(lvlCardBg);
 		LinearLayout lvlTopRow = new LinearLayout(this);
@@ -1557,7 +1557,7 @@ public class MainActivity extends AppCompatActivity {
 		viewAccountExpTrack = new View(this);
 		viewAccountExpTrack.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 		GradientDrawable trackBg = new GradientDrawable();
-		trackBg.setColor(Color.parseColor("#222631"));
+		trackBg.setColor(Color.parseColor("#181B22"));
 		trackBg.setCornerRadius(100f);
 		viewAccountExpTrack.setBackground(trackBg);
 		viewAccountExpFill = new View(this);
@@ -1584,7 +1584,7 @@ public class MainActivity extends AppCompatActivity {
 		mCardLp.topMargin = (int) (12 * d);
 		menuCard.setLayoutParams(mCardLp);
 		GradientDrawable mCardBg = new GradientDrawable();
-		mCardBg.setColor(Color.parseColor("#181B22"));
+		mCardBg.setColor(Color.parseColor("#111318"));
 		mCardBg.setCornerRadius(18 * d);
 		menuCard.setBackground(mCardBg);
 
@@ -1667,7 +1667,7 @@ public class MainActivity extends AppCompatActivity {
 		root.setOrientation(LinearLayout.VERTICAL);
 		root.setPadding((int) (18 * d), (int) (18 * d), (int) (18 * d), (int) (16 * d));
 		GradientDrawable bg = new GradientDrawable();
-		bg.setColor(Color.parseColor("#181B22"));
+		bg.setColor(Color.parseColor("#111318"));
 		bg.setCornerRadius(20 * d);
 		root.setBackground(bg);
 		TextView tvTitle = new TextView(this);
@@ -2416,7 +2416,7 @@ public class MainActivity extends AppCompatActivity {
 	private Drawable createMainShimmerDrawable(final float cornerRadiusPx) {
 		GradientDrawable placeholder = new GradientDrawable();
 		placeholder.setShape(GradientDrawable.RECTANGLE);
-		placeholder.setColor(Color.parseColor("#181B22"));
+		placeholder.setColor(Color.parseColor("#111318"));
 		placeholder.setCornerRadius(cornerRadiusPx);
 		return placeholder;
 	}
@@ -2742,7 +2742,15 @@ public class MainActivity extends AppCompatActivity {
 			}
 		});
 		container.setClipToOutline(true);
-		container.setForeground(null);
+		GradientDrawable strokeDrawable = new GradientDrawable();
+		strokeDrawable.setColor(Color.TRANSPARENT);
+		strokeDrawable.setCornerRadius(radiusPx);
+		strokeDrawable.setStroke(1, Color.parseColor("#1EFFFFFF"));
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+			container.setForeground(strokeDrawable);
+		} else if (container instanceof FrameLayout) {
+			((FrameLayout) container).setForeground(strokeDrawable);
+		}
 		container.setBackground(null);
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
 			container.setElevation(14f);
@@ -2887,8 +2895,8 @@ public class MainActivity extends AppCompatActivity {
 				GradientDrawable.Orientation.TOP_BOTTOM,
 				new int[]{
 					Color.TRANSPARENT,
-					Color.parseColor("#80101216"),
-					Color.parseColor("#E6101216")
+					Color.parseColor("#800B0C10"),
+					Color.parseColor("#E60B0C10")
 				}
 			));
 		}
@@ -2938,25 +2946,25 @@ public class MainActivity extends AppCompatActivity {
 				searchBarContainer.setLayoutParams(sbLp);
 			}
 			GradientDrawable sbBg = new GradientDrawable();
-			sbBg.setColor(Color.parseColor("#181B22"));
+			sbBg.setColor(Color.parseColor("#111318"));
 			sbBg.setCornerRadius(100f);
 			searchBarContainer.setBackground(sbBg);
 		}
 		if (btnClearSearch != null) {
 			GradientDrawable clearBg = new GradientDrawable();
 			clearBg.setShape(GradientDrawable.OVAL);
-			clearBg.setColor(Color.parseColor("#222631"));
+			clearBg.setColor(Color.parseColor("#181B22"));
 			btnClearSearch.setBackground(clearBg);
 		}
 		View headerShadow = findViewById(R.id.header_shadow);
 		if (headerShadow != null) {
 			headerShadow.setBackground(new GradientDrawable(
-				GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Color.parseColor("#E6101216"), Color.TRANSPARENT}));
+				GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Color.parseColor("#E60B0C10"), Color.TRANSPARENT}));
 		}
 		View heroShadow = findViewById(R.id.hero_shadow);
 		if (heroShadow != null) {
 			heroShadow.setBackground(new GradientDrawable(
-				GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Color.TRANSPARENT, Color.parseColor("#FF101216")}));
+				GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Color.TRANSPARENT, Color.parseColor("#FF0B0C10")}));
 		}
 
 		ViewGroup rootMain = findViewById(R.id.root_main_container);
@@ -3151,7 +3159,7 @@ public class MainActivity extends AppCompatActivity {
 				if (view2 != null) {
 					view2.setVisibility(View.VISIBLE);
 					view2.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-						new int[]{Color.parseColor("#E6101216"), Color.parseColor("#80101216"), Color.TRANSPARENT}));
+						new int[]{Color.parseColor("#E60B0C10"), Color.parseColor("#800B0C10"), Color.TRANSPARENT}));
 				}
 				if (tvStatus != null) {
 					GradientDrawable badge = new GradientDrawable();
@@ -3323,7 +3331,7 @@ public class MainActivity extends AppCompatActivity {
 			card.setLayoutParams(new LinearLayout.LayoutParams(wPx, hPx));
 			card.setRadius(16 * d);
 			card.setCardElevation(0f);
-			card.setCardBackgroundColor(Color.parseColor("#181B22"));
+			card.setCardBackgroundColor(Color.parseColor("#111318"));
 			FrameLayout overlay = new FrameLayout(parent.getContext());
 			overlay.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 			ImageView imgCover = new ImageView(parent.getContext());
@@ -3410,7 +3418,7 @@ public class MainActivity extends AppCompatActivity {
 				if (scrim != null) {
 					scrim.setVisibility(View.VISIBLE);
 					scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-						new int[]{Color.parseColor("#E6101216"), Color.parseColor("#80101216"), Color.TRANSPARENT}));
+						new int[]{Color.parseColor("#E60B0C10"), Color.parseColor("#800B0C10"), Color.TRANSPARENT}));
 				}
 				if (tvStatus != null) {
 					tvStatus.setVisibility(View.VISIBLE);
@@ -3480,7 +3488,7 @@ public class MainActivity extends AppCompatActivity {
 			rlp.bottomMargin = (int) (10 * d);
 			card.setLayoutParams(rlp);
 			GradientDrawable cardBg = new GradientDrawable();
-			cardBg.setColor(Color.parseColor("#181B22"));
+			cardBg.setColor(Color.parseColor("#111318"));
 			cardBg.setCornerRadius(16 * d);
 			card.setBackground(cardBg);
 			CardView thumbCard = new CardView(ctx);
@@ -3530,7 +3538,7 @@ public class MainActivity extends AppCompatActivity {
 			LinearLayout.LayoutParams dtLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(3, (int) (3 * d)));
 			dtLp.topMargin = (int) (6 * d);
 			dlBarTrack.setLayoutParams(dtLp);
-			dlBarTrack.setBackgroundColor(Color.parseColor("#222631"));
+			dlBarTrack.setBackgroundColor(Color.parseColor("#181B22"));
 			dlBarTrack.setTag("dl_track");
 			dlBarTrack.setVisibility(View.GONE);
 			View dlBarFill = new View(ctx);
@@ -3690,7 +3698,7 @@ public class MainActivity extends AppCompatActivity {
 				if (view2 != null) {
 					view2.setVisibility(View.VISIBLE);
 					view2.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-						new int[]{Color.parseColor("#E6101216"), Color.parseColor("#80101216"), Color.TRANSPARENT}));
+						new int[]{Color.parseColor("#E60B0C10"), Color.parseColor("#800B0C10"), Color.TRANSPARENT}));
 				}
 				if (tvStatus != null) {
 					GradientDrawable badge = new GradientDrawable();

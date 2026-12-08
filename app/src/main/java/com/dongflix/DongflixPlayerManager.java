@@ -422,6 +422,11 @@ public class DongflixPlayerManager {
 			}
 		});
 		glassRoot.setClipToOutline(true);
+		GradientDrawable strokeDrawable = new GradientDrawable();
+		strokeDrawable.setColor(Color.TRANSPARENT);
+		strokeDrawable.setCornerRadius(1000f);
+		strokeDrawable.setStroke(1, Color.parseColor("#1EFFFFFF"));
+		glassRoot.setForeground(strokeDrawable);
 
 		BlurView blurBg = new BlurView(activity);
 		blurBg.setLayoutParams(new FrameLayout.LayoutParams(
@@ -445,7 +450,7 @@ public class DongflixPlayerManager {
 		thumbCard.setLayoutParams(new LinearLayout.LayoutParams(thumbW, thumbH));
 		thumbCard.setRadius(isInlineCompact ? 23 * d : 12 * d);
 		thumbCard.setCardElevation(0f);
-		thumbCard.setCardBackgroundColor(Color.parseColor("#101216"));
+		thumbCard.setCardBackgroundColor(Color.parseColor("#0B0C10"));
 
 		final TextureView miniTexture = new TextureView(activity);
 		miniTexture.setLayoutParams(new FrameLayout.LayoutParams(

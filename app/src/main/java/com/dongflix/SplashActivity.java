@@ -36,6 +36,7 @@ public class SplashActivity extends AppCompatActivity {
 				View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
 			);
 			w.setStatusBarColor(Color.TRANSPARENT);
+			w.setNavigationBarColor(Color.parseColor("#0B0C10"));
 		}
 
 		ImageView imgLogo = findViewById(R.id.img_splash_logo);
@@ -67,9 +68,8 @@ public class SplashActivity extends AppCompatActivity {
 				if (isFinishing() || isDestroyed()) return;
 				FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
 				Intent next = new Intent(SplashActivity.this, user != null ? MainActivity.class : LoginActivity.class);
-				next.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
 				startActivity(next);
-				overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+				overridePendingTransition(android.R.anim.fade_in, 0);
 				finish();
 			}
 		}, 1200L);

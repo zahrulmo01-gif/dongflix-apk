@@ -468,7 +468,7 @@ public class UpdateCheckerDialog {
 		dialog.setOnDismissListener(dDialog -> stopRocketAnimation());
 
 		FrameLayout screenRoot = new FrameLayout(activity);
-		screenRoot.setBackgroundColor(Color.parseColor("#101216"));
+		screenRoot.setBackgroundColor(Color.parseColor("#0B0C10"));
 		screenRoot.setLayoutParams(new ViewGroup.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));
@@ -490,7 +490,7 @@ public class UpdateCheckerDialog {
 
 		GradientDrawable circleBg = new GradientDrawable();
 		circleBg.setShape(GradientDrawable.OVAL);
-		circleBg.setColor(Color.parseColor("#181B22"));
+		circleBg.setColor(Color.parseColor("#111318"));
 		circleBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#2638BDF8"));
 		rocketHolder.setBackground(circleBg);
 
@@ -548,9 +548,9 @@ public class UpdateCheckerDialog {
 		pBoxLp.bottomMargin = (int) (16 * d);
 		progressBox.setLayoutParams(pBoxLp);
 		GradientDrawable pBoxBg = new GradientDrawable();
-		pBoxBg.setColor(Color.parseColor("#181B22"));
+		pBoxBg.setColor(Color.parseColor("#111318"));
 		pBoxBg.setCornerRadius(14 * d);
-		pBoxBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#181B22"));
+		pBoxBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#111318"));
 		progressBox.setBackground(pBoxBg);
 
 		final TextView tvProgressStatus = new TextView(activity);
@@ -678,14 +678,14 @@ public class UpdateCheckerDialog {
 
 		Window win = dialog.getWindow();
 		if (win != null) {
-			win.setBackgroundDrawable(new ColorDrawable(Color.parseColor("#101216")));
+			win.setBackgroundDrawable(new ColorDrawable(Color.parseColor("#0B0C10")));
 			win.setFormat(PixelFormat.TRANSLUCENT);
 			win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
 				win.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
 				win.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
 				win.setStatusBarColor(Color.TRANSPARENT);
-				win.setNavigationBarColor(Color.parseColor("#101216"));
+				win.setNavigationBarColor(Color.parseColor("#0B0C10"));
 			}
 		}
 		activeDialog = dialog;
@@ -706,9 +706,9 @@ public class UpdateCheckerDialog {
 		root.setOrientation(LinearLayout.VERTICAL);
 		root.setPadding((int) (18 * d), (int) (18 * d), (int) (18 * d), (int) (16 * d));
 		GradientDrawable bg = new GradientDrawable();
-		bg.setColor(Color.parseColor("#181B22"));
+		bg.setColor(Color.parseColor("#111318"));
 		bg.setCornerRadius(20 * d);
-		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#181B22"));
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#111318"));
 		root.setBackground(bg);
 
 		TextView tvTitle = new TextView(activity);
