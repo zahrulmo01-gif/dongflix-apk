@@ -26,7 +26,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.res.ResourcesCompat;
 import com.bumptech.glide.Glide;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
@@ -79,12 +78,25 @@ public class ProfileActivity extends AppCompatActivity {
 		attachUserListener();
 	}
 
+	private Typeface outfitFont;
+
 	private Typeface getOutfitTypeface() {
-		try {
-			Typeface tf = ResourcesCompat.getFont(this, R.font.outfit);
-			if (tf != null) return tf;
-		} catch (Exception ignored) {}
-		return Typeface.DEFAULT;
+		if (outfitFont != null) return outfitFont;
+		String[] candidates = {
+			"fonts/outfit_regular.ttf",
+			"fonts/outfit_medium.ttf",
+			"fonts/outfit.ttf",
+			"fonts/Outfit-Regular.ttf",
+			"fonts/productsans_reg.ttf"
+		};
+		for (String path : candidates) {
+			try {
+				outfitFont = Typeface.createFromAsset(getAssets(), path);
+				if (outfitFont != null) return outfitFont;
+			} catch (Exception ignored) {}
+		}
+		outfitFont = Typeface.DEFAULT;
+		return outfitFont;
 	}
 
 	private void buildUi(String fallbackName, String fallbackPhoto, String fallbackTag) {
