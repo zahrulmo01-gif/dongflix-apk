@@ -340,7 +340,7 @@ public class MainActivity extends AppCompatActivity {
 		}
 		SpannableString span = new SpannableString(trimmed);
 		span.setSpan(new ForegroundColorSpan(Color.WHITE), 0, firstSpace, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-		span.setSpan(new ForegroundColorSpan(Color.parseColor("#CBD5E1")), firstSpace, trimmed.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+		span.setSpan(new ForegroundColorSpan(Color.parseColor("#94A3B8")), firstSpace, trimmed.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 		tv.setText(span);
 	}
 
@@ -1846,7 +1846,10 @@ public class MainActivity extends AppCompatActivity {
 			return;
 		}
 		layoutSectionContinue.setVisibility(View.VISIBLE);
-		recyclerContinue.setAdapter(new ContinueWatchingAdapter(historyList));
+		ArrayList<HashMap<String, Object>> limited = new ArrayList<>(
+			historyList.subList(0, Math.min(8, historyList.size()))
+		);
+		recyclerContinue.setAdapter(new ContinueWatchingAdapter(limited));
 	}
 
 	private void loadLocalDownloads() {
@@ -2592,7 +2595,16 @@ public class MainActivity extends AppCompatActivity {
 			}
 		});
 		container.setClipToOutline(true);
-		container.setForeground(null);
+		float d = getResources().getDisplayMetrics().density;
+		GradientDrawable strokeDrawable = new GradientDrawable();
+		strokeDrawable.setColor(Color.TRANSPARENT);
+		strokeDrawable.setCornerRadius(radiusPx);
+		strokeDrawable.setStroke(Math.max(1, Math.round(1f * d)), Color.parseColor("#2EFFFFFF"));
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+			container.setForeground(strokeDrawable);
+		} else if (container instanceof FrameLayout) {
+			((FrameLayout) container).setForeground(strokeDrawable);
+		}
 		container.setBackground(null);
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
 			container.setElevation(14f);
@@ -2745,7 +2757,7 @@ public class MainActivity extends AppCompatActivity {
 
 		final View navWrapper = findViewById(R.id.navbar_wrapper);
 		if (navWrapper != null) {
-			final int hPad = (int) (18 * d);
+			final int hPad = (int) (26 * d);
 			final int minBottomPad = (int) (8 * d);
 			final int extraBottomGap = (int) (6 * d);
 			navWrapper.setPadding(hPad, 0, hPad, minBottomPad);
