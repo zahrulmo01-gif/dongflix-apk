@@ -11,6 +11,7 @@ import android.graphics.drawable.*;
 import android.net.*;
 import android.os.*;
 import android.text.*;
+import android.text.style.ForegroundColorSpan;
 import android.util.*;
 import android.view.*;
 import android.view.animation.*;
@@ -319,6 +320,49 @@ public class MainActivity extends AppCompatActivity {
 		String cur = tv.getText() != null ? tv.getText().toString().trim() : "";
 		if (!cur.endsWith("›")) {
 			tv.setText(cur + " ›");
+		}
+	}
+
+	private void applyTwoToneSectionTitle(TextView tv) {
+		if (tv == null || tv.getText() == null) return;
+		applyTwoToneSectionTitle(tv, tv.getText().toString());
+	}
+
+	private void applyTwoToneSectionTitle(TextView tv, String rawTitle) {
+		if (tv == null || rawTitle == null) return;
+		String trimmed = rawTitle.trim();
+		if (trimmed.isEmpty()) return;
+		int firstSpace = trimmed.indexOf(' ');
+		if (firstSpace <= 0 || firstSpace >= trimmed.length() - 1) {
+			tv.setTextColor(Color.WHITE);
+			tv.setText(trimmed);
+			return;
+		}
+		SpannableString span = new SpannableString(trimmed);
+		span.setSpan(new ForegroundColorSpan(Color.WHITE), 0, firstSpace, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+		span.setSpan(new ForegroundColorSpan(Color.parseColor("#CBD5E1")), firstSpace, trimmed.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+		tv.setText(span);
+	}
+
+	private void applySectionTitleColors() {
+		int[] sectionTitleIds = {
+			R.id.text_title_continue,
+			R.id.text_title_popular,
+			R.id.textview77,
+			R.id.text_title_popular_dongflix,
+			R.id.text_title_romance,
+			R.id.text_title_cultivation,
+			R.id.text_title_completed,
+			R.id.text_title_comedy,
+			R.id.text_title_mystery,
+			R.id.text_title_movie,
+			R.id.text_search_section_label
+		};
+		for (int titleId : sectionTitleIds) {
+			View v = findViewById(titleId);
+			if (v instanceof TextView) {
+				applyTwoToneSectionTitle((TextView) v);
+			}
 		}
 	}
 
@@ -1007,7 +1051,7 @@ public class MainActivity extends AppCompatActivity {
 		headerRow.setGravity(Gravity.CENTER_VERTICAL);
 		headerRow.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 		TextView tvTitle = new TextView(this);
-		tvTitle.setText("Pustaka Saya");
+		applyTwoToneSectionTitle(tvTitle, "Pustaka Saya");
 		tvTitle.setTextColor(Color.WHITE);
 		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
 		tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
@@ -2408,7 +2452,7 @@ public class MainActivity extends AppCompatActivity {
 					if (q.isEmpty()) {
 						if (textSearchSectionLabel != null) {
 							textSearchSectionLabel.setVisibility(View.VISIBLE);
-							textSearchSectionLabel.setText("Populer di Dongflix");
+							applyTwoToneSectionTitle(textSearchSectionLabel, "Populer di Dongflix");
 						}
 						if (recyclerSearchList != null) recyclerSearchList.setAdapter(new ListPopularAdapter(listMap));
 					} else {
@@ -2687,6 +2731,18 @@ public class MainActivity extends AppCompatActivity {
 		if (resId > 0) statusH = getResources().getDimensionPixelSize(resId);
 		final float d = getResources().getDisplayMetrics().density;
 
+		final View bottomNavShadow = findViewById(R.id.bottom_nav_shadow);
+		if (bottomNavShadow != null) {
+			bottomNavShadow.setBackground(new GradientDrawable(
+				GradientDrawable.Orientation.TOP_BOTTOM,
+				new int[]{
+					Color.TRANSPARENT,
+					Color.parseColor("#80000000"),
+					Color.parseColor("#E6000000")
+				}
+			));
+		}
+
 		final View navWrapper = findViewById(R.id.navbar_wrapper);
 		if (navWrapper != null) {
 			final int hPad = (int) (18 * d);
@@ -2700,6 +2756,16 @@ public class MainActivity extends AppCompatActivity {
 					int navInsetBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
 					int targetBottomPad = navInsetBottom > 0 ? (navInsetBottom + extraBottomGap) : minBottomPad;
 					v.setPadding(hPad, 0, hPad, targetBottomPad);
+					if (bottomNavShadow != null) {
+						ViewGroup.LayoutParams shadowLp = bottomNavShadow.getLayoutParams();
+						if (shadowLp != null) {
+							int targetShadowH = Math.max((int) (110 * d), navInsetBottom + (int) (96 * d));
+							if (shadowLp.height != targetShadowH) {
+								shadowLp.height = targetShadowH;
+								bottomNavShadow.setLayoutParams(shadowLp);
+							}
+						}
+					}
 					return insets;
 				}
 			});
@@ -2752,6 +2818,7 @@ public class MainActivity extends AppCompatActivity {
 		applyGlassCapsuleStyle(navbarExpanded, 1000f);
 		applyGlassCapsuleStyle(btnCompactHome, 1000f);
 		applyGlassCapsuleStyle(btnCircleSearch, 1000f);
+		applySectionTitleColors();
 		syncNavbarTabIcons(activeNavTabIndex);
 	}
 
