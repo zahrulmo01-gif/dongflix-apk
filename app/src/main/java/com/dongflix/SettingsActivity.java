@@ -252,7 +252,7 @@ public class SettingsActivity extends AppCompatActivity {
 
 		LinearLayout pageRoot = new LinearLayout(this);
 		pageRoot.setOrientation(LinearLayout.VERTICAL);
-		pageRoot.setBackgroundColor(Color.parseColor("#000000"));
+		pageRoot.setBackgroundColor(Color.parseColor("#0F172A"));
 		pageRoot.setLayoutParams(new ViewGroup.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));
@@ -653,7 +653,7 @@ public class SettingsActivity extends AppCompatActivity {
 		LinearLayout detailCard = new LinearLayout(this);
 		detailCard.setOrientation(LinearLayout.VERTICAL);
 		GradientDrawable dcBg = new GradientDrawable();
-		dcBg.setColor(Color.parseColor("#0B0D11"));
+		dcBg.setColor(Color.parseColor("#1E293B"));
 		dcBg.setCornerRadius(16 * d);
 		dcBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
 		detailCard.setBackground(dcBg);
@@ -725,7 +725,7 @@ public class SettingsActivity extends AppCompatActivity {
 		delLp.topMargin = (int) (10 * d);
 		btnDelete.setLayoutParams(delLp);
 		GradientDrawable delBg = new GradientDrawable();
-		delBg.setColor(Color.parseColor("#0B0D11"));
+		delBg.setColor(Color.parseColor("#1E293B"));
 		delBg.setCornerRadius(14 * d);
 		delBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#44F87171"));
 		btnDelete.setBackground(delBg);

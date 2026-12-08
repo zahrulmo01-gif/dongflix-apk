@@ -54,8 +54,8 @@ public class CrashLogActivity extends AppCompatActivity {
 			Window w = getWindow();
 			w.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
 			w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-			w.setStatusBarColor(Color.parseColor("#000000"));
-			w.setNavigationBarColor(Color.parseColor("#000000"));
+			w.setStatusBarColor(Color.parseColor("#0F172A"));
+			w.setNavigationBarColor(Color.parseColor("#0F172A"));
 		}
 
 		String rawLog = getIntent() != null ? getIntent().getStringExtra(EXTRA_CRASH_LOG) : null;
@@ -68,7 +68,7 @@ public class CrashLogActivity extends AppCompatActivity {
 
 		LinearLayout root = new LinearLayout(this);
 		root.setOrientation(LinearLayout.VERTICAL);
-		root.setBackgroundColor(Color.parseColor("#000000"));
+		root.setBackgroundColor(Color.parseColor("#0F172A"));
 		root.setPadding((int) (16 * d), (int) (20 * d), (int) (16 * d), (int) (20 * d));
 		root.setLayoutParams(new ViewGroup.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT

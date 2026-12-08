@@ -6,7 +6,7 @@
 	android:id="@+id/rootWatchLayout"
 	android:layout_width="match_parent"
 	android:layout_height="match_parent"
-	android:background="#000000">
+	android:background="#0F172A">
 
 	<View
 		android:id="@+id/cinemaTopGlow"
@@ -430,7 +430,7 @@
 			android:id="@+id/dividerContainer"
 			android:layout_width="match_parent"
 			android:layout_height="2.5dp"
-			android:background="#0B0D11">
+			android:background="#1E293B">
 
 			<ProgressBar
 				android:id="@+id/miniVideoProgressBar"

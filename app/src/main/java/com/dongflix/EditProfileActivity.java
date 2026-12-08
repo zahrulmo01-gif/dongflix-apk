@@ -182,7 +182,7 @@ public class EditProfileActivity extends AppCompatActivity {
 
 		LinearLayout root = new LinearLayout(this);
 		root.setOrientation(LinearLayout.VERTICAL);
-		root.setBackgroundColor(Color.parseColor("#000000"));
+		root.setBackgroundColor(Color.parseColor("#0F172A"));
 		root.setLayoutParams(new ViewGroup.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));

@@ -440,12 +440,12 @@ public class DongflixPlayerManager {
 		glassRoot.addView(row);
 
 		androidx.cardview.widget.CardView thumbCard = new androidx.cardview.widget.CardView(activity);
-		final int thumbW = isInlineCompact ? (int) (42 * d) : (int) (56 * d);
-		final int thumbH = isInlineCompact ? (int) (42 * d) : (int) (44 * d);
+		final int thumbW = isInlineCompact ? (int) (46 * d) : (int) (56 * d);
+		final int thumbH = isInlineCompact ? (int) (46 * d) : (int) (46 * d);
 		thumbCard.setLayoutParams(new LinearLayout.LayoutParams(thumbW, thumbH));
-		thumbCard.setRadius(isInlineCompact ? 21 * d : 12 * d);
+		thumbCard.setRadius(isInlineCompact ? 23 * d : 12 * d);
 		thumbCard.setCardElevation(0f);
-		thumbCard.setCardBackgroundColor(Color.BLACK);
+		thumbCard.setCardBackgroundColor(Color.parseColor("#0F172A"));
 
 		final TextureView miniTexture = new TextureView(activity);
 		miniTexture.setLayoutParams(new FrameLayout.LayoutParams(
@@ -596,13 +596,15 @@ public class DongflixPlayerManager {
 		if (contentRoot == null) return;
 
 		boolean isMainScreen = activity instanceof MainActivity;
-		int sideMarginPx = (int) (18 * d);
+		int sideMarginPx = isMainScreen && bottomNav != null && bottomNav.getPaddingLeft() > 0
+			? bottomNav.getPaddingLeft()
+			: (isMainScreen ? (int) (26 * d) : (int) (18 * d));
 		int bottomMarginPx;
 
 		if (isMainScreen) {
 			int navPadBottom = bottomNav != null ? bottomNav.getPaddingBottom() : (int) (8 * d);
 			bottomMarginPx = navVisible
-				? (navPadBottom + (int) (80 * d))
+				? (navPadBottom + (int) (82 * d))
 				: navPadBottom;
 		} else {
 			bottomMarginPx = (bottomNav != null && bottomNav.getVisibility() == View.VISIBLE)
@@ -617,7 +619,7 @@ public class DongflixPlayerManager {
 
 		FrameLayout.LayoutParams rootLp = new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT,
-			(int) (60 * d)
+			(int) (64 * d)
 		);
 		rootLp.gravity = Gravity.BOTTOM;
 		rootLp.setMargins(sideMarginPx, 0, sideMarginPx, bottomMarginPx);

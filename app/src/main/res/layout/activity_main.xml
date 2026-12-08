@@ -5,7 +5,7 @@
 	android:id="@+id/root_main_container"
 	android:layout_width="match_parent"
 	android:layout_height="match_parent"
-	android:background="#000000">
+	android:background="#0F172A">
 
 	<androidx.core.widget.NestedScrollView
 		android:id="@+id/main_scroll_view"
@@ -284,6 +284,20 @@
 
 							<View
 								android:id="@+id/dot_2"
+								android:layout_width="5dp"
+								android:layout_height="5dp"
+								android:layout_marginLeft="5dp"
+								android:background="#FFFFFF" />
+
+							<View
+								android:id="@+id/dot_3"
+								android:layout_width="5dp"
+								android:layout_height="5dp"
+								android:layout_marginLeft="5dp"
+								android:background="#FFFFFF" />
+
+							<View
+								android:id="@+id/dot_4"
 								android:layout_width="5dp"
 								android:layout_height="5dp"
 								android:layout_marginLeft="5dp"
@@ -700,38 +714,12 @@
 		</LinearLayout>
 	</androidx.core.widget.NestedScrollView>
 
-	<!-- Indikator Icon Refresh Melayang -->
-	<FrameLayout
-		android:id="@+id/pull_refresh_indicator"
-		android:layout_width="40dp"
-		android:layout_height="40dp"
-		android:layout_alignParentTop="true"
-		android:layout_centerHorizontal="true"
-		android:layout_marginTop="16dp"
-		android:visibility="gone">
-
-		<ProgressBar
-			android:id="@+id/pull_refresh_spinner"
-			android:layout_width="22dp"
-			android:layout_height="22dp"
-			android:layout_gravity="center"
-			android:indeterminateTint="#FFFFFF" />
-
-		<ImageView
-			android:id="@+id/img_pull_refresh_icon"
-			android:layout_width="20dp"
-			android:layout_height="20dp"
-			android:layout_gravity="center"
-			android:contentDescription="Refresh"
-			android:src="@android:drawable/ic_popup_sync" />
-	</FrameLayout>
-
 	<!-- HALAMAN JELAJAHI -->
 	<LinearLayout
 		android:id="@+id/layout_jelajahi"
 		android:layout_width="match_parent"
 		android:layout_height="match_parent"
-		android:background="#000000"
+		android:background="#0F172A"
 		android:orientation="vertical"
 		android:visibility="gone" />
 
@@ -740,7 +728,7 @@
 		android:id="@+id/layout_search"
 		android:layout_width="match_parent"
 		android:layout_height="match_parent"
-		android:background="#000000"
+		android:background="#0F172A"
 		android:orientation="vertical"
 		android:visibility="gone">
 
@@ -816,7 +804,7 @@
 		android:id="@+id/layout_favorite"
 		android:layout_width="match_parent"
 		android:layout_height="match_parent"
-		android:background="#000000"
+		android:background="#0F172A"
 		android:padding="16dp"
 		android:orientation="vertical"
 		android:visibility="gone">
@@ -847,10 +835,36 @@
 		android:id="@+id/layout_profile"
 		android:layout_width="match_parent"
 		android:layout_height="match_parent"
-		android:background="#000000"
+		android:background="#0F172A"
 		android:gravity="center_horizontal"
 		android:orientation="vertical"
 		android:visibility="gone" />
+
+	<!-- Indikator Icon Refresh Melayang -->
+	<FrameLayout
+		android:id="@+id/pull_refresh_indicator"
+		android:layout_width="40dp"
+		android:layout_height="40dp"
+		android:layout_alignParentTop="true"
+		android:layout_centerHorizontal="true"
+		android:layout_marginTop="16dp"
+		android:visibility="gone">
+
+		<ProgressBar
+			android:id="@+id/pull_refresh_spinner"
+			android:layout_width="22dp"
+			android:layout_height="22dp"
+			android:layout_gravity="center"
+			android:indeterminateTint="#FFFFFF" />
+
+		<ImageView
+			android:id="@+id/img_pull_refresh_icon"
+			android:layout_width="20dp"
+			android:layout_height="20dp"
+			android:layout_gravity="center"
+			android:contentDescription="Refresh"
+			android:src="@android:drawable/ic_popup_sync" />
+	</FrameLayout>
 
 	<!-- BAYANGAN GRADIASI NAVIGASI BAWAH -->
 	<View
@@ -1015,14 +1029,14 @@
 		<FrameLayout
 			android:id="@+id/mini_player_inline_slot"
 			android:layout_width="0dp"
-			android:layout_height="60dp"
+			android:layout_height="64dp"
 			android:layout_weight="1"
 			android:visibility="gone" />
 
 		<FrameLayout
 			android:id="@+id/btn_circle_search"
-			android:layout_width="60dp"
-			android:layout_height="60dp"
+			android:layout_width="64dp"
+			android:layout_height="64dp"
 			android:layout_marginLeft="10dp"
 			android:clipToOutline="true"
 			android:visibility="gone">
@@ -1042,8 +1056,8 @@
 
 		<FrameLayout
 			android:id="@+id/btn_compact_home"
-			android:layout_width="60dp"
-			android:layout_height="60dp"
+			android:layout_width="64dp"
+			android:layout_height="64dp"
 			android:layout_marginLeft="10dp"
 			android:clipToOutline="true"
 			android:visibility="gone">

@@ -73,16 +73,20 @@ public class MainActivity extends AppCompatActivity {
 	private ImageView imgHeroBanner, imgPlayIcon, imgHeroFavorite, imgTopNotif, imgTopChat, imgUserAvatar;
 	private LinearLayout btnHeroPlay, indicatorCapsule, searchBarContainer;
 	private FrameLayout btnHeroFavorite, btnTopNotif, btnTopChat, topActionPill;
-	private View topActionPillBlurBg;
-	private View dot0, dot1, dot2;
+	private View topActionPillBlurBg, heroContainer;
+	private View dot0, dot1, dot2, dot3, dot4;
 	private EditText inputSearch;
 	private final Handler heroSliderHandler = new Handler(Looper.getMainLooper());
 	private Runnable heroSliderRunnable;
 	private int heroCurrentIndex = 0;
+	private float heroSwipeStartX = 0f;
+	private float heroSwipeStartY = 0f;
+	private boolean isSwipingHero = false;
 	private FrameLayout pullRefreshIndicator;
 	private ProgressBar pullRefreshSpinner;
 	private ImageView imgPullRefreshIcon;
 	private boolean isRefreshingCatalog = false;
+	private float pullStartX = 0f;
 	private float pullStartY = 0f;
 	private boolean isPullingFromTop = false;
 	private LinearLayout layoutSectionContinue;
@@ -461,7 +465,63 @@ public class MainActivity extends AppCompatActivity {
 					break;
 			}
 		}
+		handleHeroSwipeTouch(ev);
+		handlePullToRefreshTouch(ev);
 		return super.dispatchTouchEvent(ev);
+	}
+
+	private void handleHeroSwipeTouch(MotionEvent event) {
+		if (activeNavTabIndex != 0 || heroContainer == null || listMap == null || listMap.size() < 2 || isDraggingNavbarPill || navDownRawX > 0f) {
+			isSwipingHero = false;
+			return;
+		}
+		float d = getResources().getDisplayMetrics().density;
+		float rawX = event.getRawX();
+		float rawY = event.getRawY();
+		switch (event.getActionMasked()) {
+			case MotionEvent.ACTION_DOWN:
+				int[] loc = new int[2];
+				heroContainer.getLocationOnScreen(loc);
+				boolean insideHero = rawX >= loc[0] && rawX <= (loc[0] + heroContainer.getWidth())
+					&& rawY >= loc[1] && rawY <= (loc[1] + heroContainer.getHeight());
+				if (insideHero) {
+					heroSwipeStartX = rawX;
+					heroSwipeStartY = rawY;
+					isSwipingHero = true;
+				} else {
+					isSwipingHero = false;
+				}
+				break;
+			case MotionEvent.ACTION_MOVE:
+				if (isSwipingHero) {
+					float dx = Math.abs(rawX - heroSwipeStartX);
+					float dy = Math.abs(rawY - heroSwipeStartY);
+					if (dx > (14 * d) && dx > (dy * 1.2f)) {
+						isPullingFromTop = false;
+						if (pullRefreshIndicator != null && !isRefreshingCatalog) {
+							pullRefreshIndicator.setTranslationY(0f);
+							pullRefreshIndicator.setVisibility(View.GONE);
+						}
+					}
+				}
+				break;
+			case MotionEvent.ACTION_UP:
+			case MotionEvent.ACTION_CANCEL:
+				if (isSwipingHero && event.getActionMasked() == MotionEvent.ACTION_UP) {
+					float dx = rawX - heroSwipeStartX;
+					float dy = rawY - heroSwipeStartY;
+					if (Math.abs(dx) >= (36 * d) && Math.abs(dx) > (Math.abs(dy) * 1.2f)) {
+						int step = dx < 0 ? 1 : -1;
+						showHeroSlide(heroCurrentIndex + step, true, step);
+						if (heroSliderRunnable != null) {
+							heroSliderHandler.removeCallbacks(heroSliderRunnable);
+							heroSliderHandler.postDelayed(heroSliderRunnable, 4000);
+						}
+					}
+				}
+				isSwipingHero = false;
+				break;
+		}
 	}
 
 	private void applyCircularAvatar(ImageView target, String photoUrl) {
@@ -622,134 +682,255 @@ public class MainActivity extends AppCompatActivity {
 		userProfileRef.addValueEventListener(userProfileListener);
 	}
 
-	private void setupPullToRefresh() {
-		final NestedScrollView mainScroll = findViewById(R.id.main_scroll_view);
-		if (mainScroll == null) return;
+	private boolean isActivePageAtTop() {
+		if (activeNavTabIndex == 0) {
+			NestedScrollView mainScroll = findViewById(R.id.main_scroll_view);
+			return mainScroll != null && mainScroll.getScrollY() <= 0 && !mainScroll.canScrollVertically(-1);
+		}
+		if (activeNavTabIndex == 1) {
+			return recyclerJelajahiGrid == null || !recyclerJelajahiGrid.canScrollVertically(-1);
+		}
+		if (activeNavTabIndex == 2) {
+			if (recyclerPustakaList != null && recyclerPustakaList.getVisibility() == View.VISIBLE) {
+				return !recyclerPustakaList.canScrollVertically(-1);
+			}
+			return true;
+		}
+		return false;
+	}
+
+	private void handlePullToRefreshTouch(MotionEvent event) {
+		if (isRefreshingCatalog || isDraggingNavbarPill || navDownRawX > 0f) return;
+		if (activeNavTabIndex != 0 && activeNavTabIndex != 1 && activeNavTabIndex != 2) {
+			isPullingFromTop = false;
+			return;
+		}
 		float d = getResources().getDisplayMetrics().density;
+		float thresholdPx = 85 * d;
+		switch (event.getActionMasked()) {
+			case MotionEvent.ACTION_DOWN:
+				pullStartX = event.getRawX();
+				pullStartY = event.getRawY();
+				isPullingFromTop = isActivePageAtTop();
+				break;
+			case MotionEvent.ACTION_MOVE:
+				if (!isPullingFromTop) break;
+				if (!isActivePageAtTop()) {
+					isPullingFromTop = false;
+					if (pullRefreshIndicator != null) {
+						pullRefreshIndicator.setTranslationY(0f);
+						pullRefreshIndicator.setVisibility(View.GONE);
+					}
+					break;
+				}
+				float deltaX = event.getRawX() - pullStartX;
+				float deltaY = event.getRawY() - pullStartY;
+				if (deltaY > (16 * d) && deltaY > (Math.abs(deltaX) * 1.3f) && pullRefreshIndicator != null) {
+					float pullDist = deltaY - (16 * d);
+					pullRefreshIndicator.setVisibility(View.VISIBLE);
+					pullRefreshIndicator.setTranslationY(Math.min(36 * d, pullDist * 0.35f));
+					if (imgPullRefreshIcon != null) {
+						imgPullRefreshIcon.setVisibility(View.VISIBLE);
+						imgPullRefreshIcon.setRotation(Math.min(180f, pullDist * 1.6f));
+					}
+					if (pullRefreshSpinner != null) pullRefreshSpinner.setVisibility(View.GONE);
+				}
+				break;
+			case MotionEvent.ACTION_UP:
+			case MotionEvent.ACTION_CANCEL:
+				if (isPullingFromTop && isActivePageAtTop()) {
+					float upDeltaX = event.getRawX() - pullStartX;
+					float upDeltaY = event.getRawY() - pullStartY;
+					if (upDeltaY >= thresholdPx && upDeltaY > (Math.abs(upDeltaX) * 1.3f)) {
+						triggerActiveTabRefresh();
+					} else if (pullRefreshIndicator != null) {
+						pullRefreshIndicator.setTranslationY(0f);
+						pullRefreshIndicator.setVisibility(View.GONE);
+					}
+				} else if (pullRefreshIndicator != null) {
+					pullRefreshIndicator.setTranslationY(0f);
+					pullRefreshIndicator.setVisibility(View.GONE);
+				}
+				isPullingFromTop = false;
+				break;
+		}
+	}
+
+	private void setupPullToRefresh() {
+		float d = getResources().getDisplayMetrics().density;
+		int statusH = 0;
+		int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
+		if (resId > 0) statusH = getResources().getDimensionPixelSize(resId);
 		if (pullRefreshIndicator != null) {
 			GradientDrawable pillBg = new GradientDrawable();
 			pillBg.setShape(GradientDrawable.OVAL);
-			pillBg.setColor(Color.parseColor("#0B0D11"));
+			pillBg.setColor(Color.parseColor("#1E293B"));
 			pullRefreshIndicator.setBackground(pillBg);
-			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) pullRefreshIndicator.setElevation(18f);
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) pullRefreshIndicator.setElevation(20f);
+			if (pullRefreshIndicator.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+				ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) pullRefreshIndicator.getLayoutParams();
+				lp.topMargin = statusH + (int) (12 * d);
+				pullRefreshIndicator.setLayoutParams(lp);
+			}
+			pullRefreshIndicator.bringToFront();
 		}
 		if (pullRefreshSpinner != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
 			pullRefreshSpinner.setIndeterminateTintList(ColorStateList.valueOf(Color.WHITE));
 		}
 		if (imgPullRefreshIcon != null) imgPullRefreshIcon.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
-		final float thresholdPx = 90 * d;
-		mainScroll.setOnTouchListener(new View.OnTouchListener() {
-			@Override
-			public boolean onTouch(View v, MotionEvent event) {
-				if (isRefreshingCatalog) return false;
-				switch (event.getActionMasked()) {
-					case MotionEvent.ACTION_DOWN:
-						pullStartY = event.getRawY();
-						isPullingFromTop = (mainScroll.getScrollY() <= 0);
-						break;
-					case MotionEvent.ACTION_MOVE:
-						if (isPullingFromTop && mainScroll.getScrollY() <= 0) {
-							float deltaY = event.getRawY() - pullStartY;
-							if (deltaY > (16 * d) && pullRefreshIndicator != null) {
-								pullRefreshIndicator.setVisibility(View.VISIBLE);
-								if (imgPullRefreshIcon != null) {
-									imgPullRefreshIcon.setVisibility(View.VISIBLE);
-									imgPullRefreshIcon.setRotation(Math.min(180f, deltaY * 1.4f));
-								}
-								if (pullRefreshSpinner != null) pullRefreshSpinner.setVisibility(View.GONE);
-							}
-						}
-						break;
-					case MotionEvent.ACTION_UP:
-					case MotionEvent.ACTION_CANCEL:
-						if (isPullingFromTop && mainScroll.getScrollY() <= 0) {
-							if (event.getRawY() - pullStartY >= thresholdPx) triggerCatalogRefresh();
-							else if (pullRefreshIndicator != null) pullRefreshIndicator.setVisibility(View.GONE);
-						}
-						isPullingFromTop = false;
-						break;
+	}
+
+	private void triggerActiveTabRefresh() {
+		if (activeNavTabIndex == 2) {
+			triggerPustakaRefresh();
+		} else {
+			triggerCatalogRefresh();
+		}
+	}
+
+	private void triggerPustakaRefresh() {
+		if (isRefreshingCatalog) return;
+		isRefreshingCatalog = true;
+		if (pullRefreshIndicator != null) {
+			pullRefreshIndicator.setTranslationY(0f);
+			pullRefreshIndicator.setVisibility(View.VISIBLE);
+			pullRefreshIndicator.bringToFront();
+		}
+		if (imgPullRefreshIcon != null) imgPullRefreshIcon.setVisibility(View.GONE);
+		if (pullRefreshSpinner != null) pullRefreshSpinner.setVisibility(View.VISIBLE);
+		loadLocalDownloads();
+		FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+		if (user != null) {
+			loadUserHistoryAndFavoritesFromFirebase(user);
+		}
+		renderContinueWatchingCards();
+		renderActivePustakaTab();
+		if (pullRefreshIndicator != null) {
+			pullRefreshIndicator.postDelayed(new Runnable() {
+				@Override
+				public void run() {
+					if (!isFinishing() && !isDestroyed()) {
+						hideRefreshIndicator();
+					}
 				}
-				return false;
-			}
-		});
+			}, 650);
+		} else {
+			hideRefreshIndicator();
+		}
 	}
 
 	private void triggerCatalogRefresh() {
 		if (isRefreshingCatalog) return;
 		isRefreshingCatalog = true;
-		if (pullRefreshIndicator != null) pullRefreshIndicator.setVisibility(View.VISIBLE);
+		if (pullRefreshIndicator != null) {
+			pullRefreshIndicator.setTranslationY(0f);
+			pullRefreshIndicator.setVisibility(View.VISIBLE);
+			pullRefreshIndicator.bringToFront();
+		}
 		if (imgPullRefreshIcon != null) imgPullRefreshIcon.setVisibility(View.GONE);
 		if (pullRefreshSpinner != null) pullRefreshSpinner.setVisibility(View.VISIBLE);
 		if (dongflix_req != null && _dongflix_req_request_listener != null) {
 			dongflix_req.startRequestNetwork("GET", CATALOG_URL, "", _dongflix_req_request_listener);
+		} else {
+			hideRefreshIndicator();
 		}
 	}
 
 	private void hideRefreshIndicator() {
 		isRefreshingCatalog = false;
-		if (pullRefreshIndicator != null) pullRefreshIndicator.setVisibility(View.GONE);
+		if (pullRefreshIndicator != null) {
+			pullRefreshIndicator.setTranslationY(0f);
+			pullRefreshIndicator.setVisibility(View.GONE);
+		}
 		if (pullRefreshSpinner != null) pullRefreshSpinner.setVisibility(View.GONE);
 		if (imgPullRefreshIcon != null) imgPullRefreshIcon.setVisibility(View.VISIBLE);
 	}
 
-	private void startHeroAutoSlider() {
-		stopHeroAutoSlider();
-		if (listMap == null || listMap.size() < 3) return;
+	private void showHeroSlide(int targetIndex, boolean animate, int slideDirection) {
+		if (isFinishing() || isDestroyed() || listMap == null || listMap.isEmpty()) return;
+		int count = Math.min(5, listMap.size());
+		int pos = ((targetIndex % count) + count) % count;
+		heroCurrentIndex = pos;
+
 		float d = getResources().getDisplayMetrics().density;
 		final int activeW = (int) (16 * d);
 		final int inactiveW = (int) (5 * d);
 		final int dotH = (int) (5 * d);
 		final int dotGap = (int) (5 * d);
-		final GradientDrawable activeDot = new GradientDrawable();
+		GradientDrawable activeDot = new GradientDrawable();
 		activeDot.setShape(GradientDrawable.RECTANGLE);
 		activeDot.setColor(Color.WHITE);
 		activeDot.setCornerRadius(100f);
-		final GradientDrawable inactiveDot = new GradientDrawable();
+		GradientDrawable inactiveDot = new GradientDrawable();
 		inactiveDot.setShape(GradientDrawable.RECTANGLE);
 		inactiveDot.setColor(Color.parseColor("#80FFFFFF"));
 		inactiveDot.setCornerRadius(100f);
-		heroCurrentIndex = 0;
+
+		HashMap<String, Object> item = listMap.get(pos);
+		currentHeroItem = item;
+		String heroCover = normalizeCoverUrl(safeStr(item, "cover", ""));
+		final String heroSlug = safeStr(item, "slug", "");
+		if (textHeroTitle != null) textHeroTitle.setText(cleanText(safeStr(item, "title", "")));
+		if (textHeroDesc != null) textHeroDesc.setText(cleanText(safeStr(item, "synopsis", "")));
+		updateHeroFavoriteIcon(heroSlug);
+		if (imgHeroBanner != null && !heroCover.isEmpty()) {
+			if (animate) {
+				imgHeroBanner.animate().cancel();
+				imgHeroBanner.setAlpha(0.75f);
+				imgHeroBanner.setTranslationX(slideDirection * 24 * d);
+				imgHeroBanner.animate().alpha(1f).translationX(0f).setDuration(220)
+					.setInterpolator(new DecelerateInterpolator()).start();
+			}
+			Glide.with(MainActivity.this).load(Uri.parse(heroCover)).centerCrop()
+				.placeholder(R.drawable.default_image).error(R.drawable.default_image).into(imgHeroBanner);
+		}
+		View heroTextGroup = findViewById(R.id.layout_hero_text);
+		if (animate && heroTextGroup != null) {
+			heroTextGroup.animate().cancel();
+			heroTextGroup.setAlpha(0.65f);
+			heroTextGroup.animate().alpha(1f).setDuration(200).start();
+		}
+		if (btnHeroPlay != null) {
+			btnHeroPlay.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) { openWatchBySlug(heroSlug); }
+			});
+		}
+		View[] dots = {dot0, dot1, dot2, dot3, dot4};
+		for (int i = 0; i < dots.length; i++) {
+			if (dots[i] != null) {
+				if (i >= count) {
+					dots[i].setVisibility(View.GONE);
+					continue;
+				}
+				dots[i].setVisibility(View.VISIBLE);
+				boolean isActive = (i == pos);
+				if (dots[i].getLayoutParams() instanceof LinearLayout.LayoutParams) {
+					LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) dots[i].getLayoutParams();
+					lp.width = isActive ? activeW : inactiveW;
+					lp.height = dotH;
+					if (i > 0) lp.leftMargin = dotGap;
+					dots[i].setLayoutParams(lp);
+				}
+				dots[i].setBackground(isActive ? activeDot : inactiveDot);
+			}
+		}
+	}
+
+	private void startHeroAutoSlider() {
+		stopHeroAutoSlider();
+		if (listMap == null || listMap.isEmpty()) return;
+		showHeroSlide(0, false, 1);
+		if (listMap.size() < 2) return;
 		heroSliderRunnable = new Runnable() {
 			@Override
 			public void run() {
-				if (isFinishing() || isDestroyed() || listMap == null || listMap.size() < 3) return;
-				int pos = heroCurrentIndex % 3;
-				HashMap<String, Object> item = listMap.get(pos);
-				currentHeroItem = item;
-				String heroCover = normalizeCoverUrl(safeStr(item, "cover", ""));
-				final String heroSlug = safeStr(item, "slug", "");
-				if (textHeroTitle != null) textHeroTitle.setText(cleanText(safeStr(item, "title", "")));
-				if (textHeroDesc != null) textHeroDesc.setText(cleanText(safeStr(item, "synopsis", "")));
-				updateHeroFavoriteIcon(heroSlug);
-				if (imgHeroBanner != null && !heroCover.isEmpty()) {
-					Glide.with(MainActivity.this).load(Uri.parse(heroCover)).centerCrop()
-						.placeholder(R.drawable.default_image).error(R.drawable.default_image).into(imgHeroBanner);
-				}
-				if (btnHeroPlay != null) {
-					btnHeroPlay.setOnClickListener(new View.OnClickListener() {
-						@Override
-						public void onClick(View v) { openWatchBySlug(heroSlug); }
-					});
-				}
-				View[] dots = {dot0, dot1, dot2};
-				for (int i = 0; i < dots.length; i++) {
-					if (dots[i] != null) {
-						boolean isActive = (i == pos);
-						if (dots[i].getLayoutParams() instanceof LinearLayout.LayoutParams) {
-							LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) dots[i].getLayoutParams();
-							lp.width = isActive ? activeW : inactiveW;
-							lp.height = dotH;
-							if (i > 0) lp.leftMargin = dotGap;
-							dots[i].setLayoutParams(lp);
-						}
-						dots[i].setBackground(isActive ? activeDot : inactiveDot);
-					}
-				}
-				heroCurrentIndex = (pos + 1) % 3;
+				if (isFinishing() || isDestroyed() || listMap == null || listMap.size() < 2) return;
+				showHeroSlide(heroCurrentIndex + 1, true, 1);
 				heroSliderHandler.postDelayed(this, 4000);
 			}
 		};
-		heroSliderHandler.post(heroSliderRunnable);
+		heroSliderHandler.postDelayed(heroSliderRunnable, 4000);
 	}
 
 	private void stopHeroAutoSlider() {
@@ -873,7 +1054,7 @@ public class MainActivity extends AppCompatActivity {
 		if (!(pageJelajahi instanceof ViewGroup)) return;
 		ViewGroup jelajahiGroup = (ViewGroup) pageJelajahi;
 		jelajahiGroup.removeAllViews();
-		jelajahiGroup.setBackgroundColor(Color.parseColor("#000000"));
+		jelajahiGroup.setBackgroundColor(Color.parseColor("#0F172A"));
 		jelajahiGroup.setPadding(0, 0, 0, 0);
 		float d = getResources().getDisplayMetrics().density;
 		int statusH = 0;
@@ -900,7 +1081,7 @@ public class MainActivity extends AppCompatActivity {
 		textJelajahiCountBadge.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		textJelajahiCountBadge.setPadding((int) (10 * d), (int) (4 * d), (int) (10 * d), (int) (4 * d));
 		GradientDrawable badgeBg = new GradientDrawable();
-		badgeBg.setColor(Color.parseColor("#0B0D11"));
+		badgeBg.setColor(Color.parseColor("#1E293B"));
 		badgeBg.setCornerRadius(100f);
 		textJelajahiCountBadge.setBackground(badgeBg);
 		headerRow.addView(tvTitle);
@@ -971,7 +1152,7 @@ public class MainActivity extends AppCompatActivity {
 				bg.setColor(Color.parseColor("#2563EB"));
 				chip.setTextColor(Color.WHITE);
 			} else {
-				bg.setColor(Color.parseColor("#0B0D11"));
+				bg.setColor(Color.parseColor("#1E293B"));
 				chip.setTextColor(Color.parseColor("#94A3B8"));
 			}
 			chip.setBackground(bg);
@@ -1030,7 +1211,7 @@ public class MainActivity extends AppCompatActivity {
 		if (!(pageFavorite instanceof ViewGroup)) return;
 		ViewGroup favGroup = (ViewGroup) pageFavorite;
 		favGroup.removeAllViews();
-		favGroup.setBackgroundColor(Color.parseColor("#000000"));
+		favGroup.setBackgroundColor(Color.parseColor("#0F172A"));
 		favGroup.setPadding(0, 0, 0, 0);
 		if (favGroup.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
 			ViewGroup.MarginLayoutParams pLp = (ViewGroup.MarginLayoutParams) favGroup.getLayoutParams();
@@ -1063,7 +1244,7 @@ public class MainActivity extends AppCompatActivity {
 		textPustakaCountBadge.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		textPustakaCountBadge.setPadding((int) (10 * d), (int) (4 * d), (int) (10 * d), (int) (4 * d));
 		GradientDrawable badgeBg = new GradientDrawable();
-		badgeBg.setColor(Color.parseColor("#0B0D11"));
+		badgeBg.setColor(Color.parseColor("#1E293B"));
 		badgeBg.setCornerRadius(100f);
 		textPustakaCountBadge.setBackground(badgeBg);
 		headerRow.addView(tvTitle);
@@ -1077,7 +1258,7 @@ public class MainActivity extends AppCompatActivity {
 		tabsLp.bottomMargin = (int) (6 * d);
 		tabsPillContainer.setLayoutParams(tabsLp);
 		GradientDrawable containerBg = new GradientDrawable();
-		containerBg.setColor(Color.parseColor("#0B0D11"));
+		containerBg.setColor(Color.parseColor("#1E293B"));
 		containerBg.setCornerRadius(100f);
 		tabsPillContainer.setBackground(containerBg);
 		tabPustakaRiwayat = buildPustakaPillTab("Riwayat", 0);
@@ -1171,7 +1352,7 @@ public class MainActivity extends AppCompatActivity {
 		if (!(pageProfile instanceof ViewGroup)) return;
 		ViewGroup profGroup = (ViewGroup) pageProfile;
 		profGroup.removeAllViews();
-		profGroup.setBackgroundColor(Color.parseColor("#000000"));
+		profGroup.setBackgroundColor(Color.parseColor("#0F172A"));
 		profGroup.setPadding(0, 0, 0, 0);
 		if (profGroup.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
 			ViewGroup.MarginLayoutParams pLp = (ViewGroup.MarginLayoutParams) profGroup.getLayoutParams();
@@ -1215,7 +1396,7 @@ public class MainActivity extends AppCompatActivity {
 		profileCard.setOrientation(LinearLayout.VERTICAL);
 		profileCard.setPadding((int) (16 * d), (int) (16 * d), (int) (16 * d), (int) (16 * d));
 		GradientDrawable profCardBg = new GradientDrawable();
-		profCardBg.setColor(Color.parseColor("#0B0D11"));
+		profCardBg.setColor(Color.parseColor("#1E293B"));
 		profCardBg.setCornerRadius(18 * d);
 		profileCard.setBackground(profCardBg);
 
@@ -1293,13 +1474,18 @@ public class MainActivity extends AppCompatActivity {
 
 		LinearLayout statsRow = new LinearLayout(this);
 		statsRow.setOrientation(LinearLayout.HORIZONTAL);
+		statsRow.setGravity(Gravity.CENTER_VERTICAL);
+		statsRow.setBaselineAligned(false);
+		statsRow.setPadding(0, (int) (4 * d), 0, (int) (2 * d));
 		statsRow.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 		tvStatWatchTime = new TextView(this);
 		tvStatSavedCount = new TextView(this);
 		tvStatExpCount = new TextView(this);
 		statsRow.addView(buildStatColumn(tvStatWatchTime, "0m", "Waktu Tonton", d));
+		statsRow.addView(buildStatDivider(d));
 		statsRow.addView(buildStatColumn(tvStatSavedCount, "0", "Tersimpan", d));
-		statsRow.addView(buildStatColumn(tvStatExpCount, "0", "Total XP", d));
+		statsRow.addView(buildStatDivider(d));
+		statsRow.addView(buildStatColumn(tvStatExpCount, "0", "Total EXP", d));
 		profileCard.addView(statsRow);
 		root.addView(profileCard);
 
@@ -1311,7 +1497,7 @@ public class MainActivity extends AppCompatActivity {
 		lifeBannerLp.topMargin = (int) (12 * d);
 		lifetimeBanner.setLayoutParams(lifeBannerLp);
 		GradientDrawable lifeBannerBg = new GradientDrawable();
-		lifeBannerBg.setColor(Color.parseColor("#0B0D11"));
+		lifeBannerBg.setColor(Color.parseColor("#1E293B"));
 		lifeBannerBg.setCornerRadius(16 * d);
 		lifetimeBanner.setBackground(lifeBannerBg);
 		TextView tvLifetimeTitle = new TextView(this);
@@ -1336,7 +1522,7 @@ public class MainActivity extends AppCompatActivity {
 		lvlCardLp.topMargin = (int) (12 * d);
 		levelCard.setLayoutParams(lvlCardLp);
 		GradientDrawable lvlCardBg = new GradientDrawable();
-		lvlCardBg.setColor(Color.parseColor("#0B0D11"));
+		lvlCardBg.setColor(Color.parseColor("#1E293B"));
 		lvlCardBg.setCornerRadius(18 * d);
 		levelCard.setBackground(lvlCardBg);
 		LinearLayout lvlTopRow = new LinearLayout(this);
@@ -1371,7 +1557,7 @@ public class MainActivity extends AppCompatActivity {
 		viewAccountExpTrack = new View(this);
 		viewAccountExpTrack.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 		GradientDrawable trackBg = new GradientDrawable();
-		trackBg.setColor(Color.parseColor("#141820"));
+		trackBg.setColor(Color.parseColor("#2A364B"));
 		trackBg.setCornerRadius(100f);
 		viewAccountExpTrack.setBackground(trackBg);
 		viewAccountExpFill = new View(this);
@@ -1398,7 +1584,7 @@ public class MainActivity extends AppCompatActivity {
 		mCardLp.topMargin = (int) (12 * d);
 		menuCard.setLayoutParams(mCardLp);
 		GradientDrawable mCardBg = new GradientDrawable();
-		mCardBg.setColor(Color.parseColor("#0B0D11"));
+		mCardBg.setColor(Color.parseColor("#1E293B"));
 		mCardBg.setCornerRadius(18 * d);
 		menuCard.setBackground(mCardBg);
 
@@ -1481,7 +1667,7 @@ public class MainActivity extends AppCompatActivity {
 		root.setOrientation(LinearLayout.VERTICAL);
 		root.setPadding((int) (18 * d), (int) (18 * d), (int) (18 * d), (int) (16 * d));
 		GradientDrawable bg = new GradientDrawable();
-		bg.setColor(Color.parseColor("#0B0D11"));
+		bg.setColor(Color.parseColor("#1E293B"));
 		bg.setCornerRadius(20 * d);
 		root.setBackground(bg);
 		TextView tvTitle = new TextView(this);
@@ -1632,22 +1818,38 @@ public class MainActivity extends AppCompatActivity {
 			});
 	}
 
+	private View buildStatDivider(float d) {
+		View div = new View(this);
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Math.max(1, (int) (1 * d)), (int) (28 * d));
+		div.setLayoutParams(lp);
+		div.setBackgroundColor(Color.parseColor("#18FFFFFF"));
+		return div;
+	}
+
 	private LinearLayout buildStatColumn(TextView valueView, String initVal, String label, float d) {
 		LinearLayout col = new LinearLayout(this);
 		col.setOrientation(LinearLayout.VERTICAL);
 		col.setGravity(Gravity.CENTER);
+		col.setPadding((int) (6 * d), 0, (int) (6 * d), 0);
 		col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 		valueView.setText(initVal);
 		valueView.setTextColor(Color.WHITE);
-		valueView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+		valueView.setGravity(Gravity.CENTER);
+		valueView.setMaxLines(1);
+		valueView.setSingleLine(true);
+		valueView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
 		valueView.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		TextView tvLbl = new TextView(this);
 		tvLbl.setText(label);
 		tvLbl.setTextColor(Color.parseColor("#94A3B8"));
+		tvLbl.setGravity(Gravity.CENTER);
+		tvLbl.setMaxLines(1);
+		tvLbl.setSingleLine(true);
+		tvLbl.setEllipsize(TextUtils.TruncateAt.END);
 		tvLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
 		tvLbl.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		LinearLayout.LayoutParams lLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		lLp.topMargin = (int) (2 * d);
+		lLp.topMargin = (int) (3 * d);
 		tvLbl.setLayoutParams(lLp);
 		col.addView(valueView);
 		col.addView(tvLbl);
@@ -1725,7 +1927,7 @@ public class MainActivity extends AppCompatActivity {
 			: totalMinutes + "m";
 		if (tvStatWatchTime != null) tvStatWatchTime.setText(watchLabel);
 		if (tvStatSavedCount != null) tvStatSavedCount.setText(String.valueOf(getMergedFavoritesList().size()));
-		if (tvStatExpCount != null) tvStatExpCount.setText(String.valueOf(currentUserExp));
+		if (tvStatExpCount != null) tvStatExpCount.setText(String.format(new Locale("id", "ID"), "%,d", currentUserExp));
 		int level = currentUserExp <= 0L ? 1 : (int) ((currentUserExp - 1L) / 1000L) + 1;
 		long expInLevel = currentUserExp <= 0L ? 0L : ((currentUserExp - 1L) % 1000L) + 1L;
 		int percent = (int) Math.max(0L, Math.min(100L, (expInLevel * 100L) / 1000L));
@@ -2212,73 +2414,15 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private Drawable createMainShimmerDrawable(final float cornerRadiusPx) {
-		return new Drawable() {
-			private final Paint basePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-			private final Paint shimmerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-			private final Matrix shaderMatrix = new Matrix();
-			private LinearGradient gradient;
-			private int lastWidth = -1;
-			{ basePaint.setColor(Color.parseColor("#0B0D11")); }
-			@Override
-			public void draw(Canvas canvas) {
-				Rect b = getBounds();
-				int w = b.width(), h = b.height();
-				if (w <= 0 || h <= 0) return;
-				canvas.drawRoundRect(new RectF(b), cornerRadiusPx, cornerRadiusPx, basePaint);
-				if (gradient == null || lastWidth != w) {
-					lastWidth = w;
-					gradient = new LinearGradient(0, 0, w, 0,
-						new int[]{Color.TRANSPARENT, Color.parseColor("#14FFFFFF"), Color.parseColor("#26FFFFFF"), Color.parseColor("#14FFFFFF"), Color.TRANSPARENT},
-						new float[]{0f, 0.35f, 0.5f, 0.65f, 1f}, Shader.TileMode.CLAMP);
-					shimmerPaint.setShader(gradient);
-				}
-				shaderMatrix.setTranslate(-w + (2f * w * mainShimmerPhase), 0);
-				gradient.setLocalMatrix(shaderMatrix);
-				canvas.drawRoundRect(new RectF(b), cornerRadiusPx, cornerRadiusPx, shimmerPaint);
-			}
-			@Override public void setAlpha(int alpha) {}
-			@Override public void setColorFilter(ColorFilter colorFilter) {}
-			@Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
-		};
+		GradientDrawable placeholder = new GradientDrawable();
+		placeholder.setShape(GradientDrawable.RECTANGLE);
+		placeholder.setColor(Color.parseColor("#1E293B"));
+		placeholder.setCornerRadius(cornerRadiusPx);
+		return placeholder;
 	}
 
 	private void startMainShimmer() {
 		isMainLoading = true;
-		mainShimmerAnimator = ValueAnimator.ofFloat(0f, 1f);
-		mainShimmerAnimator.setDuration(1250);
-		mainShimmerAnimator.setRepeatCount(ValueAnimator.INFINITE);
-		mainShimmerAnimator.setInterpolator(new LinearInterpolator());
-		mainShimmerAnimator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
-			@Override
-			public void onAnimationUpdate(ValueAnimator animation) {
-				if (!isMainLoading) return;
-				mainShimmerPhase = (float) animation.getAnimatedValue();
-				View[] singles = {imgHeroBanner, textHeroTitle, textHeroDesc, btnHeroPlay, btnHeroFavorite};
-				for (View v : singles) if (v != null) v.invalidate();
-				RecyclerView[] hRecyclers = {
-					recyclerPopular, recyclerPopularDongflix, recyclerRomanceDonghua,
-					recyclerCultivationDonghua, recyclerCompletedDonghua,
-					recyclerComedyDonghua, recyclerMysteryDonghua, recyclerMovieDonghua,
-					recyclerJelajahiGrid
-				};
-				for (RecyclerView rv : hRecyclers) {
-					if (rv != null) for (int i = 0; i < rv.getChildCount(); i++) invalidateRecursive(rv.getChildAt(i));
-				}
-				if (gridview1 != null) {
-					for (int i = 0; i < gridview1.getChildCount(); i++) invalidateRecursive(gridview1.getChildAt(i));
-				}
-			}
-		});
-		mainShimmerAnimator.start();
-	}
-
-	private void invalidateRecursive(View v) {
-		if (v == null) return;
-		v.invalidate();
-		if (v instanceof ViewGroup) {
-			ViewGroup vg = (ViewGroup) v;
-			for (int i = 0; i < vg.getChildCount(); i++) invalidateRecursive(vg.getChildAt(i));
-		}
 	}
 
 	private void stopMainShimmer() {
@@ -2344,9 +2488,12 @@ public class MainActivity extends AppCompatActivity {
 		imgHeroFavorite = findViewById(R.id.img_hero_favorite);
 		imgPlayIcon = findViewById(R.id.img_play_icon);
 		indicatorCapsule = findViewById(R.id.indicator_capsule);
+		heroContainer = findViewById(R.id.hero_container);
 		dot0 = findViewById(R.id.dot_0);
 		dot1 = findViewById(R.id.dot_1);
 		dot2 = findViewById(R.id.dot_2);
+		dot3 = findViewById(R.id.dot_3);
+		dot4 = findViewById(R.id.dot_4);
 		topActionPill = findViewById(R.id.top_action_pill);
 		topActionPillBlurBg = findViewById(R.id.top_action_pill_blur_bg);
 		btnTopNotif = findViewById(R.id.btn_top_search);
@@ -2595,16 +2742,7 @@ public class MainActivity extends AppCompatActivity {
 			}
 		});
 		container.setClipToOutline(true);
-		float d = getResources().getDisplayMetrics().density;
-		GradientDrawable strokeDrawable = new GradientDrawable();
-		strokeDrawable.setColor(Color.TRANSPARENT);
-		strokeDrawable.setCornerRadius(radiusPx);
-		strokeDrawable.setStroke(Math.max(1, Math.round(1f * d)), Color.parseColor("#2EFFFFFF"));
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-			container.setForeground(strokeDrawable);
-		} else if (container instanceof FrameLayout) {
-			((FrameLayout) container).setForeground(strokeDrawable);
-		}
+		container.setForeground(null);
 		container.setBackground(null);
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
 			container.setElevation(14f);
@@ -2749,8 +2887,8 @@ public class MainActivity extends AppCompatActivity {
 				GradientDrawable.Orientation.TOP_BOTTOM,
 				new int[]{
 					Color.TRANSPARENT,
-					Color.parseColor("#80000000"),
-					Color.parseColor("#E6000000")
+					Color.parseColor("#800F172A"),
+					Color.parseColor("#E60F172A")
 				}
 			));
 		}
@@ -2778,6 +2916,11 @@ public class MainActivity extends AppCompatActivity {
 							}
 						}
 					}
+					if (DongflixPlayerManager.getInstance().isMiniPlayerActive
+						&& DongflixPlayerManager.getInstance().sharedMediaPlayer != null
+						&& !isNavbarCompact) {
+						DongflixPlayerManager.getInstance().attachMiniPlayerToActivity(MainActivity.this);
+					}
 					return insets;
 				}
 			});
@@ -2795,25 +2938,25 @@ public class MainActivity extends AppCompatActivity {
 				searchBarContainer.setLayoutParams(sbLp);
 			}
 			GradientDrawable sbBg = new GradientDrawable();
-			sbBg.setColor(Color.parseColor("#0B0D11"));
+			sbBg.setColor(Color.parseColor("#1E293B"));
 			sbBg.setCornerRadius(100f);
 			searchBarContainer.setBackground(sbBg);
 		}
 		if (btnClearSearch != null) {
 			GradientDrawable clearBg = new GradientDrawable();
 			clearBg.setShape(GradientDrawable.OVAL);
-			clearBg.setColor(Color.parseColor("#141820"));
+			clearBg.setColor(Color.parseColor("#2A364B"));
 			btnClearSearch.setBackground(clearBg);
 		}
 		View headerShadow = findViewById(R.id.header_shadow);
 		if (headerShadow != null) {
 			headerShadow.setBackground(new GradientDrawable(
-				GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Color.parseColor("#E6000000"), Color.TRANSPARENT}));
+				GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Color.parseColor("#E60F172A"), Color.TRANSPARENT}));
 		}
 		View heroShadow = findViewById(R.id.hero_shadow);
 		if (heroShadow != null) {
 			heroShadow.setBackground(new GradientDrawable(
-				GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Color.TRANSPARENT, Color.parseColor("#FF000000")}));
+				GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Color.TRANSPARENT, Color.parseColor("#FF0F172A")}));
 		}
 
 		ViewGroup rootMain = findViewById(R.id.root_main_container);
@@ -2881,14 +3024,14 @@ public class MainActivity extends AppCompatActivity {
 				navbarExpanded.setVisibility(View.GONE);
 			}
 			if (miniPlayerInlineSlot != null) {
-				LinearLayout.LayoutParams slotLp = new LinearLayout.LayoutParams(0, (int) (60 * d), 1f);
+				LinearLayout.LayoutParams slotLp = new LinearLayout.LayoutParams(0, (int) (64 * d), 1f);
 				slotLp.rightMargin = (int) (10 * d);
 				miniPlayerInlineSlot.setLayoutParams(slotLp);
 				miniPlayerInlineSlot.setVisibility(View.VISIBLE);
 			}
 			if (btnCircleSearch != null) {
 				btnCircleSearch.animate().cancel();
-				int sz = (int) (60 * d);
+				int sz = (int) (64 * d);
 				LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(sz, sz);
 				btnCircleSearch.setLayoutParams(sLp);
 				btnCircleSearch.setAlpha(1f);
@@ -3008,7 +3151,7 @@ public class MainActivity extends AppCompatActivity {
 				if (view2 != null) {
 					view2.setVisibility(View.VISIBLE);
 					view2.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-						new int[]{Color.parseColor("#E6000000"), Color.parseColor("#80000000"), Color.TRANSPARENT}));
+						new int[]{Color.parseColor("#E60F172A"), Color.parseColor("#800F172A"), Color.TRANSPARENT}));
 				}
 				if (tvStatus != null) {
 					GradientDrawable badge = new GradientDrawable();
@@ -3180,7 +3323,7 @@ public class MainActivity extends AppCompatActivity {
 			card.setLayoutParams(new LinearLayout.LayoutParams(wPx, hPx));
 			card.setRadius(16 * d);
 			card.setCardElevation(0f);
-			card.setCardBackgroundColor(Color.parseColor("#0B0D11"));
+			card.setCardBackgroundColor(Color.parseColor("#1E293B"));
 			FrameLayout overlay = new FrameLayout(parent.getContext());
 			overlay.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 			ImageView imgCover = new ImageView(parent.getContext());
@@ -3267,7 +3410,7 @@ public class MainActivity extends AppCompatActivity {
 				if (scrim != null) {
 					scrim.setVisibility(View.VISIBLE);
 					scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-						new int[]{Color.parseColor("#E6000000"), Color.parseColor("#80000000"), Color.TRANSPARENT}));
+						new int[]{Color.parseColor("#E60F172A"), Color.parseColor("#800F172A"), Color.TRANSPARENT}));
 				}
 				if (tvStatus != null) {
 					tvStatus.setVisibility(View.VISIBLE);
@@ -3337,7 +3480,7 @@ public class MainActivity extends AppCompatActivity {
 			rlp.bottomMargin = (int) (10 * d);
 			card.setLayoutParams(rlp);
 			GradientDrawable cardBg = new GradientDrawable();
-			cardBg.setColor(Color.parseColor("#0B0D11"));
+			cardBg.setColor(Color.parseColor("#1E293B"));
 			cardBg.setCornerRadius(16 * d);
 			card.setBackground(cardBg);
 			CardView thumbCard = new CardView(ctx);
@@ -3387,7 +3530,7 @@ public class MainActivity extends AppCompatActivity {
 			LinearLayout.LayoutParams dtLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(3, (int) (3 * d)));
 			dtLp.topMargin = (int) (6 * d);
 			dlBarTrack.setLayoutParams(dtLp);
-			dlBarTrack.setBackgroundColor(Color.parseColor("#141820"));
+			dlBarTrack.setBackgroundColor(Color.parseColor("#2A364B"));
 			dlBarTrack.setTag("dl_track");
 			dlBarTrack.setVisibility(View.GONE);
 			View dlBarFill = new View(ctx);
@@ -3547,7 +3690,7 @@ public class MainActivity extends AppCompatActivity {
 				if (view2 != null) {
 					view2.setVisibility(View.VISIBLE);
 					view2.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-						new int[]{Color.parseColor("#E6000000"), Color.parseColor("#80000000"), Color.TRANSPARENT}));
+						new int[]{Color.parseColor("#E60F172A"), Color.parseColor("#800F172A"), Color.TRANSPARENT}));
 				}
 				if (tvStatus != null) {
 					GradientDrawable badge = new GradientDrawable();
