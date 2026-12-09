@@ -576,7 +576,7 @@ class WatchActivity : ComponentActivity() {
                 stallWatcher = QualityController.StallWatcher(
                     qualityNames.toList(),
                     selectedQualityIndex,
-                    object : QualityController.StallWatcher.OnDowngrade {
+                    object : QualityController.OnDowngrade {
                         override fun onDowngrade(newIndex: Int, newLabel: String) {
                             if (!isAutoQualityMode || isFinishing || isDestroyed) return
                             if (newIndex in 0 until qualityUrls.size) {
