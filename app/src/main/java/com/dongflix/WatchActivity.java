@@ -7678,7 +7678,7 @@ public class WatchActivity extends AppCompatActivity {
 		updateEpisodeNavButtons();
 	}
 
-	private void prewarmVideoStream(final String videoUrl, final HashMap<String, String> headers) {
+	private void prewarmVideoStream(final String videoUrl, final java.util.Map<String, String> headers) {
 		if (videoUrl == null || videoUrl.isEmpty()) return;
 		new Thread(new Runnable() {
 			@Override
@@ -7712,7 +7712,7 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	private void preExtractNextEpisode() {
-		if (isFullscreenOnly || episodeList == null || currentEpisodeIndex <= 0) return;
+		if (episodeList == null || currentEpisodeIndex <= 0) return;
 		int nextIdx = currentEpisodeIndex - 1;
 		if (nextIdx < 0 || nextIdx >= episodeList.size()) return;
 		HashMap<String, Object> nextEp = episodeList.get(nextIdx);
