@@ -197,8 +197,7 @@ class WatchActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = AndroidColor.BLACK
+        DongflixThemeHelper.enableEdgeToEdgeTransparentBars(this)
 
         currentSlug = intent.getStringExtra("slug")?.trim() ?: ""
         localFilePath = intent.getStringExtra("local_file_path")?.trim() ?: ""
@@ -994,8 +993,12 @@ class WatchActivity : ComponentActivity() {
         var showAllEpisodesSheet by remember { mutableStateOf(false) }
         var showCommentSheet by remember { mutableStateOf(false) }
         var showDetailSheet by remember { mutableStateOf(false) }
+        var showSettingsSheet by remember { mutableStateOf(false) }
+        var showSpeedDialog by remember { mutableStateOf(false) }
         var showServerDialog by remember { mutableStateOf(false) }
         var showQualityDialog by remember { mutableStateOf(false) }
+        var isLightDimModeActive by remember { mutableStateOf(false) }
+        var isAmbientCinemaActive by remember { mutableStateOf(false) }
 
         // Progress polling loop
         LaunchedEffect(isPlayingState) {
@@ -1240,7 +1243,7 @@ class WatchActivity : ComponentActivity() {
                                     modifier = Modifier.size(19.dp)
                                 )
                             }
-                            IconButton(onClick = { showQualityDialog = true }) {
+                            IconButton(onClick = { showSettingsSheet = true }) {
                                 Icon(
                                     painter = androidx.compose.ui.res.painterResource(R.drawable.ic_settings),
                                     contentDescription = "Pengaturan",
@@ -1801,33 +1804,229 @@ class WatchActivity : ComponentActivity() {
             DetailInfoSheet(onDismiss = { showDetailSheet = false })
         }
 
-        // Server Picker Dialog
+        // Settings BottomSheet (5 items matching WatchActivity.java)
+        if (showSettingsSheet) {
+            SettingsBottomSheet(
+                currentQuality = qualityNames.getOrNull(selectedQualityIndex)?.let {
+                    if (isAutoQualityMode) "Auto ($it)" else it
+                } ?: "Auto",
+                currentSpeed = if (kotlin.math.abs(currentPlaybackSpeed - 1.0f) < 0.01f) "Normal" else "${currentPlaybackSpeed}x",
+                currentServer = currentEpisodeServerNames.getOrNull(selectedServerIndex) ?: "DF Server",
+                lightDimActive = isLightDimModeActive,
+                cinemaActive = isAmbientCinemaActive,
+                onDismiss = { showSettingsSheet = false },
+                onOpenQuality = { showSettingsSheet = false; showQualityDialog = true },
+                onOpenSpeed = { showSettingsSheet = false; showSpeedDialog = true },
+                onOpenServer = { showSettingsSheet = false; showServerDialog = true },
+                onToggleLightDim = {
+                    isLightDimModeActive = !isLightDimModeActive
+                    DongflixToast.show(ctx, if (isLightDimModeActive) "Mode Lampu aktif" else "Mode Lampu normal")
+                },
+                onToggleCinema = {
+                    isAmbientCinemaActive = !isAmbientCinemaActive
+                    DongflixToast.show(ctx, if (isAmbientCinemaActive) "Mode Sinematik aktif" else "Mode Sinematik nonaktif")
+                }
+            )
+        }
+
+        // Server Picker BottomSheet
         if (showServerDialog) {
-            AlertDialog.Builder(this)
-                .setTitle("Pilih Server")
-                .setItems(currentEpisodeServerNames.toTypedArray()) { _, which ->
+            OptionPickerBottomSheet(
+                title = "Pilih Server",
+                options = currentEpisodeServerNames,
+                selectedIndex = selectedServerIndex,
+                onDismiss = { showServerDialog = false },
+                onSelect = { which ->
+                    showServerDialog = false
                     selectedServerIndex = which
                     extractStream(currentEpisodeServerNames[which], currentEpisodeServerUrls[which], currentPosMs)
                 }
-                .show()
-            showServerDialog = false
+            )
         }
 
-        // Quality Picker Dialog
+        // Quality Picker BottomSheet
         if (showQualityDialog) {
-            val qOpts = qualityNames.toTypedArray()
-            if (qOpts.isNotEmpty()) {
-                AlertDialog.Builder(this)
-                    .setTitle("Pilih Kualitas")
-                    .setItems(qOpts) { _, which ->
-                        isAutoQualityMode = qualityNames[which].equals("Auto", ignoreCase = true)
-                        manualLockedQualityLabel = if (isAutoQualityMode) "" else qualityNames[which]
-                        selectedQualityIndex = which
-                        playVideoUrl(qualityUrls[which], currentPosMs)
+            OptionPickerBottomSheet(
+                title = "Pilih Kualitas",
+                options = qualityNames,
+                selectedIndex = selectedQualityIndex,
+                onDismiss = { showQualityDialog = false },
+                onSelect = { which ->
+                    showQualityDialog = false
+                    isAutoQualityMode = qualityNames[which].equals("Auto", ignoreCase = true)
+                    manualLockedQualityLabel = if (isAutoQualityMode) "" else qualityNames[which]
+                    selectedQualityIndex = which
+                    playVideoUrl(qualityUrls[which], currentPosMs)
+                }
+            )
+        }
+
+        // Speed Picker BottomSheet
+        if (showSpeedDialog) {
+            val speedVals = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
+            val speedLabels = listOf("0.5x", "0.75x", "Normal (1.0x)", "1.25x", "1.5x", "2.0x")
+            val curSpIdx = speedVals.indexOfFirst { kotlin.math.abs(it - currentPlaybackSpeed) < 0.05f }.coerceAtLeast(2)
+            OptionPickerBottomSheet(
+                title = "Kecepatan Putar",
+                options = speedLabels,
+                selectedIndex = curSpIdx,
+                onDismiss = { showSpeedDialog = false },
+                onSelect = { which ->
+                    showSpeedDialog = false
+                    val nextSp = speedVals[which]
+                    currentPlaybackSpeed = nextSp
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && mediaPlayer != null) {
+                        try {
+                            val wasPlaying = mediaPlayer?.isPlaying == true
+                            val params = mediaPlayer?.playbackParams ?: PlaybackParams()
+                            params.speed = nextSp
+                            mediaPlayer?.playbackParams = params
+                            if (!wasPlaying) mediaPlayer?.pause()
+                        } catch (_: Exception) {}
                     }
-                    .show()
+                }
+            )
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun SettingsBottomSheet(
+        currentQuality: String,
+        currentSpeed: String,
+        currentServer: String,
+        lightDimActive: Boolean,
+        cinemaActive: Boolean,
+        onDismiss: () -> Unit,
+        onOpenQuality: () -> Unit,
+        onOpenSpeed: () -> Unit,
+        onOpenServer: () -> Unit,
+        onToggleLightDim: () -> Unit,
+        onToggleCinema: () -> Unit
+    ) {
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            containerColor = Color(0xFF111318),
+            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 26.dp)
+                    .navigationBarsPadding()
+            ) {
+                Text(
+                    text = "Pengaturan Pemutaran",
+                    color = Color.White,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+                SettingsSheetRow("Kualitas", "$currentQuality  >", Color(0xFFD1D5DB), onOpenQuality)
+                SettingsSheetRow("Kecepatan Putar", "$currentSpeed  >", Color(0xFFD1D5DB), onOpenSpeed)
+                SettingsSheetRow("Server Streaming", "$currentServer  >", Color(0xFFD1D5DB), onOpenServer)
+                SettingsSheetRow(
+                    "Lampu",
+                    if (lightDimActive) "Aktif" else "Nonaktif",
+                    if (lightDimActive) Color(0xFFFBBF24) else Color(0xFFD1D5DB),
+                    onToggleLightDim
+                )
+                SettingsSheetRow(
+                    "Sinematik",
+                    if (cinemaActive) "Aktif" else "Nonaktif",
+                    if (cinemaActive) Color(0xFF38BDF8) else Color(0xFFD1D5DB),
+                    onToggleCinema
+                )
             }
-            showQualityDialog = false
+        }
+    }
+
+    @Composable
+    private fun SettingsSheetRow(label: String, value: String, valueColor: Color, onClick: () -> Unit) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .dongflixPressClick(onClick = onClick)
+                .padding(horizontal = 6.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = label, color = Color.White, fontSize = 15.sp)
+            Text(text = value, color = valueColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun OptionPickerBottomSheet(
+        title: String,
+        options: List<String>,
+        selectedIndex: Int,
+        onDismiss: () -> Unit,
+        onSelect: (Int) -> Unit
+    ) {
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            containerColor = Color(0xFF111318),
+            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 26.dp)
+                    .navigationBarsPadding()
+            ) {
+                Text(
+                    text = title,
+                    color = Color.White,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    options.forEachIndexed { idx, opt ->
+                        val isSel = idx == selectedIndex
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (isSel) Color(0x2238BDF8) else Color(0xFF161922))
+                                .border(
+                                    1.dp,
+                                    if (isSel) Color(0xFF38BDF8) else Color(0x14FFFFFF),
+                                    RoundedCornerShape(12.dp)
+                                )
+                                .dongflixPressClick { onSelect(idx) }
+                                .padding(horizontal = 14.dp, vertical = 13.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = opt,
+                                color = if (isSel) Color(0xFF38BDF8) else Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                            )
+                            if (isSel) {
+                                Icon(
+                                    Icons.Rounded.Check,
+                                    contentDescription = "Dipilih",
+                                    tint = Color(0xFF38BDF8),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -1956,15 +2155,39 @@ class WatchActivity : ComponentActivity() {
         val ctx = LocalContext.current
         var input by remember { mutableStateOf("") }
         var replyTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+        var selectedStickerUrl by remember { mutableStateOf("") }
+        var showStickerPicker by remember { mutableStateOf(false) }
+
+        val myEmail = FirebaseAuth.getInstance().currentUser?.email?.lowercase(Locale.US) ?: ""
+        val myUid = FirebaseAuth.getInstance().currentUser?.uid ?: ""
+        val myUserKey = getCurrentUserKey()
+        val myProf = userProfileMap[myUserKey]
+        val isCurAdmin = (myProf?.get("status")?.equals("admin", true) == true) ||
+            ADMIN_EMAIL.equals(myEmail, ignoreCase = true)
+
+        val mentionMatches = remember(input, allUsersList.size) {
+            val atIdx = input.lastIndexOf('@')
+            if (atIdx == -1 || (atIdx > 0 && !input[atIdx - 1].isWhitespace())) {
+                emptyList()
+            } else {
+                val q = input.substring(atIdx + 1).lowercase(Locale.US)
+                allUsersList.filter { u ->
+                    val uname = u["username"]?.lowercase(Locale.US) ?: ""
+                    val dname = u["name"]?.lowercase(Locale.US) ?: ""
+                    uname.contains(q) || dname.contains(q)
+                }.take(5)
+            }
+        }
 
         ModalBottomSheet(
             onDismissRequest = onDismiss,
-            containerColor = Color(0xFF0E1016)
+            containerColor = Color(0xFF0E1016),
+            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 380.dp, max = 560.dp)
+                    .heightIn(min = 400.dp, max = 580.dp)
                     .padding(horizontal = 16.dp)
                     .navigationBarsPadding()
             ) {
@@ -1993,14 +2216,20 @@ class WatchActivity : ComponentActivity() {
                         val exp = prof?.get("exp")?.toLongOrNull() ?: (c["exp"] as? Number)?.toLong() ?: 0L
                         val isAdm = (prof?.get("status")?.equals("admin", true) == true) ||
                             ADMIN_EMAIL.equals(email, ignoreCase = true)
+                        val isMine = (myEmail.isNotEmpty() && myEmail.equals(email, ignoreCase = true)) ||
+                            (myUid.isNotEmpty() && myUid == c["uid"]?.toString())
                         val text = c["text"]?.toString() ?: ""
+                        val stUrl = c["stickerUrl"]?.toString() ?: ""
                         val replyTo = c["replyToAuthor"]?.toString() ?: ""
+                        val likesMap = c["likes"] as? Map<*, *>
+                        val cLikeCount = likesMap?.size ?: 0
+                        val iLiked = myUserKey.isNotEmpty() && likesMap?.containsKey(myUserKey) == true
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.Top
                         ) {
-                            Box(modifier = Modifier.clickable {
+                            Box(modifier = Modifier.dongflixPressClick {
                                 ProfileActivity.open(this@WatchActivity, uKey, author, photo, if (isAdm) "Admin" else "Member")
                             }) {
                                 AndroidView(
@@ -2029,10 +2258,43 @@ class WatchActivity : ComponentActivity() {
                                 if (text.isNotEmpty()) {
                                     Text(text, color = Color(0xFFF1F5F9), fontSize = 13.5.sp)
                                 }
+                                if (stUrl.isNotEmpty()) {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    AsyncImage(
+                                        model = stUrl,
+                                        contentDescription = "Stiker",
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(88.dp)
+                                    )
+                                }
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                    modifier = Modifier.padding(top = 4.dp)
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(top = 5.dp)
                                 ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.clickable {
+                                            if (myUserKey.isEmpty() || cId.isEmpty()) return@clickable
+                                            val ref = commentsRef?.child(cId)?.child("likes")?.child(myUserKey)
+                                            if (iLiked) ref?.removeValue() else ref?.setValue(true)
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = DongflixThemeHelper.ThumbUpVector,
+                                            contentDescription = "Like",
+                                            tint = if (iLiked) Color(0xFF38BDF8) else Color(0xFF94A3B8),
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        if (cLikeCount > 0) {
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                "$cLikeCount",
+                                                color = if (iLiked) Color(0xFF38BDF8) else Color(0xFF94A3B8),
+                                                fontSize = 11.sp
+                                            )
+                                        }
+                                    }
                                     Text(
                                         "Balas",
                                         color = Color(0xFF94A3B8),
@@ -2050,8 +2312,46 @@ class WatchActivity : ComponentActivity() {
                                             }
                                         }
                                     )
+                                    if ((isMine || isCurAdmin) && cId.isNotEmpty()) {
+                                        Text(
+                                            "Hapus",
+                                            color = Color(0xFFEF4444),
+                                            fontSize = 11.sp,
+                                            modifier = Modifier.clickable {
+                                                commentsRef?.child(cId)?.removeValue()
+                                            }
+                                        )
+                                    }
                                 }
                             }
+                        }
+                    }
+                }
+
+                if (mentionMatches.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFF141822))
+                            .padding(6.dp)
+                    ) {
+                        mentionMatches.forEach { u ->
+                            val name = u["name"] ?: "User"
+                            val handle = u["username"]?.ifEmpty { null } ?: name
+                            Text(
+                                text = "$name (@$handle)",
+                                color = Color(0xFF38BDF8),
+                                fontSize = 12.sp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        val lastAt = input.lastIndexOf('@')
+                                        val pre = if (lastAt >= 0) input.substring(0, lastAt) else input
+                                        input = "$pre@$handle "
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                            )
                         }
                     }
                 }
@@ -2068,6 +2368,41 @@ class WatchActivity : ComponentActivity() {
                     }
                 }
 
+                if (selectedStickerUrl.isNotEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                        AsyncImage(model = selectedStickerUrl, contentDescription = null, modifier = Modifier.size(48.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(Icons.Rounded.Close, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp).clickable { selectedStickerUrl = "" })
+                    }
+                }
+
+                if (showStickerPicker) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        stickerList.forEach { st ->
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color(0xFF141A29))
+                                    .clickable {
+                                        selectedStickerUrl = st
+                                        showStickerPicker = false
+                                    }
+                                    .padding(4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                AsyncImage(model = st, contentDescription = null, modifier = Modifier.fillMaxSize())
+                            }
+                        }
+                    }
+                }
+
                 // Comment input row (without avatar frame)
                 Row(
                     modifier = Modifier
@@ -2078,6 +2413,15 @@ class WatchActivity : ComponentActivity() {
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Icon(
+                        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_sticker),
+                        contentDescription = "Stiker",
+                        tint = Color(0xFF94A3B8),
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clickable { showStickerPicker = !showStickerPicker }
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
                     Box(modifier = Modifier.weight(1f)) {
                         if (input.isEmpty()) {
                             Text("Tulis komentar...", color = Color(0xFF64748B), fontSize = 13.5.sp)
@@ -2092,14 +2436,14 @@ class WatchActivity : ComponentActivity() {
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Icon(
-                        Icons.Rounded.Send,
+                        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_send),
                         contentDescription = "Kirim",
                         tint = Color(0xFF38BDF8),
                         modifier = Modifier
-                            .size(22.dp)
+                            .size(20.dp)
                             .clickable {
                                 val clean = input.trim()
-                                if (clean.isEmpty()) return@clickable
+                                if (clean.isEmpty() && selectedStickerUrl.isEmpty()) return@clickable
                                 val u = FirebaseAuth.getInstance().currentUser
                                 if (u == null) {
                                     DongflixToast.show(ctx, "Login dulu untuk berkomentar")
@@ -2116,6 +2460,7 @@ class WatchActivity : ComponentActivity() {
                                     "avatarFrame" to (prof?.get("avatarFrame") ?: ""),
                                     "exp" to (prof?.get("exp")?.toLongOrNull() ?: 0L),
                                     "text" to clean,
+                                    "stickerUrl" to selectedStickerUrl,
                                     "timestamp" to System.currentTimeMillis()
                                 )
                                 replyTarget?.let {
@@ -2126,6 +2471,7 @@ class WatchActivity : ComponentActivity() {
                                 commentsRef?.child(id)?.setValue(payload)?.addOnSuccessListener {
                                     addExpToCurrentUser(500L + Random().nextInt(100))
                                     input = ""
+                                    selectedStickerUrl = ""
                                     replyTarget = null
                                 }
                             }

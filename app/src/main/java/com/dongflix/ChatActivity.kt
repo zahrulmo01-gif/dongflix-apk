@@ -129,8 +129,7 @@ class ChatActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = AndroidColor.TRANSPARENT
+        DongflixThemeHelper.enableEdgeToEdgeTransparentBars(this)
 
         currentUser = FirebaseAuth.getInstance().currentUser
         if (currentUser == null) {

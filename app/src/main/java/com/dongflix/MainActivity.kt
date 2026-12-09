@@ -165,8 +165,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = AndroidColor.TRANSPARENT
+        DongflixThemeHelper.enableEdgeToEdgeTransparentBars(this)
 
         isOfflineMode = intent.getBooleanExtra("offline_mode", false)
         val currentUser = FirebaseAuth.getInstance().currentUser
@@ -776,6 +775,19 @@ class MainActivity : ComponentActivity() {
                 3 -> AkunTab(onOpenMyComments = { showMyCommentsDialog = true })
             }
 
+            // Bottom gradient shadow (removes system navbar background look)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(148.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, Color(0xCC0B0C10), Color(0xFF0B0C10))
+                        )
+                    )
+            )
+
             // Bottom area: MiniPlayer Inline Slot + Floating Liquid Navbar
             Column(
                 modifier = Modifier
@@ -784,23 +796,33 @@ class MainActivity : ComponentActivity() {
                     .navigationBarsPadding(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                AndroidView(
-                    factory = { ctx ->
-                        FrameLayout(ctx).apply {
-                            id = R.id.mini_player_inline_slot
-                            layoutParams = ViewGroup.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.WRAP_CONTENT
-                            )
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
+                val hasMiniPlayer = DongflixPlayerManager.getInstance().isMiniPlayerActive &&
+                    DongflixPlayerManager.getInstance().sharedMediaPlayer != null
+
+                AnimatedVisibility(
+                    visible = !(isNavbarCompact && hasMiniPlayer),
+                    enter = fadeIn(tween(180)) + expandVertically(tween(220)),
+                    exit = fadeOut(tween(150)) + shrinkVertically(tween(200))
+                ) {
+                    AndroidView(
+                        factory = { ctx ->
+                            FrameLayout(ctx).apply {
+                                id = R.id.mini_player_inline_slot
+                                layoutParams = ViewGroup.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.WRAP_CONTENT
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
                 if (!isOfflineMode) {
                     FloatingLiquidNavbar(
                         activeTab = activeNavTabIndex,
                         compact = isNavbarCompact,
+                        hasMiniPlayer = hasMiniPlayer,
                         onSelectTab = { idx ->
                             activeNavTabIndex = idx
                             if (idx != 0 && idx != 1) isNavbarCompact = false
@@ -830,9 +852,14 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalFoundationApi::class)
     @Composable
     private fun BerandaTab(onScrollCompactChanged: (Boolean) -> Unit) {
-        val scrollState = rememberScrollState()
-        LaunchedEffect(scrollState.value) {
-            onScrollCompactChanged(scrollState.value > 320)
+        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+        val isCompactNow by remember {
+            derivedStateOf {
+                listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 220
+            }
+        }
+        LaunchedEffect(isCompactNow) {
+            onScrollCompactChanged(isCompactNow)
         }
 
         val todaySorted = remember(fullCatalogList.size, viewsDailyMap.size, viewsTotalMap.size) {
@@ -897,13 +924,13 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState)
-                    .statusBarsPadding()
-                    .padding(bottom = 148.dp)
+            androidx.compose.foundation.lazy.LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 152.dp)
             ) {
+                item(key = "top_header_hero") {
+                    Column(modifier = Modifier.statusBarsPadding()) {
                 // Top Header Bar
                 Row(
                     modifier = Modifier
@@ -1004,19 +1031,29 @@ class MainActivity : ComponentActivity() {
                 }
 
                 // Hero Slider (Slide 0 = Leaderboard, Slides 1..4 = Donghua Cards)
-                HorizontalPager(
-                    state = pagerState,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(228.dp)
-                        .padding(horizontal = 16.dp)
-                ) { page ->
-                    if (page == 0) {
-                        HeroLeaderboardSlide()
-                    } else {
-                        val item = listMap.getOrNull(page - 1)
-                        if (item != null) {
-                            HeroDonghuaSlide(item)
+                if (isMainLoading && listMap.isEmpty()) {
+                    ShimmerPlaceholderBox(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(228.dp)
+                            .padding(horizontal = 16.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                    )
+                } else {
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(228.dp)
+                            .padding(horizontal = 16.dp)
+                    ) { page ->
+                        if (page == 0) {
+                            HeroLeaderboardSlide()
+                        } else {
+                            val item = listMap.getOrNull(page - 1)
+                            if (item != null) {
+                                HeroDonghuaSlide(item)
+                            }
                         }
                     }
                 }
@@ -1047,61 +1084,75 @@ class MainActivity : ComponentActivity() {
                 GlobalChatTickerBar(
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
+                    }
+                }
 
                 // Lanjutkan Menonton
                 if (historyList.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(18.dp))
-                    SectionHeaderRow(
-                        title = "Lanjutkan Menonton",
-                        actionLabel = "Lihat Semua",
-                        onAction = { activeNavTabIndex = 2; activePustakaTab = 0 }
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(historyList.take(10)) { h ->
-                            ContinueWatchingCard(h)
+                    item(key = "continue_watching") {
+                        Column {
+                            Spacer(modifier = Modifier.height(18.dp))
+                            SectionHeaderRow(
+                                title = "Lanjutkan Menonton",
+                                actionLabel = "Lihat Semua",
+                                onAction = { activeNavTabIndex = 2; activePustakaTab = 0 }
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                items(historyList.take(10)) { h ->
+                                    ContinueWatchingCard(h)
+                                }
+                            }
                         }
                     }
                 }
 
                 // Baru Diupdate (3-column grid)
-                Spacer(modifier = Modifier.height(18.dp))
-                SectionHeaderRow(
-                    title = "Baru Diupdate",
-                    actionLabel = "Lihat Semua",
-                    onAction = { openCatalog("Baru Diupdate", "all") }
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                BaruDiupdateGrid(listMap.take(12))
+                item(key = "baru_diupdate") {
+                    Column {
+                        Spacer(modifier = Modifier.height(18.dp))
+                        SectionHeaderRow(
+                            title = "Baru Diupdate",
+                            actionLabel = "Lihat Semua",
+                            onAction = { openCatalog("Baru Diupdate", "all") }
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        if (isMainLoading && listMap.isEmpty()) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                repeat(2) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        repeat(3) {
+                                            ShimmerPlaceholderBox(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(165.dp)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            BaruDiupdateGrid(listMap.take(12))
+                        }
+                    }
+                }
 
                 // Horizontal Sections
-                HorizontalCategorySection("Populer Hari Ini", todaySorted) {
-                    openCatalog("Populer Hari Ini", "all")
-                }
-                HorizontalCategorySection("Populer di Dongflix", popularDongflix) {
-                    openCatalog("Populer di Dongflix", "popular_dongflix")
-                }
-                HorizontalCategorySection("Romantis Tipis-Tipis", romanceList) {
-                    openCatalog("Romantis Tipis-Tipis", "romance")
-                }
-                HorizontalCategorySection("Kultivasi & Keabadian", cultivationList) {
-                    openCatalog("Kultivasi & Keabadian", "cultivation")
-                }
-                HorizontalCategorySection("Donghua Tamat", completedList) {
-                    openCatalog("Donghua Tamat", "completed")
-                }
-                HorizontalCategorySection("Komedi Ringan", comedyList) {
-                    openCatalog("Komedi Ringan", "comedy")
-                }
-                HorizontalCategorySection("Misteri & Teka-Teki", mysteryList) {
-                    openCatalog("Misteri & Teka-Teki", "mystery")
-                }
-                HorizontalCategorySection("Donghua Movie", movieList) {
-                    openCatalog("Donghua Movie", "movie")
-                }
+                item(key = "sec_today") { HorizontalCategorySection("Populer Hari Ini", todaySorted) { openCatalog("Populer Hari Ini", "all") } }
+                item(key = "sec_pop") { HorizontalCategorySection("Populer di Dongflix", popularDongflix) { openCatalog("Populer di Dongflix", "popular_dongflix") } }
+                item(key = "sec_rom") { HorizontalCategorySection("Romantis Tipis-Tipis", romanceList) { openCatalog("Romantis Tipis-Tipis", "romance") } }
+                item(key = "sec_cul") { HorizontalCategorySection("Kultivasi & Keabadian", cultivationList) { openCatalog("Kultivasi & Keabadian", "cultivation") } }
+                item(key = "sec_com") { HorizontalCategorySection("Donghua Tamat", completedList) { openCatalog("Donghua Tamat", "completed") } }
+                item(key = "sec_cmd") { HorizontalCategorySection("Komedi Ringan", comedyList) { openCatalog("Komedi Ringan", "comedy") } }
+                item(key = "sec_mys") { HorizontalCategorySection("Misteri & Teka-Teki", mysteryList) { openCatalog("Misteri & Teka-Teki", "mystery") } }
+                item(key = "sec_mov") { HorizontalCategorySection("Donghua Movie", movieList) { openCatalog("Donghua Movie", "movie") } }
             }
         }
     }
@@ -1527,76 +1578,96 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun ContinueWatchingCard(item: HashMap<String, Any?>) {
-        val title = cleanText(safeStr(item, "title"))
-        val cover = normalizeCoverUrl(safeStr(item, "poster").ifEmpty { safeStr(item, "cover") })
-        val ep = safeStr(item, "episode", "Ep 1")
+        val title = cleanText(safeStr(item, "title", "Donghua"))
+        val cover = normalizeCoverUrl(safeStr(item, "cover").ifEmpty { safeStr(item, "poster") })
+        val epRaw = safeStr(item, "episode", "1").trim()
+        val epText = if (epRaw.uppercase(Locale.US).startsWith("EP")) epRaw.uppercase(Locale.US) else "EP $epRaw"
         val rem = formatRemainingMinutesText(item)
         val slug = safeStr(item, "slug")
         val epPath = safeStr(item, "epPath")
         val posMs = parseLongSafe(item["positionMs"])
         val durMs = parseLongSafe(item["durationMs"])
-        val progress = if (durMs > 0L) (posMs.toFloat() / durMs.toFloat()).coerceIn(0f, 1f) else 0.2f
+        val progress = when {
+            durMs > 0L && posMs > 0L -> (posMs.toFloat() / durMs.toFloat()).coerceIn(0.05f, 1f)
+            durMs > 0L && posMs <= 0L -> 0f
+            else -> 0.5f
+        }
 
-        Column(
+        Box(
             modifier = Modifier
-                .width(172.dp)
+                .width(196.dp)
+                .height(104.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF13161E))
-                .border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(14.dp))
-                .clickable { openWatchBySlug(slug, epPath, posMs) }
+                .background(Brush.horizontalGradient(listOf(Color(0xFF071830), Color(0xFF0C2847))))
+                .dongflixPressClick { openWatchBySlug(slug, epPath, posMs) }
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(96.dp)
-            ) {
+            if (cover.isNotEmpty()) {
                 AsyncImage(
                     model = cover,
                     contentDescription = title,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-                Text(
-                    text = ep,
-                    color = Color.White,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(6.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color(0xBB0284C7))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .fillMaxSize()
+                        .alpha(0.75f)
                 )
             }
             Box(
                 modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, Color(0x55030A14), Color(0xE6030A14))
+                        )
+                    )
+            )
+            Text(
+                text = rem,
+                color = Color.White,
+                fontSize = 10.sp,
+                maxLines = 1,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 7.dp, end = 7.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xB30A0E17))
+                    .padding(horizontal = 7.dp, vertical = 2.dp)
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .height(3.dp)
-                    .background(Color(0xFF232836))
+                    .padding(horizontal = 11.dp, vertical = 8.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(progress)
-                        .fillMaxHeight()
-                        .background(Color(0xFF38BDF8))
-                )
-            }
-            Column(modifier = Modifier.padding(10.dp)) {
                 Text(
                     text = title,
                     color = Color.White,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = rem,
-                    color = Color(0xFF94A3B8),
-                    fontSize = 11.sp,
-                    maxLines = 1
+                    text = epText,
+                    color = Color(0xFFCBD5E1),
+                    fontSize = 10.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .background(Color(0x26FFFFFF))
+            ) {
+                if (progress > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(progress)
+                            .fillMaxHeight()
+                            .background(Color(0xFF38BDF8))
+                    )
+                }
             }
         }
     }
@@ -2487,15 +2558,6 @@ class MainActivity : ComponentActivity() {
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(text = currentDisplayName, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text(text = "@$currentUsername", color = Color(0xFF94A3B8), fontSize = 12.5.sp)
-                if (currentBio.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = currentBio,
-                        color = Color(0xFFCBD5E1),
-                        fontSize = 12.5.sp,
-                        textAlign = TextAlign.Center
-                    )
-                }
 
                 Spacer(modifier = Modifier.height(14.dp))
                 Row(
@@ -2507,7 +2569,7 @@ class MainActivity : ComponentActivity() {
                             .weight(1f)
                             .clip(RoundedCornerShape(50))
                             .background(Color.White)
-                            .clickable {
+                            .dongflixPressClick {
                                 ProfileActivity.open(
                                     this@MainActivity,
                                     currentUserKey,
@@ -2526,7 +2588,7 @@ class MainActivity : ComponentActivity() {
                             .weight(1f)
                             .clip(RoundedCornerShape(50))
                             .background(Color(0xFF1D222E))
-                            .clickable {
+                            .dongflixPressClick {
                                 val intent = Intent(this@MainActivity, EditProfileActivity::class.java)
                                 editProfileLauncher.launch(intent)
                             }
@@ -2552,51 +2614,62 @@ class MainActivity : ComponentActivity() {
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Lifetime Premium Banner
-            Row(
+            // Lifetime Premium Banner (Crown icon + Shimmer + Sparkles)
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
-                    .background(Color(0xFF111318))
-                    .border(1.dp, Color(0x2838BDF8), RoundedCornerShape(18.dp))
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF0F2138), Color(0xFF101827), Color(0xFF111318))
+                        )
+                    )
+                    .border(1.dp, Color(0x3838BDF8), RoundedCornerShape(18.dp))
             ) {
-                Box(
+                CardShimmerSweepOverlay(tint = Color(0x2038BDF8), modifier = Modifier.matchParentSize())
+                SparkleOverlay(color = Color(0x8838BDF8), modifier = Modifier.matchParentSize())
+                Row(
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(Color(0x2238BDF8)),
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_favorite),
-                        contentDescription = null,
-                        tint = Color(0xFF38BDF8),
-                        modifier = Modifier.size(20.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(Color(0x2438BDF8)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = DongflixThemeHelper.CrownVector,
+                            contentDescription = "Premium",
+                            tint = Color(0xFF38BDF8),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Premium Aktif Seumur Hidup", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Streaming bebas iklan & unduhan offline", color = Color(0xFF94A3B8), fontSize = 11.5.sp)
+                    }
+                    Text(
+                        text = "AKTIF",
+                        color = Color(0xFF38BDF8),
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0x1838BDF8))
+                            .border(1.dp, Color(0x4438BDF8), RoundedCornerShape(50))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Premium Aktif Seumur Hidup", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Streaming bebas iklan & unduhan offline", color = Color(0xFF94A3B8), fontSize = 11.5.sp)
-                }
-                Text(
-                    text = "AKTIF",
-                    color = Color(0xFF38BDF8),
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(Color(0x1838BDF8))
-                        .border(1.dp, Color(0x4438BDF8), RoundedCornerShape(50))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                )
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Level Card (with animated gold sparkles)
+            // Level Card (Shimmer + Gold Sparkles)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2608,6 +2681,7 @@ class MainActivity : ComponentActivity() {
                     )
                     .border(1.dp, Color(0x38D4AF37), RoundedCornerShape(18.dp))
             ) {
+                CardShimmerSweepOverlay(tint = Color(0x1AFBBF24), modifier = Modifier.matchParentSize())
                 SparkleOverlay(color = Color(0x88FBBF24), modifier = Modifier.matchParentSize())
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -2687,7 +2761,7 @@ class MainActivity : ComponentActivity() {
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Daily Check-in Card
+            // Daily Check-in Card (Shimmer + Orange Sparkles)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2698,9 +2772,10 @@ class MainActivity : ComponentActivity() {
                         )
                     )
                     .border(1.dp, Color(0x33FB7185), RoundedCornerShape(18.dp))
-                    .padding(16.dp)
             ) {
-                Column {
+                CardShimmerSweepOverlay(tint = Color(0x18FB7185), modifier = Modifier.matchParentSize())
+                SparkleOverlay(color = Color(0x88FB923C), modifier = Modifier.matchParentSize())
+                Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(modifier = Modifier.size(56.dp), contentAlignment = Alignment.Center) {
                             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -2999,10 +3074,10 @@ class MainActivity : ComponentActivity() {
     private fun FloatingLiquidNavbar(
         activeTab: Int,
         compact: Boolean,
+        hasMiniPlayer: Boolean,
         onSelectTab: (Int) -> Unit,
         onExpand: () -> Unit
     ) {
-        // Slot order: 0=Beranda(0), 1=Jelajahi(1), 2=Pustaka(2), 3=Cari(4), 4=Akun(3)
         data class NavSlot(val tabIdx: Int, val iconNormal: Int, val iconBold: Int, val desc: String)
         val slots = listOf(
             NavSlot(0, R.drawable.ic_home, R.drawable.ic_home_bold, "Beranda"),
@@ -3012,82 +3087,217 @@ class MainActivity : ComponentActivity() {
             NavSlot(3, R.drawable.ic_profile, R.drawable.ic_profile, "Akun")
         )
 
+        val activeSlotIndex = slots.indexOfFirst { it.tabIdx == activeTab }.coerceIn(0, 4)
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 12.dp),
+                .padding(horizontal = 20.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center
         ) {
-            if (compact) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val activeSlot = slots.firstOrNull { it.tabIdx == activeTab } ?: slots[0]
-                    Box(
-                        modifier = Modifier
-                            .size(54.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xD612151E))
-                            .border(1.dp, Color(0x22FFFFFF), CircleShape)
-                            .clickable { onExpand() },
-                        contentAlignment = Alignment.Center
+            AnimatedContent(
+                targetState = compact,
+                transitionSpec = {
+                    (fadeIn(tween(220)) + scaleIn(initialScale = 0.94f, animationSpec = tween(220)))
+                        .togetherWith(fadeOut(tween(180)) + scaleOut(targetScale = 0.94f, animationSpec = tween(180)))
+                },
+                label = "navCompactAnim"
+            ) { isComp ->
+                if (isComp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            painter = androidx.compose.ui.res.painterResource(activeSlot.iconBold),
-                            contentDescription = "Navigasi",
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(54.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xD612151E))
-                            .border(1.dp, Color(0x22FFFFFF), CircleShape)
-                            .clickable { onSelectTab(4) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_search),
-                            contentDescription = "Cari",
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-            } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(58.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Color(0xD912151E))
-                        .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(50))
-                        .padding(horizontal = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    slots.forEach { slot ->
-                        val isSel = activeTab == slot.tabIdx
+                        val activeSlot = slots[activeSlotIndex]
                         Box(
                             modifier = Modifier
-                                .weight(1f)
-                                .height(46.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(if (isSel) Color(0x26FFFFFF) else Color.Transparent)
-                                .clickable { onSelectTab(slot.tabIdx) },
+                                .size(54.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xD912151E))
+                                .border(1.dp, Color(0x28FFFFFF), CircleShape)
+                                .dongflixPressClick { onExpand() },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                painter = androidx.compose.ui.res.painterResource(
-                                    if (isSel) slot.iconBold else slot.iconNormal
-                                ),
-                                contentDescription = slot.desc,
-                                tint = if (isSel) Color.White else Color(0xFF94A3B8),
+                                painter = androidx.compose.ui.res.painterResource(activeSlot.iconBold),
+                                contentDescription = "Navigasi",
+                                tint = Color.White,
                                 modifier = Modifier.size(22.dp)
                             )
+                        }
+
+                        if (hasMiniPlayer) {
+                            val mgr = DongflixPlayerManager.getInstance()
+                            val isPlaying = try { mgr.sharedMediaPlayer?.isPlaying == true } catch (_: Exception) { false }
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 10.dp)
+                                    .height(54.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color(0xDE12151E))
+                                    .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(50))
+                                    .dongflixPressClick {
+                                        val intent = Intent(this@MainActivity, WatchActivity::class.java).apply {
+                                            putExtra("slug", mgr.activeSlug)
+                                            putExtra("resume_mini_player", true)
+                                        }
+                                        startActivity(intent)
+                                    }
+                                    .padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (mgr.activeCoverUrl.isNotEmpty()) {
+                                    AsyncImage(
+                                        model = mgr.activeCoverUrl,
+                                        contentDescription = mgr.activeTitle,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(CircleShape)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = mgr.activeTitle.ifEmpty { "Dongflix" },
+                                        color = Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "Ep ${mgr.activeEpisodeLabel}",
+                                        color = Color(0xFF94A3B8),
+                                        fontSize = 10.sp,
+                                        maxLines = 1
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        mgr.sharedMediaPlayer?.let { mp ->
+                                            try {
+                                                if (mp.isPlaying) {
+                                                    mp.pause()
+                                                    mgr.userPausedMiniPlayer = true
+                                                } else {
+                                                    mp.start()
+                                                    mgr.userPausedMiniPlayer = false
+                                                }
+                                                mgr.updatePlaybackNotification(this@MainActivity)
+                                            } catch (_: Exception) {}
+                                        }
+                                    },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(
+                                        painter = androidx.compose.ui.res.painterResource(
+                                            if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play1
+                                        ),
+                                        contentDescription = "Play/Pause",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        } else {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(54.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xD912151E))
+                                .border(1.dp, Color(0x28FFFFFF), CircleShape)
+                                .dongflixPressClick { onSelectTab(4) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_search),
+                                contentDescription = "Cari",
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                } else {
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(58.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0xD912151E))
+                            .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(50))
+                            .padding(horizontal = 6.dp)
+                    ) {
+                        val slotWidth = maxWidth / 5f
+                        var dragAccumPx by remember { mutableStateOf(0f) }
+                        val targetOffset by animateDpAsState(
+                            targetValue = slotWidth * activeSlotIndex,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioLowBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            ),
+                            label = "pillOffset"
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .offset(x = targetOffset)
+                                .width(slotWidth)
+                                .fillMaxHeight()
+                                .padding(vertical = 6.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0x28FFFFFF))
+                                .border(0.8.dp, Color(0x22FFFFFF), RoundedCornerShape(50))
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .pointerInput(activeSlotIndex) {
+                                    detectHorizontalDragGestures(
+                                        onDragStart = { dragAccumPx = 0f },
+                                        onHorizontalDrag = { _, dragAmount ->
+                                            dragAccumPx += dragAmount
+                                        },
+                                        onDragEnd = {
+                                            val slotPx = size.width / 5f
+                                            if (slotPx > 0f) {
+                                                val deltaSlots = kotlin.math.round(dragAccumPx / slotPx).toInt()
+                                                if (deltaSlots != 0) {
+                                                    val nextSlot = (activeSlotIndex + deltaSlots).coerceIn(0, 4)
+                                                    onSelectTab(slots[nextSlot].tabIdx)
+                                                }
+                                            }
+                                            dragAccumPx = 0f
+                                        }
+                                    )
+                                },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            slots.forEach { slot ->
+                                val isSel = activeTab == slot.tabIdx
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .dongflixPressClick { onSelectTab(slot.tabIdx) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        painter = androidx.compose.ui.res.painterResource(
+                                            if (isSel) slot.iconBold else slot.iconNormal
+                                        ),
+                                        contentDescription = slot.desc,
+                                        tint = if (isSel) Color.White else Color(0xFF94A3B8),
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
