@@ -1457,7 +1457,7 @@ public class MainActivity extends AppCompatActivity {
 					int pos = parent.getChildAdapterPosition(view);
 					int total = parent.getAdapter() != null ? parent.getAdapter().getItemCount() : 0;
 					if (pos >= 0 && pos < total - 1) {
-						outRect.right = (int) (12 * d);
+						outRect.right = (int) (18 * d);
 					}
 				}
 			});
