@@ -181,6 +181,7 @@ public class WatchActivity extends AppCompatActivity {
 	private boolean isFavoriteSaved = false;
 	private boolean hasRetriedExpiredStream = false;
 	private boolean hasAutoDowngradedCurrentStream = false;
+	private final java.util.HashSet<Integer> triedAutoDowngradeIndices = new java.util.HashSet<>();
 	private double measuredDownMbps = -1.0;
 	private long networkReqStartMs = 0L;
 	private boolean isLightDimModeActive = false;
@@ -911,6 +912,7 @@ public class WatchActivity extends AppCompatActivity {
 		}
 
 		hasAutoDowngradedCurrentStream = false;
+		triedAutoDowngradeIndices.clear();
 
 		int idx;
 		if (!isAutoQualityMode && !manualLockedQualityLabel.isEmpty()) {
@@ -5872,6 +5874,7 @@ public class WatchActivity extends AppCompatActivity {
 						isAutoQualityMode = true;
 						manualLockedQualityLabel = "";
 						hasAutoDowngradedCurrentStream = false;
+		triedAutoDowngradeIndices.clear();
 						int autoIdx = getRecommendedQualityIndex();
 						if (autoIdx < 0 || autoIdx >= qualityUrls.size()) autoIdx = 0;
 						selectedQualityIndex = autoIdx;
@@ -5935,6 +5938,11 @@ public class WatchActivity extends AppCompatActivity {
 			DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
 			mgr.sharedMediaPlayer = mediaPlayer;
 			mgr.isMiniPlayerActive = true;
+			try {
+				mgr.userPausedMiniPlayer = !mediaPlayer.isPlaying();
+			} catch (Exception ignored) {
+				mgr.userPausedMiniPlayer = false;
+			}
 			mgr.activeSlug = currentSlug;
 			mgr.activeTitle = detailTitle.isEmpty() ? (textJudul != null ? textJudul.getText().toString() : "Dongflix") : detailTitle;
 			mgr.activeCoverUrl = detailCover;
@@ -6142,10 +6150,13 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	public void triggerAutoDowngrade() {
-		if (!isAutoQualityMode || hasAutoDowngradedCurrentStream || qualityNames == null || qualityUrls == null || qualityNames.size() <= 1) return;
+		if (!isAutoQualityMode || qualityNames == null || qualityUrls == null || qualityNames.size() <= 1) return;
+		long nowMs = System.currentTimeMillis();
+		if (nowMs - lastDowngradeAtMs < 10000L) return;
 
 		int currentRes = Integer.MAX_VALUE;
 		if (selectedQualityIndex >= 0 && selectedQualityIndex < qualityNames.size()) {
+			triedAutoDowngradeIndices.add(selectedQualityIndex);
 			String curLabel = qualityNames.get(selectedQualityIndex);
 			if (!"Auto".equalsIgnoreCase(curLabel.trim())) {
 				int parsedCur = labelToInt(curLabel);
@@ -6159,7 +6170,7 @@ public class WatchActivity extends AppCompatActivity {
 		int closestLowerRes = -1;
 
 		for (int i = 0; i < qualityNames.size() && i < qualityUrls.size(); i++) {
-			if (i == selectedQualityIndex) continue;
+			if (i == selectedQualityIndex || triedAutoDowngradeIndices.contains(i)) continue;
 			String q = qualityNames.get(i);
 			String candUrl = qualityUrls.get(i);
 			if (q == null || "Auto".equalsIgnoreCase(q.trim()) || candUrl == null || candUrl.trim().isEmpty()) continue;
@@ -6172,8 +6183,8 @@ public class WatchActivity extends AppCompatActivity {
 		}
 
 		if (lowerIdx != -1) {
-			hasAutoDowngradedCurrentStream = true;
-			lastDowngradeAtMs = System.currentTimeMillis();
+			triedAutoDowngradeIndices.add(lowerIdx);
+			lastDowngradeAtMs = nowMs;
 			selectedQualityIndex = lowerIdx;
 			int currentPos = 0;
 			if (mediaPlayer != null) {
@@ -6181,12 +6192,15 @@ public class WatchActivity extends AppCompatActivity {
 					currentPos = mediaPlayer.getCurrentPosition();
 				} catch (Exception ignored) {}
 			}
-			if (currentPos <= 0) currentPos = Math.max(savedSeekPosition, lastKnownPositionMs);
+			currentPos = Math.max(currentPos, Math.max(savedSeekPosition, lastKnownPositionMs));
+			if (currentPos > 0) lastKnownPositionMs = currentPos;
 
 			String nextLabel = StreamExtractorHelper.normalizeResolutionToP(qualityNames.get(lowerIdx));
 			updateQualityBadgeText();
 			DongflixToast.show(WatchActivity.this, "Jaringan lambat, otomatis ke " + nextLabel);
 			playVideoUrl(qualityUrls.get(lowerIdx), currentPos);
+		} else {
+			hasAutoDowngradedCurrentStream = true;
 		}
 	}
 
@@ -7321,6 +7335,11 @@ public class WatchActivity extends AppCompatActivity {
 					if (mediaPlayer != null) {
 						try {
 							mediaPlayer.setSurface(playerSurface);
+							if (isResumingFromMiniPlayer && !DongflixPlayerManager.getInstance().userPausedMiniPlayer
+									&& !mediaPlayer.isPlaying()) {
+								mediaPlayer.start();
+								if (btnPlay != null) btnPlay.setImageResource(R.drawable.ic_pause);
+							}
 						} catch (Exception ignored) {}
 					}
 					adjustVideoAspectRatio();
