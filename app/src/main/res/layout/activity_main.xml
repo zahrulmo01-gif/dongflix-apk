@@ -176,12 +176,23 @@
 						android:clipToPadding="false"
 						android:layout_marginTop="4dp">
 
+						<androidx.recyclerview.widget.RecyclerView
+							android:id="@+id/recycler_hero_slider"
+							android:layout_width="match_parent"
+							android:layout_height="228dp"
+							android:clipToPadding="false"
+							android:clipChildren="false"
+							android:paddingLeft="16dp"
+							android:paddingRight="16dp"
+							android:overScrollMode="never" />
+
 						<androidx.cardview.widget.CardView
 							android:id="@+id/hero_slider_card"
 							android:layout_width="match_parent"
 							android:layout_height="228dp"
 							android:layout_marginLeft="16dp"
 							android:layout_marginRight="16dp"
+							android:visibility="gone"
 							app:cardBackgroundColor="#12141A"
 							app:cardCornerRadius="20dp"
 							app:cardElevation="0dp">

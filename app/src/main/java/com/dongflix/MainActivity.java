@@ -86,6 +86,9 @@ public class MainActivity extends AppCompatActivity {
 	private int heroCurrentIndex = 0;
 	private float heroSwipeStartX = 0f;
 	private LinearLayout heroLeaderboardCard;
+	private RecyclerView recyclerHeroSlider;
+	private PagerSnapHelper heroSnapHelper;
+	private HeroSliderAdapter heroSliderAdapter;
 	private String heroLbMetric = "EXP";
 	private final ArrayList<HeroLeaderEntry> heroLbEntries = new ArrayList<>();
 	private static class HeroLeaderEntry {
@@ -524,7 +527,6 @@ public class MainActivity extends AppCompatActivity {
 					break;
 			}
 		}
-		handleHeroSwipeTouch(ev);
 		handlePullToRefreshTouch(ev);
 		return super.dispatchTouchEvent(ev);
 	}
@@ -1130,25 +1132,20 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void ensureHeroLeaderboardCard() {
-		ViewGroup stage = heroCardStage != null ? heroCardStage : (heroContainer instanceof ViewGroup ? (ViewGroup) heroContainer : null);
-		if (heroLeaderboardCard != null || stage == null) return;
+		if (heroLeaderboardCard != null) return;
 		float d = getResources().getDisplayMetrics().density;
+		int cardW = Math.max((int) (260 * d), getResources().getDisplayMetrics().widthPixels - (int) (32 * d));
 
 		heroLeaderboardCard = new LinearLayout(this);
 		heroLeaderboardCard.setOrientation(LinearLayout.VERTICAL);
 		heroLeaderboardCard.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
-		FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, (int) (228 * d)
-		);
-		lp.leftMargin = (int) (16 * d);
-		lp.rightMargin = (int) (16 * d);
+		RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(cardW, (int) (228 * d));
 		heroLeaderboardCard.setLayoutParams(lp);
 		GradientDrawable cardBg = new GradientDrawable();
 		cardBg.setColor(Color.parseColor("#B3111318"));
 		cardBg.setCornerRadius(20 * d);
 		cardBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
 		heroLeaderboardCard.setBackground(cardBg);
-		stage.addView(heroLeaderboardCard);
 	}
 
 	private String formatCompactHeroScore(HeroLeaderEntry e) {
@@ -1372,10 +1369,10 @@ public class MainActivity extends AppCompatActivity {
 		return box;
 	}
 
-	private void showHeroSlide(int targetIndex, boolean animate, int slideDirection) {
+	private void updateHeroIndicatorsAndBackdrop(int pos) {
 		if (isFinishing() || isDestroyed() || listMap == null || listMap.isEmpty()) return;
 		int count = Math.min(5, listMap.size() + 1);
-		int pos = ((targetIndex % count) + count) % count;
+		pos = ((pos % count) + count) % count;
 		heroCurrentIndex = pos;
 
 		float d = getResources().getDisplayMetrics().density;
@@ -1392,64 +1389,16 @@ public class MainActivity extends AppCompatActivity {
 		inactiveDot.setColor(Color.parseColor("#80FFFFFF"));
 		inactiveDot.setCornerRadius(100f);
 
-		View heroTextGroup = findViewById(R.id.layout_hero_text);
 		if (pos == 0) {
-			if (heroSliderCard != null) heroSliderCard.setVisibility(View.GONE);
-			renderHeroLeaderboardCard();
-			if (heroLeaderboardCard != null) heroLeaderboardCard.setVisibility(View.VISIBLE);
 			String firstCover = normalizeCoverUrl(safeStr(listMap.get(0), "cover", ""));
 			loadBlurredHeroCover(firstCover);
 		} else {
-			if (heroLeaderboardCard != null) heroLeaderboardCard.setVisibility(View.GONE);
-			if (heroSliderCard != null) heroSliderCard.setVisibility(View.VISIBLE);
-			if (heroTextGroup != null) heroTextGroup.setVisibility(View.VISIBLE);
 			HashMap<String, Object> item = listMap.get(pos - 1);
 			currentHeroItem = item;
 			String heroCover = normalizeCoverUrl(safeStr(item, "cover", ""));
-			final String heroSlug = safeStr(item, "slug", "");
-			if (textHeroTitle != null) textHeroTitle.setText(cleanText(safeStr(item, "title", "")));
-			if (textHeroDesc != null) textHeroDesc.setText(cleanText(safeStr(item, "synopsis", "")));
-			if (textHeroEpsBadge != null) {
-				String epRaw = cleanText(safeStr(item, "episode", "")).trim();
-				if (epRaw.isEmpty()) {
-					textHeroEpsBadge.setText("Donghua");
-				} else if (epRaw.toLowerCase(Locale.US).startsWith("ep")) {
-					textHeroEpsBadge.setText(epRaw);
-				} else {
-					textHeroEpsBadge.setText("Ep " + epRaw);
-				}
-			}
-			if (textHeroStatusBadge != null) {
-				String stRaw = cleanText(safeStr(item, "status", "")).trim();
-				if (stRaw.isEmpty()) stRaw = "Ongoing";
-				textHeroStatusBadge.setText(stRaw);
-			}
 			loadBlurredHeroCover(heroCover);
-			if (imgHeroBanner != null && !heroCover.isEmpty()) {
-				Glide.with(MainActivity.this).load(Uri.parse(heroCover)).centerCrop()
-					.placeholder(R.drawable.default_image).error(R.drawable.default_image).into(imgHeroBanner);
-			}
-			if (animate) {
-				View incoming = (pos == 0) ? heroLeaderboardCard : heroSliderCard;
-				if (incoming != null) {
-					int screenW = getResources().getDisplayMetrics().widthPixels;
-					incoming.animate().cancel();
-					incoming.setTranslationX(slideDirection * screenW * 0.7f);
-					incoming.setAlpha(0.6f);
-					incoming.animate().translationX(0f).alpha(1f).setDuration(220)
-						.setInterpolator(new DecelerateInterpolator()).start();
-				}
-			}
-			if (heroSliderCard != null) {
-				heroSliderCard.setOnClickListener(new View.OnClickListener() {
-					@Override
-					public void onClick(View v) {
-						if (heroDidScroll || isHeroAnimating) return;
-						openWatchBySlug(heroSlug);
-					}
-				});
-			}
 		}
+
 		View[] dots = {dot0, dot1, dot2, dot3, dot4};
 		for (int i = 0; i < dots.length; i++) {
 			if (dots[i] != null) {
@@ -1468,6 +1417,186 @@ public class MainActivity extends AppCompatActivity {
 				}
 				dots[i].setBackground(isActive ? activeDot : inactiveDot);
 			}
+		}
+	}
+
+	private void showHeroSlide(int targetIndex, boolean animate, int slideDirection) {
+		if (isFinishing() || isDestroyed() || listMap == null || listMap.isEmpty()) return;
+		int count = Math.min(5, listMap.size() + 1);
+		int pos = ((targetIndex % count) + count) % count;
+
+		if (heroSliderAdapter == null && recyclerHeroSlider != null) {
+			setupHeroSliderRecycler();
+		}
+		if (heroSliderAdapter != null) {
+			heroSliderAdapter.notifyDataSetChanged();
+		}
+		if (recyclerHeroSlider != null) {
+			if (animate) {
+				recyclerHeroSlider.smoothScrollToPosition(pos);
+			} else {
+				recyclerHeroSlider.scrollToPosition(pos);
+			}
+		}
+		updateHeroIndicatorsAndBackdrop(pos);
+	}
+
+	private void setupHeroSliderRecycler() {
+		if (recyclerHeroSlider == null) return;
+		final float d = getResources().getDisplayMetrics().density;
+		LinearLayoutManager lm = new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false);
+		recyclerHeroSlider.setLayoutManager(lm);
+		if (heroSnapHelper == null) {
+			heroSnapHelper = new PagerSnapHelper();
+			heroSnapHelper.attachToRecyclerView(recyclerHeroSlider);
+		}
+		if (recyclerHeroSlider.getItemDecorationCount() == 0) {
+			recyclerHeroSlider.addItemDecoration(new RecyclerView.ItemDecoration() {
+				@Override
+				public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+					int pos = parent.getChildAdapterPosition(view);
+					int total = parent.getAdapter() != null ? parent.getAdapter().getItemCount() : 0;
+					if (pos >= 0 && pos < total - 1) {
+						outRect.right = (int) (12 * d);
+					}
+				}
+			});
+		}
+		if (heroSliderAdapter == null) {
+			heroSliderAdapter = new HeroSliderAdapter();
+			recyclerHeroSlider.setAdapter(heroSliderAdapter);
+		}
+		recyclerHeroSlider.clearOnScrollListeners();
+		recyclerHeroSlider.addOnScrollListener(new RecyclerView.OnScrollListener() {
+			@Override
+			public void onScrollStateChanged(@NonNull RecyclerView rv, int newState) {
+				if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
+					if (heroSliderRunnable != null) {
+						heroSliderHandler.removeCallbacks(heroSliderRunnable);
+					}
+				} else if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+					RecyclerView.LayoutManager mgr = rv.getLayoutManager();
+					if (mgr != null && heroSnapHelper != null) {
+						View snapView = heroSnapHelper.findSnapView(mgr);
+						if (snapView != null) {
+							int snapPos = mgr.getPosition(snapView);
+							if (snapPos >= 0) {
+								updateHeroIndicatorsAndBackdrop(snapPos);
+							}
+						}
+					}
+					if (heroSliderRunnable != null) {
+						heroSliderHandler.removeCallbacks(heroSliderRunnable);
+						heroSliderHandler.postDelayed(heroSliderRunnable, 4000);
+					}
+				}
+			}
+		});
+	}
+
+	public class HeroSliderAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+		@Override
+		public int getItemViewType(int position) {
+			return position == 0 ? 0 : 1;
+		}
+
+		@Override
+		public int getItemCount() {
+			if (listMap == null || listMap.isEmpty()) return 0;
+			return Math.min(5, listMap.size() + 1);
+		}
+
+		@NonNull
+		@Override
+		public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+			float d = parent.getResources().getDisplayMetrics().density;
+			int cardW = Math.max((int) (260 * d), parent.getResources().getDisplayMetrics().widthPixels - (int) (32 * d));
+			if (viewType == 0) {
+				ensureHeroLeaderboardCard();
+				renderHeroLeaderboardCard();
+				FrameLayout wrap = new FrameLayout(parent.getContext());
+				wrap.setLayoutParams(new RecyclerView.LayoutParams(cardW, (int) (228 * d)));
+				if (heroLeaderboardCard.getParent() instanceof ViewGroup) {
+					((ViewGroup) heroLeaderboardCard.getParent()).removeView(heroLeaderboardCard);
+				}
+				wrap.addView(heroLeaderboardCard, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+				return new RecyclerView.ViewHolder(wrap) {};
+			}
+			View v = getLayoutInflater().inflate(R.layout.item_hero_slider, parent, false);
+			v.setLayoutParams(new RecyclerView.LayoutParams(cardW, (int) (228 * d)));
+			return new RecyclerView.ViewHolder(v) {};
+		}
+
+		@Override
+		public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+			if (position == 0) {
+				renderHeroLeaderboardCard();
+				return;
+			}
+			if (listMap == null || position - 1 >= listMap.size()) return;
+			View v = holder.itemView;
+			float d = v.getResources().getDisplayMetrics().density;
+			HashMap<String, Object> item = listMap.get(position - 1);
+			final String heroSlug = safeStr(item, "slug", "");
+			String heroCover = normalizeCoverUrl(safeStr(item, "cover", ""));
+
+			ImageView img = v.findViewById(R.id.img_hero_item_banner);
+			View scrim = v.findViewById(R.id.hero_item_scrim);
+			TextView tvTitle = v.findViewById(R.id.text_hero_item_title);
+			TextView tvEps = v.findViewById(R.id.text_hero_item_eps_badge);
+			TextView tvSt = v.findViewById(R.id.text_hero_item_status_badge);
+			TextView tvDesc = v.findViewById(R.id.text_hero_item_desc);
+
+			if (scrim != null) {
+				scrim.setBackground(new GradientDrawable(
+					GradientDrawable.Orientation.TOP_BOTTOM,
+					new int[]{Color.TRANSPARENT, Color.parseColor("#8C0B0C10"), Color.parseColor("#EC0B0C10")}
+				));
+			}
+			if (tvTitle != null) {
+				tvTitle.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+				tvTitle.setText(cleanText(safeStr(item, "title", "")));
+			}
+			if (tvDesc != null) {
+				tvDesc.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+				tvDesc.setText(cleanText(safeStr(item, "synopsis", "")));
+			}
+			if (tvEps != null) {
+				GradientDrawable epsBg = new GradientDrawable();
+				epsBg.setColor(Color.parseColor("#80111318"));
+				epsBg.setCornerRadius(999f);
+				epsBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#33FFFFFF"));
+				tvEps.setBackground(epsBg);
+				tvEps.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+				String epRaw = cleanText(safeStr(item, "episode", "")).trim();
+				if (epRaw.isEmpty()) tvEps.setText("Donghua");
+				else if (epRaw.toLowerCase(Locale.US).startsWith("ep")) tvEps.setText(epRaw);
+				else tvEps.setText("Ep " + epRaw);
+			}
+			if (tvSt != null) {
+				GradientDrawable stBg = new GradientDrawable();
+				stBg.setColor(0xB33B82F6);
+				stBg.setCornerRadius(100f);
+				tvSt.setBackground(stBg);
+				tvSt.setTextColor(Color.WHITE);
+				tvSt.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+				String stRaw = cleanText(safeStr(item, "status", "")).trim();
+				if (stRaw.isEmpty()) stRaw = "Ongoing";
+				tvSt.setText(stRaw);
+			}
+			if (img != null && !heroCover.isEmpty() && !isFinishing() && !isDestroyed()) {
+				Glide.with(MainActivity.this).load(Uri.parse(heroCover)).centerCrop()
+					.placeholder(R.drawable.default_image).error(R.drawable.default_image).into(img);
+			}
+			v.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View view) {
+					if (recyclerHeroSlider != null && recyclerHeroSlider.getScrollState() != RecyclerView.SCROLL_STATE_IDLE) {
+						return;
+					}
+					openWatchBySlug(heroSlug);
+				}
+			});
 		}
 	}
 
@@ -4160,6 +4289,8 @@ public class MainActivity extends AppCompatActivity {
 		imgHeroBanner = findViewById(R.id.img_hero_banner);
 		imgHeroBgBlur = findViewById(R.id.img_hero_bg_blur);
 		heroCardStage = findViewById(R.id.hero_card_stage);
+		recyclerHeroSlider = findViewById(R.id.recycler_hero_slider);
+		setupHeroSliderRecycler();
 		heroSliderCard = findViewById(R.id.hero_slider_card);
 		heroCardScrim = findViewById(R.id.hero_card_scrim);
 		if (heroCardScrim != null) {
