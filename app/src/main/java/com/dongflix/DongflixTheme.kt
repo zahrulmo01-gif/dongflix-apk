@@ -1,0 +1,196 @@
+package com.dongflix
+
+import android.content.Context
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+
+object DongflixThemeHelper {
+    @Volatile
+    private var cachedFamily: FontFamily? = null
+
+    fun getOutfitFontFamily(context: Context): FontFamily {
+        cachedFamily?.let { return it }
+        return try {
+            val am = context.assets
+            val fam = FontFamily(
+                Font("fonts/outfit_reguler.ttf", am, FontWeight.Normal),
+                Font("fonts/outfit_medium.ttf", am, FontWeight.Medium),
+                Font("fonts/outfit_bold.ttf", am, FontWeight.Bold)
+            )
+            cachedFamily = fam
+            fam
+        } catch (_: Exception) {
+            FontFamily.SansSerif
+        }
+    }
+
+    val ThumbUpVector: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "ThumbUp",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(7f, 10f)
+                verticalLineTo(21f)
+                moveTo(7f, 10f)
+                lineTo(11f, 3f)
+                curveTo(12.2f, 3f, 13.5f, 4.1f, 13.5f, 5.5f)
+                verticalLineTo(9f)
+                horizontalLineTo(19f)
+                curveTo(20.1f, 9f, 21f, 10f, 20.8f, 11.1f)
+                lineTo(19.5f, 19.1f)
+                curveTo(19.3f, 20.2f, 18.4f, 21f, 17.3f, 21f)
+                horizontalLineTo(7f)
+                moveTo(7f, 10f)
+                horizontalLineTo(4f)
+                curveTo(3.4f, 10f, 3f, 10.4f, 3f, 11f)
+                verticalLineTo(20f)
+                curveTo(3f, 20.6f, 3.4f, 21f, 4f, 21f)
+                horizontalLineTo(7f)
+            }
+        }.build()
+    }
+
+    val ThumbDownVector: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "ThumbDown",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(17f, 14f)
+                verticalLineTo(3f)
+                moveTo(17f, 14f)
+                lineTo(13f, 21f)
+                curveTo(11.8f, 21f, 10.5f, 19.9f, 10.5f, 18.5f)
+                verticalLineTo(15f)
+                horizontalLineTo(5f)
+                curveTo(3.9f, 15f, 3f, 14f, 3.2f, 12.9f)
+                lineTo(4.5f, 4.9f)
+                curveTo(4.7f, 3.8f, 5.6f, 3f, 6.7f, 3f)
+                horizontalLineTo(17f)
+                moveTo(17f, 14f)
+                horizontalLineTo(20f)
+                curveTo(20.6f, 14f, 21f, 13.6f, 21f, 13f)
+                verticalLineTo(4f)
+                curveTo(21f, 3.4f, 20.6f, 3f, 20f, 3f)
+                horizontalLineTo(17f)
+            }
+        }.build()
+    }
+}
+
+@Composable
+fun DongflixComposeTheme(content: @Composable () -> Unit) {
+    val ctx = LocalContext.current
+    val family = remember(ctx) { DongflixThemeHelper.getOutfitFontFamily(ctx) }
+    val base = Typography()
+    val outfitTypography = Typography(
+        displayLarge = base.displayLarge.copy(fontFamily = family),
+        displayMedium = base.displayMedium.copy(fontFamily = family),
+        displaySmall = base.displaySmall.copy(fontFamily = family),
+        headlineLarge = base.headlineLarge.copy(fontFamily = family),
+        headlineMedium = base.headlineMedium.copy(fontFamily = family),
+        headlineSmall = base.headlineSmall.copy(fontFamily = family),
+        titleLarge = base.titleLarge.copy(fontFamily = family),
+        titleMedium = base.titleMedium.copy(fontFamily = family),
+        titleSmall = base.titleSmall.copy(fontFamily = family),
+        bodyLarge = base.bodyLarge.copy(fontFamily = family),
+        bodyMedium = base.bodyMedium.copy(fontFamily = family),
+        bodySmall = base.bodySmall.copy(fontFamily = family),
+        labelLarge = base.labelLarge.copy(fontFamily = family),
+        labelMedium = base.labelMedium.copy(fontFamily = family),
+        labelSmall = base.labelSmall.copy(fontFamily = family)
+    )
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            background = Color(0xFF0B0C10),
+            surface = Color(0xFF111318),
+            primary = Color(0xFF38BDF8),
+            onPrimary = Color.Black,
+            onBackground = Color.White,
+            onSurface = Color.White
+        ),
+        typography = outfitTypography,
+        content = content
+    )
+}
+
+@Composable
+fun SparkleOverlay(color: Color, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "sparkle")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2400), RepeatMode.Reverse),
+        label = "sparklePhase"
+    )
+    val points = remember {
+        listOf(
+            Triple(0.18f, 0.22f, 6.5f),
+            Triple(0.84f, 0.16f, 5.0f),
+            Triple(0.93f, 0.54f, 7.5f),
+            Triple(0.26f, 0.86f, 5.5f),
+            Triple(0.08f, 0.58f, 6.0f)
+        )
+    }
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+        points.forEachIndexed { idx, (px, py, baseR) ->
+            val local = ((phase + idx * 0.2f) % 1f)
+            val pulse = 0.55f + 0.45f * kotlin.math.sin(local * Math.PI).toFloat()
+            val r = baseR.dp.toPx() * pulse
+            val cx = w * px
+            val cy = h * py
+            val path = Path().apply {
+                moveTo(cx, cy - r)
+                lineTo(cx + r * 0.28f, cy - r * 0.28f)
+                lineTo(cx + r, cy)
+                lineTo(cx + r * 0.28f, cy + r * 0.28f)
+                lineTo(cx, cy + r)
+                lineTo(cx - r * 0.28f, cy + r * 0.28f)
+                lineTo(cx - r, cy)
+                lineTo(cx - r * 0.28f, cy - r * 0.28f)
+                close()
+            }
+            drawPath(path, color = color.copy(alpha = 0.25f + 0.65f * pulse))
+        }
+    }
+}

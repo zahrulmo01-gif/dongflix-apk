@@ -236,7 +236,9 @@ class WatchActivity : ComponentActivity() {
         }
 
         setContent {
-            WatchScreen()
+            DongflixComposeTheme {
+                WatchScreen()
+            }
         }
     }
 
@@ -1221,6 +1223,23 @@ class WatchActivity : ComponentActivity() {
                                     fontWeight = FontWeight.Medium
                                 )
                             }
+                            IconButton(onClick = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && mediaPlayer != null) {
+                                    try {
+                                        val ratio = if (currentVideoWidth > 0 && currentVideoHeight > 0) {
+                                            Rational(currentVideoWidth, currentVideoHeight)
+                                        } else Rational(16, 9)
+                                        enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(ratio).build())
+                                    } catch (_: Exception) {}
+                                }
+                            }) {
+                                Icon(
+                                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_cast),
+                                    contentDescription = "PiP",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
                             IconButton(onClick = { showQualityDialog = true }) {
                                 Icon(
                                     painter = androidx.compose.ui.res.painterResource(R.drawable.ic_settings),
@@ -1389,6 +1408,26 @@ class WatchActivity : ComponentActivity() {
                 }
             }
 
+            // Thin divider / mini progress bar under player
+            if (!isFullscreen) {
+                val miniRatio = if (durationMs > 0) (currentPosMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.5.dp)
+                        .background(Color(0xFF111318))
+                ) {
+                    if (!areControlsVisible && miniRatio > 0f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(miniRatio)
+                                .fillMaxHeight()
+                                .background(Color(0xFF3B82F6))
+                        )
+                    }
+                }
+            }
+
             // Below Player Content
             if (!isFullscreen && !isFullscreenOnly) {
                 Column(
@@ -1475,8 +1514,15 @@ class WatchActivity : ComponentActivity() {
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.clickable { toggleReaction("like") }
                             ) {
+                                Icon(
+                                    imageVector = DongflixThemeHelper.ThumbUpVector,
+                                    contentDescription = "Like",
+                                    tint = if (userReaction == "like") Color(0xFF38BDF8) else Color(0xFFE5E7EB),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    "Suka $likeCount",
+                                    "$likeCount",
                                     color = if (userReaction == "like") Color(0xFF38BDF8) else Color(0xFFE5E7EB),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold
@@ -1493,6 +1539,13 @@ class WatchActivity : ComponentActivity() {
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.clickable { toggleReaction("dislike") }
                             ) {
+                                Icon(
+                                    imageVector = DongflixThemeHelper.ThumbDownVector,
+                                    contentDescription = "Dislike",
+                                    tint = if (userReaction == "dislike") Color(0xFFEF4444) else Color(0xFF94A3B8),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     "$dislikeCount",
                                     color = if (userReaction == "dislike") Color(0xFFEF4444) else Color(0xFF94A3B8),
@@ -1555,10 +1608,8 @@ class WatchActivity : ComponentActivity() {
                     ) {
                         Text("Daftar Episode", color = Color.White, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(
-                                text = if (isNewestFirst) "Terbaru" else "Terlama",
-                                color = Color(0xFFCBD5E1),
-                                fontSize = 11.5.sp,
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
                                     .background(Color(0xFF151822))
@@ -1571,8 +1622,21 @@ class WatchActivity : ComponentActivity() {
                                             if (newIdx >= 0) currentEpisodeIndex = newIdx
                                         }
                                     }
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Icon(
+                                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_sort),
+                                    contentDescription = null,
+                                    tint = Color(0xFFCBD5E1),
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = if (isNewestFirst) "Terbaru" else "Terlama",
+                                    color = Color(0xFFCBD5E1),
+                                    fontSize = 11.5.sp
+                                )
+                            }
                             Text(
                                 text = "Lihat semua",
                                 color = Color(0xFF38BDF8),

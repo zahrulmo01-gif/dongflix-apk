@@ -221,7 +221,9 @@ class MainActivity : ComponentActivity() {
         })
 
         setContent {
-            MainScreen()
+            DongflixComposeTheme {
+                MainScreen()
+            }
         }
     }
 
@@ -1195,42 +1197,57 @@ class MainActivity : ComponentActivity() {
                     p3?.let { HeroPodiumAvatar(it, 3, 44, metric) }
                 }
 
-                p1?.let { top1 ->
-                    val scoreStr = if (metric == "Watch") {
-                        "${max(0L, top1.watchMs / 60000L)} mnt"
-                    } else if (top1.exp >= 1000L) {
-                        String.format(Locale.US, "%.1frb", top1.exp / 1000.0).replace(".", ",")
-                    } else "${top1.exp}"
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(50))
-                            .background(Color(0x1EFFFFFF))
-                            .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(50))
-                            .clickable {
-                                ProfileActivity.open(this@MainActivity, top1.key, top1.name, top1.photoUrl, "Member")
-                            }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("#1", color = Color(0xFFFBBF24), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = top1.name,
-                            color = Color.White,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = scoreStr,
-                            color = Color(0xFFE2E8F0),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(sorted.take(10).mapIndexed { i, e -> i + 1 to e }) { (rank, entry) ->
+                        val scoreStr = if (metric == "Watch") {
+                            "${max(0L, entry.watchMs / 60000L)} mnt"
+                        } else if (entry.exp >= 1000L) {
+                            String.format(Locale.US, "%.1frb", entry.exp / 1000.0).replace(".", ",")
+                        } else "${entry.exp}"
+                        Row(
+                            modifier = Modifier
+                                .widthIn(min = 195.dp, max = 230.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0x1EFFFFFF))
+                                .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(50))
+                                .clickable {
+                                    ProfileActivity.open(this@MainActivity, entry.key, entry.name, entry.photoUrl, "Member")
+                                }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "#$rank",
+                                color = if (rank == 1) Color(0xFFFBBF24) else Color(0xFF94A3B8),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            AndroidView(
+                                factory = { c -> AvatarDecorationView(c, 22, false) },
+                                update = { v -> v.bind(entry.photoUrl, entry.name, entry.frameUrl) }
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = entry.name,
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = scoreStr,
+                                color = Color(0xFFE2E8F0),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }
@@ -1633,20 +1650,27 @@ class MainActivity : ComponentActivity() {
     private fun PosterCard(item: HashMap<String, Any?>, modifier: Modifier = Modifier) {
         val title = cleanText(safeStr(item, "title"))
         val cover = normalizeCoverUrl(safeStr(item, "cover"))
-        val ep = safeStr(item, "episode")
+        val epRaw = cleanText(safeStr(item, "episode")).trim()
+        val epText = when {
+            epRaw.isEmpty() -> ""
+            epRaw.lowercase(Locale.US).startsWith("ep") -> epRaw
+            else -> "Ep $epRaw"
+        }
         val status = safeStr(item, "status")
         val slug = safeStr(item, "slug")
         val isCompleted = status.lowercase(Locale.US).let { it.contains("completed") || it.contains("tamat") }
 
         Column(
-            modifier = modifier.clickable { openWatchBySlug(slug) }
+            modifier = modifier
+                .padding(bottom = 4.dp)
+                .clickable { openWatchBySlug(slug) }
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(0.72f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF151821))
+                    .height(165.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF111111))
             ) {
                 AsyncImage(
                     model = cover,
@@ -1654,32 +1678,42 @@ class MainActivity : ComponentActivity() {
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(55.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, Color(0xCC000000))
+                            )
+                        )
+                )
                 if (status.isNotEmpty()) {
                     Text(
                         text = if (isCompleted) "Completed" else "Ongoing",
                         color = Color.White,
-                        fontSize = 9.5.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
                             .align(Alignment.TopStart)
-                            .padding(6.dp)
-                            .clip(RoundedCornerShape(6.dp))
+                            .padding(8.dp)
+                            .clip(RoundedCornerShape(50))
                             .background(if (isCompleted) Color(0xBB16A34A) else Color(0xBB2563EB))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
-                if (ep.isNotEmpty()) {
+                if (epText.isNotEmpty()) {
                     Text(
-                        text = ep,
+                        text = epText,
                         color = Color.White,
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(6.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0xBB0B0C10))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .align(Alignment.BottomStart)
+                            .padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
                     )
                 }
             }
@@ -1688,9 +1722,11 @@ class MainActivity : ComponentActivity() {
                 text = title,
                 color = Color.White,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                lineHeight = 15.sp,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.height(36.dp)
             )
         }
     }
@@ -2094,6 +2130,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
@@ -2571,9 +2608,9 @@ class MainActivity : ComponentActivity() {
                         )
                     )
                     .border(1.dp, Color(0x38D4AF37), RoundedCornerShape(18.dp))
-                    .padding(16.dp)
             ) {
-                Column {
+                SparkleOverlay(color = Color(0x88FBBF24), modifier = Modifier.matchParentSize())
+                Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Text("Level kamu", color = Color(0xFFE5D7B2), fontSize = 13.sp)
                         Spacer(modifier = Modifier.width(8.dp))
@@ -2732,10 +2769,19 @@ class MainActivity : ComponentActivity() {
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .padding(top = 12.dp)
+                                .height(2.dp)
+                                .background(Color(0x33FFFFFF))
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
                         weekDays.forEach { (dayChar, dateKey) ->
                             val isChecked = checkedInDates.contains(dateKey)
                             val isToday = dateKey == todayStr
@@ -2768,6 +2814,7 @@ class MainActivity : ComponentActivity() {
                                 Text(dayChar, color = Color(0xFFE2E8F0), fontSize = 10.sp)
                             }
                         }
+                    }
                     }
                 }
             }
