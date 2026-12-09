@@ -899,7 +899,7 @@ public class UpdateCheckerDialog {
 							progressBar.setProgress(100);
 							tvProgressStatus.setText("Unduhan selesai. Membuka pemasangan...");
 							installApkInApp(activity, apkFile);
-							if (canClose) {
+							if (!info.closedl) {
 								dialog.setCancelable(true);
 								btnLater.setEnabled(true);
 							}
@@ -918,7 +918,7 @@ public class UpdateCheckerDialog {
 							btnPrimary.setAlpha(1f);
 							tvBtnLabel.setText("Coba Lagi");
 							tvBtnLabel.setTypeface(tf, Typeface.NORMAL);
-							if (canClose) {
+							if (!info.closedl) {
 								dialog.setCancelable(true);
 								btnLater.setEnabled(true);
 							}
