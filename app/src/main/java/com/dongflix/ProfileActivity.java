@@ -495,24 +495,6 @@ public class ProfileActivity extends AppCompatActivity {
 		}
 	}
 
-	private void styleLevelBadge(boolean isAdmin, float d) {
-		if (tvLevelBadge == null) return;
-		GradientDrawable bg = new GradientDrawable();
-		bg.setCornerRadius(6 * d);
-		if (isAdmin) {
-			bg.setColors(new int[]{Color.parseColor("#FBBF24"), Color.parseColor("#D97706")});
-			bg.setOrientation(GradientDrawable.Orientation.TL_BR);
-			bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#80FEF3C7"));
-			tvLevelBadge.setTextColor(Color.parseColor("#451A03"));
-		} else {
-			bg.setColors(new int[]{Color.parseColor("#3338BDF8"), Color.parseColor("#1F0284C7")});
-			bg.setOrientation(GradientDrawable.Orientation.TL_BR);
-			bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#5938BDF8"));
-			tvLevelBadge.setTextColor(Color.parseColor("#38BDF8"));
-		}
-		tvLevelBadge.setBackground(bg);
-	}
-
 	private TextView addInlineStat(LinearLayout parent, String label, String initialVal, float d, boolean addRightMargin) {
 		LinearLayout item = new LinearLayout(this);
 		item.setOrientation(LinearLayout.HORIZONTAL);

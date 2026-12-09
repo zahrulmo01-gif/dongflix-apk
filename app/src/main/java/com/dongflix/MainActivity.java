@@ -4190,34 +4190,19 @@ public class MainActivity extends AppCompatActivity {
 		if (compact) {
 			if (navbarExpanded != null) {
 				navbarExpanded.animate().cancel();
-				navbarExpanded.setAlpha(1f);
-				navbarExpanded.setTranslationY(0f);
 				navbarExpanded.setVisibility(View.GONE);
 			}
 			if (miniPlayerInlineSlot != null) {
-				LinearLayout.LayoutParams slotLp = new LinearLayout.LayoutParams(0, (int) (64 * d), 1f);
-				slotLp.rightMargin = (int) (10 * d);
-				miniPlayerInlineSlot.setLayoutParams(slotLp);
-				miniPlayerInlineSlot.setVisibility(View.VISIBLE);
+				miniPlayerInlineSlot.setVisibility(View.GONE);
 			}
 			if (btnCircleSearch != null) {
-				btnCircleSearch.animate().cancel();
-				int sz = (int) (64 * d);
-				LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(sz, sz);
-				btnCircleSearch.setLayoutParams(sLp);
-				btnCircleSearch.setAlpha(1f);
-				btnCircleSearch.setTranslationY(0f);
-				btnCircleSearch.setVisibility(View.VISIBLE);
+				btnCircleSearch.setVisibility(View.GONE);
 			}
 		} else {
 			if (btnCircleSearch != null) {
-				btnCircleSearch.animate().cancel();
-				btnCircleSearch.setAlpha(1f);
-				btnCircleSearch.setTranslationY(0f);
 				btnCircleSearch.setVisibility(View.GONE);
 			}
 			if (miniPlayerInlineSlot != null) {
-				miniPlayerInlineSlot.removeAllViews();
 				miniPlayerInlineSlot.setVisibility(View.GONE);
 			}
 			if (navbarExpanded != null) {

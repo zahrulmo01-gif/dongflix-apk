@@ -366,7 +366,18 @@ public class DongflixPlayerManager {
 		}
 		if (isScrolledDownCompact == compact) return;
 		isScrolledDownCompact = compact;
-		attachMiniPlayerToActivity(activity);
+		ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
+		View existing = decor.findViewWithTag("DONGFLIX_MINI_PLAYER");
+		if (existing != null) {
+			float d = activity.getResources().getDisplayMetrics().density;
+			float targetY = compact ? (74f * d) : 0f;
+			existing.animate().cancel();
+			existing.animate()
+				.translationY(targetY)
+				.setDuration(180L)
+				.setInterpolator(new DecelerateInterpolator())
+				.start();
+		}
 	}
 
 	private void applyCenterCropMatrix(TextureView tv, int viewW, int viewH) {
@@ -494,43 +505,35 @@ public class DongflixPlayerManager {
 			ViewGroup.LayoutParams.MATCH_PARENT
 		));
 		miniTexture.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
-			private int lastW = -1;
-			private int lastH = -1;
 			@Override
 			public void onSurfaceTextureAvailable(SurfaceTexture surface, int width, int height) {
-				lastW = width;
-				lastH = height;
 				applyCenterCropMatrix(miniTexture, width > 0 ? width : thumbW, height > 0 ? height : thumbH);
 				if (sharedMediaPlayer != null) {
 					try {
 						boolean shouldResume = keepPlayingAcrossSwitch;
 						try {
 							if (sharedMediaPlayer.isPlaying()) shouldResume = true;
-						} catch (Exception ignored) {}
+						} catch (Throwable ignored) {}
 						sharedMediaPlayer.setSurface(new Surface(surface));
 						if (shouldResume && !sharedMediaPlayer.isPlaying()) {
 							sharedMediaPlayer.start();
 						}
 						keepPlayingAcrossSwitch = false;
-					} catch (Exception ignored) {}
+					} catch (Throwable ignored) {}
 				}
 			}
 			@Override
 			public void onSurfaceTextureSizeChanged(SurfaceTexture s, int w, int h) {
-				lastW = w;
-				lastH = h;
 				applyCenterCropMatrix(miniTexture, w, h);
 			}
-			@Override public boolean onSurfaceTextureDestroyed(SurfaceTexture s) { return true; }
-			@Override public void onSurfaceTextureUpdated(SurfaceTexture s) {
-				int curW = miniTexture.getWidth();
-				int curH = miniTexture.getHeight();
-				if (curW > 0 && curH > 0 && (curW != lastW || curH != lastH)) {
-					lastW = curW;
-					lastH = curH;
-					applyCenterCropMatrix(miniTexture, curW, curH);
+			@Override
+			public boolean onSurfaceTextureDestroyed(SurfaceTexture s) {
+				if (sharedMediaPlayer != null) {
+					try { sharedMediaPlayer.setSurface(null); } catch (Throwable ignored) {}
 				}
+				return true;
 			}
+			@Override public void onSurfaceTextureUpdated(SurfaceTexture s) {}
 		});
 		thumbCard.addView(miniTexture);
 		row.addView(thumbCard);
