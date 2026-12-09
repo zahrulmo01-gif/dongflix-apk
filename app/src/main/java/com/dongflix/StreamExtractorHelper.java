@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -28,6 +29,41 @@ public class StreamExtractorHelper {
 	}
 
 	private static final String UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
+	private static final long CACHE_TTL_MS = 20L * 60L * 1000L;
+	private static final ConcurrentHashMap<String, CachedExtraction> EXTRACTION_CACHE = new ConcurrentHashMap<>();
+
+	private static final class CachedExtraction {
+		final ArrayList<String> names;
+		final ArrayList<String> urls;
+		final String referer;
+		final String cookie;
+		final long timestampMs;
+
+		CachedExtraction(ArrayList<String> names, ArrayList<String> urls, String referer, String cookie) {
+			this.names = new ArrayList<>(names);
+			this.urls = new ArrayList<>(urls);
+			this.referer = referer;
+			this.cookie = cookie;
+			this.timestampMs = System.currentTimeMillis();
+		}
+
+		boolean isExpired() {
+			return (System.currentTimeMillis() - timestampMs) > CACHE_TTL_MS;
+		}
+	}
+
+	public static void preExtract(final String server, final String targetUrl) {
+		if (targetUrl == null || targetUrl.trim().isEmpty()) return;
+		String clean = targetUrl.trim();
+		if (clean.startsWith("//")) clean = "https:" + clean;
+		else if (!clean.startsWith("http")) clean = "https://" + clean;
+		CachedExtraction cached = EXTRACTION_CACHE.get(clean);
+		if (cached != null && !cached.isExpired()) return;
+		extract(server, clean, new ExtractionCallback() {
+			@Override public void onSuccess(ArrayList<String> q, ArrayList<String> u, String r, String c) {}
+			@Override public void onNeedSniffer(String s, String r) {}
+		});
+	}
 
 	public static String normalizeResolutionToP(String raw) {
 		if (raw == null) return "720p";
@@ -86,8 +122,19 @@ public class StreamExtractorHelper {
 		final String serverKey = (server != null) ? server.trim().toLowerCase(Locale.US) : "";
 		final String lowerUrl = finalTargetUrl.toLowerCase(Locale.US);
 		final Handler mainHandler = new Handler(Looper.getMainLooper());
-		final ExtractionCallback callback = onceOnly(rawCallback);
+		final ExtractionCallback callback = wrapWithCache(finalTargetUrl, onceOnly(rawCallback));
 		final String type = detectServer(serverKey, lowerUrl);
+
+		CachedExtraction cached = EXTRACTION_CACHE.get(finalTargetUrl);
+		if (cached != null && !cached.isExpired() && !cached.urls.isEmpty()) {
+			mainHandler.post(new Runnable() {
+				@Override
+				public void run() {
+					callback.onSuccess(new ArrayList<>(cached.names), new ArrayList<>(cached.urls), cached.referer, cached.cookie);
+				}
+			});
+			return;
+		}
 
 		// Selain OK.ru: langsung buka pakai iframe sendiri (tanpa ekstraksi)
 		if (!"ok".equals(type) && !"okdirect".equals(type)) {
@@ -397,6 +444,23 @@ public class StreamExtractorHelper {
 			if (v != null && !v.trim().isEmpty() && !"null".equals(v)) return v;
 		}
 		return "";
+	}
+
+	private static ExtractionCallback wrapWithCache(final String cacheKey, final ExtractionCallback delegate) {
+		return new ExtractionCallback() {
+			@Override
+			public void onSuccess(ArrayList<String> qualityLabels, ArrayList<String> streamUrls, String referer, String dmCookie) {
+				if (streamUrls != null && !streamUrls.isEmpty() && qualityLabels != null) {
+					EXTRACTION_CACHE.put(cacheKey, new CachedExtraction(qualityLabels, streamUrls, referer != null ? referer : "", dmCookie != null ? dmCookie : ""));
+				}
+				delegate.onSuccess(qualityLabels, streamUrls, referer, dmCookie);
+			}
+
+			@Override
+			public void onNeedSniffer(String snifferUrl, String referer) {
+				delegate.onNeedSniffer(snifferUrl, referer);
+			}
+		};
 	}
 
 	private static void postSuccess(

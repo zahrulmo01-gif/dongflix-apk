@@ -6381,6 +6381,13 @@ public class WatchActivity extends AppCompatActivity {
 
 				saveWatchHistoryToFirebase(savedSeekPosition, 0, true);
 				extractStream(chosenServerName, chosenServerUrl, savedSeekPosition);
+
+				// Pre-extract backup servers in parallel so fallback/switching is instant
+				for (int i = 0; i < currentEpisodeServerUrls.size(); i++) {
+					if (i != targetServerIdx) {
+						StreamExtractorHelper.preExtract(currentEpisodeServerNames.get(i), currentEpisodeServerUrls.get(i));
+					}
+				}
 			}
 		});
 	}
@@ -6610,6 +6617,7 @@ public class WatchActivity extends AppCompatActivity {
 						String filePath = cleanUrl.startsWith("file://") ? cleanUrl.substring(7) : cleanUrl;
 						mpInstance.setDataSource(WatchActivity.this, Uri.fromFile(new java.io.File(filePath)));
 					} else {
+						prewarmVideoStream(cleanUrl, headers);
 						mpInstance.setDataSource(WatchActivity.this, Uri.parse(cleanUrl), headers);
 					}
 					mpInstance.setAudioStreamType(AudioManager.STREAM_MUSIC);
@@ -6716,6 +6724,7 @@ public class WatchActivity extends AppCompatActivity {
 								savedSeekPosition = 0;
 							}
 							mp.start();
+							preExtractNextEpisode();
 							lastAmbientSampleMs = 0L;
 							sampleAmbientColorsFromTextureView();
 							incrementEpisodeViewCount();
@@ -7669,6 +7678,67 @@ public class WatchActivity extends AppCompatActivity {
 		updateEpisodeNavButtons();
 	}
 
+	private void prewarmVideoStream(final String videoUrl, final HashMap<String, String> headers) {
+		if (videoUrl == null || videoUrl.isEmpty()) return;
+		new Thread(new Runnable() {
+			@Override
+			public void run() {
+				java.net.HttpURLConnection conn = null;
+				try {
+					conn = (java.net.HttpURLConnection) new java.net.URL(videoUrl).openConnection();
+					conn.setConnectTimeout(5000);
+					conn.setReadTimeout(5000);
+					conn.setRequestProperty("Range", "bytes=0-1048575");
+					if (headers != null) {
+						for (java.util.Map.Entry<String, String> e : headers.entrySet()) {
+							conn.setRequestProperty(e.getKey(), e.getValue());
+						}
+					}
+					java.io.InputStream is = conn.getInputStream();
+					byte[] buf = new byte[16384];
+					int total = 0;
+					while (total < 1048576) {
+						int r = is.read(buf);
+						if (r <= 0) break;
+						total += r;
+					}
+					is.close();
+				} catch (Throwable ignored) {
+				} finally {
+					if (conn != null) conn.disconnect();
+				}
+			}
+		}).start();
+	}
+
+	private void preExtractNextEpisode() {
+		if (isFullscreenOnly || episodeList == null || currentEpisodeIndex <= 0) return;
+		int nextIdx = currentEpisodeIndex - 1;
+		if (nextIdx < 0 || nextIdx >= episodeList.size()) return;
+		HashMap<String, Object> nextEp = episodeList.get(nextIdx);
+		if (nextEp == null || !nextEp.containsKey("servers")) return;
+		try {
+			Object rawServers = nextEp.get("servers");
+			JSONArray sArray;
+			if (rawServers instanceof JSONArray) {
+				sArray = (JSONArray) rawServers;
+			} else if (rawServers instanceof ArrayList) {
+				sArray = new JSONArray((ArrayList<?>) rawServers);
+			} else {
+				sArray = new JSONArray(rawServers.toString());
+			}
+			for (int i = 0; i < Math.min(2, sArray.length()); i++) {
+				Object itemObj = sArray.get(i);
+				JSONObject sObj = (itemObj instanceof HashMap) ? new JSONObject((HashMap<?, ?>) itemObj) : sArray.getJSONObject(i);
+				String sName = sObj.optString("name", "");
+				String sLink = sObj.optString("link", "");
+				if (!sLink.isEmpty()) {
+					StreamExtractorHelper.preExtract(sName, sLink);
+				}
+			}
+		} catch (Throwable ignored) {}
+	}
+
 	public void extractStream(final String server, final String targetUrl) {
 		extractStream(server, targetUrl, 0);
 	}
@@ -7915,9 +7985,10 @@ public class WatchActivity extends AppCompatActivity {
 
 			if (textStatus != null) {
 				GradientDrawable statusBg = new GradientDrawable();
-				statusBg.setCornerRadius(50f);
-				statusBg.setColor(0xFF3B82F6);
+				statusBg.setCornerRadius(100f);
+				statusBg.setColor(0xB33B82F6);
 				textStatus.setBackground(statusBg);
+				textStatus.setTextColor(Color.WHITE);
 				textStatus.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 				textStatus.setText(item.get("status") != null ? item.get("status").toString() : "");
 			}

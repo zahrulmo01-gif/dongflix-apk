@@ -1315,9 +1315,10 @@ public class CatalogActivity extends AppCompatActivity {
 
 				if (textStatus != null) {
 					GradientDrawable statusBg = new GradientDrawable();
-					statusBg.setCornerRadius(50);
-					statusBg.setColor(0xFF3B82F6);
+					statusBg.setCornerRadius(100f);
+					statusBg.setColor(0xB33B82F6);
 					textStatus.setBackground(statusBg);
+					textStatus.setTextColor(Color.WHITE);
 					textStatus.setTypeface(tf, Typeface.NORMAL);
 					textStatus.setText(safeStr(item, "status", ""));
 				}

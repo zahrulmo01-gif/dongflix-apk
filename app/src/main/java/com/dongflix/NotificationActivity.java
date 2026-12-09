@@ -418,30 +418,27 @@ public class NotificationActivity extends AppCompatActivity {
 		scrollView.addView(contentHolder);
 		rootLayout.addView(scrollView);
 
-		LinearLayout topHeader = new LinearLayout(this);
-		topHeader.setOrientation(LinearLayout.HORIZONTAL);
-		topHeader.setGravity(Gravity.CENTER_VERTICAL);
+		FrameLayout topHeader = new FrameLayout(this);
 		topHeader.setLayoutParams(new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP
 		));
-		topHeader.setPadding((int) (14 * d), statusBarH + (int) (8 * d), (int) (14 * d), (int) (8 * d));
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) topHeader.setElevation(16f);
+		topHeader.setBackgroundColor(Color.parseColor("#0B0C10"));
+		topHeader.setPadding((int) (14 * d), statusBarH + (int) (10 * d), (int) (14 * d), (int) (10 * d));
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) topHeader.setElevation(8f);
 
-		int btnSize = (int) (46 * d);
+		int btnSize = (int) (38 * d);
 		FrameLayout backBtn = new FrameLayout(this);
-		LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(btnSize, btnSize);
-		backLp.rightMargin = (int) (10 * d);
-		backBtn.setLayoutParams(backLp);
-
-		BlurView backBlur = new BlurView(this);
-		backBlur.setLayoutParams(new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+		backBtn.setLayoutParams(new FrameLayout.LayoutParams(
+			btnSize, btnSize, Gravity.START | Gravity.CENTER_VERTICAL
 		));
-		setupGlassBlur(backBlur, rootLayout, 20f, btnSize / 2f, Color.parseColor("#66141824"), Color.parseColor("#33FFFFFF"));
-		backBtn.addView(backBlur);
+		GradientDrawable backBg = new GradientDrawable();
+		backBg.setShape(GradientDrawable.OVAL);
+		backBg.setColor(Color.parseColor("#12141A"));
+		backBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+		backBtn.setBackground(backBg);
 
 		ImageView backArrow = new ImageView(this);
-		int arrowSize = (int) (20 * d);
+		int arrowSize = (int) (18 * d);
 		backArrow.setLayoutParams(new FrameLayout.LayoutParams(arrowSize, arrowSize, Gravity.CENTER));
 		backArrow.setImageResource(R.drawable.ic_back_arrow);
 		backArrow.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
@@ -453,42 +450,29 @@ public class NotificationActivity extends AppCompatActivity {
 			}
 		});
 
-		FrameLayout titleCapsule = new FrameLayout(this);
-		LinearLayout.LayoutParams capLp = new LinearLayout.LayoutParams(0, btnSize, 1f);
-		capLp.rightMargin = (int) (10 * d);
-		titleCapsule.setLayoutParams(capLp);
-
-		BlurView capBlur = new BlurView(this);
-		capBlur.setLayoutParams(new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-		));
-		setupGlassBlur(capBlur, rootLayout, 20f, btnSize / 2f, Color.parseColor("#66141824"), Color.parseColor("#33FFFFFF"));
-		titleCapsule.addView(capBlur);
-
 		TextView tvTitle = new TextView(this);
 		tvTitle.setText("Notifikasi");
 		tvTitle.setTextColor(Color.WHITE);
-		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-		tvTitle.setGravity(Gravity.CENTER);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
 		styleText(tvTitle);
-		titleCapsule.addView(tvTitle, new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+		tvTitle.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER
 		));
 
 		FrameLayout clearBtn = new FrameLayout(this);
-		clearBtn.setLayoutParams(new LinearLayout.LayoutParams(btnSize, btnSize));
-
-		BlurView clearBlur = new BlurView(this);
-		clearBlur.setLayoutParams(new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+		clearBtn.setLayoutParams(new FrameLayout.LayoutParams(
+			btnSize, btnSize, Gravity.END | Gravity.CENTER_VERTICAL
 		));
-		setupGlassBlur(clearBlur, rootLayout, 20f, btnSize / 2f, Color.parseColor("#66141824"), Color.parseColor("#33FFFFFF"));
-		clearBtn.addView(clearBlur);
+		GradientDrawable clearBg = new GradientDrawable();
+		clearBg.setShape(GradientDrawable.OVAL);
+		clearBg.setColor(Color.parseColor("#12141A"));
+		clearBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+		clearBtn.setBackground(clearBg);
 
 		TextView tvClear = new TextView(this);
 		tvClear.setText("✕");
 		tvClear.setTextColor(Color.WHITE);
-		tvClear.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+		tvClear.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
 		tvClear.setGravity(Gravity.CENTER);
 		styleText(tvClear);
 		clearBtn.addView(tvClear, new FrameLayout.LayoutParams(
@@ -502,7 +486,7 @@ public class NotificationActivity extends AppCompatActivity {
 		});
 
 		topHeader.addView(backBtn);
-		topHeader.addView(titleCapsule);
+		topHeader.addView(tvTitle);
 		topHeader.addView(clearBtn);
 		rootLayout.addView(topHeader);
 

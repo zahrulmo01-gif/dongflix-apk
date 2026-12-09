@@ -94,6 +94,8 @@ public class MainActivity extends AppCompatActivity {
 	}
 	private float heroSwipeStartY = 0f;
 	private boolean isSwipingHero = false;
+	private boolean heroDidScroll = false;
+	private boolean isHeroAnimating = false;
 	private FrameLayout pullRefreshIndicator;
 	private ProgressBar pullRefreshSpinner;
 	private ImageView imgPullRefreshIcon;
@@ -527,6 +529,13 @@ public class MainActivity extends AppCompatActivity {
 		return super.dispatchTouchEvent(ev);
 	}
 
+	private View getActiveHeroCardView() {
+		if (heroCurrentIndex == 0 && heroLeaderboardCard != null && heroLeaderboardCard.getVisibility() == View.VISIBLE) {
+			return heroLeaderboardCard;
+		}
+		return heroSliderCard;
+	}
+
 	private void handleHeroSwipeTouch(MotionEvent event) {
 		if (activeNavTabIndex != 0 || heroContainer == null || listMap == null || listMap.size() < 2 || isDraggingNavbarPill || navDownRawX > 0f) {
 			isSwipingHero = false;
@@ -535,13 +544,15 @@ public class MainActivity extends AppCompatActivity {
 		float d = getResources().getDisplayMetrics().density;
 		float rawX = event.getRawX();
 		float rawY = event.getRawY();
+		final View activeCard = getActiveHeroCardView();
 		switch (event.getActionMasked()) {
 			case MotionEvent.ACTION_DOWN:
+				heroDidScroll = false;
 				int[] loc = new int[2];
 				heroContainer.getLocationOnScreen(loc);
 				boolean insideHero = rawX >= loc[0] && rawX <= (loc[0] + heroContainer.getWidth())
 					&& rawY >= loc[1] && rawY <= (loc[1] + heroContainer.getHeight());
-				if (insideHero) {
+				if (insideHero && !isHeroAnimating) {
 					heroSwipeStartX = rawX;
 					heroSwipeStartY = rawY;
 					isSwipingHero = true;
@@ -551,25 +562,63 @@ public class MainActivity extends AppCompatActivity {
 				break;
 			case MotionEvent.ACTION_MOVE:
 				if (isSwipingHero) {
-					float dx = Math.abs(rawX - heroSwipeStartX);
+					float deltaX = rawX - heroSwipeStartX;
+					float dx = Math.abs(deltaX);
 					float dy = Math.abs(rawY - heroSwipeStartY);
-					if (dx > (14 * d) && dx > (dy * 1.2f)) {
+					if (!heroDidScroll && dx > (8 * d) && dx > (dy * 1.05f)) {
+						heroDidScroll = true;
+						if (heroSliderRunnable != null) {
+							heroSliderHandler.removeCallbacks(heroSliderRunnable);
+						}
+						if (heroContainer.getParent() != null) {
+							heroContainer.getParent().requestDisallowInterceptTouchEvent(true);
+						}
 						isPullingFromTop = false;
 						if (pullRefreshIndicator != null && !isRefreshingCatalog) {
 							pullRefreshIndicator.setTranslationY(0f);
 							pullRefreshIndicator.setVisibility(View.GONE);
 						}
 					}
+					if (heroDidScroll && activeCard != null) {
+						activeCard.animate().cancel();
+						activeCard.setTranslationX(deltaX);
+						float screenW = Math.max(1f, getResources().getDisplayMetrics().widthPixels);
+						float alphaVal = Math.max(0.65f, Math.min(1f, 1f - (Math.abs(deltaX) / screenW) * 0.35f));
+						activeCard.setAlpha(alphaVal);
+					}
 				}
 				break;
 			case MotionEvent.ACTION_UP:
 			case MotionEvent.ACTION_CANCEL:
-				if (isSwipingHero && event.getActionMasked() == MotionEvent.ACTION_UP) {
-					float dx = rawX - heroSwipeStartX;
-					float dy = rawY - heroSwipeStartY;
-					if (Math.abs(dx) >= (36 * d) && Math.abs(dx) > (Math.abs(dy) * 1.2f)) {
-						int step = dx < 0 ? 1 : -1;
-						showHeroSlide(heroCurrentIndex + step, true, step);
+				if (heroContainer.getParent() != null) {
+					heroContainer.getParent().requestDisallowInterceptTouchEvent(false);
+				}
+				if (isSwipingHero && activeCard != null) {
+					float deltaX = rawX - heroSwipeStartX;
+					float dy = Math.abs(rawY - heroSwipeStartY);
+					final int screenW = getResources().getDisplayMetrics().widthPixels;
+					if (event.getActionMasked() == MotionEvent.ACTION_UP && heroDidScroll && Math.abs(deltaX) >= (44 * d) && Math.abs(deltaX) > dy) {
+						final int step = deltaX < 0 ? 1 : -1;
+						isHeroAnimating = true;
+						float exitX = deltaX < 0 ? -screenW : screenW;
+						activeCard.animate().translationX(exitX).alpha(0.5f).setDuration(150)
+							.setInterpolator(new DecelerateInterpolator())
+							.withEndAction(new Runnable() {
+								@Override
+								public void run() {
+									activeCard.setTranslationX(0f);
+									activeCard.setAlpha(1f);
+									isHeroAnimating = false;
+									showHeroSlide(heroCurrentIndex + step, true, step);
+									if (heroSliderRunnable != null) {
+										heroSliderHandler.removeCallbacks(heroSliderRunnable);
+										heroSliderHandler.postDelayed(heroSliderRunnable, 4000);
+									}
+								}
+							}).start();
+					} else {
+						activeCard.animate().translationX(0f).alpha(1f).setDuration(180)
+							.setInterpolator(new DecelerateInterpolator()).start();
 						if (heroSliderRunnable != null) {
 							heroSliderHandler.removeCallbacks(heroSliderRunnable);
 							heroSliderHandler.postDelayed(heroSliderRunnable, 4000);
@@ -1371,31 +1420,33 @@ public class MainActivity extends AppCompatActivity {
 				}
 			}
 			if (textHeroStatusBadge != null) {
-				String stRaw = cleanText(safeStr(item, "status", "")).trim().toUpperCase(Locale.US);
-				if (stRaw.isEmpty()) stRaw = "ONGOING";
+				String stRaw = cleanText(safeStr(item, "status", "")).trim();
+				if (stRaw.isEmpty()) stRaw = "Ongoing";
 				textHeroStatusBadge.setText(stRaw);
 			}
 			loadBlurredHeroCover(heroCover);
 			if (imgHeroBanner != null && !heroCover.isEmpty()) {
-				if (animate) {
-					imgHeroBanner.animate().cancel();
-					imgHeroBanner.setAlpha(0.75f);
-					imgHeroBanner.setTranslationX(slideDirection * 24 * d);
-					imgHeroBanner.animate().alpha(1f).translationX(0f).setDuration(220)
-						.setInterpolator(new DecelerateInterpolator()).start();
-				}
 				Glide.with(MainActivity.this).load(Uri.parse(heroCover)).centerCrop()
 					.placeholder(R.drawable.default_image).error(R.drawable.default_image).into(imgHeroBanner);
 			}
-			if (animate && heroTextGroup != null) {
-				heroTextGroup.animate().cancel();
-				heroTextGroup.setAlpha(0.65f);
-				heroTextGroup.animate().alpha(1f).setDuration(200).start();
+			if (animate) {
+				View incoming = (pos == 0) ? heroLeaderboardCard : heroSliderCard;
+				if (incoming != null) {
+					int screenW = getResources().getDisplayMetrics().widthPixels;
+					incoming.animate().cancel();
+					incoming.setTranslationX(slideDirection * screenW * 0.7f);
+					incoming.setAlpha(0.6f);
+					incoming.animate().translationX(0f).alpha(1f).setDuration(220)
+						.setInterpolator(new DecelerateInterpolator()).start();
+				}
 			}
 			if (heroSliderCard != null) {
 				heroSliderCard.setOnClickListener(new View.OnClickListener() {
 					@Override
-					public void onClick(View v) { openWatchBySlug(heroSlug); }
+					public void onClick(View v) {
+						if (heroDidScroll || isHeroAnimating) return;
+						openWatchBySlug(heroSlug);
+					}
 				});
 			}
 		}
@@ -4127,11 +4178,10 @@ public class MainActivity extends AppCompatActivity {
 		}
 		if (textHeroStatusBadge != null) {
 			GradientDrawable stBg = new GradientDrawable();
-			stBg.setColor(Color.parseColor("#2E3B82F6"));
-			stBg.setCornerRadius(999f);
-			stBg.setStroke(Math.max(1, (int) (1 * heroD)), Color.parseColor("#6660A5FA"));
+			stBg.setColor(0xB33B82F6);
+			stBg.setCornerRadius(100f);
 			textHeroStatusBadge.setBackground(stBg);
-			textHeroStatusBadge.setTextColor(Color.parseColor("#93C5FD"));
+			textHeroStatusBadge.setTextColor(Color.WHITE);
 			textHeroStatusBadge.setTypeface(getOutfitTypeface(), Typeface.BOLD);
 		}
 		imgUserAvatar = findViewById(R.id.img_user_avatar);
