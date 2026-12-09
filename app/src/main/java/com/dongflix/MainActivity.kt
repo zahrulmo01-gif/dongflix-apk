@@ -953,42 +953,49 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    // Top action pill (Notif + Chat)
+                    // Top action pill (Notif + Chat) - matching activity_main.xml
                     Row(
                         modifier = Modifier
+                            .height(42.dp)
                             .clip(RoundedCornerShape(50))
                             .background(Color(0x66141824))
-                            .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(50))
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                            .border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(50))
+                            .padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(38.dp)
                                 .clip(CircleShape)
                                 .clickable { startActivity(Intent(this@MainActivity, NotificationActivity::class.java)) },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                Icons.Rounded.NotificationsNone,
+                                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_notifications),
                                 contentDescription = "Notifikasi",
                                 tint = Color.White,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.width(4.dp))
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
+                                .padding(horizontal = 2.dp)
+                                .width(1.dp)
+                                .height(18.dp)
+                                .background(Color(0x26FFFFFF))
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
                                 .clip(CircleShape)
                                 .clickable { startActivity(Intent(this@MainActivity, ChatActivity::class.java)) },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                Icons.Rounded.ChatBubbleOutline,
+                                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_chat),
                                 contentDescription = "Chat",
                                 tint = Color.White,
-                                modifier = Modifier.size(19.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
@@ -999,7 +1006,7 @@ class MainActivity : ComponentActivity() {
                     state = pagerState,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(225.dp)
+                        .height(228.dp)
                         .padding(horizontal = 16.dp)
                 ) { page ->
                     if (page == 0) {
@@ -1135,10 +1142,10 @@ class MainActivity : ComponentActivity() {
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Icon(
-                        Icons.Rounded.ChevronRight,
+                        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_chevron_right),
                         contentDescription = null,
                         tint = Color(0xFFCBD5E1),
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(15.dp)
                     )
                 }
 
@@ -1377,22 +1384,24 @@ class MainActivity : ComponentActivity() {
         Row(
             modifier = modifier
                 .fillMaxWidth()
+                .height(48.dp)
                 .clip(RoundedCornerShape(50))
                 .background(Color(0xFF12151E))
                 .border(1.dp, Color(0x18FFFFFF), RoundedCornerShape(50))
                 .clickable { startActivity(Intent(this@MainActivity, ChatActivity::class.java)) }
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(contentAlignment = Alignment.TopEnd) {
+            Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
                 Icon(
-                    Icons.Rounded.Forum,
+                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_chat),
                     contentDescription = null,
                     tint = Color(0xFF38BDF8),
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(19.dp)
                 )
                 Box(
                     modifier = Modifier
+                        .align(Alignment.TopEnd)
                         .size(7.dp)
                         .alpha(dotAlpha)
                         .clip(CircleShape)
@@ -1488,11 +1497,12 @@ class MainActivity : ComponentActivity() {
                 modifier = Modifier.clickable(onClick = onAction)
             ) {
                 Text(text = actionLabel, color = Color(0xFF94A3B8), fontSize = 12.5.sp)
+                Spacer(modifier = Modifier.width(3.dp))
                 Icon(
-                    Icons.Rounded.ChevronRight,
+                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_chevron_right),
                     contentDescription = null,
                     tint = Color(0xFF94A3B8),
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(13.dp)
                 )
             }
         }
@@ -1902,14 +1912,16 @@ class MainActivity : ComponentActivity() {
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(
-                            when (activePustakaTab) {
-                                0 -> Icons.Rounded.History
-                                1 -> Icons.Rounded.BookmarkBorder
-                                else -> Icons.Rounded.DownloadForOffline
-                            },
+                            painter = androidx.compose.ui.res.painterResource(
+                                when (activePustakaTab) {
+                                    0 -> R.drawable.ic_play1
+                                    1 -> R.drawable.ic_bookmark
+                                    else -> R.drawable.ic_download
+                                }
+                            ),
                             contentDescription = null,
                             tint = Color(0xFF475569),
-                            modifier = Modifier.size(48.dp)
+                            modifier = Modifier.size(44.dp)
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
@@ -1974,10 +1986,10 @@ class MainActivity : ComponentActivity() {
                                         )
                                     } else {
                                         Icon(
-                                            Icons.Rounded.VideoLibrary,
+                                            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_download),
                                             contentDescription = null,
                                             tint = Color(0xFF64748B),
-                                            modifier = Modifier.size(26.dp)
+                                            modifier = Modifier.size(24.dp)
                                         )
                                     }
                                 }
@@ -2000,9 +2012,10 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                                 Icon(
-                                    Icons.Rounded.ChevronRight,
+                                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_chevron_right),
                                     contentDescription = null,
-                                    tint = Color(0xFF94A3B8)
+                                    tint = Color(0xFF94A3B8),
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         } else {
@@ -2074,7 +2087,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }) {
                                     Icon(
-                                        Icons.Rounded.DeleteOutline,
+                                        Icons.Rounded.Delete,
                                         contentDescription = "Hapus",
                                         tint = Color(0xFF94A3B8)
                                     )
@@ -2520,7 +2533,12 @@ class MainActivity : ComponentActivity() {
                         .background(Color(0x2238BDF8)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.WorkspacePremium, contentDescription = null, tint = Color(0xFF38BDF8))
+                    Icon(
+                        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_favorite),
+                        contentDescription = null,
+                        tint = Color(0xFF38BDF8),
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -2579,7 +2597,12 @@ class MainActivity : ComponentActivity() {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("Lihat Leaderboard", color = Color(0xFFE5C77B), fontSize = 11.5.sp)
-                            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color(0xFFE5C77B), modifier = Modifier.size(15.dp))
+                            Icon(
+                                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_chevron_right),
+                                contentDescription = null,
+                                tint = Color(0xFFE5C77B),
+                                modifier = Modifier.size(13.dp)
+                            )
                         }
                     }
 
@@ -2693,7 +2716,7 @@ class MainActivity : ComponentActivity() {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                Icons.Rounded.TouchApp,
+                                Icons.Rounded.Check,
                                 contentDescription = null,
                                 tint = if (claimedToday) Color(0xFFCBD5E1) else Color(0xFF1D0B08),
                                 modifier = Modifier.size(16.dp)
@@ -2759,7 +2782,7 @@ class MainActivity : ComponentActivity() {
                     .background(Color(0xFF111318))
                     .padding(6.dp)
             ) {
-                AccountMenuRow(Icons.Rounded.Settings, "Pengaturan", "Akun, pembaruan aplikasi, dan preferensi") {
+                AccountMenuRow(R.drawable.ic_settings, "Pengaturan", "Akun, pembaruan aplikasi, dan preferensi") {
                     val intent = Intent(this@MainActivity, SettingsActivity::class.java).apply {
                         putExtra("email", currentUserEmail)
                         putExtra("name", currentDisplayName)
@@ -2770,13 +2793,13 @@ class MainActivity : ComponentActivity() {
                     }
                     editProfileLauncher.launch(intent)
                 }
-                AccountMenuRow(Icons.Rounded.Comment, "Komentar Saya", "Lihat semua komentar yang pernah kamu tulis") {
+                AccountMenuRow(R.drawable.ic_chat, "Komentar Saya", "Lihat semua komentar yang pernah kamu tulis") {
                     onOpenMyComments()
                 }
-                AccountMenuRow(Icons.Rounded.CollectionsBookmark, "Pustaka & Riwayat", "Lihat riwayat tontonan dan favorit tersimpan") {
+                AccountMenuRow(R.drawable.ic_pustaka, "Pustaka & Riwayat", "Lihat riwayat tontonan dan favorit tersimpan") {
                     activeNavTabIndex = 2
                 }
-                AccountMenuRow(Icons.Rounded.Forum, "Chat & Komunitas", "Buka ruang obrolan dan request judul donghua") {
+                AccountMenuRow(R.drawable.ic_send, "Chat & Komunitas", "Buka ruang obrolan dan request judul donghua") {
                     startActivity(Intent(this@MainActivity, ChatActivity::class.java))
                 }
             }
@@ -2793,7 +2816,7 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun AccountMenuRow(
-        icon: androidx.compose.ui.graphics.vector.ImageVector,
+        iconRes: Int,
         title: String,
         subtitle: String,
         onClick: () -> Unit
@@ -2813,14 +2836,24 @@ class MainActivity : ComponentActivity() {
                     .background(Color(0xFF181C26)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = title, tint = Color.White, modifier = Modifier.size(20.dp))
+                Icon(
+                    painter = androidx.compose.ui.res.painterResource(iconRes),
+                    contentDescription = title,
+                    tint = Color.White,
+                    modifier = Modifier.size(19.dp)
+                )
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Text(text = subtitle, color = Color(0xFF94A3B8), fontSize = 11.5.sp)
             }
-            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color(0xFF64748B))
+            Icon(
+                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                tint = Color(0xFF64748B),
+                modifier = Modifier.size(16.dp)
+            )
         }
     }
 
@@ -2924,12 +2957,13 @@ class MainActivity : ComponentActivity() {
         onExpand: () -> Unit
     ) {
         // Slot order: 0=Beranda(0), 1=Jelajahi(1), 2=Pustaka(2), 3=Cari(4), 4=Akun(3)
+        data class NavSlot(val tabIdx: Int, val iconNormal: Int, val iconBold: Int, val desc: String)
         val slots = listOf(
-            Triple(0, Icons.Rounded.Home, "Beranda"),
-            Triple(1, Icons.Rounded.Explore, "Jelajahi"),
-            Triple(2, Icons.Rounded.CollectionsBookmark, "Pustaka"),
-            Triple(4, Icons.Rounded.Search, "Cari"),
-            Triple(3, Icons.Rounded.Person, "Akun")
+            NavSlot(0, R.drawable.ic_home, R.drawable.ic_home_bold, "Beranda"),
+            NavSlot(1, R.drawable.ic_jelajahi, R.drawable.ic_jelajahi_bold, "Jelajahi"),
+            NavSlot(2, R.drawable.ic_pustaka, R.drawable.ic_pustaka_bold, "Pustaka"),
+            NavSlot(4, R.drawable.ic_search, R.drawable.ic_search_bold, "Cari"),
+            NavSlot(3, R.drawable.ic_profile, R.drawable.ic_profile, "Akun")
         )
 
         Box(
@@ -2944,6 +2978,7 @@ class MainActivity : ComponentActivity() {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val activeSlot = slots.firstOrNull { it.tabIdx == activeTab } ?: slots[0]
                     Box(
                         modifier = Modifier
                             .size(54.dp)
@@ -2954,10 +2989,10 @@ class MainActivity : ComponentActivity() {
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            slots.firstOrNull { it.first == activeTab }?.second ?: Icons.Rounded.Home,
+                            painter = androidx.compose.ui.res.painterResource(activeSlot.iconBold),
                             contentDescription = "Navigasi",
                             tint = Color.White,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                     Box(
@@ -2970,10 +3005,10 @@ class MainActivity : ComponentActivity() {
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            Icons.Rounded.Search,
+                            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_search),
                             contentDescription = "Cari",
                             tint = Color.White,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
@@ -2988,22 +3023,24 @@ class MainActivity : ComponentActivity() {
                         .padding(horizontal = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    slots.forEach { (tabIdx, icon, desc) ->
-                        val isSel = activeTab == tabIdx
+                    slots.forEach { slot ->
+                        val isSel = activeTab == slot.tabIdx
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(46.dp)
                                 .clip(RoundedCornerShape(50))
                                 .background(if (isSel) Color(0x26FFFFFF) else Color.Transparent)
-                                .clickable { onSelectTab(tabIdx) },
+                                .clickable { onSelectTab(slot.tabIdx) },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                icon,
-                                contentDescription = desc,
+                                painter = androidx.compose.ui.res.painterResource(
+                                    if (isSel) slot.iconBold else slot.iconNormal
+                                ),
+                                contentDescription = slot.desc,
                                 tint = if (isSel) Color.White else Color(0xFF94A3B8),
-                                modifier = Modifier.size(23.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }

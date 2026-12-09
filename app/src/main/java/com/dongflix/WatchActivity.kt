@@ -1032,7 +1032,7 @@ class WatchActivity : ComponentActivity() {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(if (isFullscreen) Modifier.fillMaxHeight() else Modifier.aspectRatio(16f / 9f))
+                    .then(if (isFullscreen) Modifier.fillMaxHeight() else Modifier.height(220.dp))
                     .background(Color.Black)
                     .pointerInput(Unit) {
                         detectTapGestures(
@@ -1193,27 +1193,41 @@ class WatchActivity : ComponentActivity() {
                                     finish()
                                 } else minimizeToMiniPlayer()
                             }) {
-                                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Tutup", tint = Color.White)
+                                Icon(
+                                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_back_arrow),
+                                    contentDescription = "Tutup",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
+                                )
                             }
-                            Text(
-                                text = detailTitle,
-                                color = Color.White,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = if (isFillModeActive) "Fill" else "Fit",
-                                color = Color.White,
-                                fontSize = 12.sp,
+                            Spacer(modifier = Modifier.weight(1f))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .clickable { isFillModeActive = !isFillModeActive }
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
+                            ) {
+                                Icon(
+                                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_fill),
+                                    contentDescription = "Fill",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = if (isFillModeActive) "Fit" else "Fill",
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
                             IconButton(onClick = { showQualityDialog = true }) {
-                                Icon(Icons.Rounded.Settings, contentDescription = "Pengaturan", tint = Color.White)
+                                Icon(
+                                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_settings),
+                                    contentDescription = "Pengaturan",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
                             }
                         }
 
@@ -1229,7 +1243,12 @@ class WatchActivity : ComponentActivity() {
                                         playEpisodeByIndex(currentEpisodeIndex + 1, 0)
                                     }
                                 }) {
-                                    Icon(Icons.Rounded.SkipPrevious, contentDescription = "Prev", tint = Color.White, modifier = Modifier.size(30.dp))
+                                    Icon(
+                                        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_prev),
+                                        contentDescription = "Prev",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(22.dp)
+                                    )
                                 }
                             }
                             IconButton(onClick = {
@@ -1241,11 +1260,16 @@ class WatchActivity : ComponentActivity() {
                                     } catch (_: Exception) {}
                                 }
                             }) {
-                                Icon(Icons.Rounded.Replay10, contentDescription = "-10s", tint = Color.White, modifier = Modifier.size(30.dp))
+                                Icon(
+                                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_rewind),
+                                    contentDescription = "-10s",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(28.dp)
+                                )
                             }
                             Box(
                                 modifier = Modifier
-                                    .size(52.dp)
+                                    .size(54.dp)
                                     .clip(CircleShape)
                                     .background(Color.White)
                                     .clickable {
@@ -1263,10 +1287,12 @@ class WatchActivity : ComponentActivity() {
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    if (isPlayingState) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    painter = androidx.compose.ui.res.painterResource(
+                                        if (isPlayingState) R.drawable.ic_pause else R.drawable.ic_play1
+                                    ),
                                     contentDescription = "Play/Pause",
                                     tint = Color.Black,
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(26.dp)
                                 )
                             }
                             IconButton(onClick = {
@@ -1278,7 +1304,12 @@ class WatchActivity : ComponentActivity() {
                                     } catch (_: Exception) {}
                                 }
                             }) {
-                                Icon(Icons.Rounded.Forward10, contentDescription = "+10s", tint = Color.White, modifier = Modifier.size(30.dp))
+                                Icon(
+                                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_forward),
+                                    contentDescription = "+10s",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(28.dp)
+                                )
                             }
                             if (!isFullscreenOnly && episodeList.isNotEmpty()) {
                                 IconButton(onClick = {
@@ -1286,7 +1317,12 @@ class WatchActivity : ComponentActivity() {
                                         playEpisodeByIndex(currentEpisodeIndex - 1, 0)
                                     }
                                 }) {
-                                    Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = Color.White, modifier = Modifier.size(30.dp))
+                                    Icon(
+                                        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_next),
+                                        contentDescription = "Next",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(22.dp)
+                                    )
                                 }
                             }
                         }
@@ -1324,9 +1360,12 @@ class WatchActivity : ComponentActivity() {
                                         modifier = Modifier.size(32.dp)
                                     ) {
                                         Icon(
-                                            if (isFullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
+                                            painter = androidx.compose.ui.res.painterResource(
+                                                if (isFullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen
+                                            ),
                                             contentDescription = "Fullscreen",
-                                            tint = Color.White
+                                            tint = Color.White,
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
@@ -1359,49 +1398,61 @@ class WatchActivity : ComponentActivity() {
                         .padding(horizontal = 16.dp, vertical = 14.dp)
                         .navigationBarsPadding()
                 ) {
-                    // Title row with chevron
+                    // Title + Meta row matching screenshot & activity_watch.xml
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { showDetailSheet = true },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (detailCover.isNotEmpty()) {
-                            AsyncImage(
-                                model = detailCover,
-                                contentDescription = detailTitle,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF1A1E29))
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF12141A))
+                        ) {
+                            if (detailCover.isNotEmpty()) {
+                                AsyncImage(
+                                    model = detailCover,
+                                    contentDescription = detailTitle,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
                         }
-                        Text(
-                            text = detailTitle,
-                            color = Color.White,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color(0xFF94A3B8))
-                    }
-
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Schedule, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(14.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(detailDurationText, color = Color(0xFF94A3B8), fontSize = 12.sp)
                         Spacer(modifier = Modifier.width(12.dp))
-                        Icon(Icons.Rounded.Visibility, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(14.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(formatViewsText(detailViewsCount), color = Color(0xFF94A3B8), fontSize = 12.sp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = detailTitle,
+                                    color = Color.White,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Icon(
+                                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_chevron_right),
+                                    contentDescription = null,
+                                    tint = Color(0xFF94A3B8),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(detailDurationText, color = Color(0xFF94A3B8), fontSize = 12.sp)
+                                Text("  •  ", color = Color(0xFF64748B), fontSize = 12.sp)
+                                Text(formatViewsText(detailViewsCount), color = Color(0xFF94A3B8), fontSize = 12.sp)
+                            }
+                        }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     // Action Pills Row
                     Row(
@@ -1417,68 +1468,59 @@ class WatchActivity : ComponentActivity() {
                                 .clip(RoundedCornerShape(50))
                                 .background(Color(0xFF151822))
                                 .border(1.dp, Color(0x18FFFFFF), RoundedCornerShape(50))
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 14.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.clickable { toggleReaction("like") }
                             ) {
-                                Icon(
-                                    Icons.Rounded.ThumbUp,
-                                    contentDescription = "Like",
-                                    tint = if (userReaction == "like") Color(0xFF38BDF8) else Color.White,
-                                    modifier = Modifier.size(16.dp)
+                                Text(
+                                    "Suka $likeCount",
+                                    color = if (userReaction == "like") Color(0xFF38BDF8) else Color(0xFFE5E7EB),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold
                                 )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text("$likeCount", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                             Box(
                                 modifier = Modifier
                                     .padding(horizontal = 10.dp)
                                     .width(1.dp)
                                     .height(14.dp)
-                                    .background(Color(0x28FFFFFF))
+                                    .background(Color(0xFF2B303C))
                             )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.clickable { toggleReaction("dislike") }
                             ) {
-                                Icon(
-                                    Icons.Rounded.ThumbDown,
-                                    contentDescription = "Dislike",
-                                    tint = if (userReaction == "dislike") Color(0xFFEF4444) else Color(0xFF94A3B8),
-                                    modifier = Modifier.size(16.dp)
+                                Text(
+                                    "$dislikeCount",
+                                    color = if (userReaction == "dislike") Color(0xFFEF4444) else Color(0xFF94A3B8),
+                                    fontSize = 13.sp
                                 )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text("$dislikeCount", color = Color(0xFF94A3B8), fontSize = 12.sp)
                             }
                         }
 
                         // Favorit pill
                         ActionPill(
-                            icon = if (isFavoriteSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                            iconRes = if (isFavoriteSaved) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark,
                             label = if (isFavoriteSaved) "Tersimpan" else "Simpan",
-                            tint = if (isFavoriteSaved) Color(0xFF38BDF8) else Color.White
+                            tint = if (isFavoriteSaved) Color(0xFF38BDF8) else Color(0xFFE5E7EB)
                         ) { toggleFavorite() }
 
                         // Server pill
                         val srvName = currentEpisodeServerNames.getOrNull(selectedServerIndex) ?: "Server"
-                        ActionPill(Icons.Rounded.Dns, srvName, Color.White) { showServerDialog = true }
+                        ActionPill(R.drawable.ic_server, srvName, Color(0xFFE5E7EB)) { showServerDialog = true }
 
                         // Download pill
                         ActionPill(
-                            icon = when (downloadStatus) {
-                                "completed" -> Icons.Rounded.CheckCircle
-                                "downloading" -> Icons.Rounded.Downloading
-                                else -> Icons.Rounded.Download
-                            },
+                            iconRes = R.drawable.ic_download,
                             label = when (downloadStatus) {
                                 "completed" -> "Tersimpan"
                                 "downloading" -> "$downloadProgress%"
                                 else -> "Unduh"
                             },
-                            tint = if (downloadStatus == "completed") Color(0xFF22C55E) else Color.White
+                            tint = if (downloadStatus == "completed") Color(0xFF22C55E) else Color(0xFFE5E7EB)
                         ) {
                             val epLabel = episodeList.getOrNull(currentEpisodeIndex)?.get("episode")?.toString()
                                 ?: "Ep ${currentEpisodeIndex + 1}"
@@ -1493,7 +1535,7 @@ class WatchActivity : ComponentActivity() {
                         }
 
                         // Report pill
-                        ActionPill(Icons.Rounded.WarningAmber, "Laporkan", Color(0xFFF87171)) {
+                        ActionPill(R.drawable.ic_report, "Laporkan", Color(0xFFF87171)) {
                             val epLabel = episodeList.getOrNull(currentEpisodeIndex)?.get("episode")?.toString() ?: "-"
                             val payload = "LAPORAN VIDEO ERROR DONGFLIX\nJudul: $detailTitle\nEpisode: $epLabel\nSlug: $currentSlug"
                             DongflixToast.show(ctx, "Mengirim laporan...")
@@ -1594,7 +1636,12 @@ class WatchActivity : ComponentActivity() {
                             fontSize = 13.sp
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp))
+                        Icon(
+                            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_chevron_right),
+                            contentDescription = null,
+                            tint = Color(0xFF94A3B8),
+                            modifier = Modifier.size(16.dp)
+                        )
                     }
 
                     // Rekomendasi Serupa
@@ -1722,7 +1769,7 @@ class WatchActivity : ComponentActivity() {
 
     @Composable
     private fun ActionPill(
-        icon: androidx.compose.ui.graphics.vector.ImageVector,
+        iconRes: Int,
         label: String,
         tint: Color,
         onClick: () -> Unit
@@ -1733,12 +1780,17 @@ class WatchActivity : ComponentActivity() {
                 .background(Color(0xFF151822))
                 .border(1.dp, Color(0x18FFFFFF), RoundedCornerShape(50))
                 .clickable(onClick = onClick)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 14.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(16.dp))
+            Icon(
+                painter = androidx.compose.ui.res.painterResource(iconRes),
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier.size(15.dp)
+            )
             Spacer(modifier = Modifier.width(6.dp))
-            Text(text = label, color = tint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(text = label, color = tint, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 

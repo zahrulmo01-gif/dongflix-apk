@@ -36,12 +36,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBackIosNew
-import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Crop
-import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -280,7 +277,7 @@ class EditProfileActivity : ComponentActivity() {
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                Icons.Rounded.ArrowBackIosNew,
+                                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_back_arrow),
                                 contentDescription = "Kembali",
                                 tint = Color.White,
                                 modifier = Modifier.size(16.dp)
@@ -407,7 +404,7 @@ class EditProfileActivity : ComponentActivity() {
                                 )
                             } else {
                                 Icon(
-                                    Icons.Rounded.CameraAlt,
+                                    Icons.Rounded.Edit,
                                     contentDescription = "Ubah Foto",
                                     tint = Color(0xFF0B0C10),
                                     modifier = Modifier.size(17.dp)

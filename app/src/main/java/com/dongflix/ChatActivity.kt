@@ -578,7 +578,7 @@ class ChatActivity : ComponentActivity() {
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            Icons.Rounded.ArrowBackIosNew,
+                            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_back_arrow),
                             contentDescription = "Kembali",
                             tint = Color.White,
                             modifier = Modifier.size(18.dp)
@@ -822,7 +822,7 @@ class ChatActivity : ComponentActivity() {
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            Icons.Rounded.EmojiEmotions,
+                            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_sticker),
                             contentDescription = "Stiker",
                             tint = Color.White,
                             modifier = Modifier.size(20.dp)
@@ -1016,7 +1016,7 @@ class ChatActivity : ComponentActivity() {
                             .clip(RoundedCornerShape(18.dp))
                             .background(Color(0xFF161922))
                     ) {
-                        SheetActionRow("Balas", Icons.Rounded.Reply, Color(0xFF38BDF8), Color(0xFF111318)) {
+                        SheetActionRow("Balas", Icons.Rounded.ArrowBack, Color(0xFF38BDF8), Color(0xFF111318)) {
                             actionSheetMsg = null
                             editingMessageId = ""
                             editPreviewText = ""
@@ -1044,7 +1044,7 @@ class ChatActivity : ComponentActivity() {
 
                         if (!isGifOnly) {
                             HorizontalDivider(color = Color(0xFF232836), modifier = Modifier.padding(horizontal = 16.dp))
-                            SheetActionRow("Salin pesan", Icons.Rounded.ContentCopy, Color(0xFF38BDF8), Color(0xFF111318)) {
+                            SheetActionRow("Salin pesan", Icons.Rounded.Add, Color(0xFF38BDF8), Color(0xFF111318)) {
                                 actionSheetMsg = null
                                 if (targetMsg.text.trim().isEmpty()) {
                                     DongflixToast.show(ctx, "Pesan GIF tidak bisa disalin")
@@ -1058,7 +1058,7 @@ class ChatActivity : ComponentActivity() {
 
                         if (!isMine) {
                             HorizontalDivider(color = Color(0xFF232836), modifier = Modifier.padding(horizontal = 16.dp))
-                            SheetActionRow("Laporkan pesan", Icons.Rounded.WarningAmber, Color(0xFFFBBF24), Color(0xFF242018)) {
+                            SheetActionRow("Laporkan pesan", Icons.Rounded.Warning, Color(0xFFFBBF24), Color(0xFF242018)) {
                                 actionSheetMsg = null
                                 val reporter = currentUser?.email ?: "Anonim"
                                 val content = targetMsg.text.ifEmpty { if (targetMsg.stickerUrl.isNotEmpty()) "[Stiker]" else "-" }
@@ -1090,7 +1090,7 @@ class ChatActivity : ComponentActivity() {
                         ) {
                             SheetActionRow(
                                 label = "Hapus",
-                                icon = Icons.Rounded.DeleteOutline,
+                                icon = Icons.Rounded.Delete,
                                 iconTint = Color(0xFFEF4444),
                                 badgeBg = Color(0xFF2A1519),
                                 labelColor = Color(0xFFEF4444)

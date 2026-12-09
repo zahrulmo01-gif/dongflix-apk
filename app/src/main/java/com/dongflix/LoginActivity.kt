@@ -27,8 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
+
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -748,14 +747,14 @@ private fun AuthSlide(
                     inner()
                 }
             )
-            Icon(
-                imageVector = if (isPassVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                contentDescription = null,
-                tint = Color(0xFFA1A1AA),
+            Text(
+                text = if (isPassVisible) "Tutup" else "Lihat",
+                color = Color(0xFFA1A1AA),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .offset(x = 32.dp)
-                    .size(20.dp)
                     .clickable { isPassVisible = !isPassVisible }
             )
         }

@@ -605,7 +605,7 @@ private fun ProfileScreen(
                     .fillMaxWidth()
                     .height(48.dp)
             ) {
-                listOf(Icons.Rounded.GridView, Icons.Rounded.History).forEachIndexed { idx, icon ->
+                listOf(Icons.Rounded.Menu, Icons.Rounded.Refresh).forEachIndexed { idx, icon ->
                     val selected = activeTab == idx
                     Box(
                         modifier = Modifier
@@ -705,7 +705,7 @@ private fun ProfileScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Lock,
+                                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_lock),
                                     contentDescription = null,
                                     tint = Color(0xFF8E95A5),
                                     modifier = Modifier.size(22.dp)
@@ -912,7 +912,7 @@ private fun ProfileScreen(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
 
-                ProfileOptionRow("Salin Link Profil", Icons.Rounded.ContentCopy, Color(0xFF38BDF8), fontFamily) {
+                ProfileOptionRow("Salin Link Profil", Icons.Rounded.Share, Color(0xFF38BDF8), fontFamily) {
                     showOptionsSheet = false
                     onCopyProfileLink()
                 }
@@ -921,7 +921,7 @@ private fun ProfileScreen(
                     onShareProfile()
                 }
                 if (!isOwnProfile) {
-                    ProfileOptionRow("Laporkan Pengguna", Icons.Rounded.Report, Color(0xFFF87171), fontFamily) {
+                    ProfileOptionRow("Laporkan Pengguna", Icons.Rounded.Warning, Color(0xFFF87171), fontFamily) {
                         showOptionsSheet = false
                         onReportProfile()
                     }
