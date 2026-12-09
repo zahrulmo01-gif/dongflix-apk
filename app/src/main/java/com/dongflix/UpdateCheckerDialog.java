@@ -69,7 +69,7 @@ public class UpdateCheckerDialog {
 	public static class UpdateInfo {
 		public String version = "";
 		public String updateRaw = "";
-		public boolean closedl = true;
+		public boolean closedl = false;
 		public boolean directUpdate = false;
 		public String linkup = "";
 	}
@@ -166,8 +166,8 @@ public class UpdateCheckerDialog {
 		UpdateInfo info = new UpdateInfo();
 		info.version = version != null ? version.trim() : "";
 		info.updateRaw = updateText != null ? updateText : "";
-		String closeNorm = closedlStr != null ? closedlStr.trim().toLowerCase(Locale.US) : "true";
-		info.closedl = !"false".equals(closeNorm);
+		String closeNorm = closedlStr != null ? closedlStr.trim().toLowerCase(Locale.US) : "false";
+		info.closedl = "true".equals(closeNorm);
 		String directNorm = directUpdateStr != null ? directUpdateStr.trim().toLowerCase(Locale.US) : "false";
 		info.directUpdate = "true".equals(directNorm);
 		info.linkup = linkupUrl != null ? linkupUrl.trim() : "";
@@ -229,8 +229,8 @@ public class UpdateCheckerDialog {
 		UpdateInfo info = new UpdateInfo();
 		info.version = obj.optString("version", "").trim();
 		info.updateRaw = obj.optString("update", "");
-		String closeRaw = obj.optString("closedl", "true").trim().toLowerCase(Locale.US);
-		info.closedl = !"false".equals(closeRaw);
+		String closeRaw = obj.optString("closedl", "false").trim().toLowerCase(Locale.US);
+		info.closedl = "true".equals(closeRaw);
 		String directRaw = obj.optString("direct_update", obj.optString("directUpdate", "false")).trim().toLowerCase(Locale.US);
 		info.directUpdate = "true".equals(directRaw);
 		info.linkup = obj.optString("linkup", obj.optString("url", "")).trim();
@@ -462,9 +462,10 @@ public class UpdateCheckerDialog {
 		final float d = activity.getResources().getDisplayMetrics().density;
 		final Typeface tf = resolveFont(activity);
 
+		final boolean canClose = !info.closedl;
 		final Dialog dialog = new Dialog(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
-		dialog.setCancelable(info.closedl);
-		dialog.setCanceledOnTouchOutside(info.closedl);
+		dialog.setCancelable(canClose);
+		dialog.setCanceledOnTouchOutside(canClose);
 		dialog.setOnDismissListener(dDialog -> stopRocketAnimation());
 
 		FrameLayout screenRoot = new FrameLayout(activity);
@@ -633,11 +634,11 @@ public class UpdateCheckerDialog {
 		);
 		latLp.topMargin = (int) (8 * d);
 		btnLater.setLayoutParams(latLp);
-		btnLater.setVisibility(info.closedl ? View.VISIBLE : View.GONE);
+		btnLater.setVisibility(canClose ? View.VISIBLE : View.GONE);
 		btnLater.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
-				dialog.dismiss();
+				if (canClose) dialog.dismiss();
 			}
 		});
 		contentCol.addView(btnLater);
@@ -651,7 +652,7 @@ public class UpdateCheckerDialog {
 				}
 				if (info.directUpdate) {
 					openExternalLink(activity, info.linkup);
-					if (info.closedl) dialog.dismiss();
+					if (canClose) dialog.dismiss();
 					return;
 				}
 				if (
@@ -898,7 +899,7 @@ public class UpdateCheckerDialog {
 							progressBar.setProgress(100);
 							tvProgressStatus.setText("Unduhan selesai. Membuka pemasangan...");
 							installApkInApp(activity, apkFile);
-							if (info.closedl) {
+							if (canClose) {
 								dialog.setCancelable(true);
 								btnLater.setEnabled(true);
 							}
@@ -917,7 +918,7 @@ public class UpdateCheckerDialog {
 							btnPrimary.setAlpha(1f);
 							tvBtnLabel.setText("Coba Lagi");
 							tvBtnLabel.setTypeface(tf, Typeface.NORMAL);
-							if (info.closedl) {
+							if (canClose) {
 								dialog.setCancelable(true);
 								btnLater.setEnabled(true);
 							}

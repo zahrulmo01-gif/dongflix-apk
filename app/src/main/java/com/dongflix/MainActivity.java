@@ -72,13 +72,13 @@ public class MainActivity extends AppCompatActivity {
 	private GridView gridview1;
 	private RecyclerView recyclerPopular, recyclerPopularDongflix, recyclerRomanceDonghua, recyclerSearchList;
 	private RecyclerView recyclerCultivationDonghua, recyclerCompletedDonghua, recyclerComedyDonghua, recyclerMysteryDonghua, recyclerMovieDonghua;
-	private TextView textHeroTitle, textHeroDesc, textSeeAll, btnClearSearch, textSearchSectionLabel;
+	private TextView textHeroTitle, textHeroDesc, textHeroEpsBadge, textHeroStatusBadge, textSeeAll, btnClearSearch, textSearchSectionLabel;
 	private TextView textPopularDongflixSeeAll, textRomanceSeeAll;
 	private TextView textCultivationSeeAll, textCompletedSeeAll, textComedySeeAll, textMysterySeeAll, textMovieSeeAll;
-	private ImageView imgHeroBanner, imgPlayIcon, imgHeroFavorite, imgTopNotif, imgTopChat, imgUserAvatar;
+	private ImageView imgHeroBanner, imgHeroBgBlur, imgPlayIcon, imgHeroFavorite, imgTopNotif, imgTopChat, imgUserAvatar;
 	private LinearLayout btnHeroPlay, indicatorCapsule, searchBarContainer;
-	private FrameLayout btnHeroFavorite, btnTopNotif, btnTopChat, topActionPill;
-	private View topActionPillBlurBg, heroContainer;
+	private FrameLayout btnHeroFavorite, btnTopNotif, btnTopChat, topActionPill, heroCardStage;
+	private View topActionPillBlurBg, heroContainer, heroSliderCard, heroCardScrim;
 	private View dot0, dot1, dot2, dot3, dot4;
 	private EditText inputSearch;
 	private final Handler heroSliderHandler = new Handler(Looper.getMainLooper());
@@ -959,8 +959,9 @@ public class MainActivity extends AppCompatActivity {
 		} catch (Exception ignored) {}
 	}
 
-	private void loadBlurredHeroCover(String coverUrl) {
-		if (imgHeroBanner == null || coverUrl == null || coverUrl.isEmpty() || isFinishing() || isDestroyed()) return;
+	private void loadBlurredHeroCover(final String coverUrl) {
+		final ImageView targetView = imgHeroBgBlur != null ? imgHeroBgBlur : imgHeroBanner;
+		if (targetView == null || coverUrl == null || coverUrl.isEmpty() || isFinishing() || isDestroyed()) return;
 		Glide.with(MainActivity.this)
 			.asBitmap()
 			.load(Uri.parse(coverUrl))
@@ -968,15 +969,15 @@ public class MainActivity extends AppCompatActivity {
 				@Override
 				public void onResourceReady(@NonNull Bitmap resource,
 					com.bumptech.glide.request.transition.Transition<? super Bitmap> transition) {
-					if (isFinishing() || isDestroyed() || heroCurrentIndex != 0 || imgHeroBanner == null) return;
+					if (isFinishing() || isDestroyed()) return;
 					try {
 						int w = Math.max(24, resource.getWidth() / 10);
 						int h = Math.max(24, resource.getHeight() / 10);
 						Bitmap small = Bitmap.createScaledBitmap(resource, w, h, true);
 						Bitmap blurred = fastBoxBlur(small, 6);
-						imgHeroBanner.setImageBitmap(blurred);
+						targetView.setImageBitmap(blurred);
 					} catch (Throwable e) {
-						imgHeroBanner.setImageBitmap(resource);
+						targetView.setImageBitmap(resource);
 					}
 				}
 				@Override
@@ -1080,30 +1081,25 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void ensureHeroLeaderboardCard() {
-		if (heroLeaderboardCard != null || !(heroContainer instanceof ViewGroup)) return;
+		ViewGroup stage = heroCardStage != null ? heroCardStage : (heroContainer instanceof ViewGroup ? (ViewGroup) heroContainer : null);
+		if (heroLeaderboardCard != null || stage == null) return;
 		float d = getResources().getDisplayMetrics().density;
-		int statusH = 0;
-		int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
-		if (resId > 0) statusH = getResources().getDimensionPixelSize(resId);
 
 		heroLeaderboardCard = new LinearLayout(this);
 		heroLeaderboardCard.setOrientation(LinearLayout.VERTICAL);
 		heroLeaderboardCard.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
-		RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (228 * d)
 		);
-		lp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
 		lp.leftMargin = (int) (16 * d);
 		lp.rightMargin = (int) (16 * d);
-		lp.topMargin = statusH + (int) (60 * d);
-		lp.bottomMargin = (int) (36 * d);
 		heroLeaderboardCard.setLayoutParams(lp);
 		GradientDrawable cardBg = new GradientDrawable();
 		cardBg.setColor(Color.parseColor("#B3111318"));
 		cardBg.setCornerRadius(20 * d);
 		cardBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
 		heroLeaderboardCard.setBackground(cardBg);
-		((ViewGroup) heroContainer).addView(heroLeaderboardCard);
+		stage.addView(heroLeaderboardCard);
 	}
 
 	private String formatCompactHeroScore(HeroLeaderEntry e) {
@@ -1348,25 +1344,38 @@ public class MainActivity extends AppCompatActivity {
 		inactiveDot.setCornerRadius(100f);
 
 		View heroTextGroup = findViewById(R.id.layout_hero_text);
-		View heroActionGroup = findViewById(R.id.hero_action_group);
 		if (pos == 0) {
-			if (heroTextGroup != null) heroTextGroup.setVisibility(View.GONE);
-			if (heroActionGroup != null) heroActionGroup.setVisibility(View.GONE);
+			if (heroSliderCard != null) heroSliderCard.setVisibility(View.GONE);
 			renderHeroLeaderboardCard();
 			if (heroLeaderboardCard != null) heroLeaderboardCard.setVisibility(View.VISIBLE);
 			String firstCover = normalizeCoverUrl(safeStr(listMap.get(0), "cover", ""));
 			loadBlurredHeroCover(firstCover);
 		} else {
 			if (heroLeaderboardCard != null) heroLeaderboardCard.setVisibility(View.GONE);
+			if (heroSliderCard != null) heroSliderCard.setVisibility(View.VISIBLE);
 			if (heroTextGroup != null) heroTextGroup.setVisibility(View.VISIBLE);
-			if (heroActionGroup != null) heroActionGroup.setVisibility(View.VISIBLE);
 			HashMap<String, Object> item = listMap.get(pos - 1);
 			currentHeroItem = item;
 			String heroCover = normalizeCoverUrl(safeStr(item, "cover", ""));
 			final String heroSlug = safeStr(item, "slug", "");
 			if (textHeroTitle != null) textHeroTitle.setText(cleanText(safeStr(item, "title", "")));
 			if (textHeroDesc != null) textHeroDesc.setText(cleanText(safeStr(item, "synopsis", "")));
-			updateHeroFavoriteIcon(heroSlug);
+			if (textHeroEpsBadge != null) {
+				String epRaw = cleanText(safeStr(item, "episode", "")).trim();
+				if (epRaw.isEmpty()) {
+					textHeroEpsBadge.setText("Donghua");
+				} else if (epRaw.toLowerCase(Locale.US).startsWith("ep")) {
+					textHeroEpsBadge.setText(epRaw);
+				} else {
+					textHeroEpsBadge.setText("Ep " + epRaw);
+				}
+			}
+			if (textHeroStatusBadge != null) {
+				String stRaw = cleanText(safeStr(item, "status", "")).trim().toUpperCase(Locale.US);
+				if (stRaw.isEmpty()) stRaw = "ONGOING";
+				textHeroStatusBadge.setText(stRaw);
+			}
+			loadBlurredHeroCover(heroCover);
 			if (imgHeroBanner != null && !heroCover.isEmpty()) {
 				if (animate) {
 					imgHeroBanner.animate().cancel();
@@ -1383,8 +1392,8 @@ public class MainActivity extends AppCompatActivity {
 				heroTextGroup.setAlpha(0.65f);
 				heroTextGroup.animate().alpha(1f).setDuration(200).start();
 			}
-			if (btnHeroPlay != null) {
-				btnHeroPlay.setOnClickListener(new View.OnClickListener() {
+			if (heroSliderCard != null) {
+				heroSliderCard.setOnClickListener(new View.OnClickListener() {
 					@Override
 					public void onClick(View v) { openWatchBySlug(heroSlug); }
 				});
@@ -4086,6 +4095,8 @@ public class MainActivity extends AppCompatActivity {
 		textSearchSectionLabel = findViewById(R.id.text_search_section_label);
 		textHeroTitle = findViewById(R.id.text_hero_title);
 		textHeroDesc = findViewById(R.id.text_hero_desc);
+		textHeroEpsBadge = findViewById(R.id.text_hero_eps_badge);
+		textHeroStatusBadge = findViewById(R.id.text_hero_status_badge);
 		textSeeAll = findViewById(R.id.text_see_all);
 		textPopularDongflixSeeAll = findViewById(R.id.text_popular_dongflix_see_all);
 		textRomanceSeeAll = findViewById(R.id.text_romance_see_all);
@@ -4095,11 +4106,39 @@ public class MainActivity extends AppCompatActivity {
 		textMysterySeeAll = findViewById(R.id.text_mystery_see_all);
 		textMovieSeeAll = findViewById(R.id.text_movie_see_all);
 		imgHeroBanner = findViewById(R.id.img_hero_banner);
+		imgHeroBgBlur = findViewById(R.id.img_hero_bg_blur);
+		heroCardStage = findViewById(R.id.hero_card_stage);
+		heroSliderCard = findViewById(R.id.hero_slider_card);
+		heroCardScrim = findViewById(R.id.hero_card_scrim);
+		if (heroCardScrim != null) {
+			heroCardScrim.setBackground(new GradientDrawable(
+				GradientDrawable.Orientation.TOP_BOTTOM,
+				new int[]{Color.TRANSPARENT, Color.parseColor("#8C0B0C10"), Color.parseColor("#EC0B0C10")}
+			));
+		}
+		float heroD = getResources().getDisplayMetrics().density;
+		if (textHeroEpsBadge != null) {
+			GradientDrawable epsBg = new GradientDrawable();
+			epsBg.setColor(Color.parseColor("#80111318"));
+			epsBg.setCornerRadius(999f);
+			epsBg.setStroke(Math.max(1, (int) (1 * heroD)), Color.parseColor("#33FFFFFF"));
+			textHeroEpsBadge.setBackground(epsBg);
+			textHeroEpsBadge.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		}
+		if (textHeroStatusBadge != null) {
+			GradientDrawable stBg = new GradientDrawable();
+			stBg.setColor(Color.parseColor("#2E3B82F6"));
+			stBg.setCornerRadius(999f);
+			stBg.setStroke(Math.max(1, (int) (1 * heroD)), Color.parseColor("#6660A5FA"));
+			textHeroStatusBadge.setBackground(stBg);
+			textHeroStatusBadge.setTextColor(Color.parseColor("#93C5FD"));
+			textHeroStatusBadge.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		}
 		imgUserAvatar = findViewById(R.id.img_user_avatar);
-		btnHeroPlay = findViewById(R.id.btn_hero_play);
-		btnHeroFavorite = findViewById(R.id.btn_hero_favorite);
-		imgHeroFavorite = findViewById(R.id.img_hero_favorite);
-		imgPlayIcon = findViewById(R.id.img_play_icon);
+		btnHeroPlay = null;
+		btnHeroFavorite = null;
+		imgHeroFavorite = null;
+		imgPlayIcon = null;
 		indicatorCapsule = findViewById(R.id.indicator_capsule);
 		heroContainer = findViewById(R.id.hero_container);
 		dot0 = findViewById(R.id.dot_0);
