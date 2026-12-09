@@ -85,6 +85,13 @@ public class MainActivity extends AppCompatActivity {
 	private Runnable heroSliderRunnable;
 	private int heroCurrentIndex = 0;
 	private float heroSwipeStartX = 0f;
+	private LinearLayout heroLeaderboardCard;
+	private String heroLbMetric = "EXP";
+	private final ArrayList<HeroLeaderEntry> heroLbEntries = new ArrayList<>();
+	private static class HeroLeaderEntry {
+		String key, name, photoUrl, frameUrl;
+		long exp, watchMs;
+	}
 	private float heroSwipeStartY = 0f;
 	private boolean isSwipingHero = false;
 	private FrameLayout pullRefreshIndicator;
@@ -202,6 +209,7 @@ public class MainActivity extends AppCompatActivity {
 			loadUserHistoryAndFavoritesFromFirebase(currentUser);
 			attachFirebasePopularityListeners();
 			attachGlobalChatTickerListener();
+			loadHeroLeaderboardData();
 			DongflixNotificationHelper.attachUnreadBadgeAndSystemPush(this, btnTopNotif);
 			UpdateCheckerDialog.checkForUpdate(this);
 		}
@@ -915,9 +923,411 @@ public class MainActivity extends AppCompatActivity {
 		if (imgPullRefreshIcon != null) imgPullRefreshIcon.setVisibility(View.VISIBLE);
 	}
 
+	private void loadHeroLeaderboardData() {
+		try {
+			FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+				.getReference("users")
+				.addListenerForSingleValueEvent(new ValueEventListener() {
+					@Override
+					public void onDataChange(@NonNull DataSnapshot snapshot) {
+						if (isFinishing() || isDestroyed() || !snapshot.exists()) return;
+						heroLbEntries.clear();
+						for (DataSnapshot userSnap : snapshot.getChildren()) {
+							HeroLeaderEntry e = new HeroLeaderEntry();
+							e.key = userSnap.getKey() != null ? userSnap.getKey() : "";
+							String n = userSnap.child("name").getValue() != null ? userSnap.child("name").getValue().toString().trim() : "";
+							String un = userSnap.child("username").getValue() != null ? userSnap.child("username").getValue().toString().trim() : "";
+							e.name = !n.isEmpty() ? n : (!un.isEmpty() ? un : "Pengguna");
+							e.photoUrl = userSnap.child("photoURL").getValue() != null ? userSnap.child("photoURL").getValue().toString().trim() : "";
+							e.frameUrl = userSnap.child("avatarFrame").getValue() != null ? userSnap.child("avatarFrame").getValue().toString().trim() : "";
+							e.exp = parseLongSafe(userSnap.child("exp").getValue());
+							long wMs = 0L;
+							for (DataSnapshot h : userSnap.child("history").getChildren()) {
+								wMs += parseLongSafe(h.child("positionMs").getValue());
+							}
+							e.watchMs = wMs;
+							heroLbEntries.add(e);
+						}
+						if (heroCurrentIndex == 0 && heroLeaderboardCard != null) {
+							renderHeroLeaderboardCard();
+						}
+					}
+					@Override public void onCancelled(@NonNull DatabaseError error) {}
+				});
+		} catch (Exception ignored) {}
+	}
+
+	private void loadBlurredHeroCover(String coverUrl) {
+		if (imgHeroBanner == null || coverUrl == null || coverUrl.isEmpty() || isFinishing() || isDestroyed()) return;
+		Glide.with(MainActivity.this)
+			.asBitmap()
+			.load(Uri.parse(coverUrl))
+			.into(new com.bumptech.glide.request.target.CustomTarget<Bitmap>() {
+				@Override
+				public void onResourceReady(@NonNull Bitmap resource,
+					com.bumptech.glide.request.transition.Transition<? super Bitmap> transition) {
+					if (isFinishing() || isDestroyed() || heroCurrentIndex != 0 || imgHeroBanner == null) return;
+					try {
+						int w = Math.max(24, resource.getWidth() / 10);
+						int h = Math.max(24, resource.getHeight() / 10);
+						Bitmap small = Bitmap.createScaledBitmap(resource, w, h, true);
+						Bitmap blurred = fastBoxBlur(small, 6);
+						imgHeroBanner.setImageBitmap(blurred);
+					} catch (Throwable e) {
+						imgHeroBanner.setImageBitmap(resource);
+					}
+				}
+				@Override
+				public void onLoadCleared(Drawable placeholder) {}
+			});
+	}
+
+	private Bitmap fastBoxBlur(Bitmap sentBitmap, int radius) {
+		Bitmap bitmap = sentBitmap.copy(Bitmap.Config.ARGB_8888, true);
+		int w = bitmap.getWidth();
+		int h = bitmap.getHeight();
+		int[] pix = new int[w * h];
+		bitmap.getPixels(pix, 0, w, 0, 0, w, h);
+		int wm = w - 1;
+		int hm = h - 1;
+		int wh = w * h;
+		int div = radius + radius + 1;
+		int[] r = new int[wh];
+		int[] g = new int[wh];
+		int[] b = new int[wh];
+		int rsum, gsum, bsum, x, y, i, p, yp, yi, yw;
+		int[] vmin = new int[Math.max(w, h)];
+		int divsum = (div + 1) >> 1;
+		divsum *= divsum;
+		int[] dv = new int[256 * divsum];
+		for (i = 0; i < 256 * divsum; i++) dv[i] = (i / divsum);
+		yw = yi = 0;
+		int[][] stack = new int[div][3];
+		int stackpointer, stackstart, rbs, routsum, goutsum, boutsum, rinsum, ginsum, binsum;
+		int r1 = radius + 1;
+		for (y = 0; y < h; y++) {
+			rinsum = ginsum = binsum = routsum = goutsum = boutsum = rsum = gsum = bsum = 0;
+			for (i = -radius; i <= radius; i++) {
+				p = pix[yi + Math.min(wm, Math.max(i, 0))];
+				int[] sir = stack[i + radius];
+				sir[0] = (p & 0xff0000) >> 16;
+				sir[1] = (p & 0x00ff00) >> 8;
+				sir[2] = (p & 0x0000ff);
+				rbs = r1 - Math.abs(i);
+				rsum += sir[0] * rbs; gsum += sir[1] * rbs; bsum += sir[2] * rbs;
+				if (i > 0) { rinsum += sir[0]; ginsum += sir[1]; binsum += sir[2]; }
+				else { routsum += sir[0]; goutsum += sir[1]; boutsum += sir[2]; }
+			}
+			stackpointer = radius;
+			for (x = 0; x < w; x++) {
+				r[yi] = dv[rsum]; g[yi] = dv[gsum]; b[yi] = dv[bsum];
+				rsum -= routsum; gsum -= goutsum; bsum -= boutsum;
+				stackstart = stackpointer - radius + div;
+				int[] sir = stack[stackstart % div];
+				routsum -= sir[0]; goutsum -= sir[1]; boutsum -= sir[2];
+				if (y == 0) vmin[x] = Math.min(x + radius + 1, wm);
+				p = pix[yw + vmin[x]];
+				sir[0] = (p & 0xff0000) >> 16;
+				sir[1] = (p & 0x00ff00) >> 8;
+				sir[2] = (p & 0x0000ff);
+				rinsum += sir[0]; ginsum += sir[1]; binsum += sir[2];
+				rsum += rinsum; gsum += ginsum; bsum += binsum;
+				stackpointer = (stackpointer + 1) % div;
+				sir = stack[(stackpointer) % div];
+				routsum += sir[0]; goutsum += sir[1]; boutsum += sir[2];
+				rinsum -= sir[0]; ginsum -= sir[1]; binsum -= sir[2];
+				yi++;
+			}
+			yw += w;
+		}
+		for (x = 0; x < w; x++) {
+			rinsum = ginsum = binsum = routsum = goutsum = boutsum = rsum = gsum = bsum = 0;
+			yp = -radius * w;
+			for (i = -radius; i <= radius; i++) {
+				yi = Math.max(0, yp) + x;
+				int[] sir = stack[i + radius];
+				sir[0] = r[yi]; sir[1] = g[yi]; sir[2] = b[yi];
+				rbs = r1 - Math.abs(i);
+				rsum += r[yi] * rbs; gsum += g[yi] * rbs; bsum += b[yi] * rbs;
+				if (i > 0) { rinsum += sir[0]; ginsum += sir[1]; binsum += sir[2]; }
+				else { routsum += sir[0]; goutsum += sir[1]; boutsum += sir[2]; }
+				if (i < hm) yp += w;
+			}
+			yi = x;
+			stackpointer = radius;
+			for (y = 0; y < h; y++) {
+				pix[yi] = (0xff000000 & pix[yi]) | (dv[rsum] << 16) | (dv[gsum] << 8) | dv[bsum];
+				rsum -= routsum; gsum -= goutsum; bsum -= boutsum;
+				stackstart = stackpointer - radius + div;
+				int[] sir = stack[stackstart % div];
+				routsum -= sir[0]; goutsum -= sir[1]; boutsum -= sir[2];
+				if (x == 0) vmin[y] = Math.min(y + r1, hm) * w;
+				p = x + vmin[y];
+				sir[0] = r[p]; sir[1] = g[p]; sir[2] = b[p];
+				rinsum += sir[0]; ginsum += sir[1]; binsum += sir[2];
+				rsum += rinsum; gsum += ginsum; bsum += binsum;
+				stackpointer = (stackpointer + 1) % div;
+				sir = stack[stackpointer];
+				routsum += sir[0]; goutsum += sir[1]; boutsum += sir[2];
+				rinsum -= sir[0]; ginsum -= sir[1]; binsum -= sir[2];
+				yi += w;
+			}
+		}
+		bitmap.setPixels(pix, 0, w, 0, 0, w, h);
+		return bitmap;
+	}
+
+	private void ensureHeroLeaderboardCard() {
+		if (heroLeaderboardCard != null || !(heroContainer instanceof ViewGroup)) return;
+		float d = getResources().getDisplayMetrics().density;
+		int statusH = 0;
+		int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
+		if (resId > 0) statusH = getResources().getDimensionPixelSize(resId);
+
+		heroLeaderboardCard = new LinearLayout(this);
+		heroLeaderboardCard.setOrientation(LinearLayout.VERTICAL);
+		heroLeaderboardCard.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
+		RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		lp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+		lp.leftMargin = (int) (16 * d);
+		lp.rightMargin = (int) (16 * d);
+		lp.topMargin = statusH + (int) (60 * d);
+		lp.bottomMargin = (int) (36 * d);
+		heroLeaderboardCard.setLayoutParams(lp);
+		GradientDrawable cardBg = new GradientDrawable();
+		cardBg.setColor(Color.parseColor("#B3111318"));
+		cardBg.setCornerRadius(20 * d);
+		cardBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
+		heroLeaderboardCard.setBackground(cardBg);
+		((ViewGroup) heroContainer).addView(heroLeaderboardCard);
+	}
+
+	private String formatCompactHeroScore(HeroLeaderEntry e) {
+		if ("Watch".equals(heroLbMetric)) {
+			long mins = Math.max(0L, e.watchMs / 60000L);
+			return mins + " mnt";
+		}
+		if (e.exp >= 1000L) {
+			return String.format(Locale.US, "%.1frb", e.exp / 1000.0).replace(".", ",");
+		}
+		return String.valueOf(e.exp);
+	}
+
+	private void renderHeroLeaderboardCard() {
+		ensureHeroLeaderboardCard();
+		if (heroLeaderboardCard == null) return;
+		heroLeaderboardCard.removeAllViews();
+		float d = getResources().getDisplayMetrics().density;
+
+		LinearLayout topRow = new LinearLayout(this);
+		topRow.setOrientation(LinearLayout.HORIZONTAL);
+		topRow.setGravity(Gravity.CENTER_VERTICAL);
+		LinearLayout.LayoutParams trLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		trLp.bottomMargin = (int) (8 * d);
+		topRow.setLayoutParams(trLp);
+
+		LinearLayout titleBtn = new LinearLayout(this);
+		titleBtn.setOrientation(LinearLayout.HORIZONTAL);
+		titleBtn.setGravity(Gravity.CENTER_VERTICAL);
+		titleBtn.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText("Leaderboard");
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
+		tvTitle.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		titleBtn.addView(tvTitle);
+		ImageView ivArrow = new ImageView(this);
+		LinearLayout.LayoutParams arLp = new LinearLayout.LayoutParams((int) (15 * d), (int) (15 * d));
+		arLp.leftMargin = (int) (4 * d);
+		ivArrow.setLayoutParams(arLp);
+		ivArrow.setImageResource(R.drawable.ic_chevron_right);
+		ivArrow.setColorFilter(Color.parseColor("#CBD5E1"));
+		titleBtn.addView(ivArrow);
+		titleBtn.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, LeaderboardActivity.class)); }
+		});
+		topRow.addView(titleBtn);
+
+		LinearLayout toggleCap = new LinearLayout(this);
+		toggleCap.setOrientation(LinearLayout.HORIZONTAL);
+		toggleCap.setPadding((int) (3 * d), (int) (3 * d), (int) (3 * d), (int) (3 * d));
+		GradientDrawable capBg = new GradientDrawable();
+		capBg.setColor(Color.parseColor("#24FFFFFF"));
+		capBg.setCornerRadius(999f);
+		toggleCap.setBackground(capBg);
+		final String[] mVals = {"EXP", "Watch"};
+		final String[] mLabels = {"EXP", "Nonton"};
+		for (int i = 0; i < 2; i++) {
+			final String mv = mVals[i];
+			boolean active = mv.equals(heroLbMetric);
+			TextView tvM = new TextView(this);
+			tvM.setText(mLabels[i]);
+			tvM.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+			tvM.setTypeface(getOutfitTypeface(), active ? Typeface.BOLD : Typeface.NORMAL);
+			tvM.setTextColor(active ? Color.parseColor("#0B0C10") : Color.parseColor("#CBD5E1"));
+			tvM.setPadding((int) (12 * d), (int) (5 * d), (int) (12 * d), (int) (5 * d));
+			if (active) {
+				GradientDrawable mBg = new GradientDrawable();
+				mBg.setColor(Color.WHITE);
+				mBg.setCornerRadius(999f);
+				tvM.setBackground(mBg);
+			}
+			tvM.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					heroLbMetric = mv;
+					renderHeroLeaderboardCard();
+				}
+			});
+			toggleCap.addView(tvM);
+		}
+		topRow.addView(toggleCap);
+		heroLeaderboardCard.addView(topRow);
+
+		ArrayList<HeroLeaderEntry> sorted = new ArrayList<>(heroLbEntries);
+		Collections.sort(sorted, new Comparator<HeroLeaderEntry>() {
+			@Override
+			public int compare(HeroLeaderEntry a, HeroLeaderEntry b) {
+				long sa = "Watch".equals(heroLbMetric) ? a.watchMs : a.exp;
+				long sb = "Watch".equals(heroLbMetric) ? b.watchMs : b.exp;
+				return Long.compare(sb, sa);
+			}
+		});
+
+		if (sorted.isEmpty()) {
+			TextView tvWait = new TextView(this);
+			tvWait.setText("Memuat peringkat...");
+			tvWait.setTextColor(Color.parseColor("#94A3B8"));
+			tvWait.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+			tvWait.setGravity(Gravity.CENTER);
+			tvWait.setPadding(0, (int) (46 * d), 0, (int) (46 * d));
+			heroLeaderboardCard.addView(tvWait);
+			return;
+		}
+
+		LinearLayout podiumRow = new LinearLayout(this);
+		podiumRow.setOrientation(LinearLayout.HORIZONTAL);
+		podiumRow.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+		LinearLayout.LayoutParams prLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		prLp.bottomMargin = (int) (10 * d);
+		podiumRow.setLayoutParams(prLp);
+
+		if (sorted.size() >= 2) podiumRow.addView(buildHeroPodiumCell(sorted.get(1), 2, 46, d));
+		podiumRow.addView(buildHeroPodiumCell(sorted.get(0), 1, 62, d));
+		if (sorted.size() >= 3) podiumRow.addView(buildHeroPodiumCell(sorted.get(2), 3, 46, d));
+		heroLeaderboardCard.addView(podiumRow);
+
+		HorizontalScrollView hsv = new HorizontalScrollView(this);
+		hsv.setHorizontalScrollBarEnabled(false);
+		LinearLayout pillsRow = new LinearLayout(this);
+		pillsRow.setOrientation(LinearLayout.HORIZONTAL);
+		int maxPills = Math.min(8, sorted.size());
+		for (int i = 0; i < maxPills; i++) {
+			final HeroLeaderEntry item = sorted.get(i);
+			final int rank = i + 1;
+			LinearLayout pill = new LinearLayout(this);
+			pill.setOrientation(LinearLayout.HORIZONTAL);
+			pill.setGravity(Gravity.CENTER_VERTICAL);
+			pill.setPadding((int) (10 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
+			LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			pLp.rightMargin = (int) (8 * d);
+			pill.setLayoutParams(pLp);
+			GradientDrawable pBg = new GradientDrawable();
+			pBg.setColor(Color.parseColor("#33181B22"));
+			pBg.setCornerRadius(999f);
+			pBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
+			pill.setBackground(pBg);
+
+			TextView tvR = new TextView(this);
+			tvR.setText("#" + rank);
+			tvR.setTextColor(rank == 1 ? Color.parseColor("#FBBF24") : Color.parseColor("#CBD5E1"));
+			tvR.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+			tvR.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+			pill.addView(tvR);
+
+			AvatarDecorationView av = new AvatarDecorationView(this, 22, false);
+			LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			aLp.leftMargin = (int) (6 * d);
+			aLp.rightMargin = (int) (6 * d);
+			av.setLayoutParams(aLp);
+			av.bind(item.photoUrl, item.name, item.frameUrl);
+			pill.addView(av);
+
+			TextView tvN = new TextView(this);
+			tvN.setText(item.name);
+			tvN.setTextColor(Color.WHITE);
+			tvN.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+			tvN.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+			tvN.setMaxLines(1);
+			tvN.setEllipsize(TextUtils.TruncateAt.END);
+			tvN.setMaxWidth((int) (96 * d));
+			pill.addView(tvN);
+
+			TextView tvS = new TextView(this);
+			tvS.setText("  " + formatCompactHeroScore(item));
+			tvS.setTextColor(Color.parseColor("#38BDF8"));
+			tvS.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+			tvS.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+			pill.addView(tvS);
+
+			pill.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					ProfileActivity.open(MainActivity.this, item.key, item.name, item.photoUrl, "");
+				}
+			});
+			pillsRow.addView(pill);
+		}
+		hsv.addView(pillsRow);
+		heroLeaderboardCard.addView(hsv);
+	}
+
+	private FrameLayout buildHeroPodiumCell(final HeroLeaderEntry entry, int rank, int avDp, float d) {
+		FrameLayout box = new FrameLayout(this);
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams((int) ((rank == 1 ? 94 : 76) * d), ViewGroup.LayoutParams.WRAP_CONTENT);
+		box.setLayoutParams(lp);
+
+		AvatarDecorationView av = new AvatarDecorationView(this, avDp, false);
+		FrameLayout.LayoutParams avLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP);
+		avLp.bottomMargin = (int) (8 * d);
+		av.setLayoutParams(avLp);
+		av.bind(entry.photoUrl, entry.name, entry.frameUrl);
+		box.addView(av);
+
+		TextView badge = new TextView(this);
+		badge.setText("#" + rank);
+		badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+		badge.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		badge.setPadding((int) (8 * d), (int) (1.5f * d), (int) (8 * d), (int) (1.5f * d));
+		GradientDrawable bBg = new GradientDrawable();
+		bBg.setCornerRadius(999f);
+		if (rank == 1) {
+			bBg.setColor(Color.parseColor("#2A2210"));
+			bBg.setStroke(1, Color.parseColor("#FBBF24"));
+			badge.setTextColor(Color.parseColor("#FBBF24"));
+		} else {
+			bBg.setColor(Color.parseColor("#181B22"));
+			bBg.setStroke(1, Color.parseColor("#33FFFFFF"));
+			badge.setTextColor(Color.parseColor("#CBD5E1"));
+		}
+		badge.setBackground(bBg);
+		badge.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+		box.addView(badge);
+
+		box.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				ProfileActivity.open(MainActivity.this, entry.key, entry.name, entry.photoUrl, "");
+			}
+		});
+		return box;
+	}
+
 	private void showHeroSlide(int targetIndex, boolean animate, int slideDirection) {
 		if (isFinishing() || isDestroyed() || listMap == null || listMap.isEmpty()) return;
-		int count = Math.min(5, listMap.size());
+		int count = Math.min(5, listMap.size() + 1);
 		int pos = ((targetIndex % count) + count) % count;
 		heroCurrentIndex = pos;
 
@@ -935,35 +1345,48 @@ public class MainActivity extends AppCompatActivity {
 		inactiveDot.setColor(Color.parseColor("#80FFFFFF"));
 		inactiveDot.setCornerRadius(100f);
 
-		HashMap<String, Object> item = listMap.get(pos);
-		currentHeroItem = item;
-		String heroCover = normalizeCoverUrl(safeStr(item, "cover", ""));
-		final String heroSlug = safeStr(item, "slug", "");
-		if (textHeroTitle != null) textHeroTitle.setText(cleanText(safeStr(item, "title", "")));
-		if (textHeroDesc != null) textHeroDesc.setText(cleanText(safeStr(item, "synopsis", "")));
-		updateHeroFavoriteIcon(heroSlug);
-		if (imgHeroBanner != null && !heroCover.isEmpty()) {
-			if (animate) {
-				imgHeroBanner.animate().cancel();
-				imgHeroBanner.setAlpha(0.75f);
-				imgHeroBanner.setTranslationX(slideDirection * 24 * d);
-				imgHeroBanner.animate().alpha(1f).translationX(0f).setDuration(220)
-					.setInterpolator(new DecelerateInterpolator()).start();
-			}
-			Glide.with(MainActivity.this).load(Uri.parse(heroCover)).centerCrop()
-				.placeholder(R.drawable.default_image).error(R.drawable.default_image).into(imgHeroBanner);
-		}
 		View heroTextGroup = findViewById(R.id.layout_hero_text);
-		if (animate && heroTextGroup != null) {
-			heroTextGroup.animate().cancel();
-			heroTextGroup.setAlpha(0.65f);
-			heroTextGroup.animate().alpha(1f).setDuration(200).start();
-		}
-		if (btnHeroPlay != null) {
-			btnHeroPlay.setOnClickListener(new View.OnClickListener() {
-				@Override
-				public void onClick(View v) { openWatchBySlug(heroSlug); }
-			});
+		View heroActionGroup = findViewById(R.id.hero_action_group);
+		if (pos == 0) {
+			if (heroTextGroup != null) heroTextGroup.setVisibility(View.GONE);
+			if (heroActionGroup != null) heroActionGroup.setVisibility(View.GONE);
+			renderHeroLeaderboardCard();
+			if (heroLeaderboardCard != null) heroLeaderboardCard.setVisibility(View.VISIBLE);
+			String firstCover = normalizeCoverUrl(safeStr(listMap.get(0), "cover", ""));
+			loadBlurredHeroCover(firstCover);
+		} else {
+			if (heroLeaderboardCard != null) heroLeaderboardCard.setVisibility(View.GONE);
+			if (heroTextGroup != null) heroTextGroup.setVisibility(View.VISIBLE);
+			if (heroActionGroup != null) heroActionGroup.setVisibility(View.VISIBLE);
+			HashMap<String, Object> item = listMap.get(pos - 1);
+			currentHeroItem = item;
+			String heroCover = normalizeCoverUrl(safeStr(item, "cover", ""));
+			final String heroSlug = safeStr(item, "slug", "");
+			if (textHeroTitle != null) textHeroTitle.setText(cleanText(safeStr(item, "title", "")));
+			if (textHeroDesc != null) textHeroDesc.setText(cleanText(safeStr(item, "synopsis", "")));
+			updateHeroFavoriteIcon(heroSlug);
+			if (imgHeroBanner != null && !heroCover.isEmpty()) {
+				if (animate) {
+					imgHeroBanner.animate().cancel();
+					imgHeroBanner.setAlpha(0.75f);
+					imgHeroBanner.setTranslationX(slideDirection * 24 * d);
+					imgHeroBanner.animate().alpha(1f).translationX(0f).setDuration(220)
+						.setInterpolator(new DecelerateInterpolator()).start();
+				}
+				Glide.with(MainActivity.this).load(Uri.parse(heroCover)).centerCrop()
+					.placeholder(R.drawable.default_image).error(R.drawable.default_image).into(imgHeroBanner);
+			}
+			if (animate && heroTextGroup != null) {
+				heroTextGroup.animate().cancel();
+				heroTextGroup.setAlpha(0.65f);
+				heroTextGroup.animate().alpha(1f).setDuration(200).start();
+			}
+			if (btnHeroPlay != null) {
+				btnHeroPlay.setOnClickListener(new View.OnClickListener() {
+					@Override
+					public void onClick(View v) { openWatchBySlug(heroSlug); }
+				});
+			}
 		}
 		View[] dots = {dot0, dot1, dot2, dot3, dot4};
 		for (int i = 0; i < dots.length; i++) {
