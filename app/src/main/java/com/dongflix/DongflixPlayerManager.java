@@ -54,6 +54,9 @@ public class DongflixPlayerManager {
 	public boolean userPausedMiniPlayer = false;
 	private TextureView sharedMiniTexture;
 	private Surface sharedMiniSurface;
+	private android.support.v4.media.session.MediaSessionCompat mediaSession;
+	private android.graphics.Bitmap cachedNotifCover;
+	private String cachedNotifCoverUrl = "";
 
 	public String activeSlug = "";
 	public String activeTitle = "";
@@ -125,7 +128,7 @@ public class DongflixPlayerManager {
 					}
 					return;
 				}
-				if (activity instanceof WatchActivity) {
+				if (activity instanceof WatchActivity || activity instanceof SplashActivity || activity instanceof LoginActivity) {
 					removeMiniPlayerFromActivity(activity);
 				} else if (isMiniPlayerActive && sharedMediaPlayer != null) {
 					attachMiniPlayerToActivity(activity);
@@ -276,13 +279,104 @@ public class DongflixPlayerManager {
 			ctx, 102, new Intent(ACTION_CLOSE_PLAYER).setPackage(ctx.getPackageName()), flags
 		);
 
-		String subText = activeEpisodeLabel.isEmpty() ? "Sedang memutar" : "Episode " + activeEpisodeLabel;
+		String subText = activeEpisodeLabel.isEmpty() ? "Dongflix" : "Episode " + activeEpisodeLabel;
+
+		// Ensure MediaSessionCompat for YouTube-style MediaStyle notification
+		if (mediaSession == null) {
+			try {
+				mediaSession = new android.support.v4.media.session.MediaSessionCompat(ctx.getApplicationContext(), "DongflixMedia");
+				mediaSession.setCallback(new android.support.v4.media.session.MediaSessionCompat.Callback() {
+					@Override
+					public void onPlay() {
+						if (sharedMediaPlayer != null) {
+							try {
+								sharedMediaPlayer.start();
+								userPausedMiniPlayer = false;
+								updatePlaybackNotification(appContext != null ? appContext : ctx);
+							} catch (Throwable ignored) {}
+						}
+					}
+					@Override
+					public void onPause() {
+						if (sharedMediaPlayer != null) {
+							try {
+								if (sharedMediaPlayer.isPlaying()) sharedMediaPlayer.pause();
+								userPausedMiniPlayer = true;
+								updatePlaybackNotification(appContext != null ? appContext : ctx);
+							} catch (Throwable ignored) {}
+						}
+					}
+				});
+				mediaSession.setActive(true);
+			} catch (Throwable ignored) {}
+		}
+
+		long posMs = 0L;
+		long durMs = 0L;
+		try {
+			posMs = sharedMediaPlayer.getCurrentPosition();
+			durMs = sharedMediaPlayer.getDuration();
+		} catch (Throwable ignored) {}
+
+		if (mediaSession != null) {
+			try {
+				android.support.v4.media.MediaMetadataCompat.Builder meta = new android.support.v4.media.MediaMetadataCompat.Builder()
+					.putString(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_TITLE, activeTitle.isEmpty() ? "Dongflix" : activeTitle)
+					.putString(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_ARTIST, subText);
+				if (durMs > 0L) {
+					meta.putLong(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_DURATION, durMs);
+				}
+				if (cachedNotifCover != null && !cachedNotifCover.isRecycled()) {
+					meta.putBitmap(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_ALBUM_ART, cachedNotifCover);
+				}
+				mediaSession.setMetadata(meta.build());
+				mediaSession.setPlaybackState(
+					new android.support.v4.media.session.PlaybackStateCompat.Builder()
+						.setActions(android.support.v4.media.session.PlaybackStateCompat.ACTION_PLAY
+							| android.support.v4.media.session.PlaybackStateCompat.ACTION_PAUSE
+							| android.support.v4.media.session.PlaybackStateCompat.ACTION_PLAY_PAUSE)
+						.setState(
+							isPlaying
+								? android.support.v4.media.session.PlaybackStateCompat.STATE_PLAYING
+								: android.support.v4.media.session.PlaybackStateCompat.STATE_PAUSED,
+							posMs,
+							1.0f
+						)
+						.build()
+				);
+			} catch (Throwable ignored) {}
+		}
+
+		// Load cover artwork asynchronously for YouTube-style large icon
+		if (activeCoverUrl != null && !activeCoverUrl.trim().isEmpty() && !activeCoverUrl.trim().equals(cachedNotifCoverUrl)) {
+			final String targetCov = activeCoverUrl.trim();
+			cachedNotifCoverUrl = targetCov;
+			cachedNotifCover = null;
+			try {
+				com.bumptech.glide.Glide.with(ctx.getApplicationContext())
+					.asBitmap()
+					.load(android.net.Uri.parse(targetCov))
+					.into(new com.bumptech.glide.request.target.CustomTarget<android.graphics.Bitmap>() {
+						@Override
+						public void onResourceReady(@NonNull android.graphics.Bitmap resource,
+							com.bumptech.glide.request.transition.Transition<? super android.graphics.Bitmap> transition) {
+							cachedNotifCover = resource;
+							if (isMiniPlayerActive && sharedMediaPlayer != null) {
+								updatePlaybackNotification(appContext != null ? appContext : ctx);
+							}
+						}
+						@Override
+						public void onLoadCleared(Drawable placeholder) {}
+					});
+			} catch (Throwable ignored) {}
+		}
 
 		NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, CHANNEL_ID)
 			.setSmallIcon(R.drawable.ic_play1)
-			.setColor(Color.parseColor("#3B82F6"))
+			.setColor(Color.parseColor("#0B0C10"))
 			.setContentTitle(activeTitle.isEmpty() ? "Dongflix" : activeTitle)
 			.setContentText(subText)
+			.setSubText("Dongflix")
 			.setContentIntent(contentPi)
 			.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
 			.setOngoing(isMiniPlayerActive)
@@ -295,6 +389,17 @@ public class DongflixPlayerManager {
 				togglePi
 			)
 			.addAction(android.R.drawable.ic_menu_close_clear_cancel, "Tutup", closePi);
+
+		if (cachedNotifCover != null && !cachedNotifCover.isRecycled()) {
+			builder.setLargeIcon(cachedNotifCover);
+		}
+		if (mediaSession != null) {
+			builder.setStyle(
+				new androidx.media.app.NotificationCompat.MediaStyle()
+					.setMediaSession(mediaSession.getSessionToken())
+					.setShowActionsInCompactView(0, 1)
+			);
+		}
 
 		NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
 		if (nm != null) {
@@ -368,6 +473,15 @@ public class DongflixPlayerManager {
 			sharedMediaPlayer = null;
 		}
 		releasePersistentMiniSurface();
+		if (mediaSession != null) {
+			try {
+				mediaSession.setActive(false);
+				mediaSession.release();
+			} catch (Throwable ignored) {}
+			mediaSession = null;
+		}
+		cachedNotifCover = null;
+		cachedNotifCoverUrl = "";
 		if (ctx != null) {
 			NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
 			if (nm != null) nm.cancel(NOTIF_ID);
@@ -481,6 +595,15 @@ public class DongflixPlayerManager {
 			} catch (Exception ignored) {}
 		}
 		releasePersistentMiniSurface();
+		if (mediaSession != null) {
+			try {
+				mediaSession.setActive(false);
+				mediaSession.release();
+			} catch (Throwable ignored) {}
+			mediaSession = null;
+		}
+		cachedNotifCover = null;
+		cachedNotifCoverUrl = "";
 
 		Intent intent = new Intent(activity, WatchActivity.class);
 		intent.putExtra("slug", activeSlug);
@@ -690,7 +813,7 @@ public class DongflixPlayerManager {
 	}
 
 	public void attachMiniPlayerToActivity(final Activity activity) {
-		if (activity == null) return;
+		if (activity == null || activity instanceof SplashActivity || activity instanceof LoginActivity) return;
 		if (!isMiniPlayerActive || sharedMediaPlayer == null) return;
 		if (FirebaseAuth.getInstance().getCurrentUser() == null) {
 			stopAndCloseEverything(activity);

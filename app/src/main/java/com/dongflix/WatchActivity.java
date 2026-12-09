@@ -3727,6 +3727,7 @@ public class WatchActivity extends AppCompatActivity {
 
 			LinearLayout col = new LinearLayout(parent.getContext());
 			col.setOrientation(LinearLayout.VERTICAL);
+			col.setPadding(0, (int) (3 * d), 0, 0);
 			col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
 			LinearLayout nameLine = new LinearLayout(parent.getContext());
@@ -3739,31 +3740,16 @@ public class WatchActivity extends AppCompatActivity {
 			tvName.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 			tvName.setTag("name");
 
-			TextView tvAdminBadge = new TextView(parent.getContext());
-			tvAdminBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
-			tvAdminBadge.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-			tvAdminBadge.setPadding((int) (7 * d), (int) (2 * d), (int) (7 * d), (int) (2 * d));
-			LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(
+			UserBadgeView userBadge = new UserBadgeView(parent.getContext());
+			LinearLayout.LayoutParams ubLp = new LinearLayout.LayoutParams(
 				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 			);
-			aLp.leftMargin = (int) (6 * d);
-			tvAdminBadge.setLayoutParams(aLp);
-			tvAdminBadge.setTag("admin_badge");
-
-			TextView tvLevelBadge = new TextView(parent.getContext());
-			tvLevelBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
-			tvLevelBadge.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-			tvLevelBadge.setPadding((int) (7 * d), (int) (2 * d), (int) (7 * d), (int) (2 * d));
-			LinearLayout.LayoutParams lLp = new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-			);
-			lLp.leftMargin = (int) (5 * d);
-			tvLevelBadge.setLayoutParams(lLp);
-			tvLevelBadge.setTag("level_badge");
+			ubLp.leftMargin = (int) (6 * d);
+			userBadge.setLayoutParams(ubLp);
+			userBadge.setTag("user_badge");
 
 			nameLine.addView(tvName);
-			nameLine.addView(tvAdminBadge);
-			nameLine.addView(tvLevelBadge);
+			nameLine.addView(userBadge);
 
 			TextView tvBody = new TextView(parent.getContext());
 			tvBody.setTextColor(Color.WHITE);
@@ -3911,8 +3897,7 @@ public class WatchActivity extends AppCompatActivity {
 			float d = holder.itemView.getResources().getDisplayMetrics().density;
 			AvatarDecorationView avatarDecor = holder.itemView.findViewWithTag("avatar_decor");
 			TextView tvName = holder.itemView.findViewWithTag("name");
-			TextView tvAdminBadge = holder.itemView.findViewWithTag("admin_badge");
-			TextView tvLevelBadge = holder.itemView.findViewWithTag("level_badge");
+			UserBadgeView userBadge = holder.itemView.findViewWithTag("user_badge");
 			TextView tvBody = holder.itemView.findViewWithTag("body");
 			ImageView ivSticker = holder.itemView.findViewWithTag("sticker");
 			TextView tvTime = holder.itemView.findViewWithTag("time");
@@ -3940,30 +3925,9 @@ public class WatchActivity extends AppCompatActivity {
 				tvName.setText(displayName);
 				tvName.setOnClickListener(openCommentProfileClick);
 			}
-			if (tvAdminBadge != null) {
-				tvAdminBadge.setOnClickListener(openCommentProfileClick);
-				if (isAdmin) {
-					tvAdminBadge.setVisibility(View.VISIBLE);
-					GradientDrawable aBg = new GradientDrawable();
-					aBg.setCornerRadius(100f);
-					aBg.setColor(Color.parseColor("#451A03"));
-					aBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#F59E0B"));
-					tvAdminBadge.setBackground(aBg);
-					tvAdminBadge.setTextColor(Color.parseColor("#FBBF24"));
-					tvAdminBadge.setText("ADMIN");
-				} else {
-					tvAdminBadge.setVisibility(View.GONE);
-				}
-			}
-			if (tvLevelBadge != null) {
-				tvLevelBadge.setOnClickListener(openCommentProfileClick);
-				GradientDrawable lBg = new GradientDrawable();
-				lBg.setCornerRadius(100f);
-				lBg.setColor(Color.parseColor("#0C2438"));
-				lBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#38BDF8"));
-				tvLevelBadge.setBackground(lBg);
-				tvLevelBadge.setTextColor(Color.parseColor("#38BDF8"));
-				tvLevelBadge.setText(isAdmin && exp == 0L ? "Lv999+" : "Lv" + level);
+			if (userBadge != null) {
+				userBadge.bindUserBadges(exp, isAdmin);
+				userBadge.setOnClickListener(openCommentProfileClick);
 			}
 			if (tvBody != null) {
 				tvBody.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
@@ -4081,6 +4045,7 @@ public class WatchActivity extends AppCompatActivity {
 
 			LinearLayout col = new LinearLayout(ctx);
 			col.setOrientation(LinearLayout.VERTICAL);
+			col.setPadding(0, (int) (2 * d), 0, 0);
 			col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
 			LinearLayout nRow = new LinearLayout(ctx);
@@ -4094,43 +4059,24 @@ public class WatchActivity extends AppCompatActivity {
 			tvN.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 			nRow.addView(tvN);
 
-			if (rAdmin) {
-				TextView tvAdm = new TextView(ctx);
-				tvAdm.setText("ADMIN");
-				tvAdm.setTextColor(Color.parseColor("#FBBF24"));
-				tvAdm.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f);
-				tvAdm.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-				tvAdm.setPadding((int) (6 * d), (int) (1 * d), (int) (6 * d), (int) (1 * d));
-				LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(
-					ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-				);
-				aLp.leftMargin = (int) (6 * d);
-				tvAdm.setLayoutParams(aLp);
-				GradientDrawable aBg = new GradientDrawable();
-				aBg.setCornerRadius(100f);
-				aBg.setColor(Color.parseColor("#451A03"));
-				aBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#F59E0B"));
-				tvAdm.setBackground(aBg);
-				nRow.addView(tvAdm);
-			}
-
-			TextView tvLvl = new TextView(ctx);
-			tvLvl.setText(rAdmin && rExp == 0L ? "Lv999+" : "Lv" + rLevel);
-			tvLvl.setTextColor(Color.parseColor("#38BDF8"));
-			tvLvl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f);
-			tvLvl.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-			tvLvl.setPadding((int) (6 * d), (int) (1 * d), (int) (6 * d), (int) (1 * d));
-			LinearLayout.LayoutParams lLp = new LinearLayout.LayoutParams(
+			UserBadgeView rBadge = new UserBadgeView(ctx);
+			LinearLayout.LayoutParams rbLp = new LinearLayout.LayoutParams(
 				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 			);
-			lLp.leftMargin = (int) (5 * d);
-			tvLvl.setLayoutParams(lLp);
-			GradientDrawable lBg = new GradientDrawable();
-			lBg.setCornerRadius(100f);
-			lBg.setColor(Color.parseColor("#0C2438"));
-			lBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#38BDF8"));
-			tvLvl.setBackground(lBg);
-			nRow.addView(tvLvl);
+			rbLp.leftMargin = (int) (6 * d);
+			rBadge.setLayoutParams(rbLp);
+			rBadge.bindUserBadges(rExp, rAdmin);
+			nRow.addView(rBadge);
+
+			final String finalRPhoto = rPhoto;
+			View.OnClickListener openReplyProfile = new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					ProfileActivity.open(WatchActivity.this, rOwnerUserKey, rName, finalRPhoto, rAdmin ? "Admin" : "Member");
+				}
+			};
+			replyAvatarDecor.setOnClickListener(openReplyProfile);
+			nRow.setOnClickListener(openReplyProfile);
 
 			TextView tvB = new TextView(ctx);
 			tvB.setText(formatMentionsSpannable(rText));
@@ -4548,54 +4494,10 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	private Drawable createShimmerDrawable(final float cornerRadiusPx) {
-		return new Drawable() {
-			private final Paint basePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-			private final Paint shimmerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-			private final Matrix shaderMatrix = new Matrix();
-			private LinearGradient gradient;
-			private int lastWidth = -1;
-
-			{
-				basePaint.setColor(Color.parseColor("#12141A"));
-			}
-
-			@Override
-			public void draw(Canvas canvas) {
-				Rect b = getBounds();
-				int w = b.width();
-				int h = b.height();
-				if (w <= 0 || h <= 0) return;
-
-				RectF rect = new RectF(b);
-				canvas.drawRoundRect(rect, cornerRadiusPx, cornerRadiusPx, basePaint);
-
-				if (gradient == null || lastWidth != w) {
-					lastWidth = w;
-					gradient = new LinearGradient(
-						0, 0, w, 0,
-						new int[]{
-							Color.TRANSPARENT,
-							Color.parseColor("#1AFFFFFF"),
-							Color.parseColor("#33FFFFFF"),
-							Color.parseColor("#1AFFFFFF"),
-							Color.TRANSPARENT
-						},
-						new float[]{0f, 0.35f, 0.5f, 0.65f, 1f},
-						Shader.TileMode.CLAMP
-					);
-					shimmerPaint.setShader(gradient);
-				}
-
-				float translateX = -w + (2f * w * shimmerPhase);
-				shaderMatrix.setTranslate(translateX, 0);
-				gradient.setLocalMatrix(shaderMatrix);
-				canvas.drawRoundRect(rect, cornerRadiusPx, cornerRadiusPx, shimmerPaint);
-			}
-
-			@Override public void setAlpha(int alpha) {}
-			@Override public void setColorFilter(ColorFilter colorFilter) {}
-			@Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
-		};
+		GradientDrawable gd = new GradientDrawable();
+		gd.setColor(Color.parseColor("#131620"));
+		gd.setCornerRadius(cornerRadiusPx);
+		return gd;
 	}
 
 	private void startLoadingShimmer() {
@@ -4624,41 +4526,6 @@ public class WatchActivity extends AppCompatActivity {
 		if (recyclerRekomendasi != null) {
 			recyclerRekomendasi.setAdapter(new ShimmerRekomendasiAdapter(6));
 		}
-
-		shimmerAnimator = ValueAnimator.ofFloat(0f, 1f);
-		shimmerAnimator.setDuration(1250);
-		shimmerAnimator.setRepeatCount(ValueAnimator.INFINITE);
-		shimmerAnimator.setInterpolator(new LinearInterpolator());
-		shimmerAnimator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
-			@Override
-			public void onAnimationUpdate(ValueAnimator animation) {
-				shimmerPhase = (float) animation.getAnimatedValue();
-				if (isDetailLoading) {
-					if (imagePoster != null) imagePoster.invalidate();
-					if (textJudul != null) textJudul.invalidate();
-					if (textDurationMeta != null) textDurationMeta.invalidate();
-					if (textViewsMeta != null) textViewsMeta.invalidate();
-				}
-				if (isEpisodesLoading && recyclerEpisode != null) {
-					for (int i = 0; i < recyclerEpisode.getChildCount(); i++) {
-						recyclerEpisode.getChildAt(i).invalidate();
-					}
-				}
-				if (isRekomLoading && recyclerRekomendasi != null) {
-					for (int i = 0; i < recyclerRekomendasi.getChildCount(); i++) {
-						View child = recyclerRekomendasi.getChildAt(i);
-						child.invalidate();
-						if (child instanceof ViewGroup) {
-							ViewGroup vg = (ViewGroup) child;
-							for (int j = 0; j < vg.getChildCount(); j++) {
-								vg.getChildAt(j).invalidate();
-							}
-						}
-					}
-				}
-			}
-		});
-		shimmerAnimator.start();
 	}
 
 	private void clearDetailShimmer() {
@@ -6040,8 +5907,44 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	@Override
+	public void onUserLeaveHint() {
+		super.onUserLeaveHint();
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+				&& mediaPlayer != null
+				&& !isFinishing()
+				&& !isDestroyed()
+				&& !DongflixPlayerManager.getInstance().isMiniPlayerActive) {
+			try {
+				if (mediaPlayer.isPlaying()) {
+					android.app.PictureInPictureParams.Builder pipBuilder = new android.app.PictureInPictureParams.Builder();
+					if (currentVideoWidth > 0 && currentVideoHeight > 0) {
+						pipBuilder.setAspectRatio(new android.util.Rational(currentVideoWidth, currentVideoHeight));
+					} else {
+						pipBuilder.setAspectRatio(new android.util.Rational(16, 9));
+					}
+					enterPictureInPictureMode(pipBuilder.build());
+				}
+			} catch (Exception ignored) {}
+		}
+	}
+
+	@Override
+	public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, android.content.res.Configuration newConfig) {
+		super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+		if (playerControlsOverlay != null) {
+			playerControlsOverlay.setVisibility(isInPictureInPictureMode ? View.GONE : View.VISIBLE);
+		}
+		if (btnUnlockScreen != null && isInPictureInPictureMode) {
+			btnUnlockScreen.setVisibility(View.GONE);
+		}
+	}
+
+	@Override
 	public void onPause() {
 		super.onPause();
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode()) {
+			return;
+		}
 		stopHold2xSpeed();
 		if (mediaPlayer != null) {
 			try {

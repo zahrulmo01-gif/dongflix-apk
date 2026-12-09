@@ -2059,6 +2059,7 @@ public class ChatActivity extends AppCompatActivity {
 			LinearLayout bubbleCol = new LinearLayout(this);
 			bubbleCol.setOrientation(LinearLayout.VERTICAL);
 			bubbleCol.setClipChildren(false);
+			bubbleCol.setPadding(0, (int) (3 * d), 0, 0);
 			LinearLayout.LayoutParams bColLp = new LinearLayout.LayoutParams(
 				0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
 			);

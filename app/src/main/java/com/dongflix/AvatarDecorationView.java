@@ -138,7 +138,26 @@ public class AvatarDecorationView extends FrameLayout {
 		ivGifFrame.setTranslationX(offsetXDp * d);
 		ivGifFrame.setTranslationY(offsetYDdp * d);
 
-		if (gifFrameUrl != null && !gifFrameUrl.trim().isEmpty()) {
+		boolean hasFrame = gifFrameUrl != null && !gifFrameUrl.trim().isEmpty();
+		int targetAvSize = hasFrame ? avatarSizePx : Math.min(frameSizePx, Math.round(avatarSizePx * 1.18f));
+		if (ivAvatar.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+			FrameLayout.LayoutParams avLp = (FrameLayout.LayoutParams) ivAvatar.getLayoutParams();
+			if (avLp.width != targetAvSize || avLp.height != targetAvSize) {
+				avLp.width = targetAvSize;
+				avLp.height = targetAvSize;
+				ivAvatar.setLayoutParams(avLp);
+			}
+		}
+		if (tvInitial.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+			FrameLayout.LayoutParams initLp = (FrameLayout.LayoutParams) tvInitial.getLayoutParams();
+			if (initLp.width != targetAvSize || initLp.height != targetAvSize) {
+				initLp.width = targetAvSize;
+				initLp.height = targetAvSize;
+				tvInitial.setLayoutParams(initLp);
+			}
+		}
+
+		if (hasFrame) {
 			ivGifFrame.setVisibility(View.VISIBLE);
 			Glide.with(getContext().getApplicationContext())
 				.load(Uri.parse(gifFrameUrl.trim()))

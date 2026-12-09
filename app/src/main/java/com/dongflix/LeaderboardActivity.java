@@ -397,8 +397,10 @@ public class LeaderboardActivity extends AppCompatActivity {
 					if (name.isEmpty()) name = !username.isEmpty() ? username : "Pengguna";
 					String photo = safeSnapStr(userSnap.child("photoURL").getValue());
 					String frame = safeSnapStr(userSnap.child("avatarFrame").getValue());
+					String status = safeSnapStr(userSnap.child("status").getValue());
 					String role = safeSnapStr(userSnap.child("role").getValue());
-					if (role.isEmpty()) role = "Member";
+					if ("admin".equalsIgnoreCase(status)) role = "Admin";
+					else if (role.isEmpty()) role = "Member";
 
 					long exp = parseLongSafe(userSnap.child("exp").getValue());
 					long todayExp = 0L;
@@ -727,13 +729,15 @@ public class LeaderboardActivity extends AppCompatActivity {
 
 		TextView tvRole = new TextView(this);
 		tvRole.setText(entry.role);
-		tvRole.setTextColor(Color.parseColor("#CBD5E1"));
+		boolean isAdminRole = "Admin".equalsIgnoreCase(entry.role);
+		tvRole.setTextColor(Color.parseColor(isAdminRole ? "#FBBF24" : "#CBD5E1"));
 		tvRole.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
-		tvRole.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvRole.setTypeface(getOutfitTypeface(), isAdminRole ? Typeface.BOLD : Typeface.NORMAL);
 		tvRole.setPadding((int) (8 * d), (int) (2 * d), (int) (8 * d), (int) (2 * d));
 		GradientDrawable roleBg = new GradientDrawable();
-		roleBg.setColor(Color.parseColor("#181B22"));
+		roleBg.setColor(Color.parseColor(isAdminRole ? "#2A2010" : "#181B22"));
 		roleBg.setCornerRadius(6 * d);
+		if (isAdminRole) roleBg.setStroke(1, Color.parseColor("#66F59E0B"));
 		tvRole.setBackground(roleBg);
 		metaRow.addView(tvRole);
 

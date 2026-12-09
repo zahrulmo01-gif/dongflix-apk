@@ -44,7 +44,8 @@
         <activity android:name=".CatalogActivity" android:exported="false" />
         <activity
             android:name=".WatchActivity"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:supportsPictureInPicture="true"
             android:exported="false" />
         <activity
             android:name=".ChatActivity"

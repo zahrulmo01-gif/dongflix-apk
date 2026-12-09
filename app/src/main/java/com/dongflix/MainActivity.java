@@ -711,8 +711,16 @@ public class MainActivity extends AppCompatActivity {
 				currentPhotoUrl = photoObj != null ? photoObj.toString().trim() : "";
 				Object frameObj = snap.child("avatarFrame").getValue();
 				currentFrameUrl = frameObj != null ? frameObj.toString().trim() : "";
+				Object statusObj = snap.child("status").getValue();
+				String statusStr = statusObj != null ? statusObj.toString().trim() : "";
 				Object roleObj = snap.child("role").getValue();
-				currentUserRole = (roleObj != null && !roleObj.toString().trim().isEmpty()) ? roleObj.toString().trim() : "Member";
+				if ("admin".equalsIgnoreCase(statusStr)) {
+					currentUserRole = "Admin";
+				} else if (roleObj != null && !roleObj.toString().trim().isEmpty()) {
+					currentUserRole = roleObj.toString().trim();
+				} else {
+					currentUserRole = "Member";
+				}
 				currentUserExp = parseLongSafe(snap.child("exp").getValue());
 				Object expDateObj = snap.child("expTodayDate").getValue();
 				currentTodayExpDate = expDateObj != null ? expDateObj.toString().trim() : "";
