@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="root_main_container" type="id"/>
+    <item name="mini_player_inline_slot" type="id"/>
+    <item name="navbar_wrapper" type="id"/>
+    <item name="navbar" type="id"/>
+</resources>
