@@ -673,6 +673,7 @@ public class NotificationActivity extends AppCompatActivity {
 				@Override
 				public void onClick(View v) {
 					if (!slug.isEmpty() && !"live-chat".equalsIgnoreCase(slug)) {
+						StreamExtractorHelper.prefetchForSlug(slug);
 						Intent i = new Intent(NotificationActivity.this, WatchActivity.class);
 						i.putExtra("slug", slug);
 						startActivity(i);

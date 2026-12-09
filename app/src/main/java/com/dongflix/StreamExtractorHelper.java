@@ -30,7 +30,9 @@ public class StreamExtractorHelper {
 
 	private static final String UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 	private static final long CACHE_TTL_MS = 20L * 60L * 1000L;
+	private static final String DETAIL_API_PREFIX = "https://dongflix-api1.zahrulmo01.workers.dev/?slug=";
 	private static final ConcurrentHashMap<String, CachedExtraction> EXTRACTION_CACHE = new ConcurrentHashMap<>();
+	private static final ConcurrentHashMap<String, String> DETAIL_JSON_CACHE = new ConcurrentHashMap<>();
 
 	private static final class CachedExtraction {
 		final ArrayList<String> names;
@@ -50,6 +52,92 @@ public class StreamExtractorHelper {
 		boolean isExpired() {
 			return (System.currentTimeMillis() - timestampMs) > CACHE_TTL_MS;
 		}
+	}
+
+	public static void invalidateCache(final String targetUrl) {
+		if (targetUrl == null || targetUrl.trim().isEmpty()) return;
+		String clean = targetUrl.trim();
+		if (clean.startsWith("//")) clean = "https:" + clean;
+		else if (!clean.startsWith("http")) clean = "https://" + clean;
+		EXTRACTION_CACHE.remove(clean);
+	}
+
+	public static String getCachedDetailJson(final String slug) {
+		if (slug == null || slug.trim().isEmpty()) return "";
+		String val = DETAIL_JSON_CACHE.get(slug.trim());
+		return val != null ? val : "";
+	}
+
+	public static void prefetchForSlug(final String rawSlug) {
+		if (rawSlug == null || rawSlug.trim().isEmpty()) return;
+		final String slug = rawSlug.trim();
+		new Thread(new Runnable() {
+			@Override
+			public void run() {
+				HttpURLConnection conn = null;
+				try {
+					String json = DETAIL_JSON_CACHE.get(slug);
+					if (json == null || json.isEmpty()) {
+						URL url = new URL(DETAIL_API_PREFIX + Uri.encode(slug));
+						conn = (HttpURLConnection) url.openConnection();
+						conn.setRequestMethod("GET");
+						conn.setConnectTimeout(6000);
+						conn.setReadTimeout(6000);
+						conn.setRequestProperty("User-Agent", UA);
+						if (conn.getResponseCode() >= 200 && conn.getResponseCode() < 300) {
+							BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+							StringBuilder sb = new StringBuilder();
+							String line;
+							while ((line = br.readLine()) != null) sb.append(line);
+							br.close();
+							json = sb.toString();
+							if (!json.isEmpty()) {
+								DETAIL_JSON_CACHE.put(slug, json);
+							}
+						}
+					}
+					if (json == null || json.isEmpty()) return;
+
+					JSONObject root = new JSONObject(json);
+					JSONObject data = root.has("data") ? root.optJSONObject("data") : root;
+					if (data == null) data = root;
+					JSONArray episodes = data.optJSONArray("episodes");
+					if (episodes == null) episodes = root.optJSONArray("episodes");
+					if (episodes == null || episodes.length() == 0) return;
+
+					JSONObject firstEp = episodes.optJSONObject(0);
+					if (firstEp == null) return;
+					JSONArray servers = firstEp.optJSONArray("servers");
+					if (servers == null || servers.length() == 0) return;
+
+					String chosenName = "";
+					String chosenLink = "";
+					for (int i = 0; i < servers.length(); i++) {
+						JSONObject srv = servers.optJSONObject(i);
+						if (srv == null) continue;
+						String sName = srv.optString("name", "");
+						String sLink = srv.optString("link", "");
+						if (sLink.isEmpty()) continue;
+						if (chosenLink.isEmpty()) {
+							chosenName = sName;
+							chosenLink = sLink;
+						}
+						String low = sName.toLowerCase(Locale.US);
+						if (low.contains("ok") || low.contains("odnoklassniki") || sLink.toLowerCase(Locale.US).contains("ok.ru")) {
+							chosenName = sName;
+							chosenLink = sLink;
+							break;
+						}
+					}
+					if (!chosenLink.isEmpty()) {
+						preExtract(chosenName, chosenLink);
+					}
+				} catch (Throwable ignored) {
+				} finally {
+					if (conn != null) conn.disconnect();
+				}
+			}
+		}).start();
 	}
 
 	public static void preExtract(final String server, final String targetUrl) {

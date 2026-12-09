@@ -180,6 +180,8 @@ public class WatchActivity extends AppCompatActivity {
 	private String userReaction = "";
 	private boolean isFavoriteSaved = false;
 	private boolean hasRetriedExpiredStream = false;
+	private int streamRetryCount = 0;
+	private static final int MAX_STREAM_RETRIES = 4;
 	private boolean hasAutoDowngradedCurrentStream = false;
 	private final java.util.HashSet<Integer> triedAutoDowngradeIndices = new java.util.HashSet<>();
 	private double measuredDownMbps = -1.0;
@@ -852,22 +854,52 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	private void reloadCurrentServerAfterStreamFailure() {
-		if (!hasRetriedExpiredStream && currentEpisodeServerUrls != null && !currentEpisodeServerUrls.isEmpty()) {
-			hasRetriedExpiredStream = true;
+		setCenterLoadingVisible(true);
+		if (currentEpisodeServerUrls != null && !currentEpisodeServerUrls.isEmpty() && streamRetryCount < MAX_STREAM_RETRIES) {
+			streamRetryCount++;
+			hasRetriedExpiredStream = (streamRetryCount >= 2);
 			webEmbedFallbackActive = false;
-			setCenterLoadingVisible(true);
+
+			if (!isAutoQualityMode && manualLockedQualityLabel.isEmpty()
+				&& qualityNames != null && selectedQualityIndex >= 0 && selectedQualityIndex < qualityNames.size()) {
+				String curLabel = qualityNames.get(selectedQualityIndex);
+				if (curLabel != null && !"Auto".equalsIgnoreCase(curLabel.trim())) {
+					manualLockedQualityLabel = curLabel;
+				}
+			}
 
 			int idx = (selectedServerIndex >= 0 && selectedServerIndex < currentEpisodeServerUrls.size()) ? selectedServerIndex : 0;
-			String srvName = (currentEpisodeServerNames != null && idx < currentEpisodeServerNames.size()) ? currentEpisodeServerNames.get(idx) : "Server";
-			String srvUrl = currentEpisodeServerUrls.get(idx);
+			if (streamRetryCount >= 3 && currentEpisodeServerUrls.size() > 1) {
+				idx = (idx + 1) % currentEpisodeServerUrls.size();
+				selectedServerIndex = idx;
+			}
+			final String srvName = (currentEpisodeServerNames != null && idx < currentEpisodeServerNames.size()) ? currentEpisodeServerNames.get(idx) : "Server";
+			final String srvUrl = currentEpisodeServerUrls.get(idx);
+			if (textActionServer != null) {
+				textActionServer.setText(formatServerDisplayName(srvName));
+			}
+
+			StreamExtractorHelper.invalidateCache(srvUrl);
 
 			int resumeMs = 0;
 			if (mediaPlayer != null) {
 				try { resumeMs = mediaPlayer.getCurrentPosition(); } catch (Exception ignored) {}
 			}
 			if (resumeMs <= 0) resumeMs = Math.max(savedSeekPosition, lastKnownPositionMs);
+			final int finalResumeMs = Math.max(0, resumeMs);
 
-			extractStream(srvName, srvUrl, resumeMs);
+			long delayMs = streamRetryCount == 1 ? 150L : 500L;
+			if (playerHandler != null) {
+				playerHandler.postDelayed(new Runnable() {
+					@Override
+					public void run() {
+						if (isFinishing() || isDestroyed()) return;
+						extractStream(srvName, srvUrl, finalResumeMs);
+					}
+				}, delayMs);
+			} else {
+				extractStream(srvName, srvUrl, finalResumeMs);
+			}
 			return;
 		}
 
@@ -879,7 +911,7 @@ public class WatchActivity extends AppCompatActivity {
 			btnPlay.setAlpha(1.0f);
 			btnPlay.setImageResource(R.drawable.ic_play1);
 		}
-		DongflixToast.show(WatchActivity.this, "Gagal memuat stream, coba server lain");
+		DongflixToast.show(WatchActivity.this, "Mencoba memuat ulang stream...");
 	}
 
 	private static int labelToInt(String label) {
@@ -4701,8 +4733,19 @@ public class WatchActivity extends AppCompatActivity {
 			startLoadingShimmer();
 			loadWatchHistoryFromFirebase();
 			networkReqStartMs = System.currentTimeMillis();
-			req_watch.startRequestNetwork("GET", CATALOG_URL, "", _req_watch_request_listener);
-			req_watch.startRequestNetwork("GET", CATALOG_URL + "?slug=" + currentSlug, "slug", _req_watch_request_listener);
+			String cachedCatalog = mgr.cachedAllCatalogJson;
+			if (cachedCatalog != null && !cachedCatalog.isEmpty()) {
+				handleCatalogJson(cachedCatalog);
+			} else {
+				req_watch.startRequestNetwork("GET", CATALOG_URL, "", _req_watch_request_listener);
+			}
+			String prefetchedSlugJson = StreamExtractorHelper.getCachedDetailJson(currentSlug);
+			if (prefetchedSlugJson != null && !prefetchedSlugJson.isEmpty()) {
+				mgr.cachedEpisodesJson = prefetchedSlugJson;
+				handleEpisodesJson(prefetchedSlugJson, true);
+			} else {
+				req_watch.startRequestNetwork("GET", CATALOG_URL + "?slug=" + currentSlug, "slug", _req_watch_request_listener);
+			}
 		}
 
 		_initPlayerViews();
@@ -6283,6 +6326,7 @@ public class WatchActivity extends AppCompatActivity {
 
 		currentEpisodeIndex = targetIndex;
 		hasRetriedExpiredStream = false;
+		streamRetryCount = 0;
 		savedSeekPosition = Math.max(0, initialSeekMs);
 		lastKnownPositionMs = savedSeekPosition;
 		updateEpisodeNavButtons();
@@ -6687,6 +6731,7 @@ public class WatchActivity extends AppCompatActivity {
 							if (playToken != extractionRequestToken || isFinishing() || isDestroyed()) return;
 							isPlayingSniffedMedia = false;
 							hasRetriedExpiredStream = false;
+							streamRetryCount = 0;
 							if (playerHandler != null && autoDowngradeRunnable != null) {
 								playerHandler.removeCallbacks(autoDowngradeRunnable);
 							}

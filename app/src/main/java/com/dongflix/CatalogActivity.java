@@ -207,6 +207,7 @@ public class CatalogActivity extends AppCompatActivity {
 
 					String slug = safeStr(item, "slug", "");
 					if (!slug.isEmpty()) {
+						StreamExtractorHelper.prefetchForSlug(slug);
 						Intent watchIntent = new Intent(CatalogActivity.this, WatchActivity.class);
 						watchIntent.putExtra("slug", slug);
 						startActivity(watchIntent);

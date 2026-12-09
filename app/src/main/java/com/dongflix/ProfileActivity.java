@@ -1009,6 +1009,7 @@ public class ProfileActivity extends AppCompatActivity {
 				public void onClick(View v) {
 					String slug = item.get("slug");
 					if (slug != null && !slug.isEmpty()) {
+						StreamExtractorHelper.prefetchForSlug(slug);
 						Intent intent = new Intent(ProfileActivity.this, WatchActivity.class);
 						intent.putExtra("slug", slug);
 						startActivity(intent);
@@ -1170,6 +1171,7 @@ public class ProfileActivity extends AppCompatActivity {
 				public void onClick(View v) {
 					String slug = String.valueOf(item.get("slug"));
 					if (!slug.isEmpty()) {
+						StreamExtractorHelper.prefetchForSlug(slug);
 						Intent intent = new Intent(ProfileActivity.this, WatchActivity.class);
 						intent.putExtra("slug", slug);
 						startActivity(intent);

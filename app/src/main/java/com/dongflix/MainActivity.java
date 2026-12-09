@@ -3837,6 +3837,7 @@ public class MainActivity extends AppCompatActivity {
 	private void openWatchBySlug(String slug) {
 		if (slug == null || slug.trim().isEmpty()) return;
 		hideKeyboard();
+		StreamExtractorHelper.prefetchForSlug(slug.trim());
 		Intent intent = new Intent(this, WatchActivity.class);
 		intent.putExtra("slug", slug.trim());
 		startActivity(intent);
