@@ -210,7 +210,7 @@ public class DongflixDownloadManager {
 
 	private void stopDownloadServiceIfIdle(Context appCtx) {
 		try {
-			for (HashMap<String, Object> t : getAllTasks(appCtx)) {
+			for (HashMap<String, Object> t : getTasks(appCtx)) {
 				if (t != null && "downloading".equals(String.valueOf(t.get("status")))) {
 					return;
 				}
