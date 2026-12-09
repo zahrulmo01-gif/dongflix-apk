@@ -414,6 +414,59 @@ public class SettingsActivity extends AppCompatActivity {
 				}
 			}
 		));
+
+		appPrefsCard.addView(buildRowDivider(d));
+
+		int icPip = resolveDrawableRes(new String[]{"ic_pip", "ic_fullscreen", "ic_play1"}, R.drawable.ic_fullscreen);
+		final TextView tvPipValue = new TextView(this);
+		boolean pipEnabled = getPrefs().getBoolean("pip_enabled", false);
+		tvPipValue.setText(pipEnabled ? "Aktif" : "Nonaktif");
+		tvPipValue.setTextColor(Color.parseColor(pipEnabled ? "#3B82F6" : "#94A3B8"));
+		appPrefsCard.addView(buildValueRowItem(
+			icPip,
+			"Picture-in-Picture (PiP)",
+			"Putar video dalam jendela mengambang",
+			tvPipValue,
+			d,
+			new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					boolean next = !getPrefs().getBoolean("pip_enabled", false);
+					getPrefs().edit().putBoolean("pip_enabled", next).apply();
+					tvPipValue.setText(next ? "Aktif" : "Nonaktif");
+					tvPipValue.setTextColor(Color.parseColor(next ? "#3B82F6" : "#94A3B8"));
+					DongflixToast.show(SettingsActivity.this, next ? "PiP diaktifkan" : "PiP dinonaktifkan");
+				}
+			}
+		));
+
+		appPrefsCard.addView(buildRowDivider(d));
+
+		int icMiniPlayer = resolveDrawableRes(new String[]{"ic_minimize", "ic_play", "ic_play1"}, R.drawable.ic_play1);
+		final TextView tvMiniPlayerValue = new TextView(this);
+		boolean miniPlayerEnabled = getPrefs().getBoolean("mini_player_enabled", true);
+		tvMiniPlayerValue.setText(miniPlayerEnabled ? "Aktif" : "Nonaktif");
+		tvMiniPlayerValue.setTextColor(Color.parseColor(miniPlayerEnabled ? "#3B82F6" : "#94A3B8"));
+		appPrefsCard.addView(buildValueRowItem(
+			icMiniPlayer,
+			"Mini Player",
+			"Kecilkan pemutar saat kembali ke beranda",
+			tvMiniPlayerValue,
+			d,
+			new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					boolean next = !getPrefs().getBoolean("mini_player_enabled", true);
+					getPrefs().edit().putBoolean("mini_player_enabled", next).apply();
+					tvMiniPlayerValue.setText(next ? "Aktif" : "Nonaktif");
+					tvMiniPlayerValue.setTextColor(Color.parseColor(next ? "#3B82F6" : "#94A3B8"));
+					if (!next) {
+						DongflixPlayerManager.getInstance().stopAndCloseEverything(SettingsActivity.this);
+					}
+					DongflixToast.show(SettingsActivity.this, next ? "Mini Player diaktifkan" : "Mini Player dinonaktifkan");
+				}
+			}
+		));
 		body.addView(appPrefsCard);
 
 		// Pembaruan Aplikasi

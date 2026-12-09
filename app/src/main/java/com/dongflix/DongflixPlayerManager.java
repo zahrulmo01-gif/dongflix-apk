@@ -578,6 +578,10 @@ public class DongflixPlayerManager {
 
 	public void openMiniPlayerImmediately(Activity activity) {
 		if (activity == null || sharedMediaPlayer == null) return;
+		if (!activity.getSharedPreferences("dongflix_prefs", Context.MODE_PRIVATE).getBoolean("mini_player_enabled", true)) {
+			stopAndCloseEverything(activity);
+			return;
+		}
 		isMiniPlayerActive = true;
 		attachMiniPlayerToActivity(activity);
 		updatePlaybackNotification(activity);
@@ -814,6 +818,10 @@ public class DongflixPlayerManager {
 
 	public void attachMiniPlayerToActivity(final Activity activity) {
 		if (activity == null || activity instanceof SplashActivity || activity instanceof LoginActivity) return;
+		if (!activity.getSharedPreferences("dongflix_prefs", Context.MODE_PRIVATE).getBoolean("mini_player_enabled", true)) {
+			stopAndCloseEverything(activity);
+			return;
+		}
 		if (!isMiniPlayerActive || sharedMediaPlayer == null) return;
 		if (FirebaseAuth.getInstance().getCurrentUser() == null) {
 			stopAndCloseEverything(activity);

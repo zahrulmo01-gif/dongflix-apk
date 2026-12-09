@@ -5808,6 +5808,17 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	private void minimizeToMiniPlayer() {
+		if (!getSharedPreferences("dongflix_prefs", MODE_PRIVATE).getBoolean("mini_player_enabled", true)) {
+			if (mediaPlayer != null) {
+				try {
+					saveWatchHistoryToFirebase(mediaPlayer.getCurrentPosition(), mediaPlayer.getDuration(), true);
+				} catch (Exception ignored) {}
+			}
+			DongflixPlayerManager.getInstance().stopAndCloseEverything(this);
+			finish();
+			overridePendingTransition(R.anim.no_anim, R.anim.slide_down_exit);
+			return;
+		}
 		if (mediaPlayer != null) {
 			try {
 				saveWatchHistoryToFirebase(mediaPlayer.getCurrentPosition(), mediaPlayer.getDuration(), true);
@@ -5906,10 +5917,14 @@ public class WatchActivity extends AppCompatActivity {
 		super.onDestroy();
 	}
 
+	private boolean wasInPipMode = false;
+
 	@Override
 	public void onUserLeaveHint() {
 		super.onUserLeaveHint();
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+		boolean pipEnabled = getSharedPreferences("dongflix_prefs", MODE_PRIVATE).getBoolean("pip_enabled", false);
+		if (pipEnabled
+				&& Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
 				&& mediaPlayer != null
 				&& !isFinishing()
 				&& !isDestroyed()
@@ -5931,11 +5946,43 @@ public class WatchActivity extends AppCompatActivity {
 	@Override
 	public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, android.content.res.Configuration newConfig) {
 		super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+		boolean exitedPip = !isInPictureInPictureMode && wasInPipMode;
+		wasInPipMode = isInPictureInPictureMode;
 		if (playerControlsOverlay != null) {
 			playerControlsOverlay.setVisibility(isInPictureInPictureMode ? View.GONE : View.VISIBLE);
 		}
 		if (btnUnlockScreen != null && isInPictureInPictureMode) {
 			btnUnlockScreen.setVisibility(View.GONE);
+		}
+		if (exitedPip && getLifecycle().getCurrentState() != androidx.lifecycle.Lifecycle.State.RESUMED) {
+			if (mediaPlayer != null) {
+				try {
+					if (mediaPlayer.isPlaying()) {
+						mediaPlayer.pause();
+					}
+				} catch (Exception ignored) {}
+				if (btnPlay != null) {
+					btnPlay.setImageResource(R.drawable.ic_play1);
+				}
+			}
+		}
+	}
+
+	@Override
+	protected void onStop() {
+		super.onStop();
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode()) {
+			return;
+		}
+		if (mediaPlayer != null && !DongflixPlayerManager.getInstance().isMiniPlayerActive) {
+			try {
+				if (mediaPlayer.isPlaying()) {
+					mediaPlayer.pause();
+				}
+			} catch (Exception ignored) {}
+			if (btnPlay != null) {
+				btnPlay.setImageResource(R.drawable.ic_play1);
+			}
 		}
 	}
 
