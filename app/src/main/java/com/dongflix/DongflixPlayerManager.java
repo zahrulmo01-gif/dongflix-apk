@@ -81,6 +81,8 @@ public class DongflixPlayerManager {
 	private WeakReference<Activity> miniPlayerHostRef = new WeakReference<>(null);
 	private WeakReference<ImageView> miniPlayBtnRef = new WeakReference<>(null);
 	private boolean keepPlayingAcrossSwitch = false;
+	private final android.os.Handler lifecycleHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+	private Runnable pendingBackgroundPauseRunnable;
 
 	public static synchronized DongflixPlayerManager getInstance() {
 		if (instance == null) {
@@ -100,20 +102,35 @@ public class DongflixPlayerManager {
 			@Override
 			public void onActivityStarted(Activity activity) {
 				startedActivityCount++;
+				if (pendingBackgroundPauseRunnable != null) {
+					lifecycleHandler.removeCallbacks(pendingBackgroundPauseRunnable);
+					pendingBackgroundPauseRunnable = null;
+				}
 			}
 
 			@Override
-			public void onActivityStopped(Activity activity) {
+			public void onActivityStopped(final Activity activity) {
 				startedActivityCount = Math.max(0, startedActivityCount - 1);
 				if (startedActivityCount == 0 && sharedMediaPlayer != null) {
-					try {
-						if (sharedMediaPlayer.isPlaying()) {
-							sharedMediaPlayer.pause();
-							if (isMiniPlayerActive) {
-								updatePlaybackNotification(activity);
+					if (pendingBackgroundPauseRunnable != null) {
+						lifecycleHandler.removeCallbacks(pendingBackgroundPauseRunnable);
+					}
+					pendingBackgroundPauseRunnable = new Runnable() {
+						@Override
+						public void run() {
+							if (startedActivityCount == 0 && sharedMediaPlayer != null) {
+								try {
+									if (sharedMediaPlayer.isPlaying()) {
+										sharedMediaPlayer.pause();
+										if (isMiniPlayerActive) {
+											updatePlaybackNotification(activity);
+										}
+									}
+								} catch (Throwable ignored) {}
 							}
 						}
-					} catch (Exception ignored) {}
+					};
+					lifecycleHandler.postDelayed(pendingBackgroundPauseRunnable, 450L);
 				}
 			}
 
@@ -340,12 +357,6 @@ public class DongflixPlayerManager {
 
 	public void removeMiniPlayerFromActivity(Activity activity) {
 		if (activity == null) return;
-		if (sharedMediaPlayer != null) {
-			try {
-				keepPlayingAcrossSwitch = keepPlayingAcrossSwitch || sharedMediaPlayer.isPlaying();
-				sharedMediaPlayer.setSurface(null);
-			} catch (Exception ignored) {}
-		}
 		ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
 		View existing = decor.findViewWithTag("DONGFLIX_MINI_PLAYER");
 		if (existing != null && existing.getParent() instanceof ViewGroup) {
@@ -499,43 +510,26 @@ public class DongflixPlayerManager {
 		thumbCard.setCardElevation(0f);
 		thumbCard.setCardBackgroundColor(Color.parseColor("#0B0C10"));
 
-		final TextureView miniTexture = new TextureView(activity);
-		miniTexture.setLayoutParams(new FrameLayout.LayoutParams(
+		ImageView thumbImg = new ImageView(activity);
+		thumbImg.setLayoutParams(new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT,
 			ViewGroup.LayoutParams.MATCH_PARENT
 		));
-		miniTexture.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
-			@Override
-			public void onSurfaceTextureAvailable(SurfaceTexture surface, int width, int height) {
-				applyCenterCropMatrix(miniTexture, width > 0 ? width : thumbW, height > 0 ? height : thumbH);
-				if (sharedMediaPlayer != null) {
-					try {
-						boolean shouldResume = keepPlayingAcrossSwitch;
-						try {
-							if (sharedMediaPlayer.isPlaying()) shouldResume = true;
-						} catch (Throwable ignored) {}
-						sharedMediaPlayer.setSurface(new Surface(surface));
-						if (shouldResume && !sharedMediaPlayer.isPlaying()) {
-							sharedMediaPlayer.start();
-						}
-						keepPlayingAcrossSwitch = false;
-					} catch (Throwable ignored) {}
-				}
+		thumbImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+		if (activeCoverUrl != null && !activeCoverUrl.trim().isEmpty() && !activity.isFinishing() && !activity.isDestroyed()) {
+			try {
+				com.bumptech.glide.Glide.with(activity)
+					.load(android.net.Uri.parse(activeCoverUrl.trim()))
+					.placeholder(R.drawable.default_image)
+					.error(R.drawable.default_image)
+					.into(thumbImg);
+			} catch (Throwable ignored) {
+				thumbImg.setImageResource(R.drawable.default_image);
 			}
-			@Override
-			public void onSurfaceTextureSizeChanged(SurfaceTexture s, int w, int h) {
-				applyCenterCropMatrix(miniTexture, w, h);
-			}
-			@Override
-			public boolean onSurfaceTextureDestroyed(SurfaceTexture s) {
-				if (sharedMediaPlayer != null) {
-					try { sharedMediaPlayer.setSurface(null); } catch (Throwable ignored) {}
-				}
-				return true;
-			}
-			@Override public void onSurfaceTextureUpdated(SurfaceTexture s) {}
-		});
-		thumbCard.addView(miniTexture);
+		} else {
+			thumbImg.setImageResource(R.drawable.default_image);
+		}
+		thumbCard.addView(thumbImg);
 		row.addView(thumbCard);
 
 		LinearLayout infoCol = new LinearLayout(activity);
@@ -642,6 +636,12 @@ public class DongflixPlayerManager {
 			removeMiniPlayerFromActivity(prevHost);
 		}
 		miniPlayerHostRef = new WeakReference<>(activity);
+		ViewGroup decorCheck = (ViewGroup) activity.getWindow().getDecorView();
+		View alreadyAttached = decorCheck.findViewWithTag("DONGFLIX_MINI_PLAYER");
+		if (alreadyAttached != null) {
+			updatePlaybackNotification(activity);
+			return;
+		}
 		removeMiniPlayerFromActivity(activity);
 		float d = activity.getResources().getDisplayMetrics().density;
 

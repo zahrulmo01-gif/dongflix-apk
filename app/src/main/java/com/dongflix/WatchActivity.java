@@ -181,6 +181,8 @@ public class WatchActivity extends AppCompatActivity {
 	private boolean isFavoriteSaved = false;
 	private boolean hasRetriedExpiredStream = false;
 	private boolean hasAutoDowngradedCurrentStream = false;
+	private double measuredDownMbps = -1.0;
+	private long networkReqStartMs = 0L;
 	private boolean isLightDimModeActive = false;
 	private boolean isAmbientCinemaActive = false;
 	private int ambientPrimaryColor = Color.parseColor("#1E3A5F");
@@ -1113,7 +1115,7 @@ public class WatchActivity extends AppCompatActivity {
 						@Override
 						public void run() {
 							stopHiddenSniffer();
-							DongflixToast.show(WatchActivity.this, "Server ini sedang tidak tersedia, silakan pilih DF Server atau server lain");
+							reloadCurrentServerAfterStreamFailure();
 						}
 					});
 				}
@@ -4290,6 +4292,13 @@ public class WatchActivity extends AppCompatActivity {
 			public void onResponse(String _param1, String _param2, HashMap<String, Object> _param3) {
 				final String _tag = _param1;
 				final String _response = _param2;
+				if (networkReqStartMs > 0L && _response != null && _response.length() > 1024) {
+					long elapsedMs = Math.max(1L, System.currentTimeMillis() - networkReqStartMs);
+					double mbps = (_response.length() * 8.0) / (elapsedMs * 1000.0);
+					if (measuredDownMbps < 0.0 || mbps > measuredDownMbps) {
+						measuredDownMbps = mbps;
+					}
+				}
 				if (_tag.equals("slug")) {
 					DongflixPlayerManager.getInstance().cachedEpisodesJson = _response;
 					handleEpisodesJson(_response, false);
@@ -4809,6 +4818,7 @@ public class WatchActivity extends AppCompatActivity {
 			mgr.stopAndCloseEverything(this);
 			startLoadingShimmer();
 			loadWatchHistoryFromFirebase();
+			networkReqStartMs = System.currentTimeMillis();
 			req_watch.startRequestNetwork("GET", CATALOG_URL, "", _req_watch_request_listener);
 			req_watch.startRequestNetwork("GET", CATALOG_URL + "?slug=" + currentSlug, "slug", _req_watch_request_listener);
 		}
@@ -6078,33 +6088,40 @@ public class WatchActivity extends AppCompatActivity {
 		if (qualityNames == null || qualityNames.isEmpty()) return 0;
 
 		int targetHeight = 480;
-		try {
-			ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
-			if (cm != null) {
-				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-					NetworkCapabilities caps = cm.getNetworkCapabilities(cm.getActiveNetwork());
-					if (caps != null) {
-						if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
-							int downMbps = caps.getLinkDownstreamBandwidthKbps() / 1000;
-							if (downMbps >= 15) targetHeight = 1080;
-							else if (downMbps >= 5) targetHeight = 720;
+		if (measuredDownMbps > 0.0) {
+			if (measuredDownMbps >= 10.0) targetHeight = 1080;
+			else if (measuredDownMbps >= 3.5) targetHeight = 720;
+			else if (measuredDownMbps >= 1.2) targetHeight = 480;
+			else targetHeight = 360;
+		} else {
+			try {
+				ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+				if (cm != null) {
+					if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+						NetworkCapabilities caps = cm.getNetworkCapabilities(cm.getActiveNetwork());
+						if (caps != null) {
+							if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+								int downMbps = caps.getLinkDownstreamBandwidthKbps() / 1000;
+								if (downMbps >= 15) targetHeight = 1080;
+								else if (downMbps >= 5) targetHeight = 720;
+								else targetHeight = 480;
+							} else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+								int downMbps = caps.getLinkDownstreamBandwidthKbps() / 1000;
+								if (downMbps >= 10) targetHeight = 720;
+								else if (downMbps >= 2) targetHeight = 480;
+								else targetHeight = 360;
+							}
+						}
+					} else {
+						NetworkInfo info = cm.getActiveNetworkInfo();
+						if (info != null && info.isConnected()) {
+							if (info.getType() == ConnectivityManager.TYPE_WIFI) targetHeight = 720;
 							else targetHeight = 480;
-						} else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
-							int downMbps = caps.getLinkDownstreamBandwidthKbps() / 1000;
-							if (downMbps >= 10) targetHeight = 720;
-							else if (downMbps >= 2) targetHeight = 480;
-							else targetHeight = 360;
 						}
 					}
-				} else {
-					NetworkInfo info = cm.getActiveNetworkInfo();
-					if (info != null && info.isConnected()) {
-						if (info.getType() == ConnectivityManager.TYPE_WIFI) targetHeight = 720;
-						else targetHeight = 480;
-					}
 				}
-			}
-		} catch (Exception ignored) {}
+			} catch (Exception ignored) {}
+		}
 
 		int bestIdx = 0;
 		int smallestDiff = Integer.MAX_VALUE;
