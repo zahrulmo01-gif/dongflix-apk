@@ -118,6 +118,8 @@ public class MainActivity extends AppCompatActivity {
 	// Chat Global Ticker
 	private LinearLayout layoutChatTicker, chatTickerSlot;
 	private ImageView imgChatTickerIcon, imgChatTickerAvatar, imgChatTickerArrow;
+	private FrameLayout chatTickerAvatarWrap;
+	private AvatarDecorationView chatTickerAvatarDecor;
 	private View viewChatOnlineDot;
 	private TextView tvChatTickerAuthor, tvChatTickerMsg;
 	private final ArrayList<HashMap<String, String>> chatTickerMessages = new ArrayList<>();
@@ -3849,6 +3851,7 @@ public class MainActivity extends AppCompatActivity {
 		chatTickerSlot = findViewById(R.id.chat_ticker_slot);
 		imgChatTickerIcon = findViewById(R.id.img_chat_ticker_icon);
 		imgChatTickerAvatar = findViewById(R.id.img_chat_ticker_avatar);
+		chatTickerAvatarWrap = findViewById(R.id.chat_ticker_avatar_wrap);
 		imgChatTickerArrow = findViewById(R.id.img_chat_ticker_arrow);
 		viewChatOnlineDot = findViewById(R.id.view_chat_online_dot);
 		tvChatTickerAuthor = findViewById(R.id.tv_chat_ticker_author);
@@ -3873,7 +3876,15 @@ public class MainActivity extends AppCompatActivity {
 			dotBlink.setRepeatCount(ValueAnimator.INFINITE);
 			dotBlink.start();
 		}
-		if (imgChatTickerAvatar != null) {
+		if (chatTickerAvatarWrap != null) {
+			if (imgChatTickerAvatar != null) imgChatTickerAvatar.setVisibility(View.GONE);
+			chatTickerAvatarDecor = new AvatarDecorationView(this, 20, false);
+			FrameLayout.LayoutParams decorLp = new FrameLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER
+			);
+			chatTickerAvatarDecor.setLayoutParams(decorLp);
+			chatTickerAvatarWrap.addView(chatTickerAvatarDecor);
+		} else if (imgChatTickerAvatar != null) {
 			imgChatTickerAvatar.setOutlineProvider(new ViewOutlineProvider() {
 				@Override
 				public void getOutline(View view, Outline outline) {
@@ -3927,16 +3938,21 @@ public class MainActivity extends AppCompatActivity {
 							String photo = "";
 							Object pObj = child.child("photoURL").getValue();
 							if (pObj != null) photo = String.valueOf(pObj).trim();
+							String frame = "";
+							Object fObj = child.child("avatarFrame").getValue();
+							if (fObj != null) frame = String.valueOf(fObj).trim();
 							HashMap<String, String> msg = new HashMap<>();
 							msg.put("author", author);
 							msg.put("text", text);
 							msg.put("photoURL", photo);
+							msg.put("avatarFrame", frame);
 							chatTickerMessages.add(msg);
 						}
 						chatTickerHandler.removeCallbacksAndMessages(null);
 						if (chatTickerMessages.isEmpty()) {
 							if (tvChatTickerAuthor != null) tvChatTickerAuthor.setText("");
 							if (tvChatTickerMsg != null) tvChatTickerMsg.setText("Belum ada pesan. Mulai ngobrol yuk");
+							if (chatTickerAvatarWrap != null) chatTickerAvatarWrap.setVisibility(View.GONE);
 							if (imgChatTickerAvatar != null) imgChatTickerAvatar.setVisibility(View.GONE);
 							return;
 						}
@@ -3999,12 +4015,16 @@ public class MainActivity extends AppCompatActivity {
 		final String author = msg.get("author") != null ? msg.get("author") : "Anonim";
 		final String text = msg.get("text") != null ? msg.get("text") : "";
 		final String photo = msg.get("photoURL") != null ? msg.get("photoURL") : "";
+		final String frame = msg.get("avatarFrame") != null ? msg.get("avatarFrame") : "";
 		Runnable applyMsg = new Runnable() {
 			@Override
 			public void run() {
 				if (tvChatTickerAuthor != null) tvChatTickerAuthor.setText(author + " : ");
 				if (tvChatTickerMsg != null) tvChatTickerMsg.setText(text);
-				if (imgChatTickerAvatar != null) {
+				if (chatTickerAvatarDecor != null && chatTickerAvatarWrap != null) {
+					chatTickerAvatarWrap.setVisibility(View.VISIBLE);
+					chatTickerAvatarDecor.bind(photo, author, frame);
+				} else if (imgChatTickerAvatar != null) {
 					imgChatTickerAvatar.setVisibility(View.VISIBLE);
 					android.graphics.drawable.Drawable fallback = createInitialAvatarDrawable(author);
 					if (!photo.isEmpty() && !isFinishing() && !isDestroyed()) {
@@ -5376,5 +5396,14 @@ public class MainActivity extends AppCompatActivity {
 		}
 		@Override public int getItemCount() { return data.size(); }
 		public class ViewHolder extends RecyclerView.ViewHolder { public ViewHolder(View v) { super(v); } }
+	}
+
+	@Override
+	public void onBackPressed() {
+		if (!isOfflineMode && activeNavTabIndex != 0) {
+			selectNavTabByIndex(0, true);
+			return;
+		}
+		super.onBackPressed();
 	}
 }

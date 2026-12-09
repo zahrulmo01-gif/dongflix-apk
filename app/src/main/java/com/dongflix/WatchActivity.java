@@ -3249,7 +3249,7 @@ public class WatchActivity extends AppCompatActivity {
 		);
 		myAvLp.rightMargin = (int) (10 * d);
 		myAvatarDecor.setLayoutParams(myAvLp);
-		myAvatarDecor.bind(myPhoto, myName, myFrame);
+		myAvatarDecor.bind(myPhoto, myName, "");
 		bottomBar.addView(myAvatarDecor);
 
 		LinearLayout inputPill = new LinearLayout(this);
@@ -5523,6 +5523,16 @@ public class WatchActivity extends AppCompatActivity {
 
 		root.addView(scrollView);
 		dialogHolder[0] = createAdaptiveSheetDialog(root);
+		if (activeRowRef[0] != null) {
+			final int topPad = (int) (40 * d);
+			scrollView.post(new Runnable() {
+				@Override
+				public void run() {
+					int targetY = Math.max(0, activeRowRef[0].getTop() - topPad);
+					scrollView.smoothScrollTo(0, targetY);
+				}
+			});
+		}
 	}
 
 	public void showAllEpisodesBottomSheet() {
@@ -5566,6 +5576,7 @@ public class WatchActivity extends AppCompatActivity {
 		int columns = isLandscapeOrFullscreen() ? 4 : 5;
 		int total = episodeList.size();
 		int rows = (int) Math.ceil((double) total / columns);
+		final View[] activeRowRef = new View[1];
 
 		for (int r = 0; r < rows; r++) {
 			LinearLayout rowLayout = new LinearLayout(this);
@@ -5584,6 +5595,9 @@ public class WatchActivity extends AppCompatActivity {
 
 				if (epIdx < total) {
 					boolean isActive = (epIdx == currentEpisodeIndex);
+					if (isActive) {
+						activeRowRef[0] = rowLayout;
+					}
 					HashMap<String, Object> itemData = episodeList.get(epIdx);
 
 					String epLabel = String.valueOf(epIdx + 1);
@@ -5632,6 +5646,16 @@ public class WatchActivity extends AppCompatActivity {
 
 		root.addView(scrollView);
 		dialogHolder[0] = createAdaptiveSheetDialog(root);
+		if (activeRowRef[0] != null) {
+			final int topPad = (int) (40 * d);
+			scrollView.post(new Runnable() {
+				@Override
+				public void run() {
+					int targetY = Math.max(0, activeRowRef[0].getTop() - topPad);
+					scrollView.smoothScrollTo(0, targetY);
+				}
+			});
+		}
 	}
 
 	public void showServerDialog() {
