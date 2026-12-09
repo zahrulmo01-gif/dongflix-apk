@@ -165,6 +165,7 @@ public class DongflixDownloadManager {
 
 		upsertTask(appCtx, task);
 		broadcastUpdate(appCtx, taskId, 0, "downloading", safeSlug, safeTitle, safeEp);
+		startDownloadService(appCtx, safeTitle + " • " + safeEp, 0);
 
 		executor.execute(new Runnable() {
 			@Override
@@ -190,9 +191,34 @@ public class DongflixDownloadManager {
 					updateTask(appCtx, taskId, 0L, 0L, 0, "failed");
 					postSystemNotification(appCtx, taskId.hashCode(), safeTitle + " • " + safeEp, 0, false);
 					broadcastUpdate(appCtx, taskId, 0, "failed", safeSlug, safeTitle, safeEp);
+				} finally {
+					stopDownloadServiceIfIdle(appCtx);
 				}
 			}
 		});
+	}
+
+	private void startDownloadService(Context appCtx, String title, int pct) {
+		try {
+			Intent svc = new Intent(appCtx, DongflixDownloadService.class);
+			svc.setAction(DongflixDownloadService.ACTION_START);
+			svc.putExtra("title", title);
+			svc.putExtra("progress", pct);
+			androidx.core.content.ContextCompat.startForegroundService(appCtx, svc);
+		} catch (Throwable ignored) {}
+	}
+
+	private void stopDownloadServiceIfIdle(Context appCtx) {
+		try {
+			for (HashMap<String, Object> t : getAllTasks(appCtx)) {
+				if (t != null && "downloading".equals(String.valueOf(t.get("status")))) {
+					return;
+				}
+			}
+			Intent svc = new Intent(appCtx, DongflixDownloadService.class);
+			svc.setAction(DongflixDownloadService.ACTION_STOP);
+			appCtx.startService(svc);
+		} catch (Throwable ignored) {}
 	}
 
 	private String resolveReferer(String url, String referer) {
@@ -269,7 +295,7 @@ public class DongflixDownloadManager {
 	) throws Exception {
 		HttpURLConnection conn = null;
 		InputStream in = null;
-		FileOutputStream out = null;
+		java.io.BufferedOutputStream out = null;
 		try {
 			conn = openStreamConnection(targetUrl, referer, cookie);
 			int code = conn.getResponseCode();
@@ -283,10 +309,10 @@ public class DongflixDownloadManager {
 			}
 
 			long total = conn.getContentLengthLong();
-			in = conn.getInputStream();
-			out = new FileOutputStream(targetFile);
+			in = new java.io.BufferedInputStream(conn.getInputStream(), 64 * 1024);
+			out = new java.io.BufferedOutputStream(new FileOutputStream(targetFile), 128 * 1024);
 
-			byte[] buf = new byte[16 * 1024];
+			byte[] buf = new byte[64 * 1024];
 			long downloaded = 0L;
 			int lastPct = -1;
 			long lastTime = 0L;
@@ -301,11 +327,11 @@ public class DongflixDownloadManager {
 					: Math.min(95, (int) (downloaded / (512 * 1024L)));
 
 				long now = System.currentTimeMillis();
-				if (pct != lastPct || (now - lastTime) > 650L) {
+				if (pct != lastPct && (now - lastTime) > 750L) {
 					lastPct = pct;
 					lastTime = now;
 					updateTask(appCtx, taskId, downloaded, total, pct, "downloading");
-					postSystemNotification(appCtx, taskId.hashCode(), safeTitle + " • " + safeEp, pct, false);
+					startDownloadService(appCtx, safeTitle + " • " + safeEp, pct);
 					broadcastUpdate(appCtx, taskId, pct, "downloading", safeSlug, safeTitle, safeEp);
 				}
 			}
@@ -344,40 +370,66 @@ public class DongflixDownloadManager {
 			throw new Exception("Tidak ada segmen video yang bisa diunduh");
 		}
 
-		FileOutputStream out = null;
+		java.io.BufferedOutputStream out = null;
+		java.util.concurrent.ExecutorService segPool = java.util.concurrent.Executors.newFixedThreadPool(4);
 		long totalBytes = 0L;
 		int totalSegs = segments.size();
+		long lastNotifyMs = 0L;
 		try {
-			out = new FileOutputStream(targetFile);
-			byte[] buf = new byte[16 * 1024];
-
-			for (int i = 0; i < totalSegs; i++) {
-				String segUrl = segments.get(i);
-				HttpURLConnection sConn = null;
-				InputStream sIn = null;
-				try {
-					sConn = openStreamConnection(segUrl, referer, cookie);
-					int sCode = sConn.getResponseCode();
-					if (sCode < 200 || sCode >= 300) continue;
-					sIn = sConn.getInputStream();
-					int n;
-					while ((n = sIn.read(buf)) != -1) {
-						out.write(buf, 0, n);
-						totalBytes += n;
-					}
-				} catch (Exception ignored) {
-				} finally {
-					try { if (sIn != null) sIn.close(); } catch (Exception ignored) {}
-					try { if (sConn != null) sConn.disconnect(); } catch (Exception ignored) {}
+			out = new java.io.BufferedOutputStream(new FileOutputStream(targetFile), 128 * 1024);
+			final int batchSize = 4;
+			for (int start = 0; start < totalSegs; start += batchSize) {
+				int end = Math.min(totalSegs, start + batchSize);
+				List<java.util.concurrent.Future<byte[]>> futures = new ArrayList<>();
+				for (int i = start; i < end; i++) {
+					final String segUrl = segments.get(i);
+					futures.add(segPool.submit(new java.util.concurrent.Callable<byte[]>() {
+						@Override
+						public byte[] call() {
+							HttpURLConnection sConn = null;
+							InputStream sIn = null;
+							try {
+								sConn = openStreamConnection(segUrl, referer, cookie);
+								int sCode = sConn.getResponseCode();
+								if (sCode < 200 || sCode >= 300) return null;
+								sIn = sConn.getInputStream();
+								java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream(64 * 1024);
+								byte[] buf = new byte[32 * 1024];
+								int n;
+								while ((n = sIn.read(buf)) != -1) {
+									baos.write(buf, 0, n);
+								}
+								return baos.toByteArray();
+							} catch (Exception ignored) {
+								return null;
+							} finally {
+								try { if (sIn != null) sIn.close(); } catch (Exception ignored) {}
+								try { if (sConn != null) sConn.disconnect(); } catch (Exception ignored) {}
+							}
+						}
+					}));
 				}
-
-				int pct = Math.min(99, (int) (((i + 1) * 100L) / totalSegs));
-				updateTask(appCtx, taskId, totalBytes, 0L, pct, "downloading");
-				postSystemNotification(appCtx, taskId.hashCode(), safeTitle + " • " + safeEp, pct, false);
-				broadcastUpdate(appCtx, taskId, pct, "downloading", safeSlug, safeTitle, safeEp);
+				for (java.util.concurrent.Future<byte[]> f : futures) {
+					try {
+						byte[] data = f.get();
+						if (data != null && data.length > 0) {
+							out.write(data);
+							totalBytes += data.length;
+						}
+					} catch (Exception ignored) {}
+				}
+				int pct = Math.min(99, (int) ((end * 100L) / totalSegs));
+				long now = System.currentTimeMillis();
+				if ((now - lastNotifyMs) > 750L || end == totalSegs) {
+					lastNotifyMs = now;
+					updateTask(appCtx, taskId, totalBytes, 0L, pct, "downloading");
+					startDownloadService(appCtx, safeTitle + " • " + safeEp, pct);
+					broadcastUpdate(appCtx, taskId, pct, "downloading", safeSlug, safeTitle, safeEp);
+				}
 			}
 			out.flush();
 		} finally {
+			segPool.shutdownNow();
 			try { if (out != null) out.close(); } catch (Exception ignored) {}
 		}
 	}

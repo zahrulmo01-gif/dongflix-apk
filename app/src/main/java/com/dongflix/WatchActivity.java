@@ -1180,8 +1180,8 @@ public class WatchActivity extends AppCompatActivity {
 				public void draw(@NonNull Canvas canvas) {
 					Rect b = getBounds();
 					if (b.width() <= 0 || b.height() <= 0) return;
-					float pad = 1.5f * d;
-					float radius = Math.min(b.height() * 0.5f, 24f * d);
+					float pad = 1.2f * d;
+					float radius = b.height() * 0.5f;
 					oval.set(b.left + pad, b.top + pad, b.right - pad, b.bottom - pad);
 					canvas.drawRoundRect(oval, radius, radius, bgPaint);
 
@@ -1245,6 +1245,24 @@ public class WatchActivity extends AppCompatActivity {
 			if (textActionDownloadView != null) {
 				textActionDownloadView.setText(progress + "%");
 				textActionDownloadView.setTextColor(Color.parseColor("#9CA3AF"));
+			}
+			if (downloadActionProgressRing != null) {
+				btnActionDownload.post(new Runnable() {
+					@Override
+					public void run() {
+						if (btnActionDownload == null || downloadActionProgressRing == null) return;
+						int w = btnActionDownload.getWidth();
+						int h = btnActionDownload.getHeight();
+						if (w > 0 && h > 0) {
+							ViewGroup.LayoutParams lp = downloadActionProgressRing.getLayoutParams();
+							if (lp != null && (lp.width != w || lp.height != h)) {
+								lp.width = w;
+								lp.height = h;
+								downloadActionProgressRing.setLayoutParams(lp);
+							}
+						}
+					}
+				});
 			}
 		} else if ("completed".equals(status)) {
 			btnActionDownload.setEnabled(false);
@@ -6115,6 +6133,8 @@ public class WatchActivity extends AppCompatActivity {
 			if (!"Auto".equalsIgnoreCase(curLabel.trim())) {
 				int parsedCur = labelToInt(curLabel);
 				if (parsedCur > 0) currentRes = parsedCur;
+			} else if (currentVideoHeight > 0) {
+				currentRes = currentVideoHeight;
 			}
 		}
 
@@ -6124,7 +6144,9 @@ public class WatchActivity extends AppCompatActivity {
 		for (int i = 0; i < qualityNames.size() && i < qualityUrls.size(); i++) {
 			if (i == selectedQualityIndex) continue;
 			String q = qualityNames.get(i);
-			if (q == null || "Auto".equalsIgnoreCase(q.trim())) continue;
+			String candUrl = qualityUrls.get(i);
+			if (q == null || "Auto".equalsIgnoreCase(q.trim()) || candUrl == null || candUrl.trim().isEmpty()) continue;
+			if (currentPlayingUrl != null && candUrl.trim().equals(currentPlayingUrl.trim())) continue;
 			int resVal = labelToInt(q);
 			if (resVal > 0 && resVal < currentRes && resVal > closestLowerRes) {
 				closestLowerRes = resVal;
@@ -6134,6 +6156,7 @@ public class WatchActivity extends AppCompatActivity {
 
 		if (lowerIdx != -1) {
 			hasAutoDowngradedCurrentStream = true;
+			lastDowngradeAtMs = System.currentTimeMillis();
 			selectedQualityIndex = lowerIdx;
 			int currentPos = 0;
 			if (mediaPlayer != null) {
