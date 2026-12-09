@@ -70,16 +70,7 @@ class LeaderboardActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS)
-            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility =
-                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-            window.statusBarColor = AndroidColor.TRANSPARENT
-            window.navigationBarColor = AndroidColor.parseColor("#0B0C10")
-        }
+        DongflixThemeHelper.enableEdgeToEdgeTransparentBars(this)
 
         val email = FirebaseAuth.getInstance().currentUser?.email
         if (!email.isNullOrEmpty()) {
@@ -90,7 +81,8 @@ class LeaderboardActivity : ComponentActivity() {
         updateMiniPlayerState()
 
         setContent {
-            var activeMetric by remember { mutableStateOf("EXP") }
+            DongflixComposeTheme {
+                var activeMetric by remember { mutableStateOf("EXP") }
             var activePeriod by remember { mutableIntStateOf(0) } // 0 = Today, 1 = All Time
 
             LeaderboardScreen(
@@ -115,6 +107,7 @@ class LeaderboardActivity : ComponentActivity() {
                     ProfileActivity.open(this, entry.key, entry.name, entry.photoUrl, "")
                 }
             )
+            }
         }
 
         fetchLeaderboardFromFirebase()

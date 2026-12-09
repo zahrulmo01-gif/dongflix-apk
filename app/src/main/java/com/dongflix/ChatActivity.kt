@@ -150,7 +150,9 @@ class ChatActivity : ComponentActivity() {
         startListeningMessages()
 
         setContent {
-            ChatScreen()
+            DongflixComposeTheme {
+                ChatScreen()
+            }
         }
     }
 

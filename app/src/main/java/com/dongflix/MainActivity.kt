@@ -1030,6 +1030,8 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                Spacer(modifier = Modifier.height(8.dp))
+
                 // Hero Slider (Slide 0 = Leaderboard, Slides 1..4 = Donghua Cards)
                 if (isMainLoading && listMap.isEmpty()) {
                     ShimmerPlaceholderBox(
@@ -1042,10 +1044,11 @@ class MainActivity : ComponentActivity() {
                 } else {
                     HorizontalPager(
                         state = pagerState,
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        pageSpacing = 12.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(228.dp)
-                            .padding(horizontal = 16.dp)
                     ) { page ->
                         if (page == 0) {
                             HeroLeaderboardSlide()
@@ -2542,61 +2545,60 @@ class MainActivity : ComponentActivity() {
                 .padding(horizontal = 16.dp, vertical = 14.dp)
                 .padding(bottom = 140.dp)
         ) {
-            // Profile Header Card
+            // Profile Header Card (Horizontal: Avatar + Name/@username + Lihat Profil)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
                     .background(Color(0xFF111318))
-                    .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .padding(16.dp)
             ) {
-                AndroidView(
-                    factory = { c -> AvatarDecorationView(c, 74, false) },
-                    update = { v -> v.bind(currentPhotoUrl, currentDisplayName, currentFrameUrl) }
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(text = currentDisplayName, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text(text = "@$currentUsername", color = Color(0xFF94A3B8), fontSize = 12.5.sp)
-
-                Spacer(modifier = Modifier.height(14.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
+                    AndroidView(
+                        factory = { c -> AvatarDecorationView(c, 64, false) },
+                        update = { v -> v.bind(currentPhotoUrl, currentDisplayName, currentFrameUrl) }
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = currentDisplayName,
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "@$currentUsername",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Lihat Profil",
+                        color = Color.White,
+                        fontSize = 12.5.sp,
                         modifier = Modifier
-                            .weight(1f)
                             .clip(RoundedCornerShape(50))
-                            .background(Color.White)
+                            .background(Color(0xFF12151C))
+                            .border(1.dp, Color(0x1CFFFFFF), RoundedCornerShape(50))
                             .dongflixPressClick {
                                 ProfileActivity.open(
                                     this@MainActivity,
                                     currentUserKey,
                                     currentDisplayName,
                                     currentPhotoUrl,
-                                    currentUserRole
+                                    ""
                                 )
                             }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("Lihat Profil", color = Color(0xFF0B0C10), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(50))
-                            .background(Color(0xFF1D222E))
-                            .dongflixPressClick {
-                                val intent = Intent(this@MainActivity, EditProfileActivity::class.java)
-                                editProfileLauncher.launch(intent)
-                            }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("Edit Profil", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -2636,16 +2638,16 @@ class MainActivity : ComponentActivity() {
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(36.dp)
                             .clip(CircleShape)
-                            .background(Color(0x2438BDF8)),
+                            .background(Color(0xFF1E3A5F)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = DongflixThemeHelper.CrownVector,
+                            imageVector = DongflixThemeHelper.SparkleIconVector,
                             contentDescription = "Premium",
                             tint = Color(0xFF38BDF8),
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                     Spacer(modifier = Modifier.width(12.dp))
@@ -2686,16 +2688,6 @@ class MainActivity : ComponentActivity() {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Text("Level kamu", color = Color(0xFFE5D7B2), fontSize = 13.sp)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = currentUserRole,
-                            color = Color(0xFFCBD5E1),
-                            fontSize = 11.sp,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(Color(0xFF242833))
-                                .padding(horizontal = 9.dp, vertical = 2.dp)
-                        )
                         Spacer(modifier = Modifier.weight(1f))
                         Row(
                             modifier = Modifier
@@ -3088,6 +3080,7 @@ class MainActivity : ComponentActivity() {
         )
 
         val activeSlotIndex = slots.indexOfFirst { it.tabIdx == activeTab }.coerceIn(0, 4)
+        val effectiveCompact = compact && hasMiniPlayer
 
         Box(
             modifier = Modifier
@@ -3096,7 +3089,7 @@ class MainActivity : ComponentActivity() {
             contentAlignment = Alignment.Center
         ) {
             AnimatedContent(
-                targetState = compact,
+                targetState = effectiveCompact,
                 transitionSpec = {
                     (fadeIn(tween(220)) + scaleIn(initialScale = 0.94f, animationSpec = tween(220)))
                         .togetherWith(fadeOut(tween(180)) + scaleOut(targetScale = 0.94f, animationSpec = tween(180)))
@@ -3109,35 +3102,28 @@ class MainActivity : ComponentActivity() {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val activeSlot = slots[activeSlotIndex]
+                        val mgr = DongflixPlayerManager.getInstance()
+                        val isPlaying = try { mgr.sharedMediaPlayer?.isPlaying == true } catch (_: Exception) { false }
                         Box(
                             modifier = Modifier
-                                .size(54.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xD912151E))
-                                .border(1.dp, Color(0x28FFFFFF), CircleShape)
-                                .dongflixPressClick { onExpand() },
-                            contentAlignment = Alignment.Center
+                                .weight(1f)
+                                .padding(end = 10.dp)
+                                .height(62.dp)
+                                .clip(RoundedCornerShape(50))
+                                .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(50))
                         ) {
-                            Icon(
-                                painter = androidx.compose.ui.res.painterResource(activeSlot.iconBold),
-                                contentDescription = "Navigasi",
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp)
+                            AndroidView(
+                                factory = { ctx ->
+                                    eightbitlab.com.blurview.BlurView(ctx).also { bv ->
+                                        DongflixPlayerManager.configureGlassBlur(this@MainActivity, bv, 20f)
+                                    }
+                                },
+                                modifier = Modifier.matchParentSize()
                             )
-                        }
-
-                        if (hasMiniPlayer) {
-                            val mgr = DongflixPlayerManager.getInstance()
-                            val isPlaying = try { mgr.sharedMediaPlayer?.isPlaying == true } catch (_: Exception) { false }
                             Row(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .padding(horizontal = 10.dp)
-                                    .height(54.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(Color(0xDE12151E))
-                                    .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(50))
+                                    .fillMaxSize()
+                                    .background(Color(0x6612151E))
                                     .dongflixPressClick {
                                         val intent = Intent(this@MainActivity, WatchActivity::class.java).apply {
                                             putExtra("slug", mgr.activeSlug)
@@ -3145,7 +3131,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                         startActivity(intent)
                                     }
-                                    .padding(horizontal = 8.dp),
+                                    .padding(horizontal = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (mgr.activeCoverUrl.isNotEmpty()) {
@@ -3154,16 +3140,16 @@ class MainActivity : ComponentActivity() {
                                         contentDescription = mgr.activeTitle,
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier
-                                            .size(38.dp)
+                                            .size(42.dp)
                                             .clip(CircleShape)
                                     )
-                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Spacer(modifier = Modifier.width(10.dp))
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = mgr.activeTitle.ifEmpty { "Dongflix" },
                                         color = Color.White,
-                                        fontSize = 12.sp,
+                                        fontSize = 12.5.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -3171,7 +3157,7 @@ class MainActivity : ComponentActivity() {
                                     Text(
                                         text = "Ep ${mgr.activeEpisodeLabel}",
                                         color = Color(0xFF94A3B8),
-                                        fontSize = 10.sp,
+                                        fontSize = 10.5.sp,
                                         maxLines = 1
                                     )
                                 }
@@ -3190,7 +3176,7 @@ class MainActivity : ComponentActivity() {
                                             } catch (_: Exception) {}
                                         }
                                     },
-                                    modifier = Modifier.size(34.dp)
+                                    modifier = Modifier.size(36.dp)
                                 ) {
                                     Icon(
                                         painter = androidx.compose.ui.res.painterResource(
@@ -3202,100 +3188,125 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                             }
-                        } else {
-                            Spacer(modifier = Modifier.weight(1f))
                         }
 
                         Box(
                             modifier = Modifier
-                                .size(54.dp)
+                                .size(62.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xD912151E))
                                 .border(1.dp, Color(0x28FFFFFF), CircleShape)
                                 .dongflixPressClick { onSelectTab(4) },
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_search),
-                                contentDescription = "Cari",
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp)
+                            AndroidView(
+                                factory = { ctx ->
+                                    eightbitlab.com.blurview.BlurView(ctx).also { bv ->
+                                        DongflixPlayerManager.configureGlassBlur(this@MainActivity, bv, 20f)
+                                    }
+                                },
+                                modifier = Modifier.matchParentSize()
                             )
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .background(Color(0x6612151E)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_search),
+                                    contentDescription = "Cari",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
                         }
                     }
                 } else {
                     BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(58.dp)
+                            .height(62.dp)
                             .clip(RoundedCornerShape(50))
-                            .background(Color(0xD912151E))
                             .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(50))
-                            .padding(horizontal = 6.dp)
                     ) {
-                        val slotWidth = maxWidth / 5f
-                        var dragAccumPx by remember { mutableStateOf(0f) }
-                        val targetOffset by animateDpAsState(
-                            targetValue = slotWidth * activeSlotIndex,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioLowBouncy,
-                                stiffness = Spring.StiffnessMediumLow
-                            ),
-                            label = "pillOffset"
+                        AndroidView(
+                            factory = { ctx ->
+                                eightbitlab.com.blurview.BlurView(ctx).also { bv ->
+                                    DongflixPlayerManager.configureGlassBlur(this@MainActivity, bv, 20f)
+                                }
+                            },
+                            modifier = Modifier.matchParentSize()
                         )
-
                         Box(
                             modifier = Modifier
-                                .offset(x = targetOffset)
-                                .width(slotWidth)
-                                .fillMaxHeight()
-                                .padding(vertical = 6.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(Color(0x28FFFFFF))
-                                .border(0.8.dp, Color(0x22FFFFFF), RoundedCornerShape(50))
-                        )
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .pointerInput(activeSlotIndex) {
-                                    detectHorizontalDragGestures(
-                                        onDragStart = { dragAccumPx = 0f },
-                                        onHorizontalDrag = { _, dragAmount ->
-                                            dragAccumPx += dragAmount
-                                        },
-                                        onDragEnd = {
-                                            val slotPx = size.width / 5f
-                                            if (slotPx > 0f) {
-                                                val deltaSlots = kotlin.math.round(dragAccumPx / slotPx).toInt()
-                                                if (deltaSlots != 0) {
-                                                    val nextSlot = (activeSlotIndex + deltaSlots).coerceIn(0, 4)
-                                                    onSelectTab(slots[nextSlot].tabIdx)
-                                                }
-                                            }
-                                            dragAccumPx = 0f
-                                        }
-                                    )
-                                },
-                            verticalAlignment = Alignment.CenterVertically
+                                .matchParentSize()
+                                .background(Color(0x6612151E))
+                                .padding(horizontal = 6.dp)
                         ) {
-                            slots.forEach { slot ->
-                                val isSel = activeTab == slot.tabIdx
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .dongflixPressClick { onSelectTab(slot.tabIdx) },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        painter = androidx.compose.ui.res.painterResource(
-                                            if (isSel) slot.iconBold else slot.iconNormal
-                                        ),
-                                        contentDescription = slot.desc,
-                                        tint = if (isSel) Color.White else Color(0xFF94A3B8),
-                                        modifier = Modifier.size(22.dp)
-                                    )
+                            val slotWidth = (this@BoxWithConstraints.maxWidth - 12.dp) / 5f
+                            var dragAccumPx by remember { mutableStateOf(0f) }
+                            val targetOffset by animateDpAsState(
+                                targetValue = slotWidth * activeSlotIndex,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioLowBouncy,
+                                    stiffness = Spring.StiffnessMediumLow
+                                ),
+                                label = "pillOffset"
+                            )
+
+                            Box(
+                                modifier = Modifier
+                                    .offset(x = targetOffset)
+                                    .width(slotWidth)
+                                    .fillMaxHeight()
+                                    .padding(vertical = 6.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color(0x28FFFFFF))
+                                    .border(0.8.dp, Color(0x22FFFFFF), RoundedCornerShape(50))
+                            )
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .pointerInput(activeSlotIndex) {
+                                        detectHorizontalDragGestures(
+                                            onDragStart = { dragAccumPx = 0f },
+                                            onHorizontalDrag = { _, dragAmount ->
+                                                dragAccumPx += dragAmount
+                                            },
+                                            onDragEnd = {
+                                                val slotPx = size.width / 5f
+                                                if (slotPx > 0f) {
+                                                    val deltaSlots = kotlin.math.round(dragAccumPx / slotPx).toInt()
+                                                    if (deltaSlots != 0) {
+                                                        val nextSlot = (activeSlotIndex + deltaSlots).coerceIn(0, 4)
+                                                        onSelectTab(slots[nextSlot].tabIdx)
+                                                    }
+                                                }
+                                                dragAccumPx = 0f
+                                            }
+                                        )
+                                    },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                slots.forEach { slot ->
+                                    val isSel = activeTab == slot.tabIdx
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .dongflixPressClick { onSelectTab(slot.tabIdx) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            painter = androidx.compose.ui.res.painterResource(
+                                                if (isSel) slot.iconBold else slot.iconNormal
+                                            ),
+                                            contentDescription = slot.desc,
+                                            tint = if (isSel) Color.White else Color(0xFF94A3B8),
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
                                 }
                             }
                         }

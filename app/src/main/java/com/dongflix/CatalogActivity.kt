@@ -102,17 +102,7 @@ class CatalogActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS)
-            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility =
-                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-            window.statusBarColor = AndroidColor.TRANSPARENT
-            window.navigationBarColor = AndroidColor.parseColor("#0B0C10")
-        }
+        DongflixThemeHelper.enableEdgeToEdgeTransparentBars(this)
 
         applyIncomingMainSectionPreset()
         updateMiniPlayerState()
@@ -129,7 +119,8 @@ class CatalogActivity : ComponentActivity() {
         }
 
         setContent {
-            CatalogScreen(
+            DongflixComposeTheme {
+                CatalogScreen(
                 headerTitle = baseHeaderTitle,
                 allData = allDataList,
                 availableCategories = availableCategories,
@@ -191,6 +182,7 @@ class CatalogActivity : ComponentActivity() {
                     }
                 }
             )
+            }
         }
 
         attachFirebaseViewsListener()

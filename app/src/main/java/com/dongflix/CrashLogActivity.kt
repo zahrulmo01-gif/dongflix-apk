@@ -41,11 +41,7 @@ class CrashLogActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            window.statusBarColor = AndroidColor.parseColor("#0B0C10")
-            window.navigationBarColor = AndroidColor.parseColor("#0B0C10")
-        }
+        DongflixThemeHelper.enableEdgeToEdgeTransparentBars(this)
 
         val rawLog = intent?.getStringExtra(EXTRA_CRASH_LOG)?.trim().orEmpty().ifEmpty {
             "Tidak ada detail stack trace yang tersimpan."
@@ -53,7 +49,8 @@ class CrashLogActivity : ComponentActivity() {
         val crashLogText = buildFormattedCrashReport(rawLog)
 
         setContent {
-            var isSending by remember { mutableStateOf(false) }
+            DongflixComposeTheme {
+                var isSending by remember { mutableStateOf(false) }
             var reportLabel by remember { mutableStateOf("Laporkan Error") }
 
             CrashLogScreen(
@@ -86,6 +83,7 @@ class CrashLogActivity : ComponentActivity() {
                 onRestartClick = { restartAppSafely() },
                 onCloseClick = { finishAffinity() }
             )
+            }
         }
     }
 

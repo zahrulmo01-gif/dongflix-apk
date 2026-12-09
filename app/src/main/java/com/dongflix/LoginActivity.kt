@@ -72,6 +72,7 @@ class LoginActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DongflixThemeHelper.enableEdgeToEdgeTransparentBars(this)
 
         mAuth = FirebaseAuth.getInstance()
         usersRef = FirebaseDatabase.getInstance(DB_URL).getReference("users")
@@ -81,23 +82,20 @@ class LoginActivity : ComponentActivity() {
             return
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            window.statusBarColor = AndroidColor.parseColor("#0B0C10")
-            window.navigationBarColor = AndroidColor.parseColor("#0B0C10")
-        }
-
         val versionLabel = resolveVersionLabel()
 
         setContent {
-            LoginFlowScreen(
-                versionLabel = versionLabel,
-                onCheckUsername = { raw, onStatus ->
-                    queueUsernameAvailabilityCheck(raw, onStatus)
-                },
-                onSubmitAuth = { isRegister, name, username, account, password, setBusy ->
-                    submitAuth(isRegister, name, username, account, password, setBusy)
-                }
-            )
+            DongflixComposeTheme {
+                LoginFlowScreen(
+                    versionLabel = versionLabel,
+                    onCheckUsername = { raw, onStatus ->
+                        queueUsernameAvailabilityCheck(raw, onStatus)
+                    },
+                    onSubmitAuth = { isRegister, name, username, account, password, setBusy ->
+                        submitAuth(isRegister, name, username, account, password, setBusy)
+                    }
+                )
+            }
         }
     }
 

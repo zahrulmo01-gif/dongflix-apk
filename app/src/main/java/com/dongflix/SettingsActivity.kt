@@ -61,16 +61,7 @@ class SettingsActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS)
-            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility =
-                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-            window.statusBarColor = AndroidColor.TRANSPARENT
-            window.navigationBarColor = AndroidColor.parseColor("#0B0C10")
-        }
+        DongflixThemeHelper.enableEdgeToEdgeTransparentBars(this)
 
         readIntentExtras()
         updateMiniPlayerState()
@@ -80,7 +71,8 @@ class SettingsActivity : ComponentActivity() {
         val formattedVer = getFormattedAppVersion()
 
         setContent {
-            var pipEnabled by remember { mutableStateOf(prefs.getBoolean("pip_enabled", false)) }
+            DongflixComposeTheme {
+                var pipEnabled by remember { mutableStateOf(prefs.getBoolean("pip_enabled", false)) }
             var miniEnabled by remember { mutableStateOf(prefs.getBoolean("mini_player_enabled", true)) }
             val savedTheme = remember { prefs.getString(KEY_THEME, "Gelap") ?: "Gelap" }
             val savedQuality = remember { prefs.getString(KEY_DEFAULT_QUALITY, "Otomatis") ?: "Otomatis" }
@@ -143,6 +135,7 @@ class SettingsActivity : ComponentActivity() {
                 onConfirmDeleteAccount = { executeDeleteAccount() },
                 onContactSupport = { openSupportEmail() }
             )
+            }
         }
 
         loadLatestProfileFromFirebase()

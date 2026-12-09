@@ -11,6 +11,7 @@ import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
+import android.graphics.Matrix
 import android.graphics.SurfaceTexture
 import android.media.AudioManager
 import android.media.MediaPlayer
@@ -549,9 +550,11 @@ class WatchActivity : ComponentActivity() {
             mp.setOnPreparedListener { readyMp ->
                 if (isFinishing || isDestroyed) return@setOnPreparedListener
                 isPlayerLoading = false
+                stallWatcher?.onBufferingEnd()
                 durationMs = readyMp.duration.coerceAtLeast(0)
                 currentVideoWidth = readyMp.videoWidth
                 currentVideoHeight = readyMp.videoHeight
+                textureViewRef?.let { applyTextureTransform(it) }
                 if (savedSeekPosition > 0) readyMp.seekTo(savedSeekPosition)
                 readyMp.start()
                 isPlayingState = true
@@ -565,6 +568,32 @@ class WatchActivity : ComponentActivity() {
                 if (w > 0 && h > 0) {
                     currentVideoWidth = w
                     currentVideoHeight = h
+                    textureViewRef?.let { applyTextureTransform(it) }
+                }
+            }
+
+            if (isAutoQualityMode && qualityNames.size > 1) {
+                stallWatcher = QualityController.StallWatcher(
+                    qualityNames.toList(),
+                    selectedQualityIndex,
+                    object : QualityController.StallWatcher.OnDowngrade {
+                        override fun onDowngrade(newIndex: Int, newLabel: String) {
+                            if (!isAutoQualityMode || isFinishing || isDestroyed) return
+                            if (newIndex in 0 until qualityUrls.size) {
+                                hasAutoDowngradedCurrentStream = true
+                                selectedQualityIndex = newIndex
+                                DongflixToast.show(this@WatchActivity, "Jaringan lambat, kualitas diturunkan ke $newLabel")
+                                playVideoUrl(qualityUrls[newIndex], currentPosMs)
+                            }
+                        }
+                    }
+                )
+                mp.setOnInfoListener { _, what, _ ->
+                    when (what) {
+                        MediaPlayer.MEDIA_INFO_BUFFERING_START -> stallWatcher?.onBufferingStart(isPlayerLoading)
+                        MediaPlayer.MEDIA_INFO_BUFFERING_END -> stallWatcher?.onBufferingEnd()
+                    }
+                    false
                 }
             }
 
@@ -973,6 +1002,38 @@ class WatchActivity : ComponentActivity() {
             })
     }
 
+    private fun applyTextureTransform(tv: TextureView) {
+        val vw = currentVideoWidth.toFloat()
+        val vh = currentVideoHeight.toFloat()
+        val tw = tv.width.toFloat()
+        val th = tv.height.toFloat()
+        if (vw <= 0f || vh <= 0f || tw <= 0f || th <= 0f) return
+        val videoAspect = vw / vh
+        val viewAspect = tw / th
+        val sx: Float
+        val sy: Float
+        if (isFillModeActive) {
+            if (videoAspect > viewAspect) {
+                sx = videoAspect / viewAspect
+                sy = 1f
+            } else {
+                sx = 1f
+                sy = viewAspect / videoAspect
+            }
+        } else {
+            if (videoAspect > viewAspect) {
+                sx = 1f
+                sy = viewAspect / videoAspect
+            } else {
+                sx = videoAspect / viewAspect
+                sy = 1f
+            }
+        }
+        val m = Matrix()
+        m.setScale(sx, sy, tw / 2f, th / 2f)
+        tv.setTransform(m)
+    }
+
     private fun formatTime(ms: Int): String {
         val totalSec = max(0, ms / 1000)
         val m = totalSec / 60
@@ -997,6 +1058,7 @@ class WatchActivity : ComponentActivity() {
         var showSpeedDialog by remember { mutableStateOf(false) }
         var showServerDialog by remember { mutableStateOf(false) }
         var showQualityDialog by remember { mutableStateOf(false) }
+        var showReportSheet by remember { mutableStateOf(false) }
         var isLightDimModeActive by remember { mutableStateOf(false) }
         var isAmbientCinemaActive by remember { mutableStateOf(false) }
 
@@ -1038,7 +1100,15 @@ class WatchActivity : ComponentActivity() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(if (isFullscreen) Modifier.fillMaxHeight() else Modifier.height(220.dp))
-                    .background(Color.Black)
+                    .background(
+                        if (isAmbientCinemaActive) {
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                listOf(Color(0xFF0A1628), Color.Black, Color(0xFF0A1628))
+                            )
+                        } else {
+                            androidx.compose.ui.graphics.SolidColor(Color.Black)
+                        }
+                    )
                     .pointerInput(Unit) {
                         detectTapGestures(
                             onTap = { areControlsVisible = !areControlsVisible },
@@ -1090,7 +1160,9 @@ class WatchActivity : ComponentActivity() {
                                     mediaPlayer?.setSurface(playerSurface)
                                 }
 
-                                override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {}
+                                override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
+                                    applyTextureTransform(this@apply)
+                                }
                                 override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
                                     playerSurface?.release()
                                     playerSurface = null
@@ -1101,6 +1173,7 @@ class WatchActivity : ComponentActivity() {
                             }
                         }
                     },
+                    update = { tv -> applyTextureTransform(tv) },
                     modifier = Modifier.fillMaxSize()
                 )
 
@@ -1592,12 +1665,7 @@ class WatchActivity : ComponentActivity() {
 
                         // Report pill
                         ActionPill(R.drawable.ic_report, "Laporkan", Color(0xFFF87171)) {
-                            val epLabel = episodeList.getOrNull(currentEpisodeIndex)?.get("episode")?.toString() ?: "-"
-                            val payload = "LAPORAN VIDEO ERROR DONGFLIX\nJudul: $detailTitle\nEpisode: $epLabel\nSlug: $currentSlug"
-                            DongflixToast.show(ctx, "Mengirim laporan...")
-                            TelegramReportHelper.sendMessage(this@WatchActivity, payload) { ok ->
-                                DongflixToast.show(ctx, if (ok) "Laporan terkirim" else "Gagal mengirim laporan")
-                            }
+                            showReportSheet = true
                         }
                     }
 
@@ -1781,6 +1849,34 @@ class WatchActivity : ComponentActivity() {
                     }
                 }
             }
+            if (isLightDimModeActive && !isFullscreen) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0xA8000000))
+                        .clickable(
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                            indication = null
+                        ) { isLightDimModeActive = false }
+                )
+            }
+        }
+
+        // Report Video Sheet
+        if (showReportSheet) {
+            ReportVideoBottomSheet(
+                onDismiss = { showReportSheet = false },
+                onSelectReason = { reason ->
+                    showReportSheet = false
+                    val epLabel = episodeList.getOrNull(currentEpisodeIndex)?.get("episode")?.toString() ?: "-"
+                    val srv = currentEpisodeServerNames.getOrNull(selectedServerIndex) ?: "-"
+                    val payload = "LAPORAN VIDEO ERROR DONGFLIX\nAlasan: $reason\nJudul: $detailTitle\nEpisode: $epLabel\nServer: $srv\nSlug: $currentSlug"
+                    DongflixToast.show(ctx, "Mengirim laporan...")
+                    TelegramReportHelper.sendMessage(this@WatchActivity, payload) { ok ->
+                        DongflixToast.show(ctx, if (ok) "Laporan terkirim" else "Gagal mengirim laporan")
+                    }
+                }
+            )
         }
 
         // All Episodes Sheet with auto-scroll to currentEpisodeIndex
@@ -2151,12 +2247,72 @@ class WatchActivity : ComponentActivity() {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
+    private fun ReportVideoBottomSheet(
+        onDismiss: () -> Unit,
+        onSelectReason: (String) -> Unit
+    ) {
+        val reasons = listOf(
+            "Video tidak bisa diputar",
+            "Buffering / Lambat",
+            "Audio / Subtitle bermasalah",
+            "Episode salah / Tertukar"
+        )
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            containerColor = Color(0xFF0E1016),
+            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 22.dp)
+                    .navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    "Laporkan Masalah Video",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+                reasons.forEach { reason ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFF141822))
+                            .border(1.dp, Color(0x18FFFFFF), RoundedCornerShape(14.dp))
+                            .dongflixPressClick { onSelectReason(reason) }
+                            .padding(horizontal = 14.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_report),
+                            contentDescription = null,
+                            tint = Color(0xFFF87171),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(reason, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
     private fun CommentBottomSheet(onDismiss: () -> Unit) {
         val ctx = LocalContext.current
         var input by remember { mutableStateOf("") }
         var replyTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
         var selectedStickerUrl by remember { mutableStateOf("") }
         var showStickerPicker by remember { mutableStateOf(false) }
+        var longPressedComment by remember { mutableStateOf<HashMap<String, Any?>?>(null) }
+        var editingCommentId by remember { mutableStateOf<String?>(null) }
+        var pendingDeleteCommentId by remember { mutableStateOf<String?>(null) }
 
         val myEmail = FirebaseAuth.getInstance().currentUser?.email?.lowercase(Locale.US) ?: ""
         val myUid = FirebaseAuth.getInstance().currentUser?.uid ?: ""
@@ -2226,7 +2382,14 @@ class WatchActivity : ComponentActivity() {
                         val iLiked = myUserKey.isNotEmpty() && likesMap?.containsKey(myUserKey) == true
 
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .dongflixCombinedClick(
+                                    onLongClick = { longPressedComment = c },
+                                    onClick = {}
+                                )
+                                .padding(vertical = 2.dp),
                             verticalAlignment = Alignment.Top
                         ) {
                             Box(modifier = Modifier.dongflixPressClick {
@@ -2356,7 +2519,25 @@ class WatchActivity : ComponentActivity() {
                     }
                 }
 
-                if (replyTarget != null) {
+                if (editingCommentId != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Mengedit komentar", color = Color(0xFF38BDF8), fontSize = 12.sp)
+                        Text(
+                            "Batal",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 12.sp,
+                            modifier = Modifier.clickable {
+                                editingCommentId = null
+                                input = ""
+                            }
+                        )
+                    }
+                } else if (replyTarget != null) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2467,6 +2648,18 @@ class WatchActivity : ComponentActivity() {
                                     payload["replyToId"] = it.first
                                     payload["replyToAuthor"] = it.second
                                 }
+                                val curEditId = editingCommentId
+                                if (curEditId != null) {
+                                    commentsRef?.child(curEditId)?.updateChildren(
+                                        mapOf("text" to clean, "edited" to true)
+                                    )?.addOnSuccessListener {
+                                        editingCommentId = null
+                                        input = ""
+                                        selectedStickerUrl = ""
+                                        DongflixToast.show(ctx, "Komentar diperbarui")
+                                    }
+                                    return@clickable
+                                }
                                 val id = commentsRef?.push()?.key ?: return@clickable
                                 commentsRef?.child(id)?.setValue(payload)?.addOnSuccessListener {
                                     addExpToCurrentUser(500L + Random().nextInt(100))
@@ -2478,6 +2671,136 @@ class WatchActivity : ComponentActivity() {
                     )
                 }
             }
+        }
+
+        val lp = longPressedComment
+        if (lp != null) {
+            val lpId = lp["_id"]?.toString() ?: ""
+            val lpEmail = lp["email"]?.toString() ?: ""
+            val lpAuthor = userProfileMap[if (lpEmail.isNotEmpty()) lpEmail.lowercase(Locale.US).replace(".", ",") else lp["uid"]?.toString() ?: ""]?.get("name")?.ifEmpty { null }
+                ?: lp["author"]?.toString() ?: "Member"
+            val lpText = lp["text"]?.toString() ?: ""
+            val lpSt = lp["stickerUrl"]?.toString() ?: ""
+            val lpIsMine = (myEmail.isNotEmpty() && myEmail.equals(lpEmail, ignoreCase = true)) ||
+                (myUid.isNotEmpty() && myUid == lp["uid"]?.toString())
+            val lpIsStickerOnly = lpText.isEmpty() && lpSt.isNotEmpty()
+
+            ModalBottomSheet(
+                onDismissRequest = { longPressedComment = null },
+                containerColor = Color(0xFF0E1016),
+                shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 22.dp)
+                        .navigationBarsPadding(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        lpAuthor,
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (lpText.isNotEmpty()) {
+                        Text(
+                            lpText,
+                            color = Color(0xFF94A3B8),
+                            fontSize = 12.5.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
+                    CommentSheetActionItem("Balas komentar", Color.White) {
+                        replyTarget = lpId to lpAuthor
+                        editingCommentId = null
+                        longPressedComment = null
+                    }
+                    if (lpIsMine && !lpIsStickerOnly && lpId.isNotEmpty()) {
+                        CommentSheetActionItem("Edit komentar", Color.White) {
+                            editingCommentId = lpId
+                            replyTarget = null
+                            input = lpText
+                            longPressedComment = null
+                        }
+                    }
+                    if (lpText.isNotEmpty()) {
+                        CommentSheetActionItem("Salin komentar", Color.White) {
+                            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("comment", lpText))
+                            DongflixToast.show(ctx, "Komentar disalin")
+                            longPressedComment = null
+                        }
+                    }
+                    CommentSheetActionItem("Laporkan komentar", Color(0xFFFBBF24)) {
+                        val payload = "LAPORAN KOMENTAR DONGFLIX\nDonghua: $detailTitle\nPengirim: $lpAuthor\nIsi: $lpText"
+                        TelegramReportHelper.sendMessage(this@WatchActivity, payload) { ok ->
+                            DongflixToast.show(ctx, if (ok) "Komentar dilaporkan" else "Gagal melapor")
+                        }
+                        longPressedComment = null
+                    }
+                    if ((lpIsMine || isCurAdmin) && lpId.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0x28EF4444))
+                                .border(1.dp, Color(0x44EF4444), RoundedCornerShape(14.dp))
+                                .dongflixPressClick {
+                                    pendingDeleteCommentId = lpId
+                                    longPressedComment = null
+                                }
+                                .padding(horizontal = 14.dp, vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Hapus komentar", color = Color(0xFFEF4444), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+
+        val delId = pendingDeleteCommentId
+        if (delId != null) {
+            AlertDialog(
+                onDismissRequest = { pendingDeleteCommentId = null },
+                containerColor = Color(0xFF141822),
+                title = { Text("Hapus Komentar?", color = Color.White, fontWeight = FontWeight.Bold) },
+                text = { Text("Komentar yang dihapus tidak dapat dikembalikan.", color = Color(0xFF94A3B8), fontSize = 13.sp) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        commentsRef?.child(delId)?.removeValue()
+                        pendingDeleteCommentId = null
+                        DongflixToast.show(ctx, "Komentar dihapus")
+                    }) {
+                        Text("Hapus", color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingDeleteCommentId = null }) {
+                        Text("Batal", color = Color(0xFF94A3B8))
+                    }
+                }
+            )
+        }
+    }
+
+    @Composable
+    private fun CommentSheetActionItem(label: String, textColor: Color, onClick: () -> Unit) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color(0xFF141822))
+                .border(1.dp, Color(0x18FFFFFF), RoundedCornerShape(14.dp))
+                .dongflixPressClick { onClick() }
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, color = textColor, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
         }
     }
 

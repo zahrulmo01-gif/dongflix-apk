@@ -44,16 +44,7 @@ class SplashActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS)
-            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility =
-                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-            window.statusBarColor = AndroidColor.TRANSPARENT
-            window.navigationBarColor = AndroidColor.parseColor("#0B0C10")
-        }
+        DongflixThemeHelper.enableEdgeToEdgeTransparentBars(this)
 
         val isOnline = isNetworkAvailable()
         val appIconId = resources.getIdentifier("ic_launcher", "mipmap", packageName)
@@ -62,12 +53,14 @@ class SplashActivity : ComponentActivity() {
         val statusText = if (isOnline) "Menyiapkan aplikasi..." else "Mode offline - memuat unduhan..."
 
         setContent {
-            SplashScreen(
-                iconResId = appIconId,
-                statusText = statusText,
-                versionText = versionText,
-                fontFamily = outfitFamily
-            )
+            DongflixComposeTheme {
+                SplashScreen(
+                    iconResId = appIconId,
+                    statusText = statusText,
+                    versionText = versionText,
+                    fontFamily = outfitFamily
+                )
+            }
         }
 
         handler.postDelayed({

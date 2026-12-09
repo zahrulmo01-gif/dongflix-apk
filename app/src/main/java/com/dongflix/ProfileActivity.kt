@@ -112,16 +112,7 @@ class ProfileActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS)
-            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility =
-                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-            window.statusBarColor = AndroidColor.TRANSPARENT
-            window.navigationBarColor = AndroidColor.parseColor("#0B0C10")
-        }
+        DongflixThemeHelper.enableEdgeToEdgeTransparentBars(this)
 
         FirebaseAuth.getInstance().currentUser?.let { cur ->
             myUid = cur.uid
@@ -139,7 +130,8 @@ class ProfileActivity : ComponentActivity() {
         val outfitFamily = FontFamily(loadOutfitTypeface())
 
         setContent {
-            ProfileScreen(
+            DongflixComposeTheme {
+                ProfileScreen(
                 isOwnProfile = isOwnProfile,
                 isFollowing = isFollowing,
                 name = loadedName,
@@ -201,6 +193,7 @@ class ProfileActivity : ComponentActivity() {
                     }
                 }
             )
+            }
         }
 
         attachUserListener()

@@ -6,13 +6,18 @@ import android.graphics.Color as AndroidColor
 import android.os.Build
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Indication
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.ripple.rememberRipple
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -137,27 +142,23 @@ object DongflixThemeHelper {
         }.build()
     }
 
-    val CrownVector: ImageVector by lazy {
+    val SparkleIconVector: ImageVector by lazy {
         ImageVector.Builder(
-            name = "Crown",
+            name = "SparkleIcon",
             defaultWidth = 24.dp,
             defaultHeight = 24.dp,
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(
-                stroke = SolidColor(Color.White),
-                strokeLineWidth = 2f,
-                strokeLineCap = StrokeCap.Round,
-                strokeLineJoin = StrokeJoin.Round
-            ) {
-                moveTo(3f, 18f)
-                horizontalLineTo(21f)
-                lineTo(22f, 7f)
-                lineTo(16.5f, 12f)
-                lineTo(12f, 5f)
-                lineTo(7.5f, 12f)
-                lineTo(2f, 7f)
+            path(fill = SolidColor(Color.White)) {
+                moveTo(12f, 2f)
+                lineTo(14.6f, 9.4f)
+                lineTo(22f, 12f)
+                lineTo(14.6f, 14.6f)
+                lineTo(12f, 22f)
+                lineTo(9.4f, 14.6f)
+                lineTo(2f, 12f)
+                lineTo(9.4f, 9.4f)
                 close()
             }
         }.build()
@@ -165,9 +166,10 @@ object DongflixThemeHelper {
 }
 
 fun Modifier.dongflixPressClick(enabled: Boolean = true, onClick: () -> Unit): Modifier = composed {
+    val interactionSource = remember { MutableInteractionSource() }
     var pressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.96f else 1f,
+        targetValue = if (pressed) 0.97f else 1f,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "pressScale"
     )
@@ -187,7 +189,50 @@ fun Modifier.dongflixPressClick(enabled: Boolean = true, onClick: () -> Unit): M
                 }
             }
         }
-        .clickable(enabled = enabled, onClick = onClick)
+        .clickable(
+            interactionSource = interactionSource,
+            indication = rememberRipple(bounded = true, color = Color(0x38FFFFFF)),
+            enabled = enabled,
+            onClick = onClick
+        )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+fun Modifier.dongflixCombinedClick(
+    enabled: Boolean = true,
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit
+): Modifier = composed {
+    val interactionSource = remember { MutableInteractionSource() }
+    var pressed by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "combinedPressScale"
+    )
+    this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .pointerInput(enabled) {
+            if (!enabled) return@pointerInput
+            awaitPointerEventScope {
+                while (true) {
+                    awaitFirstDown(requireUnconsumed = false)
+                    pressed = true
+                    waitForUpOrCancellation()
+                    pressed = false
+                }
+            }
+        }
+        .combinedClickable(
+            interactionSource = interactionSource,
+            indication = rememberRipple(bounded = true, color = Color(0x38FFFFFF)),
+            enabled = enabled,
+            onLongClick = onLongClick,
+            onClick = onClick
+        )
 }
 
 @Composable
@@ -212,6 +257,7 @@ fun DongflixComposeTheme(content: @Composable () -> Unit) {
         labelMedium = base.labelMedium.copy(fontFamily = family),
         labelSmall = base.labelSmall.copy(fontFamily = family)
     )
+    val rippleIndication: Indication = rememberRipple(bounded = true, color = Color(0x33FFFFFF))
     MaterialTheme(
         colorScheme = darkColorScheme(
             background = Color(0xFF0B0C10),
@@ -221,9 +267,12 @@ fun DongflixComposeTheme(content: @Composable () -> Unit) {
             onBackground = Color.White,
             onSurface = Color.White
         ),
-        typography = outfitTypography,
-        content = content
-    )
+        typography = outfitTypography
+    ) {
+        CompositionLocalProvider(LocalIndication provides rippleIndication) {
+            content()
+        }
+    }
 }
 
 @Composable

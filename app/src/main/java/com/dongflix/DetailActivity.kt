@@ -12,12 +12,15 @@ import androidx.compose.ui.graphics.Color
 class DetailActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DongflixThemeHelper.enableEdgeToEdgeTransparentBars(this)
         setContent {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFF0B0C10))
-            )
+            DongflixComposeTheme {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0xFF0B0C10))
+                )
+            }
         }
     }
 }

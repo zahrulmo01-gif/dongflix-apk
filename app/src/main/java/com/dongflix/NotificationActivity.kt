@@ -60,20 +60,13 @@ class NotificationActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DongflixThemeHelper.enableEdgeToEdgeTransparentBars(this)
 
         val currentUser = FirebaseAuth.getInstance().currentUser
         val email = currentUser?.email
         if (currentUser == null || email == null) {
             finish()
             return
-        }
-
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS)
-            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-            window.statusBarColor = AndroidColor.TRANSPARENT
-            window.navigationBarColor = AndroidColor.parseColor("#0B0C10")
         }
 
         val currentUserKey = email.trim().lowercase(Locale.US).replace(".", ",")
@@ -86,23 +79,25 @@ class NotificationActivity : ComponentActivity() {
         val bellRes = resolveBellIconRes()
 
         setContent {
-            NotificationScreen(
-                isLoading = isLoadingState,
-                items = notificationsState,
-                fontFamily = outfitFamily,
-                bellIconRes = bellRes,
-                onBackClick = { finish() },
-                onClearAllClick = { showClearAllNotificationsDialog() },
-                onItemClick = { slug ->
-                    if (slug.isNotEmpty() && !"live-chat".equals(slug, ignoreCase = true)) {
-                        startActivity(Intent(this, WatchActivity::class.java).apply {
-                            putExtra("slug", slug)
-                        })
-                    } else {
-                        startActivity(Intent(this, ChatActivity::class.java))
+            DongflixComposeTheme {
+                NotificationScreen(
+                    isLoading = isLoadingState,
+                    items = notificationsState,
+                    fontFamily = outfitFamily,
+                    bellIconRes = bellRes,
+                    onBackClick = { finish() },
+                    onClearAllClick = { showClearAllNotificationsDialog() },
+                    onItemClick = { slug ->
+                        if (slug.isNotEmpty() && !"live-chat".equals(slug, ignoreCase = true)) {
+                            startActivity(Intent(this, WatchActivity::class.java).apply {
+                                putExtra("slug", slug)
+                            })
+                        } else {
+                            startActivity(Intent(this, ChatActivity::class.java))
+                        }
                     }
-                }
-            )
+                )
+            }
         }
 
         startListeningNotifications(ref)
