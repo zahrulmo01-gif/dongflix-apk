@@ -3113,10 +3113,8 @@ class MainActivity : ComponentActivity() {
                                 .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(50))
                         ) {
                             AndroidView(
-                                factory = { ctx ->
-                                    eightbitlab.com.blurview.BlurView(ctx).also { bv ->
-                                        DongflixPlayerManager.configureGlassBlur(this@MainActivity, bv, 20f)
-                                    }
+                                factory = {
+                                    DongflixPlayerManager.createSafeBlurView(this@MainActivity, 20f)
                                 },
                                 modifier = Modifier.matchParentSize()
                             )
@@ -3199,10 +3197,8 @@ class MainActivity : ComponentActivity() {
                             contentAlignment = Alignment.Center
                         ) {
                             AndroidView(
-                                factory = { ctx ->
-                                    eightbitlab.com.blurview.BlurView(ctx).also { bv ->
-                                        DongflixPlayerManager.configureGlassBlur(this@MainActivity, bv, 20f)
-                                    }
+                                factory = {
+                                    DongflixPlayerManager.createSafeBlurView(this@MainActivity, 20f)
                                 },
                                 modifier = Modifier.matchParentSize()
                             )
@@ -3230,10 +3226,8 @@ class MainActivity : ComponentActivity() {
                             .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(50))
                     ) {
                         AndroidView(
-                            factory = { ctx ->
-                                eightbitlab.com.blurview.BlurView(ctx).also { bv ->
-                                    DongflixPlayerManager.configureGlassBlur(this@MainActivity, bv, 20f)
-                                }
+                            factory = {
+                                DongflixPlayerManager.createSafeBlurView(this@MainActivity, 20f)
                             },
                             modifier = Modifier.matchParentSize()
                         )

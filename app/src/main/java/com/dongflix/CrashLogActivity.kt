@@ -63,11 +63,14 @@ class CrashLogActivity : ComponentActivity() {
                     reportLabel = "Mengirim Error..."
                     Toast.makeText(this, "Mengirim laporan error...", Toast.LENGTH_SHORT).show()
 
-                    var payloadBody = "LAPORAN ERROR APLIKASI DONGFLIX\n\n$crashLogText"
-                    if (payloadBody.length > MAX_TELEGRAM_MSG_LEN) {
-                        payloadBody = payloadBody.substring(0, MAX_TELEGRAM_MSG_LEN) + "\n\n...(terpotong)"
-                    }
-                    TelegramReportHelper.sendMessage(this, payloadBody) { success ->
+                    val payloadBody = "LAPORAN ERROR APLIKASI DONGFLIX\n\n$crashLogText"
+                    val caption = "Laporan Error Dongflix (${Build.MANUFACTURER} ${Build.MODEL})"
+                    TelegramReportHelper.sendDocument(
+                        this,
+                        "dongflix_crash_${System.currentTimeMillis()}.txt",
+                        payloadBody,
+                        caption
+                    ) { success ->
                         isSending = false
                         if (!isFinishing && !isDestroyed) {
                             reportLabel = if (success) "Terkirim - Kirim Ulang" else "Laporkan Error"

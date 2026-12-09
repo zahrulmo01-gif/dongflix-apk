@@ -37,6 +37,7 @@ import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.transition.Transition
 import com.google.firebase.auth.FirebaseAuth
 import eightbitlab.com.blurview.BlurView
+import eightbitlab.com.blurview.RenderEffectBlur
 import eightbitlab.com.blurview.RenderScriptBlur
 import java.lang.ref.WeakReference
 
@@ -58,26 +59,68 @@ class DongflixPlayerManager private constructor() {
         }
 
         @JvmStatic
+        fun createSafeBlurView(activity: Activity, radius: Float): BlurView {
+            return SafeComposeBlurView(activity).also { bv ->
+                configureGlassBlur(activity, bv, radius)
+            }
+        }
+
+        @JvmStatic
         fun configureGlassBlur(activity: Activity?, blurView: BlurView?, radius: Float) {
             if (activity == null || blurView == null) return
             blurView.visibility = View.VISIBLE
-            try {
-                var root: ViewGroup? = activity.findViewById(R.id.root_main_container)
-                if (root == null && activity.window.decorView is ViewGroup) {
-                    root = activity.window.decorView as ViewGroup
+            blurView.setBackgroundColor(Color.parseColor("#D910131A"))
+            blurView.post {
+                if (activity.isFinishing || activity.isDestroyed || !blurView.isAttachedToWindow) return@post
+                try {
+                    var root: ViewGroup? = activity.findViewById(R.id.root_main_container)
+                    if (root == null && activity.window.decorView is ViewGroup) {
+                        root = activity.window.decorView as ViewGroup
+                    }
+                    if (root != null) {
+                        val winBg = activity.window.decorView.background
+                        val algo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            RenderEffectBlur()
+                        } else {
+                            @Suppress("DEPRECATION")
+                            RenderScriptBlur(activity)
+                        }
+                        blurView.setupWith(root, algo)
+                            .setFrameClearDrawable(winBg)
+                            .setBlurRadius(radius.coerceIn(4f, 25f))
+                            .setBlurEnabled(true)
+                        blurView.setOverlayColor(Color.parseColor("#D910131A"))
+                        blurView.setBackgroundColor(Color.TRANSPARENT)
+                    }
+                } catch (_: Throwable) {
                 }
-                if (root != null) {
-                    val winBg = activity.window.decorView.background
-                    blurView.setupWith(root, RenderScriptBlur(activity))
-                        .setFrameClearDrawable(winBg)
-                        .setBlurRadius(radius.coerceIn(4f, 25f))
-                        .setBlurEnabled(true)
-                    blurView.setOverlayColor(Color.parseColor("#D910131A"))
-                    return
-                }
-            } catch (_: Throwable) {
             }
-            blurView.setBackgroundColor(Color.parseColor("#E610131A"))
+        }
+    }
+
+    private class SafeComposeBlurView(context: Context) : BlurView(context) {
+        private var isDrawingSelf = false
+
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+            post {
+                if (isAttachedToWindow) {
+                    try {
+                        super.onSizeChanged(w, h, oldw, oldh)
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+        }
+
+        override fun draw(canvas: Canvas) {
+            if (isDrawingSelf) return
+            isDrawingSelf = true
+            try {
+                super.draw(canvas)
+            } catch (_: Throwable) {
+            } finally {
+                isDrawingSelf = false
+            }
         }
     }
 
