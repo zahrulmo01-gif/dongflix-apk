@@ -180,10 +180,6 @@
 							android:id="@+id/recycler_hero_slider"
 							android:layout_width="match_parent"
 							android:layout_height="228dp"
-							android:clipToPadding="false"
-							android:clipChildren="false"
-							android:paddingLeft="16dp"
-							android:paddingRight="16dp"
 							android:overScrollMode="never" />
 
 						<androidx.cardview.widget.CardView

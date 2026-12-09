@@ -1450,18 +1450,6 @@ public class MainActivity extends AppCompatActivity {
 			heroSnapHelper = new PagerSnapHelper();
 			heroSnapHelper.attachToRecyclerView(recyclerHeroSlider);
 		}
-		if (recyclerHeroSlider.getItemDecorationCount() == 0) {
-			recyclerHeroSlider.addItemDecoration(new RecyclerView.ItemDecoration() {
-				@Override
-				public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
-					int pos = parent.getChildAdapterPosition(view);
-					int total = parent.getAdapter() != null ? parent.getAdapter().getItemCount() : 0;
-					if (pos >= 0 && pos < total - 1) {
-						outRect.right = (int) (18 * d);
-					}
-				}
-			});
-		}
 		if (heroSliderAdapter == null) {
 			heroSliderAdapter = new HeroSliderAdapter();
 			recyclerHeroSlider.setAdapter(heroSliderAdapter);
@@ -1510,12 +1498,12 @@ public class MainActivity extends AppCompatActivity {
 		@Override
 		public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
 			float d = parent.getResources().getDisplayMetrics().density;
-			int cardW = Math.max((int) (260 * d), parent.getResources().getDisplayMetrics().widthPixels - (int) (32 * d));
 			if (viewType == 0) {
 				ensureHeroLeaderboardCard();
 				renderHeroLeaderboardCard();
 				FrameLayout wrap = new FrameLayout(parent.getContext());
-				wrap.setLayoutParams(new RecyclerView.LayoutParams(cardW, (int) (228 * d)));
+				wrap.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (228 * d)));
+				wrap.setPadding((int) (16 * d), 0, (int) (16 * d), 0);
 				if (heroLeaderboardCard.getParent() instanceof ViewGroup) {
 					((ViewGroup) heroLeaderboardCard.getParent()).removeView(heroLeaderboardCard);
 				}
@@ -1523,7 +1511,7 @@ public class MainActivity extends AppCompatActivity {
 				return new RecyclerView.ViewHolder(wrap) {};
 			}
 			View v = getLayoutInflater().inflate(R.layout.item_hero_slider, parent, false);
-			v.setLayoutParams(new RecyclerView.LayoutParams(cardW, (int) (228 * d)));
+			v.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (228 * d)));
 			return new RecyclerView.ViewHolder(v) {};
 		}
 
