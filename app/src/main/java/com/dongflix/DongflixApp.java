@@ -10,6 +10,7 @@ public class DongflixApp extends Application {
 	@Override
 	public void onCreate() {
 		super.onCreate();
+		MaterialRippleHelper.install(this);
 		installGlobalCrashHandler();
 	}
 
