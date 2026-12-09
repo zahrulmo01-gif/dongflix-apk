@@ -1397,7 +1397,7 @@ public class ChatActivity extends AppCompatActivity {
 			? "@" + prof.get("username").toString().trim().replaceFirst("^@", "")
 			: "-";
 		long exp = prof != null ? parseLongVal(prof.get("exp")) : 0L;
-		boolean isAdm = ADMIN_EMAIL.equalsIgnoreCase(email);
+		boolean isAdm = isUserAdmin(prof, email);
 		int level = UserBadgeView.computeLevelFromExp(exp);
 
 		new AlertDialog.Builder(this)
@@ -1980,7 +1980,9 @@ public class ChatActivity extends AppCompatActivity {
 
 		float d = getResources().getDisplayMetrics().density;
 		String myEmail = currentUser != null && currentUser.getEmail() != null ? currentUser.getEmail().toLowerCase(Locale.US) : "";
-		final boolean isCurrentUserAdmin = ADMIN_EMAIL.equalsIgnoreCase(myEmail);
+		String myUidStr = currentUser != null ? currentUser.getUid() : "";
+		HashMap<String, Object> myProf = findUserProfile(myUidStr, myEmail);
+		final boolean isCurrentUserAdmin = isUserAdmin(myProf, myEmail);
 
 		String lastDateKey = "";
 
@@ -2027,7 +2029,7 @@ public class ChatActivity extends AppCompatActivity {
 				? parseLongVal(liveProf.get("exp"))
 				: parseLongVal(item.get("exp"));
 
-			boolean isMsgAdmin = ADMIN_EMAIL.equalsIgnoreCase(email) || Boolean.TRUE.equals(item.get("isAdmin"));
+			boolean isMsgAdmin = isUserAdmin(liveProf, email) || Boolean.TRUE.equals(item.get("isAdmin"));
 			final boolean isMine = (!myEmail.isEmpty() && myEmail.equalsIgnoreCase(email))
 				|| (currentUser != null && currentUser.getUid().equals(uid));
 			boolean isEdited = Boolean.TRUE.equals(item.get("edited"));
@@ -2433,7 +2435,7 @@ public class ChatActivity extends AppCompatActivity {
 			: "";
 
 		final long exp = prof != null && prof.get("exp") != null ? parseLongVal(prof.get("exp")) : 0L;
-		final boolean isAdm = ADMIN_EMAIL.equalsIgnoreCase(email);
+		final boolean isAdm = isUserAdmin(prof, email);
 		final long nowTs = System.currentTimeMillis();
 		final String sentText = text;
 		final String sentSticker = selectedStickerUrl;
@@ -2476,6 +2478,14 @@ public class ChatActivity extends AppCompatActivity {
 				}
 			}
 		});
+	}
+
+	private boolean isUserAdmin(HashMap<String, Object> prof, String email) {
+		if (prof != null && prof.get("status") != null) {
+			String st = prof.get("status").toString().trim();
+			if (!st.isEmpty()) return "admin".equalsIgnoreCase(st);
+		}
+		return email != null && !email.trim().isEmpty() && ADMIN_EMAIL.equalsIgnoreCase(email.trim());
 	}
 
 	private void addExpToCurrentUser(final long amount) {

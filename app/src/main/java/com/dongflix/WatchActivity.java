@@ -1901,7 +1901,8 @@ public class WatchActivity extends AppCompatActivity {
 		String curEmail = (curUser != null && curUser.getEmail() != null) ? curUser.getEmail().trim() : "";
 		String curUid = (curUser != null && curUser.getUid() != null) ? curUser.getUid().trim() : "";
 
-		boolean isAdminUser = !curEmail.isEmpty() && ADMIN_EMAIL.equalsIgnoreCase(curEmail);
+		HashMap<String, String> curProf = resolveUserProfile(curEmail, curUid);
+		boolean isAdminUser = isUserAdmin(curProf, curEmail);
 		boolean isOwnComment = false;
 		if (curUser != null) {
 			if (!ownerEmail.isEmpty() && curEmail.equalsIgnoreCase(ownerEmail.trim())) {
@@ -2478,6 +2479,16 @@ public class WatchActivity extends AppCompatActivity {
 		});
 	}
 
+	private boolean isUserAdmin(HashMap<String, String> prof, String email) {
+		if (prof != null) {
+			String st = prof.get("status");
+			if (st != null && !st.trim().isEmpty()) {
+				return "admin".equalsIgnoreCase(st.trim());
+			}
+		}
+		return email != null && !email.trim().isEmpty() && ADMIN_EMAIL.equalsIgnoreCase(email.trim());
+	}
+
 	private void loadUsersAndStickersFromFirebase() {
 		DatabaseReference rootDb = FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference();
 
@@ -2498,6 +2509,7 @@ public class WatchActivity extends AppCompatActivity {
 					String name = child.child("name").getValue() != null ? child.child("name").getValue().toString().trim() : "";
 					String photo = child.child("photoURL").getValue() != null ? child.child("photoURL").getValue().toString().trim() : "";
 					String frame = child.child("avatarFrame").getValue() != null ? child.child("avatarFrame").getValue().toString().trim() : "";
+					String status = child.child("status").getValue() != null ? child.child("status").getValue().toString().trim() : "";
 					long exp = parseLongSafe(child.child("exp").getValue(), 0L);
 
 					String fallbackUser = !username.isEmpty() ? username
@@ -2511,6 +2523,7 @@ public class WatchActivity extends AppCompatActivity {
 					profile.put("name", displayName);
 					profile.put("photoURL", photo);
 					profile.put("avatarFrame", frame);
+					profile.put("status", status);
 					profile.put("exp", String.valueOf(exp));
 
 					userProfileMap.put(key, profile);
@@ -3385,7 +3398,7 @@ public class WatchActivity extends AppCompatActivity {
 				final String senderName = p.get("name") != null ? p.get("name") : "User";
 				final String senderUsername = p.get("username") != null ? p.get("username") : senderName;
 				final long senderExp = parseLongSafe(p.get("exp"), 0L);
-				final boolean isAdm = !senderEmail.isEmpty() && ADMIN_EMAIL.equalsIgnoreCase(senderEmail);
+				final boolean isAdm = isUserAdmin(p, senderEmail);
 				final long nowTs = System.currentTimeMillis();
 
 				Map<String, Object> payload = new HashMap<>();
@@ -3892,7 +3905,7 @@ public class WatchActivity extends AppCompatActivity {
 			String photoUrl = prof.get("photoURL");
 			String frameUrl = prof.get("avatarFrame");
 			long exp = parseLongSafe(prof.get("exp"), 0L);
-			boolean isAdmin = !email.isEmpty() && ADMIN_EMAIL.equalsIgnoreCase(email.trim());
+			boolean isAdmin = isUserAdmin(prof, email);
 			int level = calculateLevel(exp);
 
 			float d = holder.itemView.getResources().getDisplayMetrics().density;
@@ -4044,7 +4057,7 @@ public class WatchActivity extends AppCompatActivity {
 			String rPhoto = rProf.get("photoURL");
 			String rFrame = rProf.get("avatarFrame");
 			long rExp = parseLongSafe(rProf.get("exp"), 0L);
-			boolean rAdmin = !rEmail.isEmpty() && ADMIN_EMAIL.equalsIgnoreCase(rEmail.trim());
+			boolean rAdmin = isUserAdmin(rProf, rEmail);
 			int rLevel = calculateLevel(rExp);
 
 			LinearLayout row = new LinearLayout(ctx);

@@ -738,7 +738,7 @@ public class ProfileActivity extends AppCompatActivity {
 				loadedFrameUrl = strVal(snapshot, "avatarFrame");
 				String email = strVal(snapshot, "email");
 				String status = strVal(snapshot, "status");
-				boolean isAdmin = ADMIN_EMAIL.equalsIgnoreCase(email) || "admin".equalsIgnoreCase(status);
+				boolean isAdmin = !status.isEmpty() ? "admin".equalsIgnoreCase(status) : ADMIN_EMAIL.equalsIgnoreCase(email);
 
 				if (tvHeaderTitle != null && headerMiniAvatar != null && headerMiniAvatar.getVisibility() == View.VISIBLE) {
 					tvHeaderTitle.setText(loadedName);

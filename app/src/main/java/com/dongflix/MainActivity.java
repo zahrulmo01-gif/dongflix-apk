@@ -4193,10 +4193,19 @@ public class MainActivity extends AppCompatActivity {
 				navbarExpanded.setVisibility(View.GONE);
 			}
 			if (miniPlayerInlineSlot != null) {
-				miniPlayerInlineSlot.setVisibility(View.GONE);
+				LinearLayout.LayoutParams slotLp = new LinearLayout.LayoutParams(0, (int) (64 * d), 1f);
+				slotLp.rightMargin = (int) (10 * d);
+				miniPlayerInlineSlot.setLayoutParams(slotLp);
+				miniPlayerInlineSlot.setVisibility(View.INVISIBLE);
 			}
 			if (btnCircleSearch != null) {
-				btnCircleSearch.setVisibility(View.GONE);
+				btnCircleSearch.animate().cancel();
+				int sz = (int) (64 * d);
+				LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(sz, sz);
+				btnCircleSearch.setLayoutParams(sLp);
+				btnCircleSearch.setAlpha(1f);
+				btnCircleSearch.setTranslationY(0f);
+				btnCircleSearch.setVisibility(View.VISIBLE);
 			}
 		} else {
 			if (btnCircleSearch != null) {

@@ -402,13 +402,26 @@ public class DongflixPlayerManager {
 			isScrolledDownCompact = false;
 			return;
 		}
-		if (isScrolledDownCompact == compact) return;
 		isScrolledDownCompact = compact;
 		ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
 		View existing = decor.findViewWithTag("DONGFLIX_MINI_PLAYER");
 		if (existing != null) {
 			float d = activity.getResources().getDisplayMetrics().density;
-			float targetY = compact ? (74f * d) : 0f;
+			if (existing.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+				FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) existing.getLayoutParams();
+				View bottomNav = activity.findViewById(R.id.navbar_wrapper);
+				int sideMarginPx = (activity instanceof MainActivity) && bottomNav != null && bottomNav.getPaddingLeft() > 0
+					? bottomNav.getPaddingLeft()
+					: ((activity instanceof MainActivity) ? (int) (26 * d) : (int) (18 * d));
+				int targetRight = (compact && activity instanceof MainActivity)
+					? (sideMarginPx + (int) (74 * d))
+					: sideMarginPx;
+				if (lp.rightMargin != targetRight) {
+					lp.rightMargin = targetRight;
+					existing.setLayoutParams(lp);
+				}
+			}
+			float targetY = (compact && activity instanceof MainActivity) ? (82f * d) : 0f;
 			existing.animate().cancel();
 			existing.animate()
 				.translationY(targetY)
@@ -689,34 +702,30 @@ public class DongflixPlayerManager {
 			removeMiniPlayerFromActivity(prevHost);
 		}
 		miniPlayerHostRef = new WeakReference<>(activity);
-		ViewGroup decorCheck = (ViewGroup) activity.getWindow().getDecorView();
-		View alreadyAttached = decorCheck.findViewWithTag("DONGFLIX_MINI_PLAYER");
+		ViewGroup contentRoot = activity.findViewById(android.R.id.content);
+		if (contentRoot == null) return;
+		View alreadyAttached = contentRoot.findViewWithTag("DONGFLIX_MINI_PLAYER");
 		if (alreadyAttached != null) {
+			alreadyAttached.setVisibility(View.VISIBLE);
+			if (activity instanceof MainActivity) {
+				setCompactScrollMode(activity, isScrolledDownCompact);
+			} else {
+				alreadyAttached.setTranslationY(0f);
+			}
 			updatePlaybackNotification(activity);
 			return;
 		}
 		removeMiniPlayerFromActivity(activity);
 		float d = activity.getResources().getDisplayMetrics().density;
 
-		FrameLayout inlineSlot = activity.findViewById(R.id.mini_player_inline_slot);
 		View bottomNav = activity.findViewById(R.id.navbar_wrapper);
 		View navCard = activity.findViewById(R.id.navbar);
 		boolean navVisible = navCard != null && navCard.getVisibility() == View.VISIBLE;
 
-		if (isScrolledDownCompact && inlineSlot != null) {
-			inlineSlot.setVisibility(View.VISIBLE);
-			View inlinePill = buildMiniPlayerPillView(activity, true);
-			inlineSlot.addView(inlinePill, new FrameLayout.LayoutParams(
-				ViewGroup.LayoutParams.MATCH_PARENT,
-				ViewGroup.LayoutParams.MATCH_PARENT
-			));
-			return;
-		}
-
-		ViewGroup contentRoot = activity.findViewById(android.R.id.content);
-		if (contentRoot == null) return;
-
 		boolean isMainScreen = activity instanceof MainActivity;
+		if (!isMainScreen) {
+			isScrolledDownCompact = false;
+		}
 		int sideMarginPx = isMainScreen && bottomNav != null && bottomNav.getPaddingLeft() > 0
 			? bottomNav.getPaddingLeft()
 			: (isMainScreen ? (int) (26 * d) : (int) (18 * d));
@@ -724,9 +733,7 @@ public class DongflixPlayerManager {
 
 		if (isMainScreen) {
 			int navPadBottom = bottomNav != null ? bottomNav.getPaddingBottom() : (int) (8 * d);
-			bottomMarginPx = navVisible
-				? (navPadBottom + (int) (82 * d))
-				: navPadBottom;
+			bottomMarginPx = navPadBottom + (int) (82 * d);
 		} else if (activity instanceof LeaderboardActivity) {
 			bottomMarginPx = (int) (96 * d);
 		} else {
@@ -745,7 +752,13 @@ public class DongflixPlayerManager {
 			(int) (64 * d)
 		);
 		rootLp.gravity = Gravity.BOTTOM;
-		rootLp.setMargins(sideMarginPx, 0, sideMarginPx, bottomMarginPx);
+		int rightMarginPx = (isMainScreen && isScrolledDownCompact && !navVisible)
+			? (sideMarginPx + (int) (74 * d))
+			: sideMarginPx;
+		rootLp.setMargins(sideMarginPx, 0, rightMarginPx, bottomMarginPx);
+		if (isMainScreen && isScrolledDownCompact && !navVisible) {
+			floatingPill.setTranslationY(82f * d);
+		}
 		contentRoot.addView(floatingPill, rootLp);
 	}
 }
