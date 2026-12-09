@@ -5523,16 +5523,6 @@ public class WatchActivity extends AppCompatActivity {
 
 		root.addView(scrollView);
 		dialogHolder[0] = createAdaptiveSheetDialog(root);
-		if (activeRowRef[0] != null) {
-			final int topPad = (int) (40 * d);
-			scrollView.post(new Runnable() {
-				@Override
-				public void run() {
-					int targetY = Math.max(0, activeRowRef[0].getTop() - topPad);
-					scrollView.smoothScrollTo(0, targetY);
-				}
-			});
-		}
 	}
 
 	public void showAllEpisodesBottomSheet() {
