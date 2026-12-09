@@ -127,8 +127,7 @@ class DongflixDownloadManager private constructor() {
             }
         }
 
-        var dir = appCtx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-        if (dir == null) dir = appCtx.filesDir
+        val dir = appCtx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: appCtx.filesDir
         if (!dir.exists()) dir.mkdirs()
 
         var baseName = "${safeTitle}_$safeEp"

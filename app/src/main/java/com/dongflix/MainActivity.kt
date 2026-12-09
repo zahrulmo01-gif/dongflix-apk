@@ -825,6 +825,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @OptIn(ExperimentalFoundationApi::class)
     @Composable
     private fun BerandaTab(onScrollCompactChanged: (Boolean) -> Unit) {
         val scrollState = rememberScrollState()

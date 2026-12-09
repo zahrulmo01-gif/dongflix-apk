@@ -192,7 +192,7 @@ class WatchActivity : ComponentActivity() {
     private var favoriteListener: ValueEventListener? = null
     private var downloadProgressReceiver: BroadcastReceiver? = null
 
-    private val stallWatcher = QualityController.StallWatcher()
+    private var stallWatcher: QualityController.StallWatcher? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -272,7 +272,7 @@ class WatchActivity : ComponentActivity() {
 
             if (mgr.activeEpisodeList.isNotEmpty()) {
                 episodeList.clear()
-                episodeList.addAll(mgr.activeEpisodeList)
+                mgr.activeEpisodeList.forEach { episodeList.add(HashMap(it)) }
             }
             if (mgr.activeServerNames.isNotEmpty()) {
                 currentEpisodeServerNames.clear()
@@ -476,10 +476,11 @@ class WatchActivity : ComponentActivity() {
                 qualityUrls.addAll(streamUrls)
                 if (qualityUrls.isEmpty()) return
 
-                val kbps = QualityController.estimateKbps(this@WatchActivity, measuredDownMbps)
+                val kbps = if (measuredDownMbps > 0.0) (measuredDownMbps * 1000).toInt()
+                else QualityController.estimateKbps(this@WatchActivity)
                 selectedQualityIndex = if (isAutoQualityMode || manualLockedQualityLabel.isEmpty()) {
                     isAutoQualityMode = true
-                    QualityController.initialIndex(qualityNames, kbps)
+                    QualityController.initialIndex(this@WatchActivity, qualityNames, kbps)
                 } else {
                     val idx = qualityNames.indexOfFirst {
                         StreamExtractorHelper.normalizeResolutionToP(it).equals(manualLockedQualityLabel, ignoreCase = true)
@@ -510,7 +511,7 @@ class WatchActivity : ComponentActivity() {
         currentPlayingUrl = cleanUrl
         savedSeekPosition = targetSeek
         hasAutoDowngradedCurrentStream = false
-        stallWatcher.reset()
+        stallWatcher?.release()
         isPlayerLoading = true
         stopActivePlayerFast()
 
@@ -644,7 +645,13 @@ class WatchActivity : ComponentActivity() {
             mgr.activeCoverUrl = detailCover
             mgr.activeStreamUrl = currentPlayingUrl
             mgr.activeEpisodeIndex = currentEpisodeIndex
-            mgr.activeEpisodeList = ArrayList(episodeList)
+            val nonNullEpisodes = ArrayList<HashMap<String, Any>>()
+            episodeList.forEach { epMap ->
+                val cleanMap = HashMap<String, Any>()
+                epMap.forEach { (k, v) -> if (v != null) cleanMap[k] = v }
+                nonNullEpisodes.add(cleanMap)
+            }
+            mgr.activeEpisodeList = nonNullEpisodes
             mgr.activeServerName = currentEpisodeServerNames.getOrNull(selectedServerIndex) ?: ""
             mgr.activeSelectedServerIndex = selectedServerIndex
             mgr.activeServerNames = ArrayList(currentEpisodeServerNames)
@@ -871,7 +878,7 @@ class WatchActivity : ComponentActivity() {
     private fun refreshDownloadStatus() {
         val epLabel = episodeList.getOrNull(currentEpisodeIndex)?.get("episode")?.toString()
             ?: "Ep ${currentEpisodeIndex + 1}"
-        val taskId = DongflixDownloadManager.getInstance().computeTaskId(detailTitle, epLabel)
+        val taskId = DongflixDownloadManager.computeTaskId(detailTitle, epLabel)
         val task = DongflixDownloadManager.getInstance().getTaskById(this, taskId)
         if (task == null) {
             downloadStatus = "idle"
