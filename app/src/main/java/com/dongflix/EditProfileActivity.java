@@ -9,12 +9,16 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ImageDecoder;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PorterDuff;
+import android.graphics.Rect;
 import android.graphics.Typeface;
+import android.graphics.drawable.AnimatedImageDrawable;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
@@ -74,7 +78,7 @@ public class EditProfileActivity extends AppCompatActivity {
 	private static final String CLOUDINARY_UPLOAD_URL =
 		"https://api.cloudinary.com/v1_1/" + CLOUDINARY_CLOUD_NAME + "/image/upload";
 	private static final int REQ_PICK_IMAGE = 401;
-	private static final int MAX_GIF_BYTES = 8 * 1024 * 1024; // 8 MB safety cap
+	private static final int MAX_GIF_BYTES = 8 * 1024 * 1024;
 
 	private FirebaseUser currentUser;
 	private DatabaseReference userNodeRef;
@@ -1153,7 +1157,14 @@ public class EditProfileActivity extends AppCompatActivity {
 					DongflixToast.show(this, "Gagal memuat GIF (terlalu besar atau tidak dapat dibaca)");
 					return;
 				}
-				uploadRawBytesToCloudinary(gifBytes, "avatar.gif", "image/gif");
+				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+					Drawable gifDrawable = decodeAnimatedGifDrawable(gifBytes);
+					if (gifDrawable != null) {
+						openInteractiveGifCropDialog(gifDrawable, gifBytes);
+						return;
+					}
+				}
+				uploadRawBytesToCloudinary(gifBytes, "avatar.gif", "image/gif", null);
 				return;
 			}
 
@@ -1162,7 +1173,7 @@ public class EditProfileActivity extends AppCompatActivity {
 				DongflixToast.show(this, "Gagal memuat gambar");
 				return;
 			}
-			openInteractiveCropDialog(loaded);
+			openInteractiveBitmapCropDialog(loaded);
 		}
 	}
 
@@ -1184,6 +1195,18 @@ public class EditProfileActivity extends AppCompatActivity {
 			}
 		} catch (Exception ignored) {}
 		return false;
+	}
+
+	private Drawable decodeAnimatedGifDrawable(byte[] gifBytes) {
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || gifBytes == null || gifBytes.length == 0) {
+			return null;
+		}
+		try {
+			ImageDecoder.Source source = ImageDecoder.createSource(gifBytes);
+			return ImageDecoder.decodeDrawable(source);
+		} catch (Exception e) {
+			return null;
+		}
 	}
 
 	private byte[] readBytesFromUri(Uri uri, int maxBytes) {
@@ -1232,7 +1255,7 @@ public class EditProfileActivity extends AppCompatActivity {
 		}
 	}
 
-	private void openInteractiveCropDialog(final Bitmap sourceBitmap) {
+	private void openInteractiveBitmapCropDialog(final Bitmap sourceBitmap) {
 		final float d = getResources().getDisplayMetrics().density;
 		final Dialog cropDialog = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
 		cropDialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -1325,13 +1348,112 @@ public class EditProfileActivity extends AppCompatActivity {
 		cropDialog.show();
 	}
 
+	private void openInteractiveGifCropDialog(final Drawable gifDrawable, final byte[] gifBytes) {
+		final float d = getResources().getDisplayMetrics().density;
+		final Dialog cropDialog = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+		cropDialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+		LinearLayout root = new LinearLayout(this);
+		root.setOrientation(LinearLayout.VERTICAL);
+		root.setBackgroundColor(Color.parseColor("#050608"));
+		root.setLayoutParams(new ViewGroup.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+		));
+
+		FrameLayout header = new FrameLayout(this);
+		header.setPadding((int) (16 * d), (int) (16 * d), (int) (16 * d), (int) (12 * d));
+		header.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+
+		TextView btnCancelCrop = new TextView(this);
+		btnCancelCrop.setText("Batal");
+		btnCancelCrop.setTextColor(Color.parseColor("#CBD5E1"));
+		btnCancelCrop.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		btnCancelCrop.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START | Gravity.CENTER_VERTICAL
+		));
+		styleText(btnCancelCrop);
+
+		TextView tvCropTitle = new TextView(this);
+		tvCropTitle.setText("Potong GIF Profil");
+		tvCropTitle.setTextColor(Color.WHITE);
+		tvCropTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+		tvCropTitle.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER
+		));
+		styleText(tvCropTitle);
+
+		TextView btnConfirmCrop = new TextView(this);
+		btnConfirmCrop.setText("Gunakan");
+		btnConfirmCrop.setTextColor(Color.WHITE);
+		btnConfirmCrop.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		btnConfirmCrop.setPadding((int) (16 * d), (int) (7 * d), (int) (16 * d), (int) (7 * d));
+		btnConfirmCrop.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END | Gravity.CENTER_VERTICAL
+		));
+		GradientDrawable okBg = new GradientDrawable();
+		okBg.setColor(Color.parseColor("#2563EB"));
+		okBg.setCornerRadius(100f);
+		btnConfirmCrop.setBackground(okBg);
+		styleText(btnConfirmCrop);
+
+		header.addView(btnCancelCrop);
+		header.addView(tvCropTitle);
+		header.addView(btnConfirmCrop);
+		root.addView(header);
+
+		final CircleCropView cropView = new CircleCropView(this, gifDrawable);
+		cropView.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+		));
+		root.addView(cropView);
+
+		btnCancelCrop.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				cropView.stopGifAnimation();
+				cropDialog.dismiss();
+			}
+		});
+
+		cropDialog.setOnDismissListener(dialog -> cropView.stopGifAnimation());
+
+		TextView tvHint = new TextView(this);
+		tvHint.setText("Geser atau cubit GIF untuk menyesuaikan posisi (animasi tetap terjaga)");
+		tvHint.setTextColor(Color.parseColor("#94A3B8"));
+		tvHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		tvHint.setGravity(Gravity.CENTER);
+		tvHint.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (24 * d));
+		styleText(tvHint);
+		root.addView(tvHint);
+
+		btnConfirmCrop.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				Rect cropRect = cropView.extractGifCropRect();
+				cropView.stopGifAnimation();
+				cropDialog.dismiss();
+				uploadRawBytesToCloudinary(gifBytes, "avatar.gif", "image/gif", cropRect);
+			}
+		});
+
+		cropDialog.setContentView(root);
+		cropDialog.show();
+	}
+
 	private void uploadCroppedBitmapToCloudinary(final Bitmap croppedBitmap) {
 		ByteArrayOutputStream baos = new ByteArrayOutputStream();
 		croppedBitmap.compress(Bitmap.CompressFormat.JPEG, 85, baos);
-		uploadRawBytesToCloudinary(baos.toByteArray(), "avatar.jpg", "image/jpeg");
+		uploadRawBytesToCloudinary(baos.toByteArray(), "avatar.jpg", "image/jpeg", null);
 	}
 
-	private void uploadRawBytesToCloudinary(final byte[] fileBytes, final String fileName, final String mimeType) {
+	private void uploadRawBytesToCloudinary(
+		final byte[] fileBytes,
+		final String fileName,
+		final String mimeType,
+		final Rect gifCropRect
+	) {
 		isUploadingPhoto = true;
 		if (avatarUploadSpinner != null) avatarUploadSpinner.setVisibility(View.VISIBLE);
 		if (tvChangePhotoLabel != null) {
@@ -1397,8 +1519,14 @@ public class EditProfileActivity extends AppCompatActivity {
 					if (secureUrl.isEmpty()) secureUrl = extractJsonField(resp, "url");
 					if (secureUrl.isEmpty()) throw new Exception("URL hasil unggah kosong");
 
-					final String finalUrl = secureUrl.startsWith("http://")
+					String normalizedUrl = secureUrl.startsWith("http://")
 						? secureUrl.replace("http://", "https://") : secureUrl;
+
+					if ("image/gif".equals(mimeType) && gifCropRect != null && gifCropRect.width() > 0 && gifCropRect.height() > 0) {
+						normalizedUrl = applyCloudinaryGifCrop(normalizedUrl, gifCropRect, 512);
+					}
+
+					final String finalUrl = normalizedUrl;
 
 					runOnUiThread(new Runnable() {
 						@Override
@@ -1431,6 +1559,23 @@ public class EditProfileActivity extends AppCompatActivity {
 		}).start();
 	}
 
+	private String applyCloudinaryGifCrop(String cloudinaryUrl, Rect cropRect, int outputSize) {
+		if (cloudinaryUrl == null || cropRect == null) return cloudinaryUrl;
+		String marker = "/upload/";
+		int idx = cloudinaryUrl.indexOf(marker);
+		if (idx == -1) return cloudinaryUrl;
+
+		String transform = "c_crop,x_" + Math.max(0, cropRect.left)
+			+ ",y_" + Math.max(0, cropRect.top)
+			+ ",w_" + Math.max(1, cropRect.width())
+			+ ",h_" + Math.max(1, cropRect.height())
+			+ "/c_fill,w_" + outputSize + ",h_" + outputSize + "/";
+
+		return cloudinaryUrl.substring(0, idx + marker.length())
+			+ transform
+			+ cloudinaryUrl.substring(idx + marker.length());
+	}
+
 	private String extractJsonField(String json, String field) {
 		if (json == null || json.isEmpty() || field == null) return "";
 		try {
@@ -1446,6 +1591,9 @@ public class EditProfileActivity extends AppCompatActivity {
 
 	private static class CircleCropView extends View {
 		private final Bitmap bitmap;
+		private final Drawable gifDrawable;
+		private final int sourceWidth;
+		private final int sourceHeight;
 		private final Matrix drawMatrix = new Matrix();
 		private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 		private final Paint overlayPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -1464,6 +1612,49 @@ public class EditProfileActivity extends AppCompatActivity {
 		CircleCropView(Context context, Bitmap bitmap) {
 			super(context);
 			this.bitmap = bitmap;
+			this.gifDrawable = null;
+			this.sourceWidth = bitmap != null ? bitmap.getWidth() : 0;
+			this.sourceHeight = bitmap != null ? bitmap.getHeight() : 0;
+			initCommon(context);
+		}
+
+		CircleCropView(Context context, Drawable gifDrawable) {
+			super(context);
+			this.bitmap = null;
+			this.gifDrawable = gifDrawable;
+			int w = gifDrawable != null ? gifDrawable.getIntrinsicWidth() : 0;
+			int h = gifDrawable != null ? gifDrawable.getIntrinsicHeight() : 0;
+			if (w <= 0) w = 512;
+			if (h <= 0) h = 512;
+			this.sourceWidth = w;
+			this.sourceHeight = h;
+
+			if (gifDrawable != null) {
+				gifDrawable.setBounds(0, 0, this.sourceWidth, this.sourceHeight);
+				gifDrawable.setCallback(new Drawable.Callback() {
+					@Override
+					public void invalidateDrawable(@NonNull Drawable who) {
+						invalidate();
+					}
+
+					@Override
+					public void scheduleDrawable(@NonNull Drawable who, @NonNull Runnable what, long when) {
+						postDelayed(what, Math.max(0L, when - android.os.SystemClock.uptimeMillis()));
+					}
+
+					@Override
+					public void unscheduleDrawable(@NonNull Drawable who, @NonNull Runnable what) {
+						removeCallbacks(what);
+					}
+				});
+				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && gifDrawable instanceof AnimatedImageDrawable) {
+					((AnimatedImageDrawable) gifDrawable).start();
+				}
+			}
+			initCommon(context);
+		}
+
+		private void initCommon(Context context) {
 			overlayPaint.setColor(Color.parseColor("#B3000000"));
 			borderPaint.setColor(Color.parseColor("#38BDF8"));
 			borderPaint.setStyle(Paint.Style.STROKE);
@@ -1485,6 +1676,12 @@ public class EditProfileActivity extends AppCompatActivity {
 			});
 		}
 
+		void stopGifAnimation() {
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && gifDrawable instanceof AnimatedImageDrawable) {
+				((AnimatedImageDrawable) gifDrawable).stop();
+			}
+		}
+
 		private float getCropRadius() {
 			return Math.min(getWidth(), getHeight()) * 0.40f;
 		}
@@ -1492,26 +1689,26 @@ public class EditProfileActivity extends AppCompatActivity {
 		@Override
 		protected void onSizeChanged(int w, int h, int oldw, int oldh) {
 			super.onSizeChanged(w, h, oldw, oldh);
-			if (!initialized && w > 0 && h > 0 && bitmap != null) {
+			if (!initialized && w > 0 && h > 0 && sourceWidth > 0 && sourceHeight > 0) {
 				initialized = true;
 				float cropDiameter = getCropRadius() * 2f;
-				float sx = cropDiameter / bitmap.getWidth();
-				float sy = cropDiameter / bitmap.getHeight();
+				float sx = cropDiameter / sourceWidth;
+				float sy = cropDiameter / sourceHeight;
 				minScale = Math.max(sx, sy);
 				currentScale = minScale;
-				translateX = (w - bitmap.getWidth() * currentScale) / 2f;
-				translateY = (h - bitmap.getHeight() * currentScale) / 2f;
+				translateX = (w - sourceWidth * currentScale) / 2f;
+				translateY = (h - sourceHeight * currentScale) / 2f;
 				clampTranslation();
 			}
 		}
 
 		private void clampTranslation() {
-			if (bitmap == null) return;
+			if (sourceWidth <= 0 || sourceHeight <= 0) return;
 			float r = getCropRadius();
 			float cx = getWidth() / 2f;
 			float cy = getHeight() / 2f;
-			float imgW = bitmap.getWidth() * currentScale;
-			float imgH = bitmap.getHeight() * currentScale;
+			float imgW = sourceWidth * currentScale;
+			float imgH = sourceHeight * currentScale;
 
 			float maxTx = cx - r;
 			float minTx = (cx + r) - imgW;
@@ -1549,12 +1746,20 @@ public class EditProfileActivity extends AppCompatActivity {
 		@Override
 		protected void onDraw(Canvas canvas) {
 			super.onDraw(canvas);
-			if (bitmap == null) return;
+			if (sourceWidth <= 0 || sourceHeight <= 0) return;
 
 			drawMatrix.reset();
 			drawMatrix.postScale(currentScale, currentScale);
 			drawMatrix.postTranslate(translateX, translateY);
-			canvas.drawBitmap(bitmap, drawMatrix, bitmapPaint);
+
+			if (bitmap != null) {
+				canvas.drawBitmap(bitmap, drawMatrix, bitmapPaint);
+			} else if (gifDrawable != null) {
+				canvas.save();
+				canvas.concat(drawMatrix);
+				gifDrawable.draw(canvas);
+				canvas.restore();
+			}
 
 			float cx = getWidth() / 2f;
 			float cy = getHeight() / 2f;
@@ -1572,6 +1777,26 @@ public class EditProfileActivity extends AppCompatActivity {
 			canvas.restore();
 
 			canvas.drawCircle(cx, cy, r, borderPaint);
+		}
+
+		Rect extractGifCropRect() {
+			if (sourceWidth <= 0 || sourceHeight <= 0 || getWidth() <= 0 || getHeight() <= 0) {
+				return null;
+			}
+			float r = getCropRadius();
+			float cx = getWidth() / 2f;
+			float cy = getHeight() / 2f;
+
+			float leftInSrc = (cx - r - translateX) / currentScale;
+			float topInSrc = (cy - r - translateY) / currentScale;
+			float sideInSrc = (2f * r) / currentScale;
+
+			int x = Math.max(0, Math.round(leftInSrc));
+			int y = Math.max(0, Math.round(topInSrc));
+			int side = Math.min(Math.round(sideInSrc), Math.min(sourceWidth - x, sourceHeight - y));
+			if (side <= 0) return null;
+
+			return new Rect(x, y, x + side, y + side);
 		}
 
 		Bitmap extractCroppedSquareBitmap(int outputSize) {
