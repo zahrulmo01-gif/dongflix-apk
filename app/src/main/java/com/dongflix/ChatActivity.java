@@ -45,7 +45,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
-import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.view.WindowManager;
 import android.view.animation.LinearInterpolator;
@@ -72,8 +71,6 @@ import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
-import eightbitlab.com.blurview.BlurView;
-import eightbitlab.com.blurview.RenderScriptBlur;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -132,6 +129,7 @@ public class ChatActivity extends AppCompatActivity {
 	private LinearLayout chatBottomBar;
 	private ScrollView chatScrollView;
 	private LinearLayout messagesContainer;
+	private FrameLayout sendBtn;
 
 	private LinearLayout replyBanner;
 	private TextView replyTargetAuthor, replyTargetSnippet;
@@ -161,7 +159,6 @@ public class ChatActivity extends AppCompatActivity {
 
 	private boolean wasMiniPlayerActiveBeforeChat = false;
 	private boolean wasPlayingBeforeChat = false;
-	private int baseBottomPaddingPx = 0;
 
 	private ValueAnimator chatShimmerAnimator;
 	private float chatShimmerPhase = 0f;
@@ -336,36 +333,15 @@ public class ChatActivity extends AppCompatActivity {
 		}
 	}
 
-	private void setupGlassBlur(BlurView blurView, ViewGroup rootContainer, float radius, float cornerRadiusPx, int overlayColor, int strokeColor) {
-		if (blurView == null || rootContainer == null) return;
+	private GradientDrawable createSolidSurface(float cornerRadiusPx, int fillColor, int strokeColor) {
 		float d = getResources().getDisplayMetrics().density;
-		final float rPx = cornerRadiusPx;
-
-		if (rPx > 0f) {
-			blurView.setOutlineProvider(new ViewOutlineProvider() {
-				@Override
-				public void getOutline(View view, Outline outline) {
-					outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), rPx);
-				}
-			});
-			blurView.setClipToOutline(true);
-		} else {
-			blurView.setClipToOutline(false);
-		}
-
-		Drawable winBg = getWindow().getDecorView().getBackground();
-		blurView.setupWith(rootContainer, new RenderScriptBlur(this))
-			.setFrameClearDrawable(winBg)
-			.setBlurRadius(radius);
-		blurView.setOverlayColor(overlayColor);
-
+		GradientDrawable gd = new GradientDrawable();
+		gd.setColor(fillColor);
+		gd.setCornerRadius(cornerRadiusPx);
 		if (strokeColor != Color.TRANSPARENT) {
-			GradientDrawable glassBorder = new GradientDrawable();
-			glassBorder.setColor(Color.TRANSPARENT);
-			glassBorder.setCornerRadius(rPx > 0f ? rPx : 0f);
-			glassBorder.setStroke((int) (1 * d), strokeColor);
-			blurView.setForeground(glassBorder);
+			gd.setStroke(Math.max(1, (int) (1 * d)), strokeColor);
 		}
+		return gd;
 	}
 
 	private Drawable createChatShimmerDrawable(final float cornerRadiusPx) {
@@ -476,14 +452,6 @@ public class ChatActivity extends AppCompatActivity {
 			rowLp.bottomMargin = (int) (12 * d);
 			row.setLayoutParams(rowLp);
 
-			View avatarPh = new View(this);
-			int avSize = (int) (36 * d);
-			LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(avSize, avSize);
-			if (isMine) avLp.leftMargin = (int) (8 * d);
-			else avLp.rightMargin = (int) (8 * d);
-			avatarPh.setLayoutParams(avLp);
-			avatarPh.setBackground(createChatShimmerDrawable(100f));
-
 			LinearLayout bubblePh = new LinearLayout(this);
 			bubblePh.setOrientation(LinearLayout.VERTICAL);
 			bubblePh.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
@@ -511,8 +479,13 @@ public class ChatActivity extends AppCompatActivity {
 
 			if (isMine) {
 				row.addView(bubblePh);
-				row.addView(avatarPh);
 			} else {
+				View avatarPh = new View(this);
+				int avSize = (int) (36 * d);
+				LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(avSize, avSize);
+				avLp.rightMargin = (int) (8 * d);
+				avatarPh.setLayoutParams(avLp);
+				avatarPh.setBackground(createChatShimmerDrawable(100f));
 				row.addView(avatarPh);
 				row.addView(bubblePh);
 			}
@@ -582,29 +555,35 @@ public class ChatActivity extends AppCompatActivity {
 		});
 	}
 
+	private void updateSendButtonVisibility() {
+		if (sendBtn == null) return;
+		String currentText = chatInput != null ? chatInput.getText().toString().trim() : "";
+		boolean hasContent = !currentText.isEmpty() || !selectedStickerUrl.isEmpty();
+		sendBtn.setVisibility(hasContent ? View.VISIBLE : View.GONE);
+	}
+
 	private void setupKeyboardFollowBehavior() {
 		if (chatRoot == null || chatBottomBar == null) return;
 		final float d = getResources().getDisplayMetrics().density;
-		baseBottomPaddingPx = (int) (26 * d);
-
-		getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 
 		ViewCompat.setOnApplyWindowInsetsListener(chatRoot, new androidx.core.view.OnApplyWindowInsetsListener() {
 			@Override
 			public WindowInsetsCompat onApplyWindowInsets(@NonNull View v, @NonNull WindowInsetsCompat insets) {
 				Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
 				Insets nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars());
-				int bottomInset = Math.max(ime.bottom, nav.bottom);
+				int bottomPadding = ime.bottom > 0
+					? ime.bottom + (int) (8 * d)
+					: nav.bottom + (int) (14 * d);
 
 				chatBottomBar.setPadding(
 					(int) (14 * d),
 					(int) (6 * d),
 					(int) (14 * d),
-					baseBottomPaddingPx + bottomInset
+					bottomPadding
 				);
 
 				if (chatScrollView != null) {
-					int extraScrollPad = (int) (132 * d) + bottomInset;
+					int extraScrollPad = (int) (84 * d) + bottomPadding;
 					chatScrollView.setPadding(
 						chatScrollView.getPaddingLeft(),
 						chatScrollView.getPaddingTop(),
@@ -618,50 +597,10 @@ public class ChatActivity extends AppCompatActivity {
 							public void run() {
 								chatScrollView.fullScroll(View.FOCUS_DOWN);
 							}
-						}, 90);
+						}, 70);
 					}
 				}
 				return insets;
-			}
-		});
-
-		chatRoot.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
-			private int lastBottomInset = -1;
-
-			@Override
-			public void onGlobalLayout() {
-				Rect visibleRect = new Rect();
-				chatRoot.getWindowVisibleDisplayFrame(visibleRect);
-				int screenHeight = chatRoot.getRootView().getHeight();
-				int heightDiff = screenHeight - (visibleRect.bottom - visibleRect.top);
-				int keyboardHeight = heightDiff > (int) (140 * d) ? heightDiff : 0;
-
-				if (keyboardHeight != lastBottomInset) {
-					lastBottomInset = keyboardHeight;
-					chatBottomBar.setPadding(
-						(int) (14 * d),
-						(int) (6 * d),
-						(int) (14 * d),
-						baseBottomPaddingPx + keyboardHeight
-					);
-					if (chatScrollView != null) {
-						chatScrollView.setPadding(
-							chatScrollView.getPaddingLeft(),
-							chatScrollView.getPaddingTop(),
-							chatScrollView.getPaddingRight(),
-							(int) (132 * d) + keyboardHeight
-						);
-						syncScrollPaddingWithHeader();
-						if (keyboardHeight > 0) {
-							chatScrollView.postDelayed(new Runnable() {
-								@Override
-								public void run() {
-									chatScrollView.fullScroll(View.FOCUS_DOWN);
-								}
-							}, 80);
-						}
-					}
-				}
 			}
 		});
 
@@ -675,7 +614,7 @@ public class ChatActivity extends AppCompatActivity {
 							public void run() {
 								chatScrollView.fullScroll(View.FOCUS_DOWN);
 							}
-						}, 180);
+						}, 140);
 					}
 				}
 			});
@@ -710,7 +649,7 @@ public class ChatActivity extends AppCompatActivity {
 			(int) (14 * d),
 			statusBarHeight + (int) (118 * d),
 			(int) (14 * d),
-			(int) (132 * d)
+			(int) (96 * d)
 		);
 		chatScrollView.setClipToPadding(false);
 		chatScrollView.setVerticalScrollBarEnabled(false);
@@ -760,14 +699,8 @@ public class ChatActivity extends AppCompatActivity {
 		LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(btnSize, btnSize);
 		backLp.rightMargin = (int) (10 * d);
 		backBtn.setLayoutParams(backLp);
+		backBtn.setBackground(createSolidSurface(btnSize / 2f, Color.parseColor("#E6141824"), Color.parseColor("#28FFFFFF")));
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) backBtn.setElevation(14f);
-
-		BlurView backBlur = new BlurView(this);
-		backBlur.setLayoutParams(new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-		));
-		setupGlassBlur(backBlur, chatRoot, 20f, btnSize / 2f, Color.parseColor("#66141824"), Color.parseColor("#33FFFFFF"));
-		backBtn.addView(backBlur);
 
 		ImageView backArrow = new ImageView(this);
 		int arrowSize = (int) (20 * d);
@@ -788,14 +721,8 @@ public class ChatActivity extends AppCompatActivity {
 		LinearLayout.LayoutParams capLp = new LinearLayout.LayoutParams(0, btnSize, 1f);
 		capLp.rightMargin = (int) (10 * d);
 		headerCapsule.setLayoutParams(capLp);
+		headerCapsule.setBackground(createSolidSurface(pillCorner, Color.parseColor("#E6141824"), Color.parseColor("#28FFFFFF")));
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) headerCapsule.setElevation(14f);
-
-		BlurView headerBlur = new BlurView(this);
-		headerBlur.setLayoutParams(new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-		));
-		setupGlassBlur(headerBlur, chatRoot, 20f, pillCorner, Color.parseColor("#66141824"), Color.parseColor("#33FFFFFF"));
-		headerCapsule.addView(headerBlur);
 
 		LinearLayout titleCol = new LinearLayout(this);
 		titleCol.setOrientation(LinearLayout.VERTICAL);
@@ -822,14 +749,8 @@ public class ChatActivity extends AppCompatActivity {
 
 		FrameLayout profileBtn = new FrameLayout(this);
 		profileBtn.setLayoutParams(new LinearLayout.LayoutParams(btnSize, btnSize));
+		profileBtn.setBackground(createSolidSurface(btnSize / 2f, Color.parseColor("#E6141824"), Color.parseColor("#28FFFFFF")));
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) profileBtn.setElevation(14f);
-
-		BlurView profileBlur = new BlurView(this);
-		profileBlur.setLayoutParams(new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-		));
-		setupGlassBlur(profileBlur, chatRoot, 20f, btnSize / 2f, Color.parseColor("#66141824"), Color.parseColor("#33FFFFFF"));
-		profileBtn.addView(profileBlur);
 
 		headerProfileAvatar = new ImageView(this);
 		headerProfileAvatar.setLayoutParams(new FrameLayout.LayoutParams(
@@ -872,7 +793,7 @@ public class ChatActivity extends AppCompatActivity {
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM
 		);
 		chatBottomBar.setLayoutParams(bottomLp);
-		chatBottomBar.setPadding((int) (14 * d), (int) (6 * d), (int) (14 * d), (int) (26 * d));
+		chatBottomBar.setPadding((int) (14 * d), (int) (6 * d), (int) (14 * d), (int) (14 * d));
 		chatBottomBar.setClipChildren(false);
 		chatBottomBar.setClipToPadding(false);
 
@@ -1007,6 +928,7 @@ public class ChatActivity extends AppCompatActivity {
 			public void onClick(View v) {
 				selectedStickerUrl = "";
 				stickerPreviewBox.setVisibility(View.GONE);
+				updateSendButtonVisibility();
 			}
 		});
 
@@ -1035,16 +957,10 @@ public class ChatActivity extends AppCompatActivity {
 		);
 		inputGlassFrame.setMinimumHeight((int) (50 * d));
 		inputGlassFrame.setLayoutParams(igLp);
+		inputGlassFrame.setBackground(createSolidSurface(24 * d, Color.parseColor("#F2141824"), Color.parseColor("#28FFFFFF")));
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
 			inputGlassFrame.setElevation(18f);
 		}
-
-		BlurView inputBlur = new BlurView(this);
-		inputBlur.setLayoutParams(new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-		));
-		setupGlassBlur(inputBlur, chatRoot, 20f, 24 * d, Color.parseColor("#66141824"), Color.parseColor("#33FFFFFF"));
-		inputGlassFrame.addView(inputBlur);
 
 		LinearLayout inputRow = new LinearLayout(this);
 		inputRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -1073,8 +989,10 @@ public class ChatActivity extends AppCompatActivity {
 
 		chatInput.addTextChangedListener(new TextWatcher() {
 			@Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-			@Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+			@Override
+			public void onTextChanged(CharSequence s, int start, int before, int count) {
 				updateMentionDropdown(s.toString());
+				updateSendButtonVisibility();
 			}
 			@Override public void afterTextChanged(Editable s) {}
 		});
@@ -1083,7 +1001,6 @@ public class ChatActivity extends AppCompatActivity {
 		int stBtnPx = (int) (38 * d);
 		LinearLayout.LayoutParams stBtnLp = new LinearLayout.LayoutParams(stBtnPx, stBtnPx);
 		stBtnLp.gravity = Gravity.CENTER_VERTICAL;
-		stBtnLp.rightMargin = (int) (6 * d);
 		stickerBtn.setLayoutParams(stBtnLp);
 		GradientDrawable stBtnBg = new GradientDrawable();
 		stBtnBg.setShape(GradientDrawable.OVAL);
@@ -1104,11 +1021,13 @@ public class ChatActivity extends AppCompatActivity {
 			}
 		});
 
-		FrameLayout sendBtn = new FrameLayout(this);
+		sendBtn = new FrameLayout(this);
 		int sendPx = (int) (38 * d);
 		LinearLayout.LayoutParams sendLp = new LinearLayout.LayoutParams(sendPx, sendPx);
 		sendLp.gravity = Gravity.CENTER_VERTICAL;
+		sendLp.leftMargin = (int) (6 * d);
 		sendBtn.setLayoutParams(sendLp);
+		sendBtn.setVisibility(View.GONE);
 		GradientDrawable sendBg = new GradientDrawable();
 		sendBg.setShape(GradientDrawable.OVAL);
 		sendBg.setColor(Color.parseColor("#38BDF8"));
@@ -1181,17 +1100,10 @@ public class ChatActivity extends AppCompatActivity {
 		pinLp.topMargin = (int) (2 * d);
 		pinLp.bottomMargin = (int) (2 * d);
 		pinBox.setLayoutParams(pinLp);
+		pinBox.setBackground(createSolidSurface(18 * d, Color.parseColor("#EE161B28"), Color.parseColor("#28FFFFFF")));
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
 			pinBox.setElevation(12f);
 		}
-
-		float pinRadius = 18 * d;
-		BlurView pinBlur = new BlurView(this);
-		pinBlur.setLayoutParams(new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-		));
-		setupGlassBlur(pinBlur, chatRoot, 20f, pinRadius, Color.parseColor("#80161B28"), Color.parseColor("#33FFFFFF"));
-		pinBox.addView(pinBlur);
 
 		LinearLayout row = new LinearLayout(this);
 		row.setOrientation(LinearLayout.HORIZONTAL);
@@ -1777,6 +1689,7 @@ public class ChatActivity extends AppCompatActivity {
 		editingMessageId = "";
 		if (editBanner != null) editBanner.setVisibility(View.GONE);
 		if (editTargetPreview != null) editTargetPreview.setText("");
+		updateSendButtonVisibility();
 	}
 
 	private void toggleStickerPanel() {
@@ -1857,6 +1770,7 @@ public class ChatActivity extends AppCompatActivity {
 						stickerPreviewBox.setVisibility(View.VISIBLE);
 					}
 					stickerPanel.setVisibility(View.GONE);
+					updateSendButtonVisibility();
 				}
 			});
 			stickerGridContainer.addView(box);
@@ -1973,6 +1887,16 @@ public class ChatActivity extends AppCompatActivity {
 		renderMessages(msgList);
 	}
 
+	private String getSenderIdentity(HashMap<String, Object> item) {
+		if (item == null) return "";
+		String uid = item.get("uid") != null ? item.get("uid").toString().trim() : "";
+		if (!uid.isEmpty()) return "uid:" + uid;
+		String email = item.get("email") != null ? item.get("email").toString().trim().toLowerCase(Locale.US) : "";
+		if (!email.isEmpty()) return "email:" + email;
+		String author = item.get("author") != null ? item.get("author").toString().trim().toLowerCase(Locale.US) : "";
+		return "author:" + author;
+	}
+
 	private void renderMessages(List<HashMap<String, Object>> msgList) {
 		if (messagesContainer == null) return;
 		messagesContainer.removeAllViews();
@@ -1986,7 +1910,8 @@ public class ChatActivity extends AppCompatActivity {
 
 		String lastDateKey = "";
 
-		for (final HashMap<String, Object> item : msgList) {
+		for (int i = 0; i < msgList.size(); i++) {
+			final HashMap<String, Object> item = msgList.get(i);
 			final String msgId = item.get("_id") != null ? item.get("_id").toString() : "";
 			long ts = parseLongVal(item.get("timestamp"));
 			if (ts <= 0L) ts = System.currentTimeMillis();
@@ -1995,6 +1920,27 @@ public class ChatActivity extends AppCompatActivity {
 			if (!dateKey.equals(lastDateKey)) {
 				lastDateKey = dateKey;
 				messagesContainer.addView(buildDateDivider(getDateDividerLabel(ts), d));
+			}
+
+			String currentSenderId = getSenderIdentity(item);
+			boolean isFirstInGroup = true;
+			if (i > 0) {
+				HashMap<String, Object> prev = msgList.get(i - 1);
+				long prevTs = parseLongVal(prev.get("timestamp"));
+				if (prevTs <= 0L) prevTs = ts;
+				if (dateKey.equals(getDateKey(prevTs)) && currentSenderId.equals(getSenderIdentity(prev))) {
+					isFirstInGroup = false;
+				}
+			}
+
+			boolean isLastInGroup = true;
+			if (i < msgList.size() - 1) {
+				HashMap<String, Object> next = msgList.get(i + 1);
+				long nextTs = parseLongVal(next.get("timestamp"));
+				if (nextTs <= 0L) nextTs = ts;
+				if (dateKey.equals(getDateKey(nextTs)) && currentSenderId.equals(getSenderIdentity(next))) {
+					isLastInGroup = false;
+				}
 			}
 
 			String email = item.get("email") != null ? item.get("email").toString() : "";
@@ -2039,36 +1985,87 @@ public class ChatActivity extends AppCompatActivity {
 
 			LinearLayout row = new LinearLayout(this);
 			row.setOrientation(LinearLayout.HORIZONTAL);
-			row.setGravity(isMine ? Gravity.END : Gravity.START);
+			row.setGravity(isMine ? Gravity.END : (Gravity.START | Gravity.BOTTOM));
 			row.setClipChildren(false);
 			LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 			);
-			rowLp.bottomMargin = (int) (12 * d);
+			rowLp.bottomMargin = isLastInGroup ? (int) (12 * d) : (int) (4 * d);
 			row.setLayoutParams(rowLp);
 
-			AvatarDecorationView avatarDecor = new AvatarDecorationView(this, 36, false);
-			LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-			);
-			if (isMine) avLp.leftMargin = (int) (6 * d);
-			else avLp.rightMargin = (int) (6 * d);
-			avatarDecor.setLayoutParams(avLp);
-			avatarDecor.bind(photoUrl, authorName, frameUrl);
+			final String finalPhotoUrl = photoUrl;
+			final String finalTag = isMsgAdmin ? "Admin" : "Member";
+			View.OnClickListener openProfileClick = new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					ProfileActivity.open(ChatActivity.this, senderNotifKey, authorName, finalPhotoUrl, finalTag);
+				}
+			};
+
+			AvatarDecorationView avatarDecor = null;
+			if (!isMine) {
+				avatarDecor = new AvatarDecorationView(this, 36, false);
+				LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+				);
+				avLp.rightMargin = (int) (6 * d);
+				avLp.bottomMargin = (int) (16 * d);
+				avatarDecor.setLayoutParams(avLp);
+				avatarDecor.bind(photoUrl, authorName, frameUrl);
+				if (isLastInGroup) {
+					avatarDecor.setVisibility(View.VISIBLE);
+					avatarDecor.setOnClickListener(openProfileClick);
+				} else {
+					avatarDecor.setVisibility(View.INVISIBLE);
+					avatarDecor.setOnClickListener(null);
+				}
+			}
 
 			LinearLayout bubbleCol = new LinearLayout(this);
 			bubbleCol.setOrientation(LinearLayout.VERTICAL);
 			bubbleCol.setClipChildren(false);
-			bubbleCol.setPadding(0, (int) (3 * d), 0, 0);
+			bubbleCol.setGravity(isMine ? Gravity.END : Gravity.START);
 			LinearLayout.LayoutParams bColLp = new LinearLayout.LayoutParams(
 				0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
 			);
 			bubbleCol.setLayoutParams(bColLp);
 
+			// Nama & badge pengirim (hanya untuk orang lain, di luar & di atas bubble, pada pesan terakhir rangkaian)
+			if (!isMine && isLastInGroup) {
+				LinearLayout metaRow = new LinearLayout(this);
+				metaRow.setOrientation(LinearLayout.HORIZONTAL);
+				metaRow.setGravity(Gravity.CENTER_VERTICAL);
+				LinearLayout.LayoutParams metaLp = new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+				);
+				metaLp.bottomMargin = (int) (4 * d);
+				metaLp.leftMargin = (int) (4 * d);
+				metaRow.setLayoutParams(metaLp);
+
+				TextView tvSender = new TextView(this);
+				tvSender.setText(authorName);
+				tvSender.setTextColor(isMsgAdmin ? Color.parseColor("#FBBF24") : Color.parseColor("#7DD3FC"));
+				tvSender.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+				tvSender.setMaxLines(1);
+				styleText(tvSender);
+
+				UserBadgeView badgeView = new UserBadgeView(this);
+				badgeView.bindUserBadges(exp, isMsgAdmin);
+				LinearLayout.LayoutParams bvLp = new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+				);
+				bvLp.leftMargin = (int) (6 * d);
+				badgeView.setLayoutParams(bvLp);
+
+				metaRow.addView(tvSender);
+				metaRow.addView(badgeView);
+				metaRow.setOnClickListener(openProfileClick);
+				bubbleCol.addView(metaRow);
+			}
+
 			LinearLayout bubble = new LinearLayout(this);
 			bubble.setOrientation(LinearLayout.VERTICAL);
-			bubble.setMinimumWidth((int) (185 * d));
-			bubble.setPadding((int) (14 * d), (int) (11 * d), (int) (18 * d), (int) (10 * d));
+			bubble.setPadding((int) (14 * d), (int) (10 * d), (int) (14 * d), (int) (10 * d));
 
 			GradientDrawable bubbleBg = new GradientDrawable();
 			if (isMine) {
@@ -2076,7 +2073,7 @@ public class ChatActivity extends AppCompatActivity {
 				bubbleBg.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
 				bubbleBg.setCornerRadii(new float[]{
 					18 * d, 18 * d,
-					6 * d, 6 * d,
+					isFirstInGroup ? 6 * d : 18 * d, isFirstInGroup ? 6 * d : 18 * d,
 					18 * d, 18 * d,
 					18 * d, 18 * d
 				});
@@ -2084,7 +2081,7 @@ public class ChatActivity extends AppCompatActivity {
 				bubbleBg.setColors(new int[]{Color.parseColor("#1E2028"), Color.parseColor("#14161C")});
 				bubbleBg.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
 				bubbleBg.setCornerRadii(new float[]{
-					6 * d, 6 * d,
+					isFirstInGroup ? 6 * d : 18 * d, isFirstInGroup ? 6 * d : 18 * d,
 					18 * d, 18 * d,
 					18 * d, 18 * d,
 					18 * d, 18 * d
@@ -2112,9 +2109,11 @@ public class ChatActivity extends AppCompatActivity {
 				quoteBox.setBackground(qBg);
 				quoteBox.setPadding((int) (10 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
 				LinearLayout.LayoutParams qLp = new LinearLayout.LayoutParams(
-					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+					ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 				);
-				qLp.bottomMargin = (int) (7 * d);
+				if (!text.isEmpty() || !stickerUrl.isEmpty()) {
+					qLp.bottomMargin = (int) (6 * d);
+				}
 				quoteBox.setLayoutParams(qLp);
 
 				TextView qAuthor = new TextView(this);
@@ -2145,51 +2144,15 @@ public class ChatActivity extends AppCompatActivity {
 				bubble.addView(quoteBox);
 			}
 
-			LinearLayout metaRow = new LinearLayout(this);
-			metaRow.setOrientation(LinearLayout.HORIZONTAL);
-			metaRow.setGravity(Gravity.CENTER_VERTICAL);
-			metaRow.setPadding(0, 0, (int) (6 * d), 0);
-
-			TextView tvSender = new TextView(this);
-			tvSender.setText(authorName);
-			tvSender.setTextColor(isMsgAdmin ? Color.parseColor("#FBBF24") : Color.parseColor("#7DD3FC"));
-			tvSender.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-			tvSender.setMaxLines(1);
-			styleText(tvSender);
-
-			UserBadgeView badgeView = new UserBadgeView(this);
-			badgeView.bindUserBadges(exp, isMsgAdmin);
-			LinearLayout.LayoutParams bvLp = new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-			);
-			bvLp.leftMargin = (int) (6 * d);
-			badgeView.setLayoutParams(bvLp);
-
-			final String finalPhotoUrl = photoUrl;
-			final String finalTag = isMsgAdmin ? "Admin" : "Member";
-			View.OnClickListener openProfileClick = new View.OnClickListener() {
-				@Override
-				public void onClick(View v) {
-					ProfileActivity.open(ChatActivity.this, senderNotifKey, authorName, finalPhotoUrl, finalTag);
-				}
-			};
-			avatarDecor.setOnClickListener(openProfileClick);
-			metaRow.addView(tvSender);
-			metaRow.addView(badgeView);
-			metaRow.setOnClickListener(openProfileClick);
-			bubble.addView(metaRow);
-
 			if (!text.isEmpty()) {
 				TextView tvBody = new TextView(this);
 				tvBody.setText(formatMentionsSpannable(text));
 				tvBody.setTextColor(Color.parseColor("#F8FAFC"));
 				tvBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
 				styleText(tvBody);
-				LinearLayout.LayoutParams bodyLp = new LinearLayout.LayoutParams(
+				tvBody.setLayoutParams(new LinearLayout.LayoutParams(
 					ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-				);
-				bodyLp.topMargin = (int) (5 * d);
-				tvBody.setLayoutParams(bodyLp);
+				));
 				bubble.addView(tvBody);
 			}
 
@@ -2197,25 +2160,14 @@ public class ChatActivity extends AppCompatActivity {
 				ImageView stImg = new ImageView(this);
 				int stSize = (int) (124 * d);
 				LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(stSize, stSize);
-				stLp.topMargin = (int) (6 * d);
+				if (!text.isEmpty()) {
+					stLp.topMargin = (int) (6 * d);
+				}
 				stImg.setLayoutParams(stLp);
 				stImg.setScaleType(ImageView.ScaleType.FIT_CENTER);
 				Glide.with(getApplicationContext()).load(Uri.parse(stickerUrl)).into(stImg);
 				bubble.addView(stImg);
 			}
-
-			TextView tvTime = new TextView(this);
-			tvTime.setText((isEdited ? "diedit • " : "") + formatClock(ts));
-			tvTime.setTextColor(Color.parseColor("#94A3B8"));
-			tvTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
-			styleText(tvTime);
-			LinearLayout.LayoutParams timeLp = new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-			);
-			timeLp.gravity = Gravity.END;
-			timeLp.topMargin = (int) (3 * d);
-			tvTime.setLayoutParams(timeLp);
-			bubble.addView(tvTime);
 
 			bubble.setOnClickListener(null);
 			bubble.setOnLongClickListener(new View.OnLongClickListener() {
@@ -2228,13 +2180,29 @@ public class ChatActivity extends AppCompatActivity {
 
 			bubbleCol.addView(bubble);
 
+			// Waktu di luar bubble: bawah kanan jika diri sendiri, bawah kiri jika pengguna lain
+			TextView tvTime = new TextView(this);
+			tvTime.setText((isEdited ? "diedit • " : "") + formatClock(ts));
+			tvTime.setTextColor(Color.parseColor("#64748B"));
+			tvTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+			styleText(tvTime);
+			LinearLayout.LayoutParams timeLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			timeLp.gravity = isMine ? Gravity.END : Gravity.START;
+			timeLp.topMargin = (int) (3 * d);
 			if (isMine) {
-				row.addView(bubbleCol);
-				row.addView(avatarDecor);
+				timeLp.rightMargin = (int) (4 * d);
 			} else {
-				row.addView(avatarDecor);
-				row.addView(bubbleCol);
+				timeLp.leftMargin = (int) (4 * d);
 			}
+			tvTime.setLayoutParams(timeLp);
+			bubbleCol.addView(tvTime);
+
+			if (!isMine && avatarDecor != null) {
+				row.addView(avatarDecor);
+			}
+			row.addView(bubbleCol);
 
 			if (!msgId.isEmpty()) {
 				messageRowMap.put(msgId, row);
@@ -2474,6 +2442,7 @@ public class ChatActivity extends AppCompatActivity {
 					selectedStickerUrl = "";
 					if (stickerPreviewBox != null) stickerPreviewBox.setVisibility(View.GONE);
 					clearReplyTarget();
+					updateSendButtonVisibility();
 				} else {
 					DongflixToast.show(ChatActivity.this, "Gagal mengirim pesan");
 				}
