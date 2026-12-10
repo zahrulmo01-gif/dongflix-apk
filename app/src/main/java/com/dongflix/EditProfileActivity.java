@@ -196,6 +196,7 @@ public class EditProfileActivity extends AppCompatActivity {
 		}
 
 		final float d = getResources().getDisplayMetrics().density;
+		int screenW = getResources().getDisplayMetrics().widthPixels;
 		int statusH = 0;
 		int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
 		if (resId > 0) statusH = getResources().getDimensionPixelSize(resId);
@@ -218,8 +219,12 @@ public class EditProfileActivity extends AppCompatActivity {
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 
-		// Banner besar ala TikTok menembus statusbar, header, dan area profil
-		final int bannerHeightPx = statusH + (int) (275 * d);
+		// Ukuran banner proporsional GIF (16:9) & berakhir di sekitar setengah foto profil
+		final int avatarSizeDp = 88;
+		final int avatarHalfPx = (int) ((avatarSizeDp * 0.5f) * d);
+		int bannerHeightPx = Math.round(screenW * (9f / 16f));
+		bannerHeightPx = Math.max(statusH + (int) (135 * d), Math.min(bannerHeightPx, (int) (250 * d)));
+
 		FrameLayout bannerHolder = new FrameLayout(this);
 		bannerHolder.setLayoutParams(new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, bannerHeightPx, Gravity.TOP
@@ -231,17 +236,16 @@ public class EditProfileActivity extends AppCompatActivity {
 		));
 		bannerHolder.addView(bannerPreviewView);
 
-		// Gradasi halus panjang di bawah banner agar menyatu mulus ke #0B0C10
+		// Gradasi halus di bagian bawah banner agar menyatu ke #0B0C10 tanpa garis potong tajam
 		View bottomFade = new View(this);
 		bottomFade.setLayoutParams(new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, (int) (165 * d), Gravity.BOTTOM
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (110 * d), Gravity.BOTTOM
 		));
 		GradientDrawable fadeGrad = new GradientDrawable(
 			GradientDrawable.Orientation.TOP_BOTTOM,
 			new int[]{
 				Color.parseColor("#000B0C10"),
-				Color.parseColor("#550B0C10"),
-				Color.parseColor("#BD0B0C10"),
+				Color.parseColor("#660B0C10"),
 				Color.parseColor("#FF0B0C10")
 			}
 		);
@@ -264,12 +268,13 @@ public class EditProfileActivity extends AppCompatActivity {
 		bannerHolder.setOnClickListener(pickBannerClick);
 		scrollBody.addView(bannerHolder);
 
-		// Konten profil di atas banner & berlanjut ke latar belakang gelap
+		// Konten profil mulai di pertengahan tinggi banner (setengah foto profil)
+		int topContentPad = Math.max(statusH + (int) (54 * d), bannerHeightPx - avatarHalfPx);
 		LinearLayout content = new LinearLayout(this);
 		content.setOrientation(LinearLayout.VERTICAL);
 		content.setPadding(
 			(int) (16 * d),
-			statusH + (int) (118 * d),
+			topContentPad,
 			(int) (16 * d),
 			(int) (32 * d)
 		);
@@ -277,22 +282,30 @@ public class EditProfileActivity extends AppCompatActivity {
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 
-		// Bagian Avatar + Nama + @Username di atas batas bawah banner
+		// Blok Avatar di kiri + Nama & @Username di sisi kanan
 		LinearLayout avatarSection = new LinearLayout(this);
 		avatarSection.setOrientation(LinearLayout.VERTICAL);
-		avatarSection.setGravity(Gravity.CENTER_HORIZONTAL);
 		LinearLayout.LayoutParams avSecLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
 		avSecLp.bottomMargin = (int) (22 * d);
 		avatarSection.setLayoutParams(avSecLp);
 
-		FrameLayout avatarHolder = new FrameLayout(this);
-		avatarHolder.setLayoutParams(new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		LinearLayout identityRow = new LinearLayout(this);
+		identityRow.setOrientation(LinearLayout.HORIZONTAL);
+		identityRow.setGravity(Gravity.CENTER_VERTICAL);
+		identityRow.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 
-		avatarDecorPreview = new AvatarDecorationView(this, 92, false);
+		FrameLayout avatarHolder = new FrameLayout(this);
+		LinearLayout.LayoutParams ahLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		ahLp.rightMargin = (int) (14 * d);
+		avatarHolder.setLayoutParams(ahLp);
+
+		avatarDecorPreview = new AvatarDecorationView(this, avatarSizeDp, false);
 		avatarHolder.addView(avatarDecorPreview);
 
 		avatarUploadSpinner = new ProgressBar(this);
@@ -309,66 +322,72 @@ public class EditProfileActivity extends AppCompatActivity {
 			}
 		};
 		avatarHolder.setOnClickListener(pickPhotoClick);
+		identityRow.addView(avatarHolder);
+
+		LinearLayout rightCol = new LinearLayout(this);
+		rightCol.setOrientation(LinearLayout.VERTICAL);
+		rightCol.setGravity(Gravity.CENTER_VERTICAL);
+		rightCol.setLayoutParams(new LinearLayout.LayoutParams(
+			0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+		));
 
 		tvProfileDisplayName = new TextView(this);
 		tvProfileDisplayName.setTextColor(Color.WHITE);
-		tvProfileDisplayName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f);
-		tvProfileDisplayName.setGravity(Gravity.CENTER);
-		LinearLayout.LayoutParams dnLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-		);
-		dnLp.topMargin = (int) (10 * d);
-		tvProfileDisplayName.setLayoutParams(dnLp);
+		tvProfileDisplayName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
+		tvProfileDisplayName.setMaxLines(1);
+		tvProfileDisplayName.setEllipsize(TextUtils.TruncateAt.END);
 		styleText(tvProfileDisplayName);
+		rightCol.addView(tvProfileDisplayName);
 
 		tvProfileHandle = new TextView(this);
 		tvProfileHandle.setTextColor(Color.parseColor("#94A3B8"));
 		tvProfileHandle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-		tvProfileHandle.setGravity(Gravity.CENTER);
+		tvProfileHandle.setMaxLines(1);
+		tvProfileHandle.setEllipsize(TextUtils.TruncateAt.END);
 		LinearLayout.LayoutParams hdLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
 		hdLp.topMargin = (int) (2 * d);
 		tvProfileHandle.setLayoutParams(hdLp);
 		styleText(tvProfileHandle);
+		rightCol.addView(tvProfileHandle);
 
 		LinearLayout actionLinksRow = new LinearLayout(this);
 		actionLinksRow.setOrientation(LinearLayout.HORIZONTAL);
-		actionLinksRow.setGravity(Gravity.CENTER);
+		actionLinksRow.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
 		LinearLayout.LayoutParams alLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
-		alLp.topMargin = (int) (10 * d);
+		alLp.topMargin = (int) (8 * d);
 		actionLinksRow.setLayoutParams(alLp);
 
 		tvChangePhotoLabel = new TextView(this);
 		tvChangePhotoLabel.setText("Ubah foto");
 		tvChangePhotoLabel.setTextColor(Color.parseColor("#38BDF8"));
-		tvChangePhotoLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		tvChangePhotoLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
 		styleText(tvChangePhotoLabel);
 		tvChangePhotoLabel.setOnClickListener(pickPhotoClick);
 
 		TextView tvDotSep = new TextView(this);
 		tvDotSep.setText("  •  ");
 		tvDotSep.setTextColor(Color.parseColor("#475569"));
-		tvDotSep.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		tvDotSep.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
 		styleText(tvDotSep);
 
 		tvChangeBannerLabel = new TextView(this);
 		tvChangeBannerLabel.setText("Ubah banner");
 		tvChangeBannerLabel.setTextColor(Color.parseColor("#38BDF8"));
-		tvChangeBannerLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		tvChangeBannerLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
 		styleText(tvChangeBannerLabel);
 		tvChangeBannerLabel.setOnClickListener(pickBannerClick);
 
 		actionLinksRow.addView(tvChangePhotoLabel);
 		actionLinksRow.addView(tvDotSep);
 		actionLinksRow.addView(tvChangeBannerLabel);
+		rightCol.addView(actionLinksRow);
 
-		avatarSection.addView(avatarHolder);
-		avatarSection.addView(tvProfileDisplayName);
-		avatarSection.addView(tvProfileHandle);
-		avatarSection.addView(actionLinksRow);
+		identityRow.addView(rightCol);
+		avatarSection.addView(identityRow);
 		content.addView(avatarSection);
 
 		// Kartu 1: Nama, Username, Bingkai Avatar, Email (hanya lihat)
