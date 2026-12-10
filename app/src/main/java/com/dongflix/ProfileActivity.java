@@ -140,6 +140,7 @@ public class ProfileActivity extends AppCompatActivity {
 
 	private void buildUi() {
 		float d = getResources().getDisplayMetrics().density;
+		int screenW = getResources().getDisplayMetrics().widthPixels;
 		int statusH = 0;
 		int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
 		if (resId > 0) statusH = getResources().getDimensionPixelSize(resId);
@@ -155,13 +156,16 @@ public class ProfileActivity extends AppCompatActivity {
 		LinearLayout body = new LinearLayout(this);
 		body.setOrientation(LinearLayout.VERTICAL);
 
-		// Wadah kepala profil dengan banner besar ala TikTok menembus statusbar & header
+		// Ukuran banner proporsional dengan GIF (16:9) & berakhir di sekitar setengah foto profil
+		final int avatarSizeDp = 88;
+		final int avatarHalfPx = (int) ((avatarSizeDp * 0.5f) * d);
+		int bannerHeight = Math.round(screenW * (9f / 16f));
+		bannerHeight = Math.max(statusH + (int) (135 * d), Math.min(bannerHeight, (int) (250 * d)));
+
 		FrameLayout topHeaderFrame = new FrameLayout(this);
 		topHeaderFrame.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
-
-		int bannerHeight = statusH + (int) (265 * d);
 
 		bannerFallbackGlow = new View(this);
 		bannerFallbackGlow.setLayoutParams(new FrameLayout.LayoutParams(
@@ -182,7 +186,7 @@ public class ProfileActivity extends AppCompatActivity {
 		ivBannerBg.setVisibility(View.GONE);
 		topHeaderFrame.addView(ivBannerBg);
 
-		// Gradasi halus menutupi bagian bawah banner agar menyatu ke #0B0C10 tanpa garis terpotong
+		// Gradasi halus di bagian bawah banner agar menyatu ke #0B0C10 tanpa garis potong tajam
 		bannerGradientOverlay = new View(this);
 		bannerGradientOverlay.setLayoutParams(new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, bannerHeight, Gravity.TOP
@@ -190,19 +194,20 @@ public class ProfileActivity extends AppCompatActivity {
 		GradientDrawable bannerFade = new GradientDrawable(
 			GradientDrawable.Orientation.TOP_BOTTOM,
 			new int[]{
-				Color.parseColor("#1A0B0C10"),
-				Color.parseColor("#4D0B0C10"),
-				Color.parseColor("#B80B0C10"),
+				Color.parseColor("#140B0C10"),
+				Color.parseColor("#3B0B0C10"),
+				Color.parseColor("#B00B0C10"),
 				Color.parseColor("#FF0B0C10")
 			}
 		);
 		bannerGradientOverlay.setBackground(bannerFade);
 		topHeaderFrame.addView(bannerGradientOverlay);
 
-		// Konten identitas profil di atas banner
+		// Top padding diset agar bagian bawah banner sejajar dengan pertengahan avatar
+		int topContentPad = Math.max(statusH + (int) (54 * d), bannerHeight - avatarHalfPx);
 		topSection = new LinearLayout(this);
 		topSection.setOrientation(LinearLayout.VERTICAL);
-		topSection.setPadding((int) (20 * d), statusH + (int) (118 * d), (int) (20 * d), (int) (22 * d));
+		topSection.setPadding((int) (20 * d), topContentPad, (int) (20 * d), (int) (22 * d));
 		topSection.setBackgroundColor(Color.TRANSPARENT);
 
 		// Overlay headerWrap (transparent at top so banner shows through; gains dark color + thin stroke on scroll)
@@ -294,14 +299,29 @@ public class ProfileActivity extends AppCompatActivity {
 		headerStroke.setAlpha(0f);
 		headerWrap.addView(headerStroke);
 
-		avatarDecor = new AvatarDecorationView(this, 88, false);
+		// Baris identitas: Avatar di kiri, Nama & @username di sisi kanan
+		LinearLayout identityRow = new LinearLayout(this);
+		identityRow.setOrientation(LinearLayout.HORIZONTAL);
+		identityRow.setGravity(Gravity.CENTER_VERTICAL);
+		identityRow.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+
+		avatarDecor = new AvatarDecorationView(this, avatarSizeDp, false);
 		LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
-		avLp.bottomMargin = (int) (14 * d);
+		avLp.rightMargin = (int) (14 * d);
 		avatarDecor.setLayoutParams(avLp);
 		avatarDecor.bind(loadedPhotoUrl, loadedName, loadedFrameUrl);
-		topSection.addView(avatarDecor);
+		identityRow.addView(avatarDecor);
+
+		LinearLayout rightIdentityCol = new LinearLayout(this);
+		rightIdentityCol.setOrientation(LinearLayout.VERTICAL);
+		rightIdentityCol.setGravity(Gravity.CENTER_VERTICAL);
+		rightIdentityCol.setLayoutParams(new LinearLayout.LayoutParams(
+			0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+		));
 
 		LinearLayout nameRow = new LinearLayout(this);
 		nameRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -310,7 +330,7 @@ public class ProfileActivity extends AppCompatActivity {
 		tvName = new TextView(this);
 		tvName.setText(loadedName);
 		tvName.setTextColor(Color.WHITE);
-		tvName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 23);
+		tvName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
 		tvName.setTypeface(getOutfitTypeface(), Typeface.BOLD);
 		tvName.setMaxLines(1);
 		tvName.setEllipsize(TextUtils.TruncateAt.END);
@@ -322,9 +342,9 @@ public class ProfileActivity extends AppCompatActivity {
 		userBadgeView.setLayoutParams(bvLp);
 		userBadgeView.bindUserBadges(0L, false);
 		nameRow.addView(userBadgeView);
-		topSection.addView(nameRow);
+		rightIdentityCol.addView(nameRow);
 
-		// Username dengan @ tepat di bawah nama
+		// Username dengan @ tepat di bawah nama di sisi kanan
 		tvUsername = new TextView(this);
 		tvUsername.setTextColor(Color.parseColor("#94A3B8"));
 		tvUsername.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
@@ -337,7 +357,10 @@ public class ProfileActivity extends AppCompatActivity {
 		unLp.topMargin = (int) (2 * d);
 		tvUsername.setLayoutParams(unLp);
 		tvUsername.setVisibility(View.GONE);
-		topSection.addView(tvUsername);
+		rightIdentityCol.addView(tvUsername);
+
+		identityRow.addView(rightIdentityCol);
+		topSection.addView(identityRow);
 
 		tvBio = new TextView(this);
 		tvBio.setText("No bio yet");
@@ -346,7 +369,7 @@ public class ProfileActivity extends AppCompatActivity {
 		tvBio.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		tvBio.setLineSpacing(0f, 1.25f);
 		LinearLayout.LayoutParams bioLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		bioLp.topMargin = (int) (10 * d);
+		bioLp.topMargin = (int) (12 * d);
 		tvBio.setLayoutParams(bioLp);
 		topSection.addView(tvBio);
 
