@@ -4,6 +4,7 @@ import android.graphics.Color;
 import android.graphics.PorterDuff;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
@@ -21,6 +22,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import com.bumptech.glide.Glide;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.database.DataSnapshot;
@@ -42,6 +44,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 		String key;
 		String name;
 		String photoUrl;
+		String bannerUrl;
 		String frameUrl;
 		String role;
 		long exp;
@@ -396,6 +399,10 @@ public class LeaderboardActivity extends AppCompatActivity {
 					String username = safeSnapStr(userSnap.child("username").getValue());
 					if (name.isEmpty()) name = !username.isEmpty() ? username : "Pengguna";
 					String photo = safeSnapStr(userSnap.child("photoURL").getValue());
+					String banner = safeSnapStr(userSnap.child("bannerUrl").getValue());
+					if (banner.isEmpty()) {
+						banner = safeSnapStr(userSnap.child("bannerURL").getValue());
+					}
 					String frame = safeSnapStr(userSnap.child("avatarFrame").getValue());
 					String status = safeSnapStr(userSnap.child("status").getValue());
 					String role = safeSnapStr(userSnap.child("role").getValue());
@@ -433,6 +440,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 					entry.key = userSnap.getKey() != null ? userSnap.getKey() : name;
 					entry.name = name;
 					entry.photoUrl = photo;
+					entry.bannerUrl = banner;
 					entry.frameUrl = frame;
 					entry.role = role;
 					entry.exp = exp;
@@ -652,30 +660,67 @@ public class LeaderboardActivity extends AppCompatActivity {
 		return box;
 	}
 
-	private LinearLayout buildRankRow(final LeaderboardEntry entry, int rank, float d, boolean isSelfFloating) {
+	private View buildRankRow(final LeaderboardEntry entry, int rank, float d, boolean isSelfFloating) {
+		FrameLayout cardWrapper = new FrameLayout(this);
+		LinearLayout.LayoutParams wrapLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		if (!isSelfFloating) {
+			wrapLp.bottomMargin = (int) (9 * d);
+		}
+		cardWrapper.setLayoutParams(wrapLp);
+
+		GradientDrawable cardStrokeBg = new GradientDrawable();
+		if (isSelfFloating) {
+			cardStrokeBg.setColor(Color.parseColor("#151923"));
+			cardStrokeBg.setCornerRadius(16 * d);
+			cardStrokeBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#4D3B82F6"));
+		} else {
+			cardStrokeBg.setColor(Color.parseColor(rank == 1 ? "#171411" : "#111318"));
+			cardStrokeBg.setCornerRadius(16 * d);
+			cardStrokeBg.setStroke(1, Color.parseColor(rank == 1 ? "#33FBBF24" : "#16FFFFFF"));
+		}
+		cardWrapper.setBackground(cardStrokeBg);
+		cardWrapper.setClipToOutline(true);
+
+		boolean hasBanner = entry.bannerUrl != null && !entry.bannerUrl.trim().isEmpty();
+		if (hasBanner) {
+			ImageView ivBanner = new ImageView(this);
+			ivBanner.setLayoutParams(new FrameLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+			));
+			ivBanner.setScaleType(ImageView.ScaleType.CENTER_CROP);
+			if (!isFinishing() && !isDestroyed()) {
+				Glide.with(this)
+					.load(Uri.parse(entry.bannerUrl.trim()))
+					.centerCrop()
+					.into(ivBanner);
+			}
+			cardWrapper.addView(ivBanner);
+
+			View scrim = new View(this);
+			scrim.setLayoutParams(new FrameLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+			));
+			GradientDrawable scrimGrad = new GradientDrawable(
+				GradientDrawable.Orientation.LEFT_RIGHT,
+				new int[]{
+					Color.parseColor("#D90B0C10"),
+					Color.parseColor("#B80B0C10"),
+					Color.parseColor("#E00B0C10")
+				}
+			);
+			scrim.setBackground(scrimGrad);
+			cardWrapper.addView(scrim);
+		}
+
 		LinearLayout row = new LinearLayout(this);
 		row.setOrientation(LinearLayout.HORIZONTAL);
 		row.setGravity(Gravity.CENTER_VERTICAL);
 		row.setPadding((int) (12 * d), (int) (8 * d), (int) (14 * d), (int) (8 * d));
-		LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+		row.setLayoutParams(new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-		);
-		if (!isSelfFloating) {
-			rowLp.bottomMargin = (int) (9 * d);
-		}
-		row.setLayoutParams(rowLp);
-
-		GradientDrawable rowBg = new GradientDrawable();
-		if (isSelfFloating) {
-			rowBg.setColor(Color.parseColor("#151923"));
-			rowBg.setCornerRadius(16 * d);
-			rowBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#4D3B82F6"));
-		} else {
-			rowBg.setColor(Color.parseColor(rank == 1 ? "#171411" : "#111318"));
-			rowBg.setCornerRadius(16 * d);
-			rowBg.setStroke(1, Color.parseColor(rank == 1 ? "#33FBBF24" : "#16FFFFFF"));
-		}
-		row.setBackground(rowBg);
+		));
 
 		TextView tvRank = new TextView(this);
 		tvRank.setText(String.valueOf(rank));
@@ -768,14 +813,16 @@ public class LeaderboardActivity extends AppCompatActivity {
 		tvScore.setLayoutParams(sLp);
 		row.addView(tvScore);
 
-		row.setOnClickListener(new View.OnClickListener() {
+		cardWrapper.addView(row);
+
+		cardWrapper.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
 				ProfileActivity.open(LeaderboardActivity.this, entry.key, entry.name, entry.photoUrl, "");
 			}
 		});
 
-		return row;
+		return cardWrapper;
 	}
 
 	private String safeSnapStr(Object o) {
