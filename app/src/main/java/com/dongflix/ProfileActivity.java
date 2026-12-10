@@ -196,7 +196,6 @@ public class ProfileActivity extends AppCompatActivity {
 		ivBannerBg.setVisibility(View.GONE);
 		topHeaderFrame.addView(ivBannerBg);
 
-		// Gradasi halus di bawah banner agar menyatu ke #0B0C10 tanpa garis potong tajam
 		bannerGradientOverlay = new View(this);
 		bannerGradientOverlay.setLayoutParams(new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, bannerHeightPx, Gravity.TOP
@@ -219,7 +218,6 @@ public class ProfileActivity extends AppCompatActivity {
 		topSection.setBackgroundColor(Color.TRANSPARENT);
 		applyTopPaddingForBannerState(false, d);
 
-		// Overlay headerWrap
 		LinearLayout headerWrap = new LinearLayout(this);
 		headerWrap.setOrientation(LinearLayout.VERTICAL);
 		headerWrap.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
@@ -280,7 +278,6 @@ public class ProfileActivity extends AppCompatActivity {
 		headerMiniProfile.addView(tvHeaderTitle);
 		header.addView(headerMiniProfile);
 
-		// Tombol Edit Profil (ikon pensil) di header di samping kiri titik tiga
 		btnHeaderEdit = new FrameLayout(this);
 		LinearLayout.LayoutParams editLp = new LinearLayout.LayoutParams((int) (38 * d), (int) (38 * d));
 		editLp.leftMargin = (int) (8 * d);
@@ -331,7 +328,6 @@ public class ProfileActivity extends AppCompatActivity {
 		headerStroke.setAlpha(0f);
 		headerWrap.addView(headerStroke);
 
-		// Baris identitas: Avatar di kiri (bisa diklik untuk preview), Nama & @username di sisi kanan
 		LinearLayout identityRow = new LinearLayout(this);
 		identityRow.setOrientation(LinearLayout.HORIZONTAL);
 		identityRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -382,7 +378,6 @@ public class ProfileActivity extends AppCompatActivity {
 		nameRow.addView(userBadgeView);
 		rightIdentityCol.addView(nameRow);
 
-		// Username dengan @ tepat di bawah nama di sisi kanan
 		tvUsername = new TextView(this);
 		tvUsername.setTextColor(Color.parseColor("#94A3B8"));
 		tvUsername.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
@@ -412,7 +407,6 @@ public class ProfileActivity extends AppCompatActivity {
 		tvBio.setLayoutParams(bioLp);
 		topSection.addView(tvBio);
 
-		// Stats row (Followers & Following like web)
 		LinearLayout statsRow = new LinearLayout(this);
 		statsRow.setOrientation(LinearLayout.HORIZONTAL);
 		statsRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -434,7 +428,6 @@ public class ProfileActivity extends AppCompatActivity {
 		});
 		topSection.addView(statsRow);
 
-		// Tombol Follow / Following tetap di bawah area profil
 		btnMainAction = new TextView(this);
 		btnMainAction.setGravity(Gravity.CENTER);
 		btnMainAction.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
@@ -454,7 +447,6 @@ public class ProfileActivity extends AppCompatActivity {
 		topHeaderFrame.addView(topSection);
 		body.addView(topHeaderFrame);
 
-		// Profile Tabs (Koleksi | Riwayat) matching web
 		LinearLayout tabsRow = new LinearLayout(this);
 		tabsRow.setOrientation(LinearLayout.HORIZONTAL);
 		tabsRow.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (48 * d)));
@@ -524,23 +516,23 @@ public class ProfileActivity extends AppCompatActivity {
 	private void showPhotoPreviewDialog() {
 		if (isFinishing() || isDestroyed()) return;
 		float d = getResources().getDisplayMetrics().density;
-		final Dialog dialog = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+		final Dialog dialog = new Dialog(this);
 		dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
 		FrameLayout box = new FrameLayout(this);
-		box.setBackgroundColor(Color.parseColor("#0B0C10"));
+		box.setBackgroundColor(Color.parseColor("#88000000"));
 		box.setLayoutParams(new ViewGroup.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));
 
-		int previewSize = (int) (300 * d);
+		int previewSize = (int) (280 * d);
 		FrameLayout photoWrap = new FrameLayout(this);
 		FrameLayout.LayoutParams pwLp = new FrameLayout.LayoutParams(previewSize, previewSize, Gravity.CENTER);
 		photoWrap.setLayoutParams(pwLp);
 		GradientDrawable wrapBg = new GradientDrawable();
 		wrapBg.setShape(GradientDrawable.OVAL);
 		wrapBg.setColor(Color.parseColor("#12151E"));
-		wrapBg.setStroke(Math.max(2, (int) (2 * d)), Color.parseColor("#2EFFFFFF"));
+		wrapBg.setStroke(Math.max(2, (int) (2 * d)), Color.parseColor("#33FFFFFF"));
 		photoWrap.setBackground(wrapBg);
 		photoWrap.setClipToOutline(true);
 
@@ -575,7 +567,7 @@ public class ProfileActivity extends AppCompatActivity {
 		TextView tvCaption = new TextView(this);
 		tvCaption.setText(loadedName);
 		tvCaption.setTextColor(Color.WHITE);
-		tvCaption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
+		tvCaption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f);
 		tvCaption.setTypeface(getOutfitTypeface(), Typeface.BOLD);
 		FrameLayout.LayoutParams capLp = new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
@@ -584,7 +576,7 @@ public class ProfileActivity extends AppCompatActivity {
 		tvCaption.setLayoutParams(capLp);
 
 		FrameLayout btnClose = new FrameLayout(this);
-		int closeSz = (int) (40 * d);
+		int closeSz = (int) (38 * d);
 		FrameLayout.LayoutParams clLp = new FrameLayout.LayoutParams(closeSz, closeSz, Gravity.TOP | Gravity.END);
 		clLp.topMargin = statusBarHeightPx + (int) (14 * d);
 		clLp.rightMargin = (int) (16 * d);
@@ -625,7 +617,8 @@ public class ProfileActivity extends AppCompatActivity {
 		dialog.setContentView(box);
 		Window win = dialog.getWindow();
 		if (win != null) {
-			win.setBackgroundDrawable(new ColorDrawable(Color.parseColor("#0B0C10")));
+			win.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+			win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
 		}
 		dialog.show();
 	}
