@@ -104,6 +104,8 @@ public class EditProfileActivity extends AppCompatActivity {
 	private ProgressBar bannerUploadSpinner;
 	private TextView tvChangePhotoLabel;
 	private TextView tvChangeBannerLabel;
+	private TextView tvProfileDisplayName;
+	private TextView tvProfileHandle;
 	private TextView tvFrameValue;
 	private TextView tvNameValue;
 	private TextView tvUsernameValue;
@@ -198,96 +200,53 @@ public class EditProfileActivity extends AppCompatActivity {
 		int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
 		if (resId > 0) statusH = getResources().getDimensionPixelSize(resId);
 
-		LinearLayout root = new LinearLayout(this);
-		root.setOrientation(LinearLayout.VERTICAL);
+		FrameLayout root = new FrameLayout(this);
 		root.setBackgroundColor(Color.parseColor("#0B0C10"));
 		root.setLayoutParams(new ViewGroup.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));
 
-		// Top Bar
-		FrameLayout topBar = new FrameLayout(this);
-		topBar.setPadding((int) (14 * d), statusH + (int) (10 * d), (int) (14 * d), (int) (10 * d));
-		topBar.setLayoutParams(new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-		));
-
-		FrameLayout btnBack = new FrameLayout(this);
-		int backSize = (int) (38 * d);
-		btnBack.setLayoutParams(new FrameLayout.LayoutParams(backSize, backSize, Gravity.START | Gravity.CENTER_VERTICAL));
-		GradientDrawable backBg = new GradientDrawable();
-		backBg.setShape(GradientDrawable.OVAL);
-		backBg.setColor(Color.parseColor("#12141A"));
-		backBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
-		btnBack.setBackground(backBg);
-
-		ImageView ivBack = new ImageView(this);
-		int arrowSz = (int) (18 * d);
-		ivBack.setLayoutParams(new FrameLayout.LayoutParams(arrowSz, arrowSz, Gravity.CENTER));
-		ivBack.setImageResource(R.drawable.ic_back_arrow);
-		ivBack.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
-		btnBack.addView(ivBack);
-		btnBack.setOnClickListener(new View.OnClickListener() {
-			@Override
-			public void onClick(View v) {
-				finish();
-			}
-		});
-
-		TextView tvHeaderTitle = new TextView(this);
-		tvHeaderTitle.setText("Edit profil");
-		tvHeaderTitle.setTextColor(Color.WHITE);
-		tvHeaderTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
-		tvHeaderTitle.setLayoutParams(new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER
-		));
-		styleText(tvHeaderTitle);
-
-		topBar.addView(btnBack);
-		topBar.addView(tvHeaderTitle);
-		root.addView(topBar);
-
 		ScrollView scroll = new ScrollView(this);
 		scroll.setVerticalScrollBarEnabled(false);
 		scroll.setFillViewport(true);
-		scroll.setLayoutParams(new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+		scroll.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));
 
-		LinearLayout content = new LinearLayout(this);
-		content.setOrientation(LinearLayout.VERTICAL);
-		content.setPadding((int) (16 * d), (int) (10 * d), (int) (16 * d), (int) (32 * d));
-		content.setLayoutParams(new LinearLayout.LayoutParams(
+		FrameLayout scrollBody = new FrameLayout(this);
+		scrollBody.setLayoutParams(new ViewGroup.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 
-		// Bagian Latar Belakang / Banner Profil
-		LinearLayout bannerSection = new LinearLayout(this);
-		bannerSection.setOrientation(LinearLayout.VERTICAL);
-		bannerSection.setGravity(Gravity.CENTER_HORIZONTAL);
-		LinearLayout.LayoutParams banSecLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-		);
-		banSecLp.bottomMargin = (int) (14 * d);
-		bannerSection.setLayoutParams(banSecLp);
-
+		// Banner besar ala TikTok menembus statusbar, header, dan area profil
+		final int bannerHeightPx = statusH + (int) (275 * d);
 		FrameLayout bannerHolder = new FrameLayout(this);
-		LinearLayout.LayoutParams banLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, (int) (132 * d)
-		);
-		bannerHolder.setLayoutParams(banLp);
-		GradientDrawable banBg = new GradientDrawable();
-		banBg.setColor(Color.parseColor("#12141A"));
-		banBg.setCornerRadius(16 * d);
-		banBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
-		bannerHolder.setBackground(banBg);
-		bannerHolder.setClipToOutline(true);
+		bannerHolder.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, bannerHeightPx, Gravity.TOP
+		));
 
-		bannerPreviewView = new BannerPreviewView(this, 16 * d);
+		bannerPreviewView = new BannerPreviewView(this);
 		bannerPreviewView.setLayoutParams(new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));
 		bannerHolder.addView(bannerPreviewView);
+
+		// Gradasi halus panjang di bawah banner agar menyatu mulus ke #0B0C10
+		View bottomFade = new View(this);
+		bottomFade.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (165 * d), Gravity.BOTTOM
+		));
+		GradientDrawable fadeGrad = new GradientDrawable(
+			GradientDrawable.Orientation.TOP_BOTTOM,
+			new int[]{
+				Color.parseColor("#000B0C10"),
+				Color.parseColor("#550B0C10"),
+				Color.parseColor("#BD0B0C10"),
+				Color.parseColor("#FF0B0C10")
+			}
+		);
+		bottomFade.setBackground(fadeGrad);
+		bannerHolder.addView(bottomFade);
 
 		bannerUploadSpinner = new ProgressBar(this);
 		int bSpSz = (int) (32 * d);
@@ -303,24 +262,22 @@ public class EditProfileActivity extends AppCompatActivity {
 			}
 		};
 		bannerHolder.setOnClickListener(pickBannerClick);
+		scrollBody.addView(bannerHolder);
 
-		tvChangeBannerLabel = new TextView(this);
-		tvChangeBannerLabel.setText("Ubah banner");
-		tvChangeBannerLabel.setTextColor(Color.parseColor("#38BDF8"));
-		tvChangeBannerLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-		LinearLayout.LayoutParams cbLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		// Konten profil di atas banner & berlanjut ke latar belakang gelap
+		LinearLayout content = new LinearLayout(this);
+		content.setOrientation(LinearLayout.VERTICAL);
+		content.setPadding(
+			(int) (16 * d),
+			statusH + (int) (118 * d),
+			(int) (16 * d),
+			(int) (32 * d)
 		);
-		cbLp.topMargin = (int) (6 * d);
-		tvChangeBannerLabel.setLayoutParams(cbLp);
-		styleText(tvChangeBannerLabel);
-		tvChangeBannerLabel.setOnClickListener(pickBannerClick);
+		content.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
 
-		bannerSection.addView(bannerHolder);
-		bannerSection.addView(tvChangeBannerLabel);
-		content.addView(bannerSection);
-
-		// Bagian Avatar + Bingkai GIF + Tombol Ubah Foto
+		// Bagian Avatar + Nama + @Username di atas batas bawah banner
 		LinearLayout avatarSection = new LinearLayout(this);
 		avatarSection.setOrientation(LinearLayout.VERTICAL);
 		avatarSection.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -335,7 +292,7 @@ public class EditProfileActivity extends AppCompatActivity {
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 
-		avatarDecorPreview = new AvatarDecorationView(this, 88, false);
+		avatarDecorPreview = new AvatarDecorationView(this, 92, false);
 		avatarHolder.addView(avatarDecorPreview);
 
 		avatarUploadSpinner = new ProgressBar(this);
@@ -353,20 +310,65 @@ public class EditProfileActivity extends AppCompatActivity {
 		};
 		avatarHolder.setOnClickListener(pickPhotoClick);
 
+		tvProfileDisplayName = new TextView(this);
+		tvProfileDisplayName.setTextColor(Color.WHITE);
+		tvProfileDisplayName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f);
+		tvProfileDisplayName.setGravity(Gravity.CENTER);
+		LinearLayout.LayoutParams dnLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		dnLp.topMargin = (int) (10 * d);
+		tvProfileDisplayName.setLayoutParams(dnLp);
+		styleText(tvProfileDisplayName);
+
+		tvProfileHandle = new TextView(this);
+		tvProfileHandle.setTextColor(Color.parseColor("#94A3B8"));
+		tvProfileHandle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		tvProfileHandle.setGravity(Gravity.CENTER);
+		LinearLayout.LayoutParams hdLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		hdLp.topMargin = (int) (2 * d);
+		tvProfileHandle.setLayoutParams(hdLp);
+		styleText(tvProfileHandle);
+
+		LinearLayout actionLinksRow = new LinearLayout(this);
+		actionLinksRow.setOrientation(LinearLayout.HORIZONTAL);
+		actionLinksRow.setGravity(Gravity.CENTER);
+		LinearLayout.LayoutParams alLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		alLp.topMargin = (int) (10 * d);
+		actionLinksRow.setLayoutParams(alLp);
+
 		tvChangePhotoLabel = new TextView(this);
 		tvChangePhotoLabel.setText("Ubah foto");
 		tvChangePhotoLabel.setTextColor(Color.parseColor("#38BDF8"));
-		tvChangePhotoLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-		LinearLayout.LayoutParams cpLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-		);
-		cpLp.topMargin = (int) (8 * d);
-		tvChangePhotoLabel.setLayoutParams(cpLp);
+		tvChangePhotoLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
 		styleText(tvChangePhotoLabel);
 		tvChangePhotoLabel.setOnClickListener(pickPhotoClick);
 
+		TextView tvDotSep = new TextView(this);
+		tvDotSep.setText("  •  ");
+		tvDotSep.setTextColor(Color.parseColor("#475569"));
+		tvDotSep.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		styleText(tvDotSep);
+
+		tvChangeBannerLabel = new TextView(this);
+		tvChangeBannerLabel.setText("Ubah banner");
+		tvChangeBannerLabel.setTextColor(Color.parseColor("#38BDF8"));
+		tvChangeBannerLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		styleText(tvChangeBannerLabel);
+		tvChangeBannerLabel.setOnClickListener(pickBannerClick);
+
+		actionLinksRow.addView(tvChangePhotoLabel);
+		actionLinksRow.addView(tvDotSep);
+		actionLinksRow.addView(tvChangeBannerLabel);
+
 		avatarSection.addView(avatarHolder);
-		avatarSection.addView(tvChangePhotoLabel);
+		avatarSection.addView(tvProfileDisplayName);
+		avatarSection.addView(tvProfileHandle);
+		avatarSection.addView(actionLinksRow);
 		content.addView(avatarSection);
 
 		// Kartu 1: Nama, Username, Bingkai Avatar, Email (hanya lihat)
@@ -493,8 +495,53 @@ public class EditProfileActivity extends AppCompatActivity {
 		));
 		content.addView(bioCard);
 
-		scroll.addView(content);
+		scrollBody.addView(content);
+		scroll.addView(scrollBody);
 		root.addView(scroll);
+
+		// Top Bar transparan mengambang di atas banner & statusbar
+		FrameLayout topBar = new FrameLayout(this);
+		topBar.setPadding((int) (14 * d), statusH + (int) (10 * d), (int) (14 * d), (int) (10 * d));
+		topBar.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP
+		));
+
+		FrameLayout btnBack = new FrameLayout(this);
+		int backSize = (int) (38 * d);
+		btnBack.setLayoutParams(new FrameLayout.LayoutParams(backSize, backSize, Gravity.START | Gravity.CENTER_VERTICAL));
+		GradientDrawable backBg = new GradientDrawable();
+		backBg.setShape(GradientDrawable.OVAL);
+		backBg.setColor(Color.parseColor("#8812141A"));
+		backBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#33FFFFFF"));
+		btnBack.setBackground(backBg);
+
+		ImageView ivBack = new ImageView(this);
+		int arrowSz = (int) (18 * d);
+		ivBack.setLayoutParams(new FrameLayout.LayoutParams(arrowSz, arrowSz, Gravity.CENTER));
+		ivBack.setImageResource(R.drawable.ic_back_arrow);
+		ivBack.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+		btnBack.addView(ivBack);
+		btnBack.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				finish();
+			}
+		});
+
+		TextView tvHeaderTitle = new TextView(this);
+		tvHeaderTitle.setText("Edit profil");
+		tvHeaderTitle.setTextColor(Color.WHITE);
+		tvHeaderTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
+		tvHeaderTitle.setShadowLayer(8f, 0f, 2f, Color.parseColor("#CC000000"));
+		tvHeaderTitle.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER
+		));
+		styleText(tvHeaderTitle);
+
+		topBar.addView(btnBack);
+		topBar.addView(tvHeaderTitle);
+		root.addView(topBar);
+
 		setContentView(root);
 	}
 
@@ -580,11 +627,20 @@ public class EditProfileActivity extends AppCompatActivity {
 	}
 
 	private void bindAllProfileFields() {
+		String displayName = currentName.isEmpty() ? "-" : currentName;
+		String handleText = "@" + currentUsername;
+
+		if (tvProfileDisplayName != null) {
+			tvProfileDisplayName.setText(displayName);
+		}
+		if (tvProfileHandle != null) {
+			tvProfileHandle.setText(handleText);
+		}
 		if (tvNameValue != null) {
-			tvNameValue.setText(currentName.isEmpty() ? "-" : currentName);
+			tvNameValue.setText(displayName);
 		}
 		if (tvUsernameValue != null) {
-			tvUsernameValue.setText("@" + currentUsername);
+			tvUsernameValue.setText(handleText);
 		}
 		if (tvEmailValue != null) {
 			tvEmailValue.setText(currentEmail.isEmpty() ? "-" : currentEmail);
@@ -1508,7 +1564,7 @@ public class EditProfileActivity extends AppCompatActivity {
 		header.addView(btnConfirmCrop);
 		root.addView(header);
 
-		final BannerCropView cropView = new BannerCropView(this, sourceBitmap, 16f / 7f);
+		final BannerCropView cropView = new BannerCropView(this, sourceBitmap, 16f / 9f);
 		cropView.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
 		));
@@ -1526,7 +1582,7 @@ public class EditProfileActivity extends AppCompatActivity {
 		btnConfirmCrop.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
-				Bitmap cropped = cropView.extractCroppedBitmap(1080, 472);
+				Bitmap cropped = cropView.extractCroppedBitmap(1280, 720);
 				cropDialog.dismiss();
 				if (cropped != null) {
 					uploadCroppedBitmapToCloudinary(cropped, "banner.jpg", "bannerUrl", true);
@@ -1810,22 +1866,15 @@ public class EditProfileActivity extends AppCompatActivity {
 	}
 
 	private static class BannerPreviewView extends View {
-		private final float cornerRadius;
 		private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-		private final Paint placeholderTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-		private final Path roundPath = new Path();
 		private final Matrix centerCropMatrix = new Matrix();
 
 		private String loadedUrl = "";
 		private Bitmap staticBitmap;
 		private Drawable animatedDrawable;
 
-		BannerPreviewView(Context context, float cornerRadius) {
+		BannerPreviewView(Context context) {
 			super(context);
-			this.cornerRadius = cornerRadius;
-			placeholderTextPaint.setColor(Color.parseColor("#64748B"));
-			placeholderTextPaint.setTextSize(12.5f * context.getResources().getDisplayMetrics().density);
-			placeholderTextPaint.setTextAlign(Paint.Align.CENTER);
 		}
 
 		void loadBannerUrl(final String url) {
@@ -1949,28 +1998,13 @@ public class EditProfileActivity extends AppCompatActivity {
 			super.onDraw(canvas);
 			if (getWidth() <= 0 || getHeight() <= 0) return;
 
-			roundPath.reset();
-			roundPath.addRoundRect(
-				new RectF(0f, 0f, getWidth(), getHeight()),
-				cornerRadius,
-				cornerRadius,
-				Path.Direction.CW
-			);
-			canvas.save();
-			canvas.clipPath(roundPath);
-
 			if (staticBitmap != null && !staticBitmap.isRecycled()) {
 				drawCenterCrop(canvas, staticBitmap.getWidth(), staticBitmap.getHeight(), null);
 			} else if (animatedDrawable != null) {
 				int iw = animatedDrawable.getIntrinsicWidth() > 0 ? animatedDrawable.getIntrinsicWidth() : getWidth();
 				int ih = animatedDrawable.getIntrinsicHeight() > 0 ? animatedDrawable.getIntrinsicHeight() : getHeight();
 				drawCenterCrop(canvas, iw, ih, animatedDrawable);
-			} else {
-				float textY = (getHeight() / 2f) - ((placeholderTextPaint.descent() + placeholderTextPaint.ascent()) / 2f);
-				canvas.drawText("Ketuk untuk pasang banner profil", getWidth() / 2f, textY, placeholderTextPaint);
 			}
-
-			canvas.restore();
 		}
 
 		private void drawCenterCrop(Canvas canvas, int srcW, int srcH, Drawable drawable) {
