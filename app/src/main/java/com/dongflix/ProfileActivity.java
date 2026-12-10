@@ -69,12 +69,17 @@ public class ProfileActivity extends AppCompatActivity {
 	private long loadedFollowingCount = 0L;
 	private DataSnapshot latestSnapshot;
 
+	private int statusBarHeightPx = 0;
+	private int bannerHeightPx = 0;
+	private int avatarHalfPx = 0;
+
 	private Typeface outfitFont;
 	private TextView tvHeaderTitle, tvName, tvUsername, tvBio, tvFollowersCount, tvFollowingCount, btnMainAction;
 	private UserBadgeView userBadgeView;
 	private AvatarDecorationView avatarDecor, headerMiniAvatar;
 	private ImageView ivBannerBg;
 	private View bannerFallbackGlow, bannerGradientOverlay;
+	private FrameLayout btnHeaderEdit;
 	private LinearLayout headerMiniProfile, topSection;
 	private View tabLineKoleksi, tabLineRiwayat, headerStroke;
 	private ImageView ivTabKoleksi, ivTabRiwayat;
@@ -144,6 +149,7 @@ public class ProfileActivity extends AppCompatActivity {
 		int statusH = 0;
 		int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
 		if (resId > 0) statusH = getResources().getDimensionPixelSize(resId);
+		statusBarHeightPx = statusH;
 
 		FrameLayout root = new FrameLayout(this);
 		root.setBackgroundColor(Color.parseColor("#0B0C10"));
@@ -156,11 +162,10 @@ public class ProfileActivity extends AppCompatActivity {
 		LinearLayout body = new LinearLayout(this);
 		body.setOrientation(LinearLayout.VERTICAL);
 
-		// Ukuran banner proporsional dengan GIF (16:9) & berakhir di sekitar setengah foto profil
 		final int avatarSizeDp = 88;
-		final int avatarHalfPx = (int) ((avatarSizeDp * 0.5f) * d);
-		int bannerHeight = Math.round(screenW * (9f / 16f));
-		bannerHeight = Math.max(statusH + (int) (135 * d), Math.min(bannerHeight, (int) (250 * d)));
+		avatarHalfPx = (int) ((avatarSizeDp * 0.5f) * d);
+		int computedBannerH = Math.round(screenW * (9f / 16f));
+		bannerHeightPx = Math.max(statusH + (int) (135 * d), Math.min(computedBannerH, (int) (250 * d)));
 
 		FrameLayout topHeaderFrame = new FrameLayout(this);
 		topHeaderFrame.setLayoutParams(new LinearLayout.LayoutParams(
@@ -169,27 +174,28 @@ public class ProfileActivity extends AppCompatActivity {
 
 		bannerFallbackGlow = new View(this);
 		bannerFallbackGlow.setLayoutParams(new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, bannerHeight, Gravity.TOP
+			ViewGroup.LayoutParams.MATCH_PARENT, bannerHeightPx, Gravity.TOP
 		));
 		GradientDrawable topGlow = new GradientDrawable(
 			GradientDrawable.Orientation.TOP_BOTTOM,
 			new int[]{Color.parseColor("#162B50"), Color.parseColor("#0F1A30"), Color.parseColor("#0B0C10")}
 		);
 		bannerFallbackGlow.setBackground(topGlow);
+		bannerFallbackGlow.setVisibility(View.GONE);
 		topHeaderFrame.addView(bannerFallbackGlow);
 
 		ivBannerBg = new ImageView(this);
 		ivBannerBg.setLayoutParams(new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, bannerHeight, Gravity.TOP
+			ViewGroup.LayoutParams.MATCH_PARENT, bannerHeightPx, Gravity.TOP
 		));
 		ivBannerBg.setScaleType(ImageView.ScaleType.CENTER_CROP);
 		ivBannerBg.setVisibility(View.GONE);
 		topHeaderFrame.addView(ivBannerBg);
 
-		// Gradasi halus di bagian bawah banner agar menyatu ke #0B0C10 tanpa garis potong tajam
+		// Gradasi halus di bawah banner agar menyatu ke #0B0C10 tanpa garis potong tajam
 		bannerGradientOverlay = new View(this);
 		bannerGradientOverlay.setLayoutParams(new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, bannerHeight, Gravity.TOP
+			ViewGroup.LayoutParams.MATCH_PARENT, bannerHeightPx, Gravity.TOP
 		));
 		GradientDrawable bannerFade = new GradientDrawable(
 			GradientDrawable.Orientation.TOP_BOTTOM,
@@ -201,16 +207,15 @@ public class ProfileActivity extends AppCompatActivity {
 			}
 		);
 		bannerGradientOverlay.setBackground(bannerFade);
+		bannerGradientOverlay.setVisibility(View.GONE);
 		topHeaderFrame.addView(bannerGradientOverlay);
 
-		// Top padding diset agar bagian bawah banner sejajar dengan pertengahan avatar
-		int topContentPad = Math.max(statusH + (int) (54 * d), bannerHeight - avatarHalfPx);
 		topSection = new LinearLayout(this);
 		topSection.setOrientation(LinearLayout.VERTICAL);
-		topSection.setPadding((int) (20 * d), topContentPad, (int) (20 * d), (int) (22 * d));
 		topSection.setBackgroundColor(Color.TRANSPARENT);
+		applyTopPaddingForBannerState(false, d);
 
-		// Overlay headerWrap (transparent at top so banner shows through; gains dark color + thin stroke on scroll)
+		// Overlay headerWrap
 		LinearLayout headerWrap = new LinearLayout(this);
 		headerWrap.setOrientation(LinearLayout.VERTICAL);
 		headerWrap.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
@@ -271,9 +276,32 @@ public class ProfileActivity extends AppCompatActivity {
 		headerMiniProfile.addView(tvHeaderTitle);
 		header.addView(headerMiniProfile);
 
+		// Tombol Edit Profil (ikon pensil) di header di samping kiri titik tiga
+		btnHeaderEdit = new FrameLayout(this);
+		LinearLayout.LayoutParams editLp = new LinearLayout.LayoutParams((int) (38 * d), (int) (38 * d));
+		editLp.leftMargin = (int) (8 * d);
+		btnHeaderEdit.setLayoutParams(editLp);
+		GradientDrawable editBg = new GradientDrawable();
+		editBg.setShape(GradientDrawable.OVAL);
+		editBg.setColor(Color.parseColor("#9912141A"));
+		editBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#2EFFFFFF"));
+		btnHeaderEdit.setBackground(editBg);
+		ImageView ivEdit = new ImageView(this);
+		ivEdit.setLayoutParams(new FrameLayout.LayoutParams((int) (17 * d), (int) (17 * d), Gravity.CENTER));
+		ivEdit.setImageDrawable(createPencilDrawable(d));
+		btnHeaderEdit.addView(ivEdit);
+		btnHeaderEdit.setVisibility(isOwnProfile ? View.VISIBLE : View.GONE);
+		btnHeaderEdit.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				openEditProfileActivity();
+			}
+		});
+		header.addView(btnHeaderEdit);
+
 		FrameLayout btnMore = new FrameLayout(this);
 		LinearLayout.LayoutParams moreLp = new LinearLayout.LayoutParams((int) (38 * d), (int) (38 * d));
-		moreLp.leftMargin = (int) (10 * d);
+		moreLp.leftMargin = (int) (8 * d);
 		btnMore.setLayoutParams(moreLp);
 		GradientDrawable moreBg = new GradientDrawable();
 		moreBg.setShape(GradientDrawable.OVAL);
@@ -363,7 +391,8 @@ public class ProfileActivity extends AppCompatActivity {
 		topSection.addView(identityRow);
 
 		tvBio = new TextView(this);
-		tvBio.setText("No bio yet");
+		tvBio.setText("");
+		tvBio.setVisibility(View.GONE);
 		tvBio.setTextColor(Color.parseColor("#8E95A5"));
 		tvBio.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
 		tvBio.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
@@ -378,7 +407,7 @@ public class ProfileActivity extends AppCompatActivity {
 		statsRow.setOrientation(LinearLayout.HORIZONTAL);
 		statsRow.setGravity(Gravity.CENTER_VERTICAL);
 		LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		stLp.topMargin = (int) (18 * d);
+		stLp.topMargin = (int) (16 * d);
 		statsRow.setLayoutParams(stLp);
 
 		tvFollowersCount = addInlineStat(statsRow, "Followers", "0", d, true, new View.OnClickListener() {
@@ -395,13 +424,13 @@ public class ProfileActivity extends AppCompatActivity {
 		});
 		topSection.addView(statsRow);
 
-		// Main Action Button (+ Follow / Following / Edit Profil)
+		// Tombol Follow / Following tetap di bawah area profil
 		btnMainAction = new TextView(this);
 		btnMainAction.setGravity(Gravity.CENTER);
 		btnMainAction.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
 		btnMainAction.setTypeface(getOutfitTypeface(), Typeface.BOLD);
 		LinearLayout.LayoutParams actLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (46 * d));
-		actLp.topMargin = (int) (22 * d);
+		actLp.topMargin = (int) (20 * d);
 		btnMainAction.setLayoutParams(actLp);
 		updateMainActionButtonStyle();
 		btnMainAction.setOnClickListener(new View.OnClickListener() {
@@ -482,19 +511,58 @@ public class ProfileActivity extends AppCompatActivity {
 		});
 	}
 
+	private void applyTopPaddingForBannerState(boolean hasBanner, float d) {
+		if (topSection == null) return;
+		int sidePad = (int) (20 * d);
+		int bottomPad = (int) (22 * d);
+		int topPad = hasBanner
+			? Math.max(statusBarHeightPx + (int) (58 * d), bannerHeightPx - avatarHalfPx)
+			: (statusBarHeightPx + (int) (58 * d));
+		topSection.setPadding(sidePad, topPad, sidePad, bottomPad);
+	}
+
 	private void bindBannerImage(String bannerUrl) {
+		float d = getResources().getDisplayMetrics().density;
+		boolean hasBanner = bannerUrl != null && !bannerUrl.trim().isEmpty();
+		applyTopPaddingForBannerState(hasBanner, d);
+
 		if (ivBannerBg == null || isFinishing() || isDestroyed()) return;
-		if (bannerUrl == null || bannerUrl.trim().isEmpty()) {
+		if (!hasBanner) {
 			ivBannerBg.setVisibility(View.GONE);
-			if (bannerFallbackGlow != null) bannerFallbackGlow.setVisibility(View.VISIBLE);
+			if (bannerFallbackGlow != null) bannerFallbackGlow.setVisibility(View.GONE);
+			if (bannerGradientOverlay != null) bannerGradientOverlay.setVisibility(View.GONE);
 			return;
 		}
 		ivBannerBg.setVisibility(View.VISIBLE);
-		if (bannerFallbackGlow != null) bannerFallbackGlow.setVisibility(View.GONE);
+		if (bannerFallbackGlow != null) bannerFallbackGlow.setVisibility(View.VISIBLE);
+		if (bannerGradientOverlay != null) bannerGradientOverlay.setVisibility(View.VISIBLE);
 		Glide.with(this)
 			.load(Uri.parse(bannerUrl.trim()))
 			.centerCrop()
 			.into(ivBannerBg);
+	}
+
+	private Drawable createPencilDrawable(float d) {
+		int size = Math.max(36, (int) (20 * d));
+		Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+		Canvas c = new Canvas(bmp);
+		Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+		p.setColor(Color.WHITE);
+		p.setStyle(Paint.Style.STROKE);
+		p.setStrokeWidth(Math.max(2f, size * 0.095f));
+		p.setStrokeCap(Paint.Cap.ROUND);
+		p.setStrokeJoin(Paint.Join.ROUND);
+
+		float x1 = size * 0.24f;
+		float y1 = size * 0.76f;
+		float x2 = size * 0.72f;
+		float y2 = size * 0.28f;
+		c.drawLine(x1, y1, x2, y2, p);
+
+		float tipX = size * 0.20f;
+		float tipY = size * 0.80f;
+		c.drawLine(x1, y1, tipX, tipY, p);
+		return new BitmapDrawable(getResources(), bmp);
 	}
 
 	private Drawable createThreeDotsDrawable(float d) {
@@ -778,17 +846,28 @@ public class ProfileActivity extends AppCompatActivity {
 		sheet.show();
 	}
 
+	private void openEditProfileActivity() {
+		Intent i = new Intent(this, EditProfileActivity.class);
+		i.putExtra("name", loadedName);
+		i.putExtra("username", loadedUsername);
+		i.putExtra("bio", loadedBio);
+		i.putExtra("photoURL", loadedPhotoUrl);
+		i.putExtra("bannerUrl", loadedBannerUrl);
+		i.putExtra("avatarFrame", loadedFrameUrl);
+		startActivity(i);
+	}
+
 	private void updateMainActionButtonStyle() {
 		if (btnMainAction == null) return;
+		if (isOwnProfile) {
+			btnMainAction.setVisibility(View.GONE);
+			return;
+		}
+		btnMainAction.setVisibility(View.VISIBLE);
 		float d = getResources().getDisplayMetrics().density;
 		GradientDrawable bg = new GradientDrawable();
 		bg.setCornerRadius(999f);
-		if (isOwnProfile) {
-			btnMainAction.setText("Edit Profil");
-			btnMainAction.setTextColor(Color.WHITE);
-			bg.setColor(Color.parseColor("#181B22"));
-			bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#26FFFFFF"));
-		} else if (isFollowing) {
+		if (isFollowing) {
 			btnMainAction.setText("Following");
 			btnMainAction.setTextColor(Color.WHITE);
 			bg.setColor(Color.parseColor("#181B22"));
@@ -803,14 +882,7 @@ public class ProfileActivity extends AppCompatActivity {
 
 	private void handleMainActionClick() {
 		if (isOwnProfile) {
-			Intent i = new Intent(this, EditProfileActivity.class);
-			i.putExtra("name", loadedName);
-			i.putExtra("username", loadedUsername);
-			i.putExtra("bio", loadedBio);
-			i.putExtra("photoURL", loadedPhotoUrl);
-			i.putExtra("bannerUrl", loadedBannerUrl);
-			i.putExtra("avatarFrame", loadedFrameUrl);
-			startActivity(i);
+			openEditProfileActivity();
 			return;
 		}
 		if (myUserKey.isEmpty()) {
@@ -1001,6 +1073,9 @@ public class ProfileActivity extends AppCompatActivity {
 				String status = strVal(snapshot, "status");
 				boolean isAdmin = !status.isEmpty() ? "admin".equalsIgnoreCase(status) : ADMIN_EMAIL.equalsIgnoreCase(email);
 
+				if (btnHeaderEdit != null) {
+					btnHeaderEdit.setVisibility(isOwnProfile ? View.VISIBLE : View.GONE);
+				}
 				if (tvHeaderTitle != null && headerMiniAvatar != null && headerMiniAvatar.getVisibility() == View.VISIBLE) {
 					tvHeaderTitle.setText(loadedName);
 				}
@@ -1013,7 +1088,15 @@ public class ProfileActivity extends AppCompatActivity {
 						tvUsername.setVisibility(View.GONE);
 					}
 				}
-				if (tvBio != null) tvBio.setText(loadedBio.isEmpty() ? "No bio yet" : loadedBio);
+				if (tvBio != null) {
+					if (!loadedBio.isEmpty()) {
+						tvBio.setText(loadedBio);
+						tvBio.setVisibility(View.VISIBLE);
+					} else {
+						tvBio.setText("");
+						tvBio.setVisibility(View.GONE);
+					}
+				}
 				if (avatarDecor != null) avatarDecor.bind(loadedPhotoUrl, loadedName, loadedFrameUrl);
 				if (headerMiniAvatar != null) headerMiniAvatar.bind(loadedPhotoUrl, loadedName, loadedFrameUrl);
 				bindBannerImage(loadedBannerUrl);
