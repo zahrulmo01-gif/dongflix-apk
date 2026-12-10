@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -661,9 +662,14 @@ public class LeaderboardActivity extends AppCompatActivity {
 	}
 
 	private View buildRankRow(final LeaderboardEntry entry, int rank, float d, boolean isSelfFloating) {
+		final boolean showRowBanner = !isSelfFloating
+			&& entry.bannerUrl != null
+			&& !entry.bannerUrl.trim().isEmpty();
+
+		int rowHeightPx = (int) (66 * d);
 		FrameLayout cardWrapper = new FrameLayout(this);
 		LinearLayout.LayoutParams wrapLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			ViewGroup.LayoutParams.MATCH_PARENT, rowHeightPx
 		);
 		if (!isSelfFloating) {
 			wrapLp.bottomMargin = (int) (9 * d);
@@ -683,11 +689,11 @@ public class LeaderboardActivity extends AppCompatActivity {
 		cardWrapper.setBackground(cardStrokeBg);
 		cardWrapper.setClipToOutline(true);
 
-		boolean hasBanner = entry.bannerUrl != null && !entry.bannerUrl.trim().isEmpty();
-		if (hasBanner) {
+		final View dimOverlay = new View(this);
+		if (showRowBanner) {
 			ImageView ivBanner = new ImageView(this);
 			ivBanner.setLayoutParams(new FrameLayout.LayoutParams(
-				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+				ViewGroup.LayoutParams.MATCH_PARENT, rowHeightPx
 			));
 			ivBanner.setScaleType(ImageView.ScaleType.CENTER_CROP);
 			if (!isFinishing() && !isDestroyed()) {
@@ -698,20 +704,11 @@ public class LeaderboardActivity extends AppCompatActivity {
 			}
 			cardWrapper.addView(ivBanner);
 
-			View scrim = new View(this);
-			scrim.setLayoutParams(new FrameLayout.LayoutParams(
-				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+			dimOverlay.setLayoutParams(new FrameLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, rowHeightPx
 			));
-			GradientDrawable scrimGrad = new GradientDrawable(
-				GradientDrawable.Orientation.LEFT_RIGHT,
-				new int[]{
-					Color.parseColor("#D90B0C10"),
-					Color.parseColor("#B80B0C10"),
-					Color.parseColor("#E00B0C10")
-				}
-			);
-			scrim.setBackground(scrimGrad);
-			cardWrapper.addView(scrim);
+			dimOverlay.setBackgroundColor(Color.parseColor("#7A000000"));
+			cardWrapper.addView(dimOverlay);
 		}
 
 		LinearLayout row = new LinearLayout(this);
@@ -719,7 +716,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 		row.setGravity(Gravity.CENTER_VERTICAL);
 		row.setPadding((int) (12 * d), (int) (8 * d), (int) (14 * d), (int) (8 * d));
 		row.setLayoutParams(new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));
 
 		TextView tvRank = new TextView(this);
@@ -814,6 +811,21 @@ public class LeaderboardActivity extends AppCompatActivity {
 		row.addView(tvScore);
 
 		cardWrapper.addView(row);
+
+		cardWrapper.setOnTouchListener(new View.OnTouchListener() {
+			@Override
+			public boolean onTouch(View v, MotionEvent event) {
+				if (showRowBanner) {
+					if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+						dimOverlay.setBackgroundColor(Color.parseColor("#B8000000"));
+					} else if (event.getActionMasked() == MotionEvent.ACTION_UP
+						|| event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+						dimOverlay.setBackgroundColor(Color.parseColor("#7A000000"));
+					}
+				}
+				return false;
+			}
+		});
 
 		cardWrapper.setOnClickListener(new View.OnClickListener() {
 			@Override
