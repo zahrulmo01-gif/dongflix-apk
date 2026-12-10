@@ -4,6 +4,7 @@ import android.app.Dialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -25,6 +26,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.Editable;
 import android.text.InputFilter;
 import android.text.TextUtils;
@@ -1417,7 +1419,12 @@ public class EditProfileActivity extends AppCompatActivity {
 			}
 		});
 
-		cropDialog.setOnDismissListener(dialog -> cropView.stopGifAnimation());
+		cropDialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+			@Override
+			public void onDismiss(DialogInterface dialog) {
+				cropView.stopGifAnimation();
+			}
+		});
 
 		TextView tvHint = new TextView(this);
 		tvHint.setText("Geser atau cubit GIF untuk menyesuaikan posisi (animasi tetap terjaga)");
@@ -1599,7 +1606,7 @@ public class EditProfileActivity extends AppCompatActivity {
 		private final Paint overlayPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final Path clipPath = new Path();
-		private final ScaleGestureDetector scaleDetector;
+		private ScaleGestureDetector scaleDetector;
 
 		private float currentScale = 1f;
 		private float minScale = 1f;
@@ -1639,7 +1646,7 @@ public class EditProfileActivity extends AppCompatActivity {
 
 					@Override
 					public void scheduleDrawable(@NonNull Drawable who, @NonNull Runnable what, long when) {
-						postDelayed(what, Math.max(0L, when - android.os.SystemClock.uptimeMillis()));
+						postDelayed(what, Math.max(0L, when - SystemClock.uptimeMillis()));
 					}
 
 					@Override
@@ -1721,14 +1728,16 @@ public class EditProfileActivity extends AppCompatActivity {
 
 		@Override
 		public boolean onTouchEvent(MotionEvent event) {
-			scaleDetector.onTouchEvent(event);
+			if (scaleDetector != null) {
+				scaleDetector.onTouchEvent(event);
+			}
 			switch (event.getActionMasked()) {
 				case MotionEvent.ACTION_DOWN:
 					lastTouchX = event.getX();
 					lastTouchY = event.getY();
 					break;
 				case MotionEvent.ACTION_MOVE:
-					if (!scaleDetector.isInProgress()) {
+					if (scaleDetector == null || !scaleDetector.isInProgress()) {
 						float dx = event.getX() - lastTouchX;
 						float dy = event.getY() - lastTouchY;
 						translateX += dx;
