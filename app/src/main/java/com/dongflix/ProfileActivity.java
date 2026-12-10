@@ -1,5 +1,6 @@
 package com.dongflix;
 
+import android.app.Dialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -9,8 +10,10 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -21,6 +24,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.widget.FrameLayout;
 import android.widget.GridLayout;
 import android.widget.ImageView;
@@ -287,7 +291,7 @@ public class ProfileActivity extends AppCompatActivity {
 		editBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#2EFFFFFF"));
 		btnHeaderEdit.setBackground(editBg);
 		ImageView ivEdit = new ImageView(this);
-		ivEdit.setLayoutParams(new FrameLayout.LayoutParams((int) (17 * d), (int) (17 * d), Gravity.CENTER));
+		ivEdit.setLayoutParams(new FrameLayout.LayoutParams((int) (18 * d), (int) (18 * d), Gravity.CENTER));
 		ivEdit.setImageDrawable(createPencilDrawable(d));
 		btnHeaderEdit.addView(ivEdit);
 		btnHeaderEdit.setVisibility(isOwnProfile ? View.VISIBLE : View.GONE);
@@ -327,7 +331,7 @@ public class ProfileActivity extends AppCompatActivity {
 		headerStroke.setAlpha(0f);
 		headerWrap.addView(headerStroke);
 
-		// Baris identitas: Avatar di kiri, Nama & @username di sisi kanan
+		// Baris identitas: Avatar di kiri (bisa diklik untuk preview), Nama & @username di sisi kanan
 		LinearLayout identityRow = new LinearLayout(this);
 		identityRow.setOrientation(LinearLayout.HORIZONTAL);
 		identityRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -342,6 +346,12 @@ public class ProfileActivity extends AppCompatActivity {
 		avLp.rightMargin = (int) (14 * d);
 		avatarDecor.setLayoutParams(avLp);
 		avatarDecor.bind(loadedPhotoUrl, loadedName, loadedFrameUrl);
+		avatarDecor.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				showPhotoPreviewDialog();
+			}
+		});
 		identityRow.addView(avatarDecor);
 
 		LinearLayout rightIdentityCol = new LinearLayout(this);
@@ -511,6 +521,115 @@ public class ProfileActivity extends AppCompatActivity {
 		});
 	}
 
+	private void showPhotoPreviewDialog() {
+		if (isFinishing() || isDestroyed()) return;
+		float d = getResources().getDisplayMetrics().density;
+		final Dialog dialog = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+		dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+		FrameLayout box = new FrameLayout(this);
+		box.setBackgroundColor(Color.parseColor("#0B0C10"));
+		box.setLayoutParams(new ViewGroup.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+		));
+
+		int previewSize = (int) (300 * d);
+		FrameLayout photoWrap = new FrameLayout(this);
+		FrameLayout.LayoutParams pwLp = new FrameLayout.LayoutParams(previewSize, previewSize, Gravity.CENTER);
+		photoWrap.setLayoutParams(pwLp);
+		GradientDrawable wrapBg = new GradientDrawable();
+		wrapBg.setShape(GradientDrawable.OVAL);
+		wrapBg.setColor(Color.parseColor("#12151E"));
+		wrapBg.setStroke(Math.max(2, (int) (2 * d)), Color.parseColor("#2EFFFFFF"));
+		photoWrap.setBackground(wrapBg);
+		photoWrap.setClipToOutline(true);
+
+		ImageView ivFull = new ImageView(this);
+		ivFull.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+		));
+		ivFull.setScaleType(ImageView.ScaleType.CENTER_CROP);
+		photoWrap.addView(ivFull);
+
+		TextView tvFallbackInitial = new TextView(this);
+		String initial = !loadedName.isEmpty() ? loadedName.substring(0, 1).toUpperCase(Locale.US) : "U";
+		tvFallbackInitial.setText(initial);
+		tvFallbackInitial.setTextColor(Color.WHITE);
+		tvFallbackInitial.setTextSize(TypedValue.COMPLEX_UNIT_SP, 64f);
+		tvFallbackInitial.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tvFallbackInitial.setGravity(Gravity.CENTER);
+		tvFallbackInitial.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER
+		));
+		photoWrap.addView(tvFallbackInitial);
+
+		if (loadedPhotoUrl != null && !loadedPhotoUrl.trim().isEmpty()) {
+			tvFallbackInitial.setVisibility(View.GONE);
+			Glide.with(this)
+				.load(Uri.parse(loadedPhotoUrl.trim()))
+				.into(ivFull);
+		} else {
+			ivFull.setVisibility(View.GONE);
+		}
+
+		TextView tvCaption = new TextView(this);
+		tvCaption.setText(loadedName);
+		tvCaption.setTextColor(Color.WHITE);
+		tvCaption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
+		tvCaption.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		FrameLayout.LayoutParams capLp = new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
+		);
+		capLp.bottomMargin = (int) (54 * d);
+		tvCaption.setLayoutParams(capLp);
+
+		FrameLayout btnClose = new FrameLayout(this);
+		int closeSz = (int) (40 * d);
+		FrameLayout.LayoutParams clLp = new FrameLayout.LayoutParams(closeSz, closeSz, Gravity.TOP | Gravity.END);
+		clLp.topMargin = statusBarHeightPx + (int) (14 * d);
+		clLp.rightMargin = (int) (16 * d);
+		btnClose.setLayoutParams(clLp);
+		GradientDrawable clBg = new GradientDrawable();
+		clBg.setShape(GradientDrawable.OVAL);
+		clBg.setColor(Color.parseColor("#9912141A"));
+		clBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#2EFFFFFF"));
+		btnClose.setBackground(clBg);
+
+		TextView tvX = new TextView(this);
+		tvX.setText("×");
+		tvX.setTextColor(Color.WHITE);
+		tvX.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
+		tvX.setGravity(Gravity.CENTER);
+		tvX.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER
+		));
+		btnClose.addView(tvX);
+		btnClose.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				dialog.dismiss();
+			}
+		});
+
+		box.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				dialog.dismiss();
+			}
+		});
+
+		box.addView(photoWrap);
+		box.addView(tvCaption);
+		box.addView(btnClose);
+
+		dialog.setContentView(box);
+		Window win = dialog.getWindow();
+		if (win != null) {
+			win.setBackgroundDrawable(new ColorDrawable(Color.parseColor("#0B0C10")));
+		}
+		dialog.show();
+	}
+
 	private void applyTopPaddingForBannerState(boolean hasBanner, float d) {
 		if (topSection == null) return;
 		int sidePad = (int) (20 * d);
@@ -546,22 +665,29 @@ public class ProfileActivity extends AppCompatActivity {
 		int size = Math.max(36, (int) (20 * d));
 		Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
 		Canvas c = new Canvas(bmp);
-		Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-		p.setColor(Color.WHITE);
-		p.setStyle(Paint.Style.STROKE);
-		p.setStrokeWidth(Math.max(2f, size * 0.095f));
-		p.setStrokeCap(Paint.Cap.ROUND);
-		p.setStrokeJoin(Paint.Join.ROUND);
 
-		float x1 = size * 0.24f;
-		float y1 = size * 0.76f;
-		float x2 = size * 0.72f;
-		float y2 = size * 0.28f;
-		c.drawLine(x1, y1, x2, y2, p);
+		Paint bodyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+		bodyPaint.setColor(Color.WHITE);
+		bodyPaint.setStyle(Paint.Style.STROKE);
+		bodyPaint.setStrokeWidth(Math.max(2.1f, size * 0.095f));
+		bodyPaint.setStrokeCap(Paint.Cap.ROUND);
+		bodyPaint.setStrokeJoin(Paint.Join.ROUND);
 
-		float tipX = size * 0.20f;
-		float tipY = size * 0.80f;
-		c.drawLine(x1, y1, tipX, tipY, p);
+		Path pencilBody = new Path();
+		pencilBody.moveTo(size * 0.24f, size * 0.56f);
+		pencilBody.lineTo(size * 0.62f, size * 0.18f);
+		pencilBody.lineTo(size * 0.82f, size * 0.38f);
+		pencilBody.lineTo(size * 0.44f, size * 0.76f);
+		pencilBody.close();
+		c.drawPath(pencilBody, bodyPaint);
+
+		Path pencilTip = new Path();
+		pencilTip.moveTo(size * 0.24f, size * 0.56f);
+		pencilTip.lineTo(size * 0.17f, size * 0.83f);
+		pencilTip.lineTo(size * 0.44f, size * 0.76f);
+		pencilTip.close();
+		c.drawPath(pencilTip, bodyPaint);
+
 		return new BitmapDrawable(getResources(), bmp);
 	}
 
