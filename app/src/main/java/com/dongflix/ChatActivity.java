@@ -455,7 +455,7 @@ public class ChatActivity extends AppCompatActivity {
 			LinearLayout bubblePh = new LinearLayout(this);
 			bubblePh.setOrientation(LinearLayout.VERTICAL);
 			bubblePh.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
-			bubblePh.setBackground(createChatShimmerDrawable(18 * d));
+			bubblePh.setBackground(createChatShimmerDrawable(22 * d));
 			LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
 				(int) (lineWidthsDp[i] * d), ViewGroup.LayoutParams.WRAP_CONTENT
 			);
@@ -1229,6 +1229,9 @@ public class ChatActivity extends AppCompatActivity {
 						uMap.put("photoURL", normalizeAvatarSource(rawPhoto));
 						String rawFrame = uMap.get("avatarFrame") != null ? uMap.get("avatarFrame").toString().trim() : "";
 						uMap.put("avatarFrame", rawFrame);
+						String rawBanner = uMap.get("bannerUrl") != null ? uMap.get("bannerUrl").toString().trim()
+							: (uMap.get("bannerURL") != null ? uMap.get("bannerURL").toString().trim() : "");
+						uMap.put("bannerUrl", rawBanner);
 						uMap.put("_userId", nodeKey);
 
 						liveUsersMap.put(nodeKey, uMap);
@@ -1443,7 +1446,7 @@ public class ChatActivity extends AppCompatActivity {
 
 		LinearLayout primaryGroup = new LinearLayout(this);
 		primaryGroup.setOrientation(LinearLayout.VERTICAL);
-		primaryGroup.setLayoutParams(new LinearLayout.LayoutParams(
+		primaryGroup.setLayoutParams(new ViewGroup.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 		GradientDrawable grpBg = new GradientDrawable();
@@ -1683,6 +1686,7 @@ public class ChatActivity extends AppCompatActivity {
 		chatInput.setText(originalText);
 		chatInput.setSelection(originalText.length());
 		chatInput.requestFocus();
+		updateSendButtonVisibility();
 	}
 
 	private void cancelEditMode() {
@@ -1971,6 +1975,14 @@ public class ChatActivity extends AppCompatActivity {
 				frameUrl = item.get("avatarFrame").toString().trim();
 			}
 
+			String bannerUrl = "";
+			if (liveProf != null && liveProf.get("bannerUrl") != null) {
+				bannerUrl = liveProf.get("bannerUrl").toString().trim();
+			}
+			if (bannerUrl.isEmpty() && liveProf != null && liveProf.get("bannerURL") != null) {
+				bannerUrl = liveProf.get("bannerURL").toString().trim();
+			}
+
 			long exp = liveProf != null && liveProf.get("exp") != null
 				? parseLongVal(liveProf.get("exp"))
 				: parseLongVal(item.get("exp"));
@@ -1983,15 +1995,50 @@ public class ChatActivity extends AppCompatActivity {
 			final String text = item.get("text") != null ? item.get("text").toString() : "";
 			final String stickerUrl = item.get("stickerUrl") != null ? item.get("stickerUrl").toString() : "";
 
+			// Pembungkus item pesan penuh (untuk banner latar belakang di luar bubble bagi pengirim lain)
+			FrameLayout itemOuterFrame = new FrameLayout(this);
+			LinearLayout.LayoutParams outerLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			outerLp.bottomMargin = isLastInGroup ? (int) (12 * d) : (int) (4 * d);
+			itemOuterFrame.setLayoutParams(outerLp);
+
+			if (!isMine && !bannerUrl.isEmpty()) {
+				float cardRadius = 18 * d;
+				itemOuterFrame.setBackground(createSolidSurface(cardRadius, Color.parseColor("#11131C"), Color.parseColor("#1AFFFFFF")));
+				itemOuterFrame.setClipToOutline(true);
+
+				ImageView ivBanner = new ImageView(this);
+				ivBanner.setLayoutParams(new FrameLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+				));
+				ivBanner.setScaleType(ImageView.ScaleType.CENTER_CROP);
+				if (!isFinishing() && !isDestroyed()) {
+					Glide.with(getApplicationContext())
+						.load(Uri.parse(bannerUrl))
+						.centerCrop()
+						.into(ivBanner);
+				}
+				itemOuterFrame.addView(ivBanner);
+
+				View bannerScrim = new View(this);
+				bannerScrim.setLayoutParams(new FrameLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+				));
+				bannerScrim.setBackgroundColor(Color.parseColor("#8A050608"));
+				itemOuterFrame.addView(bannerScrim);
+			}
+
 			LinearLayout row = new LinearLayout(this);
 			row.setOrientation(LinearLayout.HORIZONTAL);
 			row.setGravity(isMine ? Gravity.END : (Gravity.START | Gravity.BOTTOM));
 			row.setClipChildren(false);
-			LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+			if (!isMine && !bannerUrl.isEmpty()) {
+				row.setPadding((int) (8 * d), (int) (8 * d), (int) (8 * d), (int) (8 * d));
+			}
+			row.setLayoutParams(new FrameLayout.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-			);
-			rowLp.bottomMargin = isLastInGroup ? (int) (12 * d) : (int) (4 * d);
-			row.setLayoutParams(rowLp);
+			));
 
 			final String finalPhotoUrl = photoUrl;
 			final String finalTag = isMsgAdmin ? "Admin" : "Member";
@@ -2030,8 +2077,8 @@ public class ChatActivity extends AppCompatActivity {
 			);
 			bubbleCol.setLayoutParams(bColLp);
 
-			// Nama & badge pengirim (hanya untuk orang lain, di luar & di atas bubble, pada pesan terakhir rangkaian)
-			if (!isMine && isLastInGroup) {
+			// Nama & badge pengirim di luar & di atas bubble (pada chat paling atas rangkaian pengirim lain)
+			if (!isMine && isFirstInGroup) {
 				LinearLayout metaRow = new LinearLayout(this);
 				metaRow.setOrientation(LinearLayout.HORIZONTAL);
 				metaRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -2039,7 +2086,7 @@ public class ChatActivity extends AppCompatActivity {
 					ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 				);
 				metaLp.bottomMargin = (int) (4 * d);
-				metaLp.leftMargin = (int) (4 * d);
+				metaLp.leftMargin = (int) (6 * d);
 				metaRow.setLayoutParams(metaLp);
 
 				TextView tvSender = new TextView(this);
@@ -2063,76 +2110,49 @@ public class ChatActivity extends AppCompatActivity {
 				bubbleCol.addView(metaRow);
 			}
 
-			LinearLayout bubble = new LinearLayout(this);
-			bubble.setOrientation(LinearLayout.VERTICAL);
-			bubble.setPadding((int) (14 * d), (int) (10 * d), (int) (14 * d), (int) (10 * d));
-
-			GradientDrawable bubbleBg = new GradientDrawable();
-			if (isMine) {
-				bubbleBg.setColors(new int[]{Color.parseColor("#13294B"), Color.parseColor("#0B172B")});
-				bubbleBg.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
-				bubbleBg.setCornerRadii(new float[]{
-					18 * d, 18 * d,
-					isFirstInGroup ? 6 * d : 18 * d, isFirstInGroup ? 6 * d : 18 * d,
-					18 * d, 18 * d,
-					18 * d, 18 * d
-				});
-			} else {
-				bubbleBg.setColors(new int[]{Color.parseColor("#1E2028"), Color.parseColor("#14161C")});
-				bubbleBg.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
-				bubbleBg.setCornerRadii(new float[]{
-					isFirstInGroup ? 6 * d : 18 * d, isFirstInGroup ? 6 * d : 18 * d,
-					18 * d, 18 * d,
-					18 * d, 18 * d,
-					18 * d, 18 * d
-				});
-			}
-			bubble.setBackground(bubbleBg);
-			LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-			);
-			bLp.gravity = isMine ? Gravity.END : Gravity.START;
-			bubble.setLayoutParams(bLp);
-
+			// Tampilan balasan di luar bubble (di atas bubble)
 			Object replyObj = item.get("replyTo");
 			if (replyObj instanceof Map) {
 				Map<?, ?> rMap = (Map<?, ?>) replyObj;
 				final String targetId = rMap.get("id") != null ? rMap.get("id").toString() : "";
-				String rAuthor = rMap.get("author") != null ? rMap.get("author").toString() : "";
-				String rSnippet = rMap.get("snippet") != null ? rMap.get("snippet").toString() : "";
+				String rAuthor = rMap.get("author") != null ? rMap.get("author").toString().trim() : "";
+				String rSnippet = rMap.get("snippet") != null ? rMap.get("snippet").toString().trim() : "";
 
-				LinearLayout quoteBox = new LinearLayout(this);
-				quoteBox.setOrientation(LinearLayout.VERTICAL);
-				GradientDrawable qBg = new GradientDrawable();
-				qBg.setColor(Color.parseColor("#66070B14"));
-				qBg.setCornerRadius(12 * d);
-				quoteBox.setBackground(qBg);
-				quoteBox.setPadding((int) (10 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
-				LinearLayout.LayoutParams qLp = new LinearLayout.LayoutParams(
+				LinearLayout outsideReplyRow = new LinearLayout(this);
+				outsideReplyRow.setOrientation(LinearLayout.HORIZONTAL);
+				outsideReplyRow.setGravity(Gravity.CENTER_VERTICAL);
+				LinearLayout.LayoutParams qOutLp = new LinearLayout.LayoutParams(
 					ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 				);
-				if (!text.isEmpty() || !stickerUrl.isEmpty()) {
-					qLp.bottomMargin = (int) (6 * d);
-				}
-				quoteBox.setLayoutParams(qLp);
+				qOutLp.gravity = isMine ? Gravity.END : Gravity.START;
+				qOutLp.bottomMargin = (int) (4 * d);
+				if (isMine) qOutLp.rightMargin = (int) (6 * d);
+				else qOutLp.leftMargin = (int) (6 * d);
+				outsideReplyRow.setLayoutParams(qOutLp);
 
-				TextView qAuthor = new TextView(this);
-				qAuthor.setText(rAuthor);
-				qAuthor.setTextColor(Color.parseColor("#38BDF8"));
-				qAuthor.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-				styleText(qAuthor);
+				View replyBar = new View(this);
+				LinearLayout.LayoutParams rbLp = new LinearLayout.LayoutParams(
+					Math.max(2, (int) (2.5f * d)), (int) (24 * d)
+				);
+				rbLp.rightMargin = (int) (7 * d);
+				replyBar.setLayoutParams(rbLp);
+				GradientDrawable rbBg = new GradientDrawable();
+				rbBg.setColor(Color.parseColor("#94A3B8"));
+				rbBg.setCornerRadius(100f);
+				replyBar.setBackground(rbBg);
 
-				TextView qSnip = new TextView(this);
-				qSnip.setText(rSnippet);
-				qSnip.setTextColor(Color.parseColor("#CBD5E1"));
-				qSnip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-				qSnip.setMaxLines(2);
-				qSnip.setEllipsize(TextUtils.TruncateAt.END);
-				styleText(qSnip);
+				TextView tvOutsideReply = new TextView(this);
+				String combinedReply = !rAuthor.isEmpty() ? (rAuthor + ": " + rSnippet) : rSnippet;
+				tvOutsideReply.setText(combinedReply);
+				tvOutsideReply.setTextColor(Color.parseColor("#CBD5E1"));
+				tvOutsideReply.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+				tvOutsideReply.setMaxLines(2);
+				tvOutsideReply.setEllipsize(TextUtils.TruncateAt.END);
+				styleText(tvOutsideReply);
 
-				quoteBox.addView(qAuthor);
-				quoteBox.addView(qSnip);
-				quoteBox.setOnClickListener(new View.OnClickListener() {
+				outsideReplyRow.addView(replyBar);
+				outsideReplyRow.addView(tvOutsideReply);
+				outsideReplyRow.setOnClickListener(new View.OnClickListener() {
 					@Override
 					public void onClick(View v) {
 						View targetRow = messageRowMap.get(targetId);
@@ -2141,8 +2161,30 @@ public class ChatActivity extends AppCompatActivity {
 						}
 					}
 				});
-				bubble.addView(quoteBox);
+				bubbleCol.addView(outsideReplyRow);
 			}
+
+			LinearLayout bubble = new LinearLayout(this);
+			bubble.setOrientation(LinearLayout.VERTICAL);
+			float rCorner = 22 * d;
+			bubble.setPadding((int) (16 * d), (int) (11 * d), (int) (16 * d), (int) (11 * d));
+
+			GradientDrawable bubbleBg = new GradientDrawable();
+			if (isMine) {
+				bubbleBg.setColors(new int[]{Color.parseColor("#16325C"), Color.parseColor("#0D1C36")});
+				bubbleBg.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
+				bubbleBg.setCornerRadius(rCorner);
+			} else {
+				bubbleBg.setColors(new int[]{Color.parseColor("#22252F"), Color.parseColor("#171921")});
+				bubbleBg.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
+				bubbleBg.setCornerRadius(rCorner);
+			}
+			bubble.setBackground(bubbleBg);
+			LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			bLp.gravity = isMine ? Gravity.END : Gravity.START;
+			bubble.setLayoutParams(bLp);
 
 			if (!text.isEmpty()) {
 				TextView tvBody = new TextView(this);
@@ -2183,7 +2225,7 @@ public class ChatActivity extends AppCompatActivity {
 			// Waktu di luar bubble: bawah kanan jika diri sendiri, bawah kiri jika pengguna lain
 			TextView tvTime = new TextView(this);
 			tvTime.setText((isEdited ? "diedit • " : "") + formatClock(ts));
-			tvTime.setTextColor(Color.parseColor("#64748B"));
+			tvTime.setTextColor(Color.parseColor("#94A3B8"));
 			tvTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
 			styleText(tvTime);
 			LinearLayout.LayoutParams timeLp = new LinearLayout.LayoutParams(
@@ -2192,9 +2234,9 @@ public class ChatActivity extends AppCompatActivity {
 			timeLp.gravity = isMine ? Gravity.END : Gravity.START;
 			timeLp.topMargin = (int) (3 * d);
 			if (isMine) {
-				timeLp.rightMargin = (int) (4 * d);
+				timeLp.rightMargin = (int) (6 * d);
 			} else {
-				timeLp.leftMargin = (int) (4 * d);
+				timeLp.leftMargin = (int) (6 * d);
 			}
 			tvTime.setLayoutParams(timeLp);
 			bubbleCol.addView(tvTime);
@@ -2204,10 +2246,12 @@ public class ChatActivity extends AppCompatActivity {
 			}
 			row.addView(bubbleCol);
 
+			itemOuterFrame.addView(row);
+
 			if (!msgId.isEmpty()) {
-				messageRowMap.put(msgId, row);
+				messageRowMap.put(msgId, itemOuterFrame);
 			}
-			messagesContainer.addView(row);
+			messagesContainer.addView(itemOuterFrame);
 		}
 
 		chatScrollView.post(new Runnable() {
