@@ -63,15 +63,18 @@ public class ProfileActivity extends AppCompatActivity {
 	private String loadedUsername = "";
 	private String loadedBio = "";
 	private String loadedPhotoUrl = "";
+	private String loadedBannerUrl = "";
 	private String loadedFrameUrl = "";
 	private long loadedFollowersCount = 0L;
 	private long loadedFollowingCount = 0L;
 	private DataSnapshot latestSnapshot;
 
 	private Typeface outfitFont;
-	private TextView tvHeaderTitle, tvName, tvBio, tvFollowersCount, tvFollowingCount, btnMainAction;
+	private TextView tvHeaderTitle, tvName, tvUsername, tvBio, tvFollowersCount, tvFollowingCount, btnMainAction;
 	private UserBadgeView userBadgeView;
 	private AvatarDecorationView avatarDecor, headerMiniAvatar;
+	private ImageView ivBannerBg;
+	private View bannerFallbackGlow, bannerGradientOverlay;
 	private LinearLayout headerMiniProfile, topSection;
 	private View tabLineKoleksi, tabLineRiwayat, headerStroke;
 	private ImageView ivTabKoleksi, ivTabRiwayat;
@@ -157,15 +160,57 @@ public class ProfileActivity extends AppCompatActivity {
 		LinearLayout body = new LinearLayout(this);
 		body.setOrientation(LinearLayout.VERTICAL);
 
-		// Top luxury profile section (left-aligned like web, with rich blue ambient top glow behind transparent header)
+		// Wadah kepala profil dengan banner tembus statusbar, header, dan setengah area profil
+		FrameLayout topHeaderFrame = new FrameLayout(this);
+		topHeaderFrame.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+
+		int bannerHeight = statusH + (int) (205 * d);
+
+		bannerFallbackGlow = new View(this);
+		bannerFallbackGlow.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, bannerHeight, Gravity.TOP
+		));
+		GradientDrawable topGlow = new GradientDrawable(
+			GradientDrawable.Orientation.TOP_BOTTOM,
+			new int[]{Color.parseColor("#162B50"), Color.parseColor("#0F1A30"), Color.parseColor("#0B0C10")}
+		);
+		bannerFallbackGlow.setBackground(topGlow);
+		topHeaderFrame.addView(bannerFallbackGlow);
+
+		ivBannerBg = new ImageView(this);
+		ivBannerBg.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, bannerHeight, Gravity.TOP
+		));
+		ivBannerBg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+		ivBannerBg.setVisibility(View.GONE);
+		topHeaderFrame.addView(ivBannerBg);
+
+		// Gradasi halus menutupi banner agar menyatu mulus ke #0B0C10 tanpa garis terpotong
+		bannerGradientOverlay = new View(this);
+		bannerGradientOverlay.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, bannerHeight, Gravity.TOP
+		));
+		GradientDrawable bannerFade = new GradientDrawable(
+			GradientDrawable.Orientation.TOP_BOTTOM,
+			new int[]{
+				Color.parseColor("#260B0C10"),
+				Color.parseColor("#590B0C10"),
+				Color.parseColor("#CC0B0C10"),
+				Color.parseColor("#FF0B0C10")
+			}
+		);
+		bannerGradientOverlay.setBackground(bannerFade);
+		topHeaderFrame.addView(bannerGradientOverlay);
+
+		// Konten identitas profil di atas banner
 		topSection = new LinearLayout(this);
 		topSection.setOrientation(LinearLayout.VERTICAL);
-		topSection.setPadding((int) (20 * d), statusH + (int) (68 * d), (int) (20 * d), (int) (22 * d));
-		GradientDrawable topGlow = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-			new int[]{Color.parseColor("#162B50"), Color.parseColor("#0F1A30"), Color.parseColor("#0B0C10")});
-		topSection.setBackground(topGlow);
+		topSection.setPadding((int) (20 * d), statusH + (int) (74 * d), (int) (20 * d), (int) (22 * d));
+		topSection.setBackgroundColor(Color.TRANSPARENT);
 
-		// Overlay headerWrap (transparent at top so blue glow shows through; gains dark color + thin stroke on scroll)
+		// Overlay headerWrap (transparent at top so banner shows through; gains dark color + thin stroke on scroll)
 		LinearLayout headerWrap = new LinearLayout(this);
 		headerWrap.setOrientation(LinearLayout.VERTICAL);
 		headerWrap.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
@@ -258,7 +303,7 @@ public class ProfileActivity extends AppCompatActivity {
 		LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
-		avLp.bottomMargin = (int) (16 * d);
+		avLp.bottomMargin = (int) (14 * d);
 		avatarDecor.setLayoutParams(avLp);
 		avatarDecor.bind(loadedPhotoUrl, loadedName, loadedFrameUrl);
 		topSection.addView(avatarDecor);
@@ -283,6 +328,21 @@ public class ProfileActivity extends AppCompatActivity {
 		userBadgeView.bindUserBadges(0L, false);
 		nameRow.addView(userBadgeView);
 		topSection.addView(nameRow);
+
+		// Username dengan @ tepat di bawah nama
+		tvUsername = new TextView(this);
+		tvUsername.setTextColor(Color.parseColor("#94A3B8"));
+		tvUsername.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		tvUsername.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvUsername.setMaxLines(1);
+		tvUsername.setEllipsize(TextUtils.TruncateAt.END);
+		LinearLayout.LayoutParams unLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		unLp.topMargin = (int) (2 * d);
+		tvUsername.setLayoutParams(unLp);
+		tvUsername.setVisibility(View.GONE);
+		topSection.addView(tvUsername);
 
 		tvBio = new TextView(this);
 		tvBio.setText("No bio yet");
@@ -333,7 +393,9 @@ public class ProfileActivity extends AppCompatActivity {
 			}
 		});
 		topSection.addView(btnMainAction);
-		body.addView(topSection);
+
+		topHeaderFrame.addView(topSection);
+		body.addView(topHeaderFrame);
 
 		// Profile Tabs (Koleksi | Riwayat) matching web
 		LinearLayout tabsRow = new LinearLayout(this);
@@ -400,6 +462,21 @@ public class ProfileActivity extends AppCompatActivity {
 				}
 			}
 		});
+	}
+
+	private void bindBannerImage(String bannerUrl) {
+		if (ivBannerBg == null || isFinishing() || isDestroyed()) return;
+		if (bannerUrl == null || bannerUrl.trim().isEmpty()) {
+			ivBannerBg.setVisibility(View.GONE);
+			if (bannerFallbackGlow != null) bannerFallbackGlow.setVisibility(View.VISIBLE);
+			return;
+		}
+		ivBannerBg.setVisibility(View.VISIBLE);
+		if (bannerFallbackGlow != null) bannerFallbackGlow.setVisibility(View.GONE);
+		Glide.with(this)
+			.load(Uri.parse(bannerUrl.trim()))
+			.centerCrop()
+			.into(ivBannerBg);
 	}
 
 	private Drawable createThreeDotsDrawable(float d) {
@@ -713,6 +790,7 @@ public class ProfileActivity extends AppCompatActivity {
 			i.putExtra("username", loadedUsername);
 			i.putExtra("bio", loadedBio);
 			i.putExtra("photoURL", loadedPhotoUrl);
+			i.putExtra("bannerUrl", loadedBannerUrl);
 			i.putExtra("avatarFrame", loadedFrameUrl);
 			startActivity(i);
 			return;
@@ -889,13 +967,17 @@ public class ProfileActivity extends AppCompatActivity {
 				latestSnapshot = snapshot;
 
 				String name = strVal(snapshot, "name");
-				loadedUsername = strVal(snapshot, "username");
+				loadedUsername = strVal(snapshot, "username").replaceFirst("^@", "");
 				if (name.isEmpty()) name = loadedUsername;
 				if (name.isEmpty()) name = "Pengguna";
 				loadedName = name;
 
 				loadedBio = strVal(snapshot, "bio");
 				loadedPhotoUrl = strVal(snapshot, "photoURL");
+				loadedBannerUrl = strVal(snapshot, "bannerUrl");
+				if (loadedBannerUrl.isEmpty()) {
+					loadedBannerUrl = strVal(snapshot, "bannerURL");
+				}
 				loadedFrameUrl = strVal(snapshot, "avatarFrame");
 				String email = strVal(snapshot, "email");
 				String status = strVal(snapshot, "status");
@@ -905,9 +987,18 @@ public class ProfileActivity extends AppCompatActivity {
 					tvHeaderTitle.setText(loadedName);
 				}
 				if (tvName != null) tvName.setText(loadedName);
+				if (tvUsername != null) {
+					if (!loadedUsername.isEmpty()) {
+						tvUsername.setText("@" + loadedUsername);
+						tvUsername.setVisibility(View.VISIBLE);
+					} else {
+						tvUsername.setVisibility(View.GONE);
+					}
+				}
 				if (tvBio != null) tvBio.setText(loadedBio.isEmpty() ? "No bio yet" : loadedBio);
 				if (avatarDecor != null) avatarDecor.bind(loadedPhotoUrl, loadedName, loadedFrameUrl);
 				if (headerMiniAvatar != null) headerMiniAvatar.bind(loadedPhotoUrl, loadedName, loadedFrameUrl);
+				bindBannerImage(loadedBannerUrl);
 
 				long exp = parseLongVal(snapshot.child("exp").getValue());
 				if (userBadgeView != null) {
