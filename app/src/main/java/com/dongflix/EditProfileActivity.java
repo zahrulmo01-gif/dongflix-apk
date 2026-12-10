@@ -16,6 +16,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.AnimatedImageDrawable;
 import android.graphics.drawable.ColorDrawable;
@@ -80,6 +81,7 @@ public class EditProfileActivity extends AppCompatActivity {
 	private static final String CLOUDINARY_UPLOAD_URL =
 		"https://api.cloudinary.com/v1_1/" + CLOUDINARY_CLOUD_NAME + "/image/upload";
 	private static final int REQ_PICK_IMAGE = 401;
+	private static final int REQ_PICK_BANNER = 402;
 	private static final int MAX_GIF_BYTES = 8 * 1024 * 1024;
 
 	private FirebaseUser currentUser;
@@ -90,13 +92,18 @@ public class EditProfileActivity extends AppCompatActivity {
 	private String currentUsername = "";
 	private String currentBio = "";
 	private String currentPhotoUrl = "";
+	private String currentBannerUrl = "";
 	private String currentFrameUrl = "";
 	private String currentFrameName = "Tanpa bingkai";
 	private boolean isUploadingPhoto = false;
+	private boolean isUploadingBanner = false;
 
 	private AvatarDecorationView avatarDecorPreview;
+	private BannerPreviewView bannerPreviewView;
 	private ProgressBar avatarUploadSpinner;
+	private ProgressBar bannerUploadSpinner;
 	private TextView tvChangePhotoLabel;
+	private TextView tvChangeBannerLabel;
 	private TextView tvFrameValue;
 	private TextView tvNameValue;
 	private TextView tvUsernameValue;
@@ -132,6 +139,9 @@ public class EditProfileActivity extends AppCompatActivity {
 			? getIntent().getStringExtra("bio").trim() : "";
 		currentPhotoUrl = getIntent().getStringExtra("photoURL") != null
 			? getIntent().getStringExtra("photoURL").trim() : "";
+		currentBannerUrl = getIntent().getStringExtra("bannerUrl") != null
+			? getIntent().getStringExtra("bannerUrl").trim()
+			: (getIntent().getStringExtra("bannerURL") != null ? getIntent().getStringExtra("bannerURL").trim() : "");
 		currentFrameUrl = getIntent().getStringExtra("avatarFrame") != null
 			? getIntent().getStringExtra("avatarFrame").trim() : "";
 
@@ -246,10 +256,69 @@ public class EditProfileActivity extends AppCompatActivity {
 
 		LinearLayout content = new LinearLayout(this);
 		content.setOrientation(LinearLayout.VERTICAL);
-		content.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (32 * d));
+		content.setPadding((int) (16 * d), (int) (10 * d), (int) (16 * d), (int) (32 * d));
 		content.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
+
+		// Bagian Latar Belakang / Banner Profil
+		LinearLayout bannerSection = new LinearLayout(this);
+		bannerSection.setOrientation(LinearLayout.VERTICAL);
+		bannerSection.setGravity(Gravity.CENTER_HORIZONTAL);
+		LinearLayout.LayoutParams banSecLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		banSecLp.bottomMargin = (int) (14 * d);
+		bannerSection.setLayoutParams(banSecLp);
+
+		FrameLayout bannerHolder = new FrameLayout(this);
+		LinearLayout.LayoutParams banLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (132 * d)
+		);
+		bannerHolder.setLayoutParams(banLp);
+		GradientDrawable banBg = new GradientDrawable();
+		banBg.setColor(Color.parseColor("#12141A"));
+		banBg.setCornerRadius(16 * d);
+		banBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+		bannerHolder.setBackground(banBg);
+		bannerHolder.setClipToOutline(true);
+
+		bannerPreviewView = new BannerPreviewView(this, 16 * d);
+		bannerPreviewView.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+		));
+		bannerHolder.addView(bannerPreviewView);
+
+		bannerUploadSpinner = new ProgressBar(this);
+		int bSpSz = (int) (32 * d);
+		bannerUploadSpinner.setLayoutParams(new FrameLayout.LayoutParams(bSpSz, bSpSz, Gravity.CENTER));
+		bannerUploadSpinner.setVisibility(View.GONE);
+		bannerHolder.addView(bannerUploadSpinner);
+
+		View.OnClickListener pickBannerClick = new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				if (isUploadingBanner) return;
+				openGalleryPicker(REQ_PICK_BANNER, "Pilih Banner atau GIF Latar Belakang");
+			}
+		};
+		bannerHolder.setOnClickListener(pickBannerClick);
+
+		tvChangeBannerLabel = new TextView(this);
+		tvChangeBannerLabel.setText("Ubah banner");
+		tvChangeBannerLabel.setTextColor(Color.parseColor("#38BDF8"));
+		tvChangeBannerLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		LinearLayout.LayoutParams cbLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		cbLp.topMargin = (int) (6 * d);
+		tvChangeBannerLabel.setLayoutParams(cbLp);
+		styleText(tvChangeBannerLabel);
+		tvChangeBannerLabel.setOnClickListener(pickBannerClick);
+
+		bannerSection.addView(bannerHolder);
+		bannerSection.addView(tvChangeBannerLabel);
+		content.addView(bannerSection);
 
 		// Bagian Avatar + Bingkai GIF + Tombol Ubah Foto
 		LinearLayout avatarSection = new LinearLayout(this);
@@ -279,7 +348,7 @@ public class EditProfileActivity extends AppCompatActivity {
 			@Override
 			public void onClick(View v) {
 				if (isUploadingPhoto) return;
-				openGalleryPicker();
+				openGalleryPicker(REQ_PICK_IMAGE, "Pilih Foto atau GIF Profil");
 			}
 		};
 		avatarHolder.setOnClickListener(pickPhotoClick);
@@ -529,6 +598,9 @@ public class EditProfileActivity extends AppCompatActivity {
 				tvBioValue.setTextColor(Color.WHITE);
 			}
 		}
+		if (bannerPreviewView != null) {
+			bannerPreviewView.loadBannerUrl(currentBannerUrl);
+		}
 		syncSelectedFrameLabel();
 	}
 
@@ -575,6 +647,11 @@ public class EditProfileActivity extends AppCompatActivity {
 				}
 				if (snap.child("photoURL").getValue() != null) {
 					currentPhotoUrl = snap.child("photoURL").getValue().toString().trim();
+				}
+				if (snap.child("bannerUrl").getValue() != null) {
+					currentBannerUrl = snap.child("bannerUrl").getValue().toString().trim();
+				} else if (snap.child("bannerURL").getValue() != null) {
+					currentBannerUrl = snap.child("bannerURL").getValue().toString().trim();
 				}
 				if (snap.child("avatarFrame").getValue() != null) {
 					currentFrameUrl = snap.child("avatarFrame").getValue().toString().trim();
@@ -658,6 +735,7 @@ public class EditProfileActivity extends AppCompatActivity {
 					else if ("username".equals(fieldKey)) currentUsername = value;
 					else if ("bio".equals(fieldKey)) currentBio = value;
 					else if ("photoURL".equals(fieldKey)) currentPhotoUrl = value;
+					else if ("bannerUrl".equals(fieldKey)) currentBannerUrl = value;
 					else if ("avatarFrame".equals(fieldKey)) currentFrameUrl = value;
 
 					bindAllProfileFields();
@@ -1134,7 +1212,7 @@ public class EditProfileActivity extends AppCompatActivity {
 			});
 	}
 
-	private void openGalleryPicker() {
+	private void openGalleryPicker(int requestCode, String title) {
 		try {
 			Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
 			intent.setType("image/*");
@@ -1142,7 +1220,7 @@ public class EditProfileActivity extends AppCompatActivity {
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
 				intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/jpeg", "image/png", "image/webp", "image/gif"});
 			}
-			startActivityForResult(Intent.createChooser(intent, "Pilih Foto atau GIF Profil"), REQ_PICK_IMAGE);
+			startActivityForResult(Intent.createChooser(intent, title), requestCode);
 		} catch (Exception e) {
 			DongflixToast.show(this, "Tidak dapat membuka galeri");
 		}
@@ -1151,8 +1229,10 @@ public class EditProfileActivity extends AppCompatActivity {
 	@Override
 	protected void onActivityResult(int requestCode, int resultCode, Intent data) {
 		super.onActivityResult(requestCode, resultCode, data);
-		if (requestCode == REQ_PICK_IMAGE && resultCode == RESULT_OK && data != null && data.getData() != null) {
-			Uri uri = data.getData();
+		if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+
+		Uri uri = data.getData();
+		if (requestCode == REQ_PICK_IMAGE) {
 			if (isGifUri(uri)) {
 				byte[] gifBytes = readBytesFromUri(uri, MAX_GIF_BYTES);
 				if (gifBytes == null || gifBytes.length == 0) {
@@ -1166,7 +1246,7 @@ public class EditProfileActivity extends AppCompatActivity {
 						return;
 					}
 				}
-				uploadRawBytesToCloudinary(gifBytes, "avatar.gif", "image/gif", null);
+				uploadRawBytesToCloudinary(gifBytes, "avatar.gif", "image/gif", null, "photoURL", false);
 				return;
 			}
 
@@ -1176,6 +1256,23 @@ public class EditProfileActivity extends AppCompatActivity {
 				return;
 			}
 			openInteractiveBitmapCropDialog(loaded);
+		} else if (requestCode == REQ_PICK_BANNER) {
+			if (isGifUri(uri)) {
+				byte[] gifBytes = readBytesFromUri(uri, MAX_GIF_BYTES);
+				if (gifBytes == null || gifBytes.length == 0) {
+					DongflixToast.show(this, "Gagal memuat GIF banner (terlalu besar atau tidak dapat dibaca)");
+					return;
+				}
+				uploadRawBytesToCloudinary(gifBytes, "banner.gif", "image/gif", null, "bannerUrl", true);
+				return;
+			}
+
+			Bitmap loaded = decodeSampledBitmapFromUri(uri, 1600);
+			if (loaded == null) {
+				DongflixToast.show(this, "Gagal memuat banner");
+				return;
+			}
+			openInteractiveBannerCropDialog(loaded);
 		}
 	}
 
@@ -1339,9 +1436,102 @@ public class EditProfileActivity extends AppCompatActivity {
 				Bitmap cropped = cropView.extractCroppedSquareBitmap(512);
 				cropDialog.dismiss();
 				if (cropped != null) {
-					uploadCroppedBitmapToCloudinary(cropped);
+					uploadCroppedBitmapToCloudinary(cropped, "avatar.jpg", "photoURL", false);
 				} else {
 					DongflixToast.show(EditProfileActivity.this, "Gagal memotong gambar");
+				}
+			}
+		});
+
+		cropDialog.setContentView(root);
+		cropDialog.show();
+	}
+
+	private void openInteractiveBannerCropDialog(final Bitmap sourceBitmap) {
+		final float d = getResources().getDisplayMetrics().density;
+		final Dialog cropDialog = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+		cropDialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+		LinearLayout root = new LinearLayout(this);
+		root.setOrientation(LinearLayout.VERTICAL);
+		root.setBackgroundColor(Color.parseColor("#050608"));
+		root.setLayoutParams(new ViewGroup.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+		));
+
+		FrameLayout header = new FrameLayout(this);
+		header.setPadding((int) (16 * d), (int) (16 * d), (int) (16 * d), (int) (12 * d));
+		header.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+
+		TextView btnCancelCrop = new TextView(this);
+		btnCancelCrop.setText("Batal");
+		btnCancelCrop.setTextColor(Color.parseColor("#CBD5E1"));
+		btnCancelCrop.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		btnCancelCrop.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START | Gravity.CENTER_VERTICAL
+		));
+		styleText(btnCancelCrop);
+		btnCancelCrop.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				cropDialog.dismiss();
+			}
+		});
+
+		TextView tvCropTitle = new TextView(this);
+		tvCropTitle.setText("Potong Banner Profil");
+		tvCropTitle.setTextColor(Color.WHITE);
+		tvCropTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+		tvCropTitle.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER
+		));
+		styleText(tvCropTitle);
+
+		TextView btnConfirmCrop = new TextView(this);
+		btnConfirmCrop.setText("Gunakan");
+		btnConfirmCrop.setTextColor(Color.WHITE);
+		btnConfirmCrop.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		btnConfirmCrop.setPadding((int) (16 * d), (int) (7 * d), (int) (16 * d), (int) (7 * d));
+		btnConfirmCrop.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END | Gravity.CENTER_VERTICAL
+		));
+		GradientDrawable okBg = new GradientDrawable();
+		okBg.setColor(Color.parseColor("#2563EB"));
+		okBg.setCornerRadius(100f);
+		btnConfirmCrop.setBackground(okBg);
+		styleText(btnConfirmCrop);
+
+		header.addView(btnCancelCrop);
+		header.addView(tvCropTitle);
+		header.addView(btnConfirmCrop);
+		root.addView(header);
+
+		final BannerCropView cropView = new BannerCropView(this, sourceBitmap, 16f / 7f);
+		cropView.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+		));
+		root.addView(cropView);
+
+		TextView tvHint = new TextView(this);
+		tvHint.setText("Geser atau cubit untuk menyesuaikan latar belakang banner");
+		tvHint.setTextColor(Color.parseColor("#94A3B8"));
+		tvHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		tvHint.setGravity(Gravity.CENTER);
+		tvHint.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (24 * d));
+		styleText(tvHint);
+		root.addView(tvHint);
+
+		btnConfirmCrop.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				Bitmap cropped = cropView.extractCroppedBitmap(1080, 472);
+				cropDialog.dismiss();
+				if (cropped != null) {
+					uploadCroppedBitmapToCloudinary(cropped, "banner.jpg", "bannerUrl", true);
+				} else {
+					DongflixToast.show(EditProfileActivity.this, "Gagal memotong banner");
 				}
 			}
 		});
@@ -1441,7 +1631,7 @@ public class EditProfileActivity extends AppCompatActivity {
 				Rect cropRect = cropView.extractGifCropRect();
 				cropView.stopGifAnimation();
 				cropDialog.dismiss();
-				uploadRawBytesToCloudinary(gifBytes, "avatar.gif", "image/gif", cropRect);
+				uploadRawBytesToCloudinary(gifBytes, "avatar.gif", "image/gif", cropRect, "photoURL", false);
 			}
 		});
 
@@ -1449,22 +1639,37 @@ public class EditProfileActivity extends AppCompatActivity {
 		cropDialog.show();
 	}
 
-	private void uploadCroppedBitmapToCloudinary(final Bitmap croppedBitmap) {
+	private void uploadCroppedBitmapToCloudinary(
+		final Bitmap croppedBitmap,
+		final String fileName,
+		final String targetFieldKey,
+		final boolean isBanner
+	) {
 		ByteArrayOutputStream baos = new ByteArrayOutputStream();
 		croppedBitmap.compress(Bitmap.CompressFormat.JPEG, 85, baos);
-		uploadRawBytesToCloudinary(baos.toByteArray(), "avatar.jpg", "image/jpeg", null);
+		uploadRawBytesToCloudinary(baos.toByteArray(), fileName, "image/jpeg", null, targetFieldKey, isBanner);
 	}
 
 	private void uploadRawBytesToCloudinary(
 		final byte[] fileBytes,
 		final String fileName,
 		final String mimeType,
-		final Rect gifCropRect
+		final Rect gifCropRect,
+		final String targetFieldKey,
+		final boolean isBanner
 	) {
-		isUploadingPhoto = true;
-		if (avatarUploadSpinner != null) avatarUploadSpinner.setVisibility(View.VISIBLE);
-		if (tvChangePhotoLabel != null) {
-			tvChangePhotoLabel.setText("image/gif".equals(mimeType) ? "Mengunggah GIF..." : "Mengunggah foto...");
+		if (isBanner) {
+			isUploadingBanner = true;
+			if (bannerUploadSpinner != null) bannerUploadSpinner.setVisibility(View.VISIBLE);
+			if (tvChangeBannerLabel != null) {
+				tvChangeBannerLabel.setText("image/gif".equals(mimeType) ? "Mengunggah GIF banner..." : "Mengunggah banner...");
+			}
+		} else {
+			isUploadingPhoto = true;
+			if (avatarUploadSpinner != null) avatarUploadSpinner.setVisibility(View.VISIBLE);
+			if (tvChangePhotoLabel != null) {
+				tvChangePhotoLabel.setText("image/gif".equals(mimeType) ? "Mengunggah GIF..." : "Mengunggah foto...");
+			}
 		}
 
 		new Thread(new Runnable() {
@@ -1539,10 +1744,8 @@ public class EditProfileActivity extends AppCompatActivity {
 						@Override
 						public void run() {
 							if (isFinishing() || isDestroyed()) return;
-							isUploadingPhoto = false;
-							if (avatarUploadSpinner != null) avatarUploadSpinner.setVisibility(View.GONE);
-							if (tvChangePhotoLabel != null) tvChangePhotoLabel.setText("Ubah foto");
-							saveProfileFieldToFirebase("photoURL", finalUrl);
+							resetUploadUi(isBanner);
+							saveProfileFieldToFirebase(targetFieldKey, finalUrl);
 						}
 					});
 				} catch (final Exception e) {
@@ -1550,9 +1753,7 @@ public class EditProfileActivity extends AppCompatActivity {
 						@Override
 						public void run() {
 							if (isFinishing() || isDestroyed()) return;
-							isUploadingPhoto = false;
-							if (avatarUploadSpinner != null) avatarUploadSpinner.setVisibility(View.GONE);
-							if (tvChangePhotoLabel != null) tvChangePhotoLabel.setText("Ubah foto");
+							resetUploadUi(isBanner);
 							DongflixToast.show(
 								EditProfileActivity.this,
 								"Gagal unggah: " + (e.getMessage() != null ? e.getMessage() : "Kesalahan jaringan")
@@ -1564,6 +1765,18 @@ public class EditProfileActivity extends AppCompatActivity {
 				}
 			}
 		}).start();
+	}
+
+	private void resetUploadUi(boolean isBanner) {
+		if (isBanner) {
+			isUploadingBanner = false;
+			if (bannerUploadSpinner != null) bannerUploadSpinner.setVisibility(View.GONE);
+			if (tvChangeBannerLabel != null) tvChangeBannerLabel.setText("Ubah banner");
+		} else {
+			isUploadingPhoto = false;
+			if (avatarUploadSpinner != null) avatarUploadSpinner.setVisibility(View.GONE);
+			if (tvChangePhotoLabel != null) tvChangePhotoLabel.setText("Ubah foto");
+		}
 	}
 
 	private String applyCloudinaryGifCrop(String cloudinaryUrl, Rect cropRect, int outputSize) {
@@ -1594,6 +1807,352 @@ public class EditProfileActivity extends AppCompatActivity {
 			}
 		} catch (Exception ignored) {}
 		return "";
+	}
+
+	private static class BannerPreviewView extends View {
+		private final float cornerRadius;
+		private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+		private final Paint placeholderTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final Path roundPath = new Path();
+		private final Matrix centerCropMatrix = new Matrix();
+
+		private String loadedUrl = "";
+		private Bitmap staticBitmap;
+		private Drawable animatedDrawable;
+
+		BannerPreviewView(Context context, float cornerRadius) {
+			super(context);
+			this.cornerRadius = cornerRadius;
+			placeholderTextPaint.setColor(Color.parseColor("#64748B"));
+			placeholderTextPaint.setTextSize(12.5f * context.getResources().getDisplayMetrics().density);
+			placeholderTextPaint.setTextAlign(Paint.Align.CENTER);
+		}
+
+		void loadBannerUrl(final String url) {
+			if (url == null || url.trim().isEmpty()) {
+				loadedUrl = "";
+				stopAnimation();
+				staticBitmap = null;
+				animatedDrawable = null;
+				invalidate();
+				return;
+			}
+
+			final String cleanUrl = url.trim();
+			if (cleanUrl.equals(loadedUrl) && (staticBitmap != null || animatedDrawable != null)) {
+				return;
+			}
+			loadedUrl = cleanUrl;
+
+			new Thread(new Runnable() {
+				@Override
+				public void run() {
+					HttpURLConnection conn = null;
+					try {
+						URL target = new URL(cleanUrl);
+						conn = (HttpURLConnection) target.openConnection();
+						conn.setConnectTimeout(10000);
+						conn.setReadTimeout(15000);
+						conn.setDoInput(true);
+						conn.connect();
+
+						try (InputStream is = conn.getInputStream()) {
+							ByteArrayOutputStream out = new ByteArrayOutputStream();
+							byte[] buf = new byte[8192];
+							int n;
+							while ((n = is.read(buf)) != -1) {
+								out.write(buf, 0, n);
+							}
+							final byte[] bytes = out.toByteArray();
+
+							if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && isGifBytes(bytes)) {
+								final Drawable anim = ImageDecoder.decodeDrawable(ImageDecoder.createSource(bytes));
+								post(new Runnable() {
+									@Override
+									public void run() {
+										if (!cleanUrl.equals(loadedUrl)) return;
+										stopAnimation();
+										staticBitmap = null;
+										animatedDrawable = anim;
+										configureAnimatedDrawable(animatedDrawable);
+										invalidate();
+									}
+								});
+							} else {
+								final Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+								post(new Runnable() {
+									@Override
+									public void run() {
+										if (!cleanUrl.equals(loadedUrl)) return;
+										stopAnimation();
+										animatedDrawable = null;
+										staticBitmap = bmp;
+										invalidate();
+									}
+								});
+							}
+						}
+					} catch (Exception ignored) {
+					} finally {
+						if (conn != null) conn.disconnect();
+					}
+				}
+			}).start();
+		}
+
+		private boolean isGifBytes(byte[] bytes) {
+			if (bytes == null || bytes.length < 6) return false;
+			String sig = new String(bytes, 0, 6, StandardCharsets.US_ASCII);
+			return "GIF87a".equals(sig) || "GIF89a".equals(sig);
+		}
+
+		private void configureAnimatedDrawable(Drawable d) {
+			if (d == null) return;
+			int w = d.getIntrinsicWidth() > 0 ? d.getIntrinsicWidth() : Math.max(1, getWidth());
+			int h = d.getIntrinsicHeight() > 0 ? d.getIntrinsicHeight() : Math.max(1, getHeight());
+			d.setBounds(0, 0, w, h);
+			d.setCallback(new Drawable.Callback() {
+				@Override
+				public void invalidateDrawable(@NonNull Drawable who) {
+					invalidate();
+				}
+
+				@Override
+				public void scheduleDrawable(@NonNull Drawable who, @NonNull Runnable what, long when) {
+					postDelayed(what, Math.max(0L, when - SystemClock.uptimeMillis()));
+				}
+
+				@Override
+				public void unscheduleDrawable(@NonNull Drawable who, @NonNull Runnable what) {
+					removeCallbacks(what);
+				}
+			});
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && d instanceof AnimatedImageDrawable) {
+				((AnimatedImageDrawable) d).start();
+			}
+		}
+
+		private void stopAnimation() {
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && animatedDrawable instanceof AnimatedImageDrawable) {
+				((AnimatedImageDrawable) animatedDrawable).stop();
+			}
+		}
+
+		@Override
+		protected void onDetachedFromWindow() {
+			stopAnimation();
+			super.onDetachedFromWindow();
+		}
+
+		@Override
+		protected void onDraw(Canvas canvas) {
+			super.onDraw(canvas);
+			if (getWidth() <= 0 || getHeight() <= 0) return;
+
+			roundPath.reset();
+			roundPath.addRoundRect(
+				new RectF(0f, 0f, getWidth(), getHeight()),
+				cornerRadius,
+				cornerRadius,
+				Path.Direction.CW
+			);
+			canvas.save();
+			canvas.clipPath(roundPath);
+
+			if (staticBitmap != null && !staticBitmap.isRecycled()) {
+				drawCenterCrop(canvas, staticBitmap.getWidth(), staticBitmap.getHeight(), null);
+			} else if (animatedDrawable != null) {
+				int iw = animatedDrawable.getIntrinsicWidth() > 0 ? animatedDrawable.getIntrinsicWidth() : getWidth();
+				int ih = animatedDrawable.getIntrinsicHeight() > 0 ? animatedDrawable.getIntrinsicHeight() : getHeight();
+				drawCenterCrop(canvas, iw, ih, animatedDrawable);
+			} else {
+				float textY = (getHeight() / 2f) - ((placeholderTextPaint.descent() + placeholderTextPaint.ascent()) / 2f);
+				canvas.drawText("Ketuk untuk pasang banner profil", getWidth() / 2f, textY, placeholderTextPaint);
+			}
+
+			canvas.restore();
+		}
+
+		private void drawCenterCrop(Canvas canvas, int srcW, int srcH, Drawable drawable) {
+			float viewW = getWidth();
+			float viewH = getHeight();
+			float scale = Math.max(viewW / Math.max(1, srcW), viewH / Math.max(1, srcH));
+			float dx = (viewW - srcW * scale) * 0.5f;
+			float dy = (viewH - srcH * scale) * 0.5f;
+
+			centerCropMatrix.reset();
+			centerCropMatrix.postScale(scale, scale);
+			centerCropMatrix.postTranslate(dx, dy);
+
+			if (drawable != null) {
+				canvas.save();
+				canvas.concat(centerCropMatrix);
+				drawable.draw(canvas);
+				canvas.restore();
+			} else if (staticBitmap != null) {
+				canvas.drawBitmap(staticBitmap, centerCropMatrix, bitmapPaint);
+			}
+		}
+	}
+
+	private static class BannerCropView extends View {
+		private final Bitmap bitmap;
+		private final float targetAspectRatio;
+		private final Matrix drawMatrix = new Matrix();
+		private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+		private final Paint overlayPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final Path clipPath = new Path();
+		private ScaleGestureDetector scaleDetector;
+
+		private float currentScale = 1f;
+		private float minScale = 1f;
+		private float translateX = 0f;
+		private float translateY = 0f;
+		private float lastTouchX = 0f;
+		private float lastTouchY = 0f;
+		private boolean initialized = false;
+
+		BannerCropView(Context context, Bitmap bitmap, float aspectRatio) {
+			super(context);
+			this.bitmap = bitmap;
+			this.targetAspectRatio = aspectRatio;
+			overlayPaint.setColor(Color.parseColor("#B3000000"));
+			borderPaint.setColor(Color.parseColor("#38BDF8"));
+			borderPaint.setStyle(Paint.Style.STROKE);
+			borderPaint.setStrokeWidth(2f * context.getResources().getDisplayMetrics().density);
+
+			scaleDetector = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+				@Override
+				public boolean onScale(ScaleGestureDetector detector) {
+					float nextScale = currentScale * detector.getScaleFactor();
+					nextScale = Math.max(minScale, Math.min(minScale * 4f, nextScale));
+					float factor = nextScale / currentScale;
+					currentScale = nextScale;
+					translateX = detector.getFocusX() - factor * (detector.getFocusX() - translateX);
+					translateY = detector.getFocusY() - factor * (detector.getFocusY() - translateY);
+					clampTranslation();
+					invalidate();
+					return true;
+				}
+			});
+		}
+
+		private RectF getCropBoxRect() {
+			float vw = getWidth();
+			float vh = getHeight();
+			float boxW = vw * 0.90f;
+			float boxH = boxW / targetAspectRatio;
+			float maxH = vh * 0.65f;
+			if (boxH > maxH) {
+				boxH = maxH;
+				boxW = boxH * targetAspectRatio;
+			}
+			float left = (vw - boxW) * 0.5f;
+			float top = (vh - boxH) * 0.5f;
+			return new RectF(left, top, left + boxW, top + boxH);
+		}
+
+		@Override
+		protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+			super.onSizeChanged(w, h, oldw, oldh);
+			if (!initialized && w > 0 && h > 0 && bitmap != null) {
+				initialized = true;
+				RectF box = getCropBoxRect();
+				float sx = box.width() / bitmap.getWidth();
+				float sy = box.height() / bitmap.getHeight();
+				minScale = Math.max(sx, sy);
+				currentScale = minScale;
+				translateX = (w - bitmap.getWidth() * currentScale) * 0.5f;
+				translateY = (h - bitmap.getHeight() * currentScale) * 0.5f;
+				clampTranslation();
+			}
+		}
+
+		private void clampTranslation() {
+			if (bitmap == null) return;
+			RectF box = getCropBoxRect();
+			float imgW = bitmap.getWidth() * currentScale;
+			float imgH = bitmap.getHeight() * currentScale;
+
+			float maxTx = box.left;
+			float minTx = box.right - imgW;
+			float maxTy = box.top;
+			float minTy = box.bottom - imgH;
+
+			translateX = Math.max(minTx, Math.min(maxTx, translateX));
+			translateY = Math.max(minTy, Math.min(maxTy, translateY));
+		}
+
+		@Override
+		public boolean onTouchEvent(MotionEvent event) {
+			if (scaleDetector != null) {
+				scaleDetector.onTouchEvent(event);
+			}
+			switch (event.getActionMasked()) {
+				case MotionEvent.ACTION_DOWN:
+					lastTouchX = event.getX();
+					lastTouchY = event.getY();
+					break;
+				case MotionEvent.ACTION_MOVE:
+					if (scaleDetector == null || !scaleDetector.isInProgress()) {
+						float dx = event.getX() - lastTouchX;
+						float dy = event.getY() - lastTouchY;
+						translateX += dx;
+						translateY += dy;
+						clampTranslation();
+						invalidate();
+					}
+					lastTouchX = event.getX();
+					lastTouchY = event.getY();
+					break;
+			}
+			return true;
+		}
+
+		@Override
+		protected void onDraw(Canvas canvas) {
+			super.onDraw(canvas);
+			if (bitmap == null) return;
+
+			drawMatrix.reset();
+			drawMatrix.postScale(currentScale, currentScale);
+			drawMatrix.postTranslate(translateX, translateY);
+			canvas.drawBitmap(bitmap, drawMatrix, bitmapPaint);
+
+			RectF box = getCropBoxRect();
+			canvas.save();
+			clipPath.reset();
+			clipPath.addRect(box, Path.Direction.CW);
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+				canvas.clipOutPath(clipPath);
+			} else {
+				canvas.clipPath(clipPath, android.graphics.Region.Op.DIFFERENCE);
+			}
+			canvas.drawRect(0, 0, getWidth(), getHeight(), overlayPaint);
+			canvas.restore();
+
+			canvas.drawRect(box, borderPaint);
+		}
+
+		Bitmap extractCroppedBitmap(int outW, int outH) {
+			if (bitmap == null || getWidth() <= 0 || getHeight() <= 0) return null;
+			RectF box = getCropBoxRect();
+
+			float leftInBmp = (box.left - translateX) / currentScale;
+			float topInBmp = (box.top - translateY) / currentScale;
+			float wInBmp = box.width() / currentScale;
+			float hInBmp = box.height() / currentScale;
+
+			int x = Math.max(0, Math.round(leftInBmp));
+			int y = Math.max(0, Math.round(topInBmp));
+			int w = Math.min(Math.round(wInBmp), bitmap.getWidth() - x);
+			int h = Math.min(Math.round(hInBmp), bitmap.getHeight() - y);
+			if (w <= 0 || h <= 0) return null;
+
+			Bitmap sub = Bitmap.createBitmap(bitmap, x, y, w, h);
+			return Bitmap.createScaledBitmap(sub, outW, outH, true);
+		}
 	}
 
 	private static class CircleCropView extends View {
