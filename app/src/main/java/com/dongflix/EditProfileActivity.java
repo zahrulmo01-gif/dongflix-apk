@@ -58,6 +58,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Locale;
@@ -73,6 +74,7 @@ public class EditProfileActivity extends AppCompatActivity {
 	private static final String CLOUDINARY_UPLOAD_URL =
 		"https://api.cloudinary.com/v1_1/" + CLOUDINARY_CLOUD_NAME + "/image/upload";
 	private static final int REQ_PICK_IMAGE = 401;
+	private static final int MAX_GIF_BYTES = 8 * 1024 * 1024; // 8 MB safety cap
 
 	private FirebaseUser currentUser;
 	private DatabaseReference userNodeRef;
@@ -1130,7 +1132,11 @@ public class EditProfileActivity extends AppCompatActivity {
 		try {
 			Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
 			intent.setType("image/*");
-			startActivityForResult(Intent.createChooser(intent, "Pilih Foto Profil"), REQ_PICK_IMAGE);
+			intent.addCategory(Intent.CATEGORY_OPENABLE);
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+				intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/jpeg", "image/png", "image/webp", "image/gif"});
+			}
+			startActivityForResult(Intent.createChooser(intent, "Pilih Foto atau GIF Profil"), REQ_PICK_IMAGE);
 		} catch (Exception e) {
 			DongflixToast.show(this, "Tidak dapat membuka galeri");
 		}
@@ -1140,12 +1146,63 @@ public class EditProfileActivity extends AppCompatActivity {
 	protected void onActivityResult(int requestCode, int resultCode, Intent data) {
 		super.onActivityResult(requestCode, resultCode, data);
 		if (requestCode == REQ_PICK_IMAGE && resultCode == RESULT_OK && data != null && data.getData() != null) {
-			Bitmap loaded = decodeSampledBitmapFromUri(data.getData(), 1280);
+			Uri uri = data.getData();
+			if (isGifUri(uri)) {
+				byte[] gifBytes = readBytesFromUri(uri, MAX_GIF_BYTES);
+				if (gifBytes == null || gifBytes.length == 0) {
+					DongflixToast.show(this, "Gagal memuat GIF (terlalu besar atau tidak dapat dibaca)");
+					return;
+				}
+				uploadRawBytesToCloudinary(gifBytes, "avatar.gif", "image/gif");
+				return;
+			}
+
+			Bitmap loaded = decodeSampledBitmapFromUri(uri, 1280);
 			if (loaded == null) {
 				DongflixToast.show(this, "Gagal memuat gambar");
 				return;
 			}
 			openInteractiveCropDialog(loaded);
+		}
+	}
+
+	private boolean isGifUri(Uri uri) {
+		try {
+			String mime = getContentResolver().getType(uri);
+			if (mime != null && "image/gif".equalsIgnoreCase(mime.trim())) {
+				return true;
+			}
+		} catch (Exception ignored) {}
+
+		try (InputStream is = getContentResolver().openInputStream(uri)) {
+			if (is == null) return false;
+			byte[] header = new byte[6];
+			int read = is.read(header);
+			if (read == 6) {
+				String sig = new String(header, StandardCharsets.US_ASCII);
+				return "GIF87a".equals(sig) || "GIF89a".equals(sig);
+			}
+		} catch (Exception ignored) {}
+		return false;
+	}
+
+	private byte[] readBytesFromUri(Uri uri, int maxBytes) {
+		try (InputStream is = getContentResolver().openInputStream(uri)) {
+			if (is == null) return null;
+			ByteArrayOutputStream out = new ByteArrayOutputStream();
+			byte[] buf = new byte[8192];
+			int n;
+			int total = 0;
+			while ((n = is.read(buf)) != -1) {
+				total += n;
+				if (total > maxBytes) {
+					return null;
+				}
+				out.write(buf, 0, n);
+			}
+			return out.toByteArray();
+		} catch (Exception e) {
+			return null;
 		}
 	}
 
@@ -1269,23 +1326,27 @@ public class EditProfileActivity extends AppCompatActivity {
 	}
 
 	private void uploadCroppedBitmapToCloudinary(final Bitmap croppedBitmap) {
+		ByteArrayOutputStream baos = new ByteArrayOutputStream();
+		croppedBitmap.compress(Bitmap.CompressFormat.JPEG, 85, baos);
+		uploadRawBytesToCloudinary(baos.toByteArray(), "avatar.jpg", "image/jpeg");
+	}
+
+	private void uploadRawBytesToCloudinary(final byte[] fileBytes, final String fileName, final String mimeType) {
 		isUploadingPhoto = true;
 		if (avatarUploadSpinner != null) avatarUploadSpinner.setVisibility(View.VISIBLE);
-		if (tvChangePhotoLabel != null) tvChangePhotoLabel.setText("Mengunggah foto...");
+		if (tvChangePhotoLabel != null) {
+			tvChangePhotoLabel.setText("image/gif".equals(mimeType) ? "Mengunggah GIF..." : "Mengunggah foto...");
+		}
 
 		new Thread(new Runnable() {
 			@Override
 			public void run() {
 				HttpURLConnection conn = null;
-				String boundary = "----DongflixCrop" + System.currentTimeMillis();
+				String boundary = "----DongflixUpload" + System.currentTimeMillis();
 				String lineEnd = "\r\n";
 				String twoHyphens = "--";
 
 				try {
-					ByteArrayOutputStream baos = new ByteArrayOutputStream();
-					croppedBitmap.compress(Bitmap.CompressFormat.JPEG, 85, baos);
-					byte[] jpegBytes = baos.toByteArray();
-
 					URL url = new URL(CLOUDINARY_UPLOAD_URL);
 					conn = (HttpURLConnection) url.openConnection();
 					conn.setDoInput(true);
@@ -1303,9 +1364,9 @@ public class EditProfileActivity extends AppCompatActivity {
 					dos.writeBytes(CLOUDINARY_UPLOAD_PRESET + lineEnd);
 
 					dos.writeBytes(twoHyphens + boundary + lineEnd);
-					dos.writeBytes("Content-Disposition: form-data; name=\"file\"; filename=\"avatar.jpg\"" + lineEnd);
-					dos.writeBytes("Content-Type: image/jpeg" + lineEnd + lineEnd);
-					dos.write(jpegBytes);
+					dos.writeBytes("Content-Disposition: form-data; name=\"file\"; filename=\"" + fileName + "\"" + lineEnd);
+					dos.writeBytes("Content-Type: " + mimeType + lineEnd + lineEnd);
+					dos.write(fileBytes);
 					dos.writeBytes(lineEnd);
 
 					dos.writeBytes(twoHyphens + boundary + twoHyphens + lineEnd);
