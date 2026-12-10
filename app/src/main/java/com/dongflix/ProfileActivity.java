@@ -138,11 +138,6 @@ public class ProfileActivity extends AppCompatActivity {
 		return outfitFont;
 	}
 
-	private long calculateLevel(long exp) {
-		if (exp <= 0L) return 1L;
-		return ((exp - 1L) / 1000L) + 1L;
-	}
-
 	private void buildUi() {
 		float d = getResources().getDisplayMetrics().density;
 		int statusH = 0;
@@ -160,13 +155,13 @@ public class ProfileActivity extends AppCompatActivity {
 		LinearLayout body = new LinearLayout(this);
 		body.setOrientation(LinearLayout.VERTICAL);
 
-		// Wadah kepala profil dengan banner tembus statusbar, header, dan setengah area profil
+		// Wadah kepala profil dengan banner besar ala TikTok menembus statusbar & header
 		FrameLayout topHeaderFrame = new FrameLayout(this);
 		topHeaderFrame.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 
-		int bannerHeight = statusH + (int) (205 * d);
+		int bannerHeight = statusH + (int) (265 * d);
 
 		bannerFallbackGlow = new View(this);
 		bannerFallbackGlow.setLayoutParams(new FrameLayout.LayoutParams(
@@ -187,7 +182,7 @@ public class ProfileActivity extends AppCompatActivity {
 		ivBannerBg.setVisibility(View.GONE);
 		topHeaderFrame.addView(ivBannerBg);
 
-		// Gradasi halus menutupi banner agar menyatu mulus ke #0B0C10 tanpa garis terpotong
+		// Gradasi halus menutupi bagian bawah banner agar menyatu ke #0B0C10 tanpa garis terpotong
 		bannerGradientOverlay = new View(this);
 		bannerGradientOverlay.setLayoutParams(new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, bannerHeight, Gravity.TOP
@@ -195,9 +190,9 @@ public class ProfileActivity extends AppCompatActivity {
 		GradientDrawable bannerFade = new GradientDrawable(
 			GradientDrawable.Orientation.TOP_BOTTOM,
 			new int[]{
-				Color.parseColor("#260B0C10"),
-				Color.parseColor("#590B0C10"),
-				Color.parseColor("#CC0B0C10"),
+				Color.parseColor("#1A0B0C10"),
+				Color.parseColor("#4D0B0C10"),
+				Color.parseColor("#B80B0C10"),
 				Color.parseColor("#FF0B0C10")
 			}
 		);
@@ -207,7 +202,7 @@ public class ProfileActivity extends AppCompatActivity {
 		// Konten identitas profil di atas banner
 		topSection = new LinearLayout(this);
 		topSection.setOrientation(LinearLayout.VERTICAL);
-		topSection.setPadding((int) (20 * d), statusH + (int) (74 * d), (int) (20 * d), (int) (22 * d));
+		topSection.setPadding((int) (20 * d), statusH + (int) (118 * d), (int) (20 * d), (int) (22 * d));
 		topSection.setBackgroundColor(Color.TRANSPARENT);
 
 		// Overlay headerWrap (transparent at top so banner shows through; gains dark color + thin stroke on scroll)
@@ -299,7 +294,7 @@ public class ProfileActivity extends AppCompatActivity {
 		headerStroke.setAlpha(0f);
 		headerWrap.addView(headerStroke);
 
-		avatarDecor = new AvatarDecorationView(this, 86, false);
+		avatarDecor = new AvatarDecorationView(this, 88, false);
 		LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
