@@ -65,6 +65,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -219,7 +220,6 @@ public class EditProfileActivity extends AppCompatActivity {
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 
-		// Ukuran banner proporsional GIF (16:9) & berakhir di sekitar setengah foto profil
 		final int avatarSizeDp = 88;
 		final int avatarHalfPx = (int) ((avatarSizeDp * 0.5f) * d);
 		int bannerHeightPx = Math.round(screenW * (9f / 16f));
@@ -236,7 +236,6 @@ public class EditProfileActivity extends AppCompatActivity {
 		));
 		bannerHolder.addView(bannerPreviewView);
 
-		// Gradasi halus di bagian bawah banner agar menyatu ke #0B0C10 tanpa garis potong tajam
 		View bottomFade = new View(this);
 		bottomFade.setLayoutParams(new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, (int) (110 * d), Gravity.BOTTOM
@@ -268,7 +267,6 @@ public class EditProfileActivity extends AppCompatActivity {
 		bannerHolder.setOnClickListener(pickBannerClick);
 		scrollBody.addView(bannerHolder);
 
-		// Konten profil mulai di pertengahan tinggi banner (setengah foto profil)
 		int topContentPad = Math.max(statusH + (int) (54 * d), bannerHeightPx - avatarHalfPx);
 		LinearLayout content = new LinearLayout(this);
 		content.setOrientation(LinearLayout.VERTICAL);
@@ -282,7 +280,6 @@ public class EditProfileActivity extends AppCompatActivity {
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 
-		// Blok Avatar di kiri + Nama & @Username di sisi kanan
 		LinearLayout avatarSection = new LinearLayout(this);
 		avatarSection.setOrientation(LinearLayout.VERTICAL);
 		LinearLayout.LayoutParams avSecLp = new LinearLayout.LayoutParams(
@@ -390,7 +387,6 @@ public class EditProfileActivity extends AppCompatActivity {
 		avatarSection.addView(identityRow);
 		content.addView(avatarSection);
 
-		// Kartu 1: Nama, Username, Bingkai Avatar, Email (hanya lihat)
 		LinearLayout identityCard = createSectionCard(d);
 
 		tvNameValue = new TextView(this);
@@ -470,7 +466,6 @@ public class EditProfileActivity extends AppCompatActivity {
 
 		content.addView(identityCard);
 
-		// Seksi Info dasar: Bio
 		TextView tvBasicHeader = new TextView(this);
 		tvBasicHeader.setText("Info dasar");
 		tvBasicHeader.setTextColor(Color.parseColor("#94A3B8"));
@@ -518,7 +513,6 @@ public class EditProfileActivity extends AppCompatActivity {
 		scroll.addView(scrollBody);
 		root.addView(scroll);
 
-		// Top Bar transparan mengambang di atas banner & statusbar
 		FrameLayout topBar = new FrameLayout(this);
 		topBar.setPadding((int) (14 * d), statusH + (int) (10 * d), (int) (14 * d), (int) (10 * d));
 		topBar.setLayoutParams(new FrameLayout.LayoutParams(
@@ -1376,7 +1370,7 @@ public class EditProfileActivity extends AppCompatActivity {
 			return null;
 		}
 		try {
-			ImageDecoder.Source source = ImageDecoder.createSource(gifBytes);
+			ImageDecoder.Source source = ImageDecoder.createSource(ByteBuffer.wrap(gifBytes));
 			return ImageDecoder.decodeDrawable(source);
 		} catch (Exception e) {
 			return null;
@@ -1934,7 +1928,7 @@ public class EditProfileActivity extends AppCompatActivity {
 							final byte[] bytes = out.toByteArray();
 
 							if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && isGifBytes(bytes)) {
-								final Drawable anim = ImageDecoder.decodeDrawable(ImageDecoder.createSource(bytes));
+								final Drawable anim = ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(bytes)));
 								post(new Runnable() {
 									@Override
 									public void run() {
