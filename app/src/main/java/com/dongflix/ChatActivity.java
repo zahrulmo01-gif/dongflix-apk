@@ -1446,7 +1446,7 @@ public class ChatActivity extends AppCompatActivity {
 
 		LinearLayout primaryGroup = new LinearLayout(this);
 		primaryGroup.setOrientation(LinearLayout.VERTICAL);
-		primaryGroup.setLayoutParams(new ViewGroup.LayoutParams(
+		primaryGroup.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 		GradientDrawable grpBg = new GradientDrawable();
@@ -1901,6 +1901,17 @@ public class ChatActivity extends AppCompatActivity {
 		return "author:" + author;
 	}
 
+	private String extractBannerUrl(HashMap<String, Object> prof) {
+		if (prof == null) return "";
+		if (prof.get("bannerUrl") != null && !prof.get("bannerUrl").toString().trim().isEmpty()) {
+			return prof.get("bannerUrl").toString().trim();
+		}
+		if (prof.get("bannerURL") != null && !prof.get("bannerURL").toString().trim().isEmpty()) {
+			return prof.get("bannerURL").toString().trim();
+		}
+		return "";
+	}
+
 	private void renderMessages(List<HashMap<String, Object>> msgList) {
 		if (messagesContainer == null) return;
 		messagesContainer.removeAllViews();
@@ -1975,14 +1986,6 @@ public class ChatActivity extends AppCompatActivity {
 				frameUrl = item.get("avatarFrame").toString().trim();
 			}
 
-			String bannerUrl = "";
-			if (liveProf != null && liveProf.get("bannerUrl") != null) {
-				bannerUrl = liveProf.get("bannerUrl").toString().trim();
-			}
-			if (bannerUrl.isEmpty() && liveProf != null && liveProf.get("bannerURL") != null) {
-				bannerUrl = liveProf.get("bannerURL").toString().trim();
-			}
-
 			long exp = liveProf != null && liveProf.get("exp") != null
 				? parseLongVal(liveProf.get("exp"))
 				: parseLongVal(item.get("exp"));
@@ -1992,10 +1995,14 @@ public class ChatActivity extends AppCompatActivity {
 				|| (currentUser != null && currentUser.getUid().equals(uid));
 			boolean isEdited = Boolean.TRUE.equals(item.get("edited"));
 
+			String bannerUrl = isMine ? extractBannerUrl(myProf) : extractBannerUrl(liveProf);
+			if (bannerUrl.isEmpty()) {
+				bannerUrl = extractBannerUrl(liveProf != null ? liveProf : myProf);
+			}
+
 			final String text = item.get("text") != null ? item.get("text").toString() : "";
 			final String stickerUrl = item.get("stickerUrl") != null ? item.get("stickerUrl").toString() : "";
 
-			// Pembungkus item pesan penuh (untuk banner latar belakang di luar bubble bagi pengirim lain)
 			FrameLayout itemOuterFrame = new FrameLayout(this);
 			LinearLayout.LayoutParams outerLp = new LinearLayout.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -2003,7 +2010,7 @@ public class ChatActivity extends AppCompatActivity {
 			outerLp.bottomMargin = isLastInGroup ? (int) (12 * d) : (int) (4 * d);
 			itemOuterFrame.setLayoutParams(outerLp);
 
-			if (!isMine && !bannerUrl.isEmpty()) {
+			if (!bannerUrl.isEmpty()) {
 				float cardRadius = 18 * d;
 				itemOuterFrame.setBackground(createSolidSurface(cardRadius, Color.parseColor("#11131C"), Color.parseColor("#1AFFFFFF")));
 				itemOuterFrame.setClipToOutline(true);
@@ -2033,7 +2040,7 @@ public class ChatActivity extends AppCompatActivity {
 			row.setOrientation(LinearLayout.HORIZONTAL);
 			row.setGravity(isMine ? Gravity.END : (Gravity.START | Gravity.BOTTOM));
 			row.setClipChildren(false);
-			if (!isMine && !bannerUrl.isEmpty()) {
+			if (!bannerUrl.isEmpty()) {
 				row.setPadding((int) (8 * d), (int) (8 * d), (int) (8 * d), (int) (8 * d));
 			}
 			row.setLayoutParams(new FrameLayout.LayoutParams(
@@ -2077,7 +2084,6 @@ public class ChatActivity extends AppCompatActivity {
 			);
 			bubbleCol.setLayoutParams(bColLp);
 
-			// Nama & badge pengirim di luar & di atas bubble (pada chat paling atas rangkaian pengirim lain)
 			if (!isMine && isFirstInGroup) {
 				LinearLayout metaRow = new LinearLayout(this);
 				metaRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -2110,7 +2116,6 @@ public class ChatActivity extends AppCompatActivity {
 				bubbleCol.addView(metaRow);
 			}
 
-			// Tampilan balasan di luar bubble (di atas bubble)
 			Object replyObj = item.get("replyTo");
 			if (replyObj instanceof Map) {
 				Map<?, ?> rMap = (Map<?, ?>) replyObj;
@@ -2222,7 +2227,6 @@ public class ChatActivity extends AppCompatActivity {
 
 			bubbleCol.addView(bubble);
 
-			// Waktu di luar bubble: bawah kanan jika diri sendiri, bawah kiri jika pengguna lain
 			TextView tvTime = new TextView(this);
 			tvTime.setText((isEdited ? "diedit • " : "") + formatClock(ts));
 			tvTime.setTextColor(Color.parseColor("#94A3B8"));
