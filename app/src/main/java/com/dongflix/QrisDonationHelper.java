@@ -3,6 +3,7 @@ package com.dongflix;
 import android.app.Activity;
 import android.content.ContentValues;
 import android.content.Context;
+import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -13,6 +14,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.provider.OpenableColumns;
 import androidx.annotation.NonNull;
 import com.google.android.gms.tasks.OnFailureListener;
 import com.google.android.gms.tasks.OnSuccessListener;
@@ -34,6 +36,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.security.MessageDigest;
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -351,7 +354,7 @@ public class QrisDonationHelper {
 		// (hanya tanggal, jam diabaikan). Jika tidak ada tanggal sama sekali -> tetap verifikasi.
 		boolean otherDateDetected = false;
 		if (!dateFound) {
-			String numericDateRegex = "(?<![0-9])(?:[0-3]?[0-9][/-\\.][01]?[0-9][/-\\.](?:20)?[0-9]{2}|20[0-9]{2}[/-][01]?[0-9][/-][0-3]?[0-9])(?![0-9])";
+			String numericDateRegex = "(?<![0-9])(?:[0-3]?[0-9][./-][01]?[0-9][./-](?:20)?[0-9]{2}|20[0-9]{2}[/-][01]?[0-9][/-][0-3]?[0-9])(?![0-9])";
 			String monthDateRegex = "(?<![A-Z0-9])(?:[0-3]?[0-9]\\s+(?:JAN(?:UARI|UARY)?|FEB(?:RUARI|RUARY)?|MAR(?:ET|CH)?|APR(?:IL)?|MEI|MAY|JUN(?:I|E)?|JUL(?:I|Y)?|AG(?:T|U|USTUS)|AUG(?:UST)?|SEP(?:T|TEMBER)?|OKT(?:OBER)?|OCT(?:OBER)?|NOP|NOV(?:EMBER)?|DES(?:EMBER)?|DEC(?:EMBER)?)(?:\\s+20[0-9]{2})?|(?:JAN(?:UARI|UARY)?|FEB(?:RUARI|RUARY)?|MAR(?:ET|CH)?|APR(?:IL)?|MEI|MAY|JUN(?:I|E)?|JUL(?:I|Y)?|AG(?:T|U|USTUS)|AUG(?:UST)?|SEP(?:T|TEMBER)?|OKT(?:OBER)?|OCT(?:OBER)?|NOP|NOV(?:EMBER)?|DES(?:EMBER)?|DEC(?:EMBER)?)\\s+[0-3]?[0-9],?\\s+20[0-9]{2})(?![A-Z0-9])";
 			if (Pattern.compile(numericDateRegex).matcher(normalizedUpper).find()
 				|| Pattern.compile(monthDateRegex).matcher(normalizedUpper).find()) {
@@ -389,6 +392,43 @@ public class QrisDonationHelper {
 		final long nominal,
 		@NonNull final VerificationCallback callback
 	) {
+		final String rawFileName = extractDisplayFileName(activity, imageUri);
+		final String safeFileKey = sanitizeFirebaseKey(rawFileName);
+		final byte[] imgBytes = readUriBytes(activity, imageUri);
+		final String fileHash = computeSha256(imgBytes);
+
+		FirebaseDatabase.getInstance().getReference("donation_proofs")
+			.addListenerForSingleValueEvent(new ValueEventListener() {
+				@Override
+				public void onDataChange(@NonNull DataSnapshot snapshot) {
+					boolean dupName = !safeFileKey.isEmpty() && snapshot.child("files").child(safeFileKey).exists();
+					boolean dupHash = !fileHash.isEmpty() && snapshot.child("hashes").child(fileHash).exists();
+					if (dupName || dupHash) {
+						callback.onResult(false, nominal, "duplicate", "Bukti transfer ini sudah pernah digunakan sebelumnya.");
+						return;
+					}
+					runOcrAndSave(activity, imageUri, userKey, displayName, email, nominal, rawFileName, safeFileKey, fileHash, callback);
+				}
+
+				@Override
+				public void onCancelled(@NonNull DatabaseError error) {
+					runOcrAndSave(activity, imageUri, userKey, displayName, email, nominal, rawFileName, safeFileKey, fileHash, callback);
+				}
+			});
+	}
+
+	private static void runOcrAndSave(
+		@NonNull final Activity activity,
+		@NonNull final Uri imageUri,
+		@NonNull final String userKey,
+		@NonNull final String displayName,
+		@NonNull final String email,
+		final long nominal,
+		@NonNull final String rawFileName,
+		@NonNull final String safeFileKey,
+		@NonNull final String fileHash,
+		@NonNull final VerificationCallback callback
+	) {
 		try {
 			InputImage image = InputImage.fromFilePath(activity, imageUri);
 			TextRecognizer recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
@@ -398,7 +438,7 @@ public class QrisDonationHelper {
 					public void onSuccess(Text visionText) {
 						String rawText = visionText != null ? visionText.getText() : "";
 						ReceiptCheckResult check = analyzeReceiptText(rawText, nominal);
-						saveDonationAndNotify(activity, imageUri, userKey, displayName, email, nominal, check, callback);
+						saveDonationAndNotify(activity, imageUri, userKey, displayName, email, nominal, rawFileName, safeFileKey, fileHash, check, callback);
 					}
 				})
 				.addOnFailureListener(new OnFailureListener() {
@@ -408,7 +448,7 @@ public class QrisDonationHelper {
 						check.autoVerified = false;
 						check.summaryReason = "Menunggu cek manual (gambar bukti belum terbaca OCR)";
 						check.ocrSnippet = "";
-						saveDonationAndNotify(activity, imageUri, userKey, displayName, email, nominal, check, callback);
+						saveDonationAndNotify(activity, imageUri, userKey, displayName, email, nominal, rawFileName, safeFileKey, fileHash, check, callback);
 					}
 				});
 		} catch (IOException e) {
@@ -416,7 +456,7 @@ public class QrisDonationHelper {
 			check.autoVerified = false;
 			check.summaryReason = "Menunggu cek manual (gagal membaca file gambar)";
 			check.ocrSnippet = "";
-			saveDonationAndNotify(activity, imageUri, userKey, displayName, email, nominal, check, callback);
+			saveDonationAndNotify(activity, imageUri, userKey, displayName, email, nominal, rawFileName, safeFileKey, fileHash, check, callback);
 		}
 	}
 
@@ -427,6 +467,9 @@ public class QrisDonationHelper {
 		@NonNull final String displayName,
 		@NonNull final String email,
 		final long nominal,
+		@NonNull final String rawFileName,
+		@NonNull final String safeFileKey,
+		@NonNull final String fileHash,
 		@NonNull final ReceiptCheckResult check,
 		@NonNull final VerificationCallback callback
 	) {
@@ -445,11 +488,26 @@ public class QrisDonationHelper {
 		record.put("status", status);
 		record.put("method", "QRIS");
 		record.put("merchant", "RZ CELL");
+		record.put("fileName", rawFileName);
+		record.put("fileHash", fileHash);
 		record.put("reason", check.summaryReason);
 		record.put("merchantMatched", check.merchantMatched);
 		record.put("nominalMatched", check.nominalMatched);
 		record.put("dateMatched", check.dateMatched);
 		donationItemRef.setValue(record);
+
+		DatabaseReference proofsRef = FirebaseDatabase.getInstance().getReference("donation_proofs");
+		Map<String, Object> proofMeta = new HashMap<>();
+		proofMeta.put("userKey", userKey);
+		proofMeta.put("fileName", rawFileName);
+		proofMeta.put("nominal", nominal);
+		proofMeta.put("timestamp", now);
+		if (!safeFileKey.isEmpty()) {
+			proofsRef.child("files").child(safeFileKey).setValue(proofMeta);
+		}
+		if (!fileHash.isEmpty()) {
+			proofsRef.child("hashes").child(fileHash).setValue(proofMeta);
+		}
 
 		if (check.autoVerified) {
 			Map<String, Object> updates = new HashMap<>();
@@ -466,6 +524,7 @@ public class QrisDonationHelper {
 			+ "\nEmail: " + (email != null && !email.isEmpty() ? email : "-")
 			+ "\nUserKey: " + userKey
 			+ "\nNominal: " + formatRupiah(nominal)
+			+ "\nFile: " + (rawFileName.isEmpty() ? "-" : rawFileName)
 			+ "\nWaktu: " + dateStr
 			+ "\nCek RZ CELL: " + (check.merchantMatched ? "Cocok" : "Tidak terbaca")
 			+ "\nCek Nominal: " + (check.nominalMatched ? "Cocok" : "Tidak cocok")
@@ -537,6 +596,52 @@ public class QrisDonationHelper {
 					public void onCancelled(@NonNull DatabaseError error) {}
 				});
 		} catch (Exception ignored) {}
+	}
+
+	private static String extractDisplayFileName(Context ctx, Uri uri) {
+		if (ctx == null || uri == null) return "";
+		String name = "";
+		if ("content".equalsIgnoreCase(uri.getScheme())) {
+			Cursor cursor = null;
+			try {
+				cursor = ctx.getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null);
+				if (cursor != null && cursor.moveToFirst()) {
+					int idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+					if (idx >= 0) {
+						String val = cursor.getString(idx);
+						if (val != null) name = val.trim();
+					}
+				}
+			} catch (Exception ignored) {
+			} finally {
+				if (cursor != null) cursor.close();
+			}
+		}
+		if (name.isEmpty()) {
+			String seg = uri.getLastPathSegment();
+			if (seg != null) name = seg.trim();
+		}
+		return name;
+	}
+
+	private static String sanitizeFirebaseKey(String raw) {
+		if (raw == null) return "";
+		return raw.trim().toLowerCase(Locale.US).replaceAll("[.#$\\[\\]/\\\\\\s]+", "_");
+	}
+
+	private static String computeSha256(byte[] data) {
+		if (data == null || data.length == 0) return "";
+		try {
+			MessageDigest md = MessageDigest.getInstance("SHA-256");
+			byte[] digest = md.digest(data);
+			StringBuilder sb = new StringBuilder();
+			for (byte b : digest) {
+				sb.append(String.format(Locale.US, "%02x", b & 0xff));
+			}
+			return sb.toString();
+		} catch (Exception e) {
+			return "";
+		}
 	}
 
 	private static byte[] readUriBytes(Context ctx, Uri uri) {

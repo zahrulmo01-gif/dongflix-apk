@@ -696,7 +696,9 @@ public class DonationActivity extends AppCompatActivity {
 							public void run() {
 								uploadProgress.setVisibility(View.GONE);
 								tvUploadLabel.setText("Upload Bukti Transfer");
-								if (autoVerified) {
+								if ("duplicate".equalsIgnoreCase(status)) {
+									DongflixToast.show(DonationActivity.this, "Bukti transfer ini sudah pernah digunakan sebelumnya!");
+								} else if (autoVerified) {
 									DongflixToast.show(DonationActivity.this, "Donasi terverifikasi! Lencana centang biru aktif.");
 								} else {
 									DongflixToast.show(DonationActivity.this, "Bukti dikirim dan masuk daftar Diproses.");
