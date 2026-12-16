@@ -6,6 +6,7 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -40,6 +41,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
+import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -96,8 +98,20 @@ public class EditProfileActivity extends AppCompatActivity {
 	private String currentBannerUrl = "";
 	private String currentFrameUrl = "";
 	private String currentFrameName = "Tanpa bingkai";
+	private String currentNameColor = "";
+	private boolean isAdminUser = false;
+	private boolean isDonaturUser = false;
+	private boolean showKoleksiOnProfile = true;
+	private boolean showRiwayatOnProfile = false;
+	private boolean suppressPrivacySwitch = false;
 	private boolean isUploadingPhoto = false;
 	private boolean isUploadingBanner = false;
+
+	private LinearLayout nameColorCard;
+	private View nameColorDot;
+	private TextView tvNameColorValue;
+	private androidx.appcompat.widget.SwitchCompat swShowKoleksi;
+	private androidx.appcompat.widget.SwitchCompat swShowRiwayat;
 
 	private AvatarDecorationView avatarDecorPreview;
 	private BannerPreviewView bannerPreviewView;
@@ -509,6 +523,125 @@ public class EditProfileActivity extends AppCompatActivity {
 		));
 		content.addView(bioCard);
 
+		// Warna Nama (khusus Admin & Donatur)
+		nameColorCard = new LinearLayout(this);
+		nameColorCard.setOrientation(LinearLayout.HORIZONTAL);
+		nameColorCard.setGravity(Gravity.CENTER_VERTICAL);
+		nameColorCard.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (14 * d));
+		LinearLayout.LayoutParams ncLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		ncLp.topMargin = (int) (10 * d);
+		nameColorCard.setLayoutParams(ncLp);
+		GradientDrawable ncBg = new GradientDrawable();
+		ncBg.setColor(Color.parseColor("#12151C"));
+		ncBg.setCornerRadius(16 * d);
+		ncBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#16FFFFFF"));
+		nameColorCard.setBackground(ncBg);
+		nameColorCard.setVisibility(View.GONE);
+
+		LinearLayout ncCol = new LinearLayout(this);
+		ncCol.setOrientation(LinearLayout.VERTICAL);
+		ncCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		TextView tvNcTitle = new TextView(this);
+		tvNcTitle.setText("Warna Nama (Shimmer)");
+		tvNcTitle.setTextColor(Color.WHITE);
+		tvNcTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		styleText(tvNcTitle);
+		ncCol.addView(tvNcTitle);
+		tvNameColorValue = new TextView(this);
+		tvNameColorValue.setText("Default");
+		tvNameColorValue.setTextColor(Color.parseColor("#94A3B8"));
+		tvNameColorValue.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		styleText(tvNameColorValue);
+		ncCol.addView(tvNameColorValue);
+		nameColorCard.addView(ncCol);
+
+		nameColorDot = new View(this);
+		int dotPx = (int) (22 * d);
+		LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(dotPx, dotPx);
+		dotLp.rightMargin = (int) (8 * d);
+		nameColorDot.setLayoutParams(dotLp);
+		nameColorCard.addView(nameColorDot);
+
+		TextView ncChev = new TextView(this);
+		ncChev.setText("›");
+		ncChev.setTextColor(Color.parseColor("#64748B"));
+		ncChev.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+		nameColorCard.addView(ncChev);
+
+		nameColorCard.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				openNameColorPickerDialog();
+			}
+		});
+		content.addView(nameColorCard);
+
+		// Privasi Profil (Tampilkan Koleksi & Riwayat Tontonan ke Profil)
+		LinearLayout privacyCard = new LinearLayout(this);
+		privacyCard.setOrientation(LinearLayout.VERTICAL);
+		privacyCard.setPadding((int) (16 * d), (int) (12 * d), (int) (16 * d), (int) (12 * d));
+		LinearLayout.LayoutParams prLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		prLp.topMargin = (int) (10 * d);
+		privacyCard.setLayoutParams(prLp);
+		GradientDrawable prBg = new GradientDrawable();
+		prBg.setColor(Color.parseColor("#12151C"));
+		prBg.setCornerRadius(16 * d);
+		prBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#16FFFFFF"));
+		privacyCard.setBackground(prBg);
+
+		swShowKoleksi = buildPrivacySwitchRow(
+			privacyCard,
+			"Tampilkan Koleksi ke Profil",
+			"Pengunjung profil dapat melihat daftar koleksi favoritmu",
+			showKoleksiOnProfile,
+			d,
+			new CompoundButton.OnCheckedChangeListener() {
+				@Override
+				public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+					if (suppressPrivacySwitch) return;
+					showKoleksiOnProfile = isChecked;
+					if (userNodeRef != null) {
+						userNodeRef.child("showKoleksi").setValue(isChecked);
+						setResult(RESULT_OK);
+						DongflixToast.show(EditProfileActivity.this, isChecked ? "Koleksi ditampilkan di profil" : "Koleksi disembunyikan dari profil");
+					}
+				}
+			}
+		);
+
+		View pDiv = new View(this);
+		LinearLayout.LayoutParams pDivLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) (1 * d)));
+		pDivLp.topMargin = (int) (10 * d);
+		pDivLp.bottomMargin = (int) (10 * d);
+		pDiv.setLayoutParams(pDivLp);
+		pDiv.setBackgroundColor(Color.parseColor("#14FFFFFF"));
+		privacyCard.addView(pDiv);
+
+		swShowRiwayat = buildPrivacySwitchRow(
+			privacyCard,
+			"Tampilkan Riwayat Tontonan ke Profil",
+			"Pengunjung profil dapat melihat riwayat tontonanmu",
+			showRiwayatOnProfile,
+			d,
+			new CompoundButton.OnCheckedChangeListener() {
+				@Override
+				public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+					if (suppressPrivacySwitch) return;
+					showRiwayatOnProfile = isChecked;
+					if (userNodeRef != null) {
+						userNodeRef.child("showRiwayat").setValue(isChecked);
+						setResult(RESULT_OK);
+						DongflixToast.show(EditProfileActivity.this, isChecked ? "Riwayat ditampilkan di profil" : "Riwayat disembunyikan dari profil");
+					}
+				}
+			}
+		);
+		content.addView(privacyCard);
+
 		scrollBody.addView(content);
 		scroll.addView(scrollBody);
 		root.addView(scroll);
@@ -670,7 +803,187 @@ public class EditProfileActivity extends AppCompatActivity {
 		if (bannerPreviewView != null) {
 			bannerPreviewView.loadBannerUrl(currentBannerUrl);
 		}
+		if (nameColorCard != null) {
+			nameColorCard.setVisibility((isAdminUser || isDonaturUser) ? View.VISIBLE : View.GONE);
+		}
+		if (tvNameColorValue != null) {
+			tvNameColorValue.setText(currentNameColor.isEmpty() ? "Default" : currentNameColor.toUpperCase(Locale.US));
+		}
+		if (nameColorDot != null) {
+			GradientDrawable dotBg = new GradientDrawable();
+			dotBg.setShape(GradientDrawable.OVAL);
+			int c = Color.WHITE;
+			if (!currentNameColor.isEmpty()) {
+				try { c = Color.parseColor(currentNameColor); } catch (Exception ignored) {}
+			}
+			dotBg.setColor(c);
+			dotBg.setStroke(2, Color.parseColor("#44FFFFFF"));
+			nameColorDot.setBackground(dotBg);
+		}
+		suppressPrivacySwitch = true;
+		if (swShowKoleksi != null) swShowKoleksi.setChecked(showKoleksiOnProfile);
+		if (swShowRiwayat != null) swShowRiwayat.setChecked(showRiwayatOnProfile);
+		suppressPrivacySwitch = false;
 		syncSelectedFrameLabel();
+	}
+
+	private androidx.appcompat.widget.SwitchCompat buildPrivacySwitchRow(
+		LinearLayout parent,
+		String title,
+		String subtitle,
+		boolean checked,
+		float d,
+		CompoundButton.OnCheckedChangeListener listener
+	) {
+		LinearLayout row = new LinearLayout(this);
+		row.setOrientation(LinearLayout.HORIZONTAL);
+		row.setGravity(Gravity.CENTER_VERTICAL);
+		row.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+
+		LinearLayout col = new LinearLayout(this);
+		col.setOrientation(LinearLayout.VERTICAL);
+		LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+		cLp.rightMargin = (int) (10 * d);
+		col.setLayoutParams(cLp);
+
+		TextView tvT = new TextView(this);
+		tvT.setText(title);
+		tvT.setTextColor(Color.WHITE);
+		tvT.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		styleText(tvT);
+		col.addView(tvT);
+
+		TextView tvS = new TextView(this);
+		tvS.setText(subtitle);
+		tvS.setTextColor(Color.parseColor("#64748B"));
+		tvS.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+		styleText(tvS);
+		col.addView(tvS);
+
+		final androidx.appcompat.widget.SwitchCompat sw = new androidx.appcompat.widget.SwitchCompat(this);
+		sw.setChecked(checked);
+		int accent = ThemeAccentHelper.getPrimaryColor(this);
+		int[][] states = new int[][]{
+			new int[]{android.R.attr.state_checked},
+			new int[]{}
+		};
+		sw.setThumbTintList(new ColorStateList(states, new int[]{Color.WHITE, Color.parseColor("#94A3B8")}));
+		sw.setTrackTintList(new ColorStateList(states, new int[]{accent, Color.parseColor("#2A303E")}));
+		sw.setOnCheckedChangeListener(listener);
+
+		row.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				sw.toggle();
+			}
+		});
+		row.addView(col);
+		row.addView(sw);
+		parent.addView(row);
+		return sw;
+	}
+
+	private void openNameColorPickerDialog() {
+		float d = getResources().getDisplayMetrics().density;
+		final Dialog dialog = new Dialog(this);
+		dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+		LinearLayout root = new LinearLayout(this);
+		root.setOrientation(LinearLayout.VERTICAL);
+		root.setPadding((int) (18 * d), (int) (18 * d), (int) (18 * d), (int) (18 * d));
+		GradientDrawable bg = new GradientDrawable();
+		bg.setColor(Color.parseColor("#121620"));
+		bg.setCornerRadius(18 * d);
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
+		root.setBackground(bg);
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText("Pilih Warna Nama");
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+		styleText(tvTitle);
+		root.addView(tvTitle);
+
+		TextView tvSub = new TextView(this);
+		tvSub.setText("Nama akan tampil dengan efek shimmer mengikuti bentuk huruf.");
+		tvSub.setTextColor(Color.parseColor("#94A3B8"));
+		tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		styleText(tvSub);
+		LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		sLp.topMargin = (int) (4 * d);
+		sLp.bottomMargin = (int) (14 * d);
+		tvSub.setLayoutParams(sLp);
+		root.addView(tvSub);
+
+		final String[][] palette = new String[][]{
+			{"Default (Putih)", ""},
+			{"Biru Langit", "#38BDF8"},
+			{"Emas", "#FBBF24"},
+			{"Merah Muda", "#F472B6"},
+			{"Hijau Mint", "#34D399"},
+			{"Ungu Lavender", "#A78BFA"},
+			{"Coral", "#FB7185"},
+			{"Cyan", "#22D3EE"}
+		};
+
+		for (int i = 0; i < palette.length; i++) {
+			final String label = palette[i][0];
+			final String hex = palette[i][1];
+			LinearLayout item = new LinearLayout(this);
+			item.setOrientation(LinearLayout.HORIZONTAL);
+			item.setGravity(Gravity.CENTER_VERTICAL);
+			item.setPadding((int) (12 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
+			LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			iLp.bottomMargin = (int) (6 * d);
+			item.setLayoutParams(iLp);
+			boolean selected = hex.equalsIgnoreCase(currentNameColor);
+			GradientDrawable iBg = new GradientDrawable();
+			iBg.setColor(Color.parseColor(selected ? "#1C2434" : "#0E1118"));
+			iBg.setCornerRadius(12 * d);
+			iBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor(selected ? "#38BDF8" : "#18FFFFFF"));
+			item.setBackground(iBg);
+
+			View dot = new View(this);
+			LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams((int) (18 * d), (int) (18 * d));
+			dLp.rightMargin = (int) (10 * d);
+			dot.setLayoutParams(dLp);
+			GradientDrawable dBg = new GradientDrawable();
+			dBg.setShape(GradientDrawable.OVAL);
+			dBg.setColor(hex.isEmpty() ? Color.WHITE : Color.parseColor(hex));
+			dot.setBackground(dBg);
+			item.addView(dot);
+
+			TextView tvL = new TextView(this);
+			tvL.setText(label);
+			tvL.setTextColor(hex.isEmpty() ? Color.WHITE : Color.parseColor(hex));
+			tvL.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+			styleText(tvL);
+			item.addView(tvL);
+
+			item.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					currentNameColor = hex;
+					if (userNodeRef != null) {
+						userNodeRef.child("nameColor").setValue(hex);
+						setResult(RESULT_OK);
+					}
+					bindAllProfileFields();
+					DongflixToast.show(EditProfileActivity.this, hex.isEmpty() ? "Warna nama dikembalikan ke default" : "Warna nama diperbarui");
+					dialog.dismiss();
+				}
+			});
+			root.addView(item);
+		}
+
+		dialog.setContentView(root);
+		if (dialog.getWindow() != null) {
+			dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+			dialog.getWindow().setLayout((int) (320 * d), ViewGroup.LayoutParams.WRAP_CONTENT);
+		}
+		dialog.show();
 	}
 
 	private void syncSelectedFrameLabel() {
@@ -729,6 +1042,13 @@ public class EditProfileActivity extends AppCompatActivity {
 					String fn = snap.child("avatarFrameName").getValue().toString().trim();
 					if (!fn.isEmpty()) currentFrameName = fn;
 				}
+				String statusStr = snap.child("status").getValue() != null ? snap.child("status").getValue().toString().trim() : "";
+				isAdminUser = "admin".equalsIgnoreCase(statusStr);
+				isDonaturUser = Boolean.TRUE.equals(snap.child("isDonatur").getValue(Boolean.class));
+				currentNameColor = snap.child("nameColor").getValue() != null ? snap.child("nameColor").getValue().toString().trim() : "";
+				showKoleksiOnProfile = snap.child("showKoleksi").getValue() == null
+					|| Boolean.TRUE.equals(snap.child("showKoleksi").getValue(Boolean.class));
+				showRiwayatOnProfile = Boolean.TRUE.equals(snap.child("showRiwayat").getValue(Boolean.class));
 				bindAllProfileFields();
 			}
 

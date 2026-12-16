@@ -11,7 +11,7 @@ import android.widget.TextView;
 
 public class UserBadgeView extends LinearLayout {
 
-	private final TextView tvLevelBadge;
+	private final ShimmerTextView tvLevelBadge;
 	private final ShimmerIconView ivAdminCrown;
 	private final ShimmerIconView ivVerifiedBlue;
 
@@ -24,11 +24,12 @@ public class UserBadgeView extends LinearLayout {
 
 		float d = context.getResources().getDisplayMetrics().density;
 
-		tvLevelBadge = new TextView(context);
+		tvLevelBadge = new ShimmerTextView(context);
 		tvLevelBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
 		tvLevelBadge.setTypeface(null, Typeface.BOLD);
 		tvLevelBadge.setMaxLines(1);
-		tvLevelBadge.setPadding((int) (6.5f * d), (int) (1.5f * d), (int) (6.5f * d), (int) (1.5f * d));
+		tvLevelBadge.setPadding((int) (7f * d), (int) (1.8f * d), (int) (7f * d), (int) (1.8f * d));
+		tvLevelBadge.setShimmerEnabled(true);
 
 		ivAdminCrown = new ShimmerIconView(context);
 		int crownPx = (int) (16 * d);
@@ -66,22 +67,28 @@ public class UserBadgeView extends LinearLayout {
 		if (isAdmin) {
 			tvLevelBadge.setText("Lv999+");
 			tvLevelBadge.setTextColor(Color.parseColor("#451A03"));
-			GradientDrawable lvBg = new GradientDrawable();
+			GradientDrawable lvBg = new GradientDrawable(
+				GradientDrawable.Orientation.LEFT_RIGHT,
+				new int[]{Color.parseColor("#FDE047"), Color.parseColor("#F59E0B")}
+			);
 			lvBg.setCornerRadius(100f);
-			lvBg.setColor(Color.parseColor("#FBBF24"));
+			lvBg.setStroke(Math.max(1, (int) (0.8f * d)), Color.parseColor("#88FEF08A"));
 			tvLevelBadge.setBackground(lvBg);
 			ivAdminCrown.setVisibility(VISIBLE);
 		} else {
 			int level = computeLevelFromExp(exp);
 			tvLevelBadge.setText("Lv" + level);
-			tvLevelBadge.setTextColor(Color.parseColor("#38BDF8"));
-			GradientDrawable lvBg = new GradientDrawable();
+			tvLevelBadge.setTextColor(Color.WHITE);
+			GradientDrawable lvBg = new GradientDrawable(
+				GradientDrawable.Orientation.LEFT_RIGHT,
+				new int[]{Color.parseColor("#0284C7"), Color.parseColor("#6366F1")}
+			);
 			lvBg.setCornerRadius(100f);
-			lvBg.setColor(Color.parseColor("#2638BDF8"));
-			lvBg.setStroke(Math.max(1, (int) (0.8f * d)), Color.parseColor("#5538BDF8"));
+			lvBg.setStroke(Math.max(1, (int) (0.8f * d)), Color.parseColor("#6638BDF8"));
 			tvLevelBadge.setBackground(lvBg);
 			ivAdminCrown.setVisibility(GONE);
 		}
+		tvLevelBadge.setShimmerEnabled(true);
 		ivVerifiedBlue.setVisibility(isVerifiedDonatur ? VISIBLE : GONE);
 	}
 }

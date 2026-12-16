@@ -2143,6 +2143,9 @@ public class ChatActivity extends AppCompatActivity {
 				: (isUserAdmin(liveProf, email) || Boolean.TRUE.equals(item.get("isAdmin")));
 			boolean isDonatur = (liveProf != null && Boolean.TRUE.equals(liveProf.get("isDonatur")))
 				|| Boolean.TRUE.equals(item.get("isDonatur"));
+			String nameColor = liveProf != null && liveProf.get("nameColor") != null
+				? liveProf.get("nameColor").toString().trim()
+				: (item.get("nameColor") != null ? item.get("nameColor").toString().trim() : "");
 			final boolean isMine = isTestMsg
 				? Boolean.TRUE.equals(item.get("isMineTest"))
 				: ((!myEmail.isEmpty() && myEmail.equalsIgnoreCase(email))
@@ -2252,9 +2255,11 @@ public class ChatActivity extends AppCompatActivity {
 				metaLp.leftMargin = (int) (6 * d);
 				metaRow.setLayoutParams(metaLp);
 
-				TextView tvSender = new TextView(this);
+				ShimmerTextView tvSender = new ShimmerTextView(this);
 				tvSender.setText(authorName);
-				tvSender.setTextColor(isMsgAdmin ? Color.parseColor("#FBBF24") : Color.parseColor("#7DD3FC"));
+				int defSenderColor = isMsgAdmin ? Color.parseColor("#FBBF24") : Color.parseColor("#7DD3FC");
+				tvSender.setDefaultTextColor(defSenderColor);
+				tvSender.applyCustomNameColor(nameColor, isMsgAdmin || isDonatur);
 				tvSender.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 				tvSender.setMaxLines(1);
 				styleText(tvSender);

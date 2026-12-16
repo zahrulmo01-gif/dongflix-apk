@@ -78,7 +78,10 @@ public class ProfileActivity extends AppCompatActivity {
 	private int avatarHalfPx = 0;
 
 	private Typeface outfitFont;
-	private TextView tvHeaderTitle, tvName, tvUsername, tvBio, tvFollowersCount, tvFollowingCount, btnMainAction;
+	private TextView tvHeaderTitle, tvUsername, tvBio, tvFollowersCount, tvFollowingCount, btnMainAction;
+	private ShimmerTextView tvName;
+	private boolean targetShowKoleksi = true;
+	private boolean targetShowRiwayat = false;
 	private UserBadgeView userBadgeView;
 	private AvatarDecorationView avatarDecor, headerMiniAvatar;
 	private ImageView ivBannerBg;
@@ -357,17 +360,25 @@ public class ProfileActivity extends AppCompatActivity {
 			0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
 		));
 
-		LinearLayout nameRow = new LinearLayout(this);
+		final LinearLayout nameRow = new LinearLayout(this);
 		nameRow.setOrientation(LinearLayout.HORIZONTAL);
 		nameRow.setGravity(Gravity.CENTER_VERTICAL);
+		nameRow.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
 
-		tvName = new TextView(this);
+		tvName = new ShimmerTextView(this);
 		tvName.setText(loadedName);
+		tvName.setDefaultTextColor(Color.WHITE);
 		tvName.setTextColor(Color.WHITE);
 		tvName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
 		tvName.setTypeface(getOutfitTypeface(), Typeface.BOLD);
-		tvName.setMaxLines(1);
-		tvName.setEllipsize(TextUtils.TruncateAt.END);
+		tvName.setSingleLine(true);
+		tvName.setEllipsize(null);
+		tvName.setHorizontalFadingEdgeEnabled(true);
+		tvName.setFadingEdgeLength((int) (28 * d));
+		int initMaxW = Math.max((int) (120 * d), getResources().getDisplayMetrics().widthPixels - (int) (190 * d));
+		tvName.setMaxWidth(initMaxW);
 		nameRow.addView(tvName);
 
 		userBadgeView = new UserBadgeView(this);
@@ -376,6 +387,17 @@ public class ProfileActivity extends AppCompatActivity {
 		userBadgeView.setLayoutParams(bvLp);
 		userBadgeView.bindUserBadges(0L, false);
 		nameRow.addView(userBadgeView);
+		nameRow.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+			@Override
+			public void onLayoutChange(View v, int left, int top, int right, int bottom, int oldLeft, int oldTop, int oldRight, int oldBottom) {
+				int rowW = right - left;
+				int badgeW = userBadgeView != null ? userBadgeView.getMeasuredWidth() : 0;
+				int avail = rowW - badgeW - (int) (10 * d);
+				if (avail > (int) (60 * d) && tvName != null) {
+					tvName.setMaxWidth(avail);
+				}
+			}
+		});
 		rightIdentityCol.addView(nameRow);
 
 		tvUsername = new TextView(this);
@@ -1222,6 +1244,13 @@ public class ProfileActivity extends AppCompatActivity {
 
 				long exp = parseLongVal(snapshot.child("exp").getValue());
 				boolean isDonatur = Boolean.TRUE.equals(snapshot.child("isDonatur").getValue(Boolean.class));
+				String nameColor = strVal(snapshot, "nameColor");
+				targetShowKoleksi = snapshot.child("showKoleksi").getValue() == null
+					|| Boolean.TRUE.equals(snapshot.child("showKoleksi").getValue(Boolean.class));
+				targetShowRiwayat = Boolean.TRUE.equals(snapshot.child("showRiwayat").getValue(Boolean.class));
+				if (tvName != null) {
+					tvName.applyCustomNameColor(nameColor, isAdmin || isDonatur);
+				}
 				if (userBadgeView != null) {
 					userBadgeView.bindUserBadges(exp, isAdmin, isDonatur);
 				}
@@ -1263,6 +1292,39 @@ public class ProfileActivity extends AppCompatActivity {
 	}
 
 	private void renderKoleksiTab(float d) {
+		if (!isOwnProfile && !targetShowKoleksi) {
+			LinearLayout lockBox = new LinearLayout(this);
+			lockBox.setOrientation(LinearLayout.VERTICAL);
+			lockBox.setGravity(Gravity.CENTER);
+			lockBox.setPadding((int) (16 * d), (int) (42 * d), (int) (16 * d), (int) (42 * d));
+
+			FrameLayout iconWrap = new FrameLayout(this);
+			iconWrap.setLayoutParams(new LinearLayout.LayoutParams((int) (50 * d), (int) (50 * d)));
+			GradientDrawable iBg = new GradientDrawable();
+			iBg.setShape(GradientDrawable.OVAL);
+			iBg.setColor(Color.parseColor("#12151E"));
+			iBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1AFFFFFF"));
+			iconWrap.setBackground(iBg);
+			ImageView ivLock = new ImageView(this);
+			ivLock.setLayoutParams(new FrameLayout.LayoutParams((int) (22 * d), (int) (22 * d), Gravity.CENTER));
+			ivLock.setImageResource(android.R.drawable.ic_lock_lock);
+			ivLock.setColorFilter(Color.parseColor("#8E95A5"));
+			iconWrap.addView(ivLock);
+			lockBox.addView(iconWrap);
+
+			TextView tvMsg = new TextView(this);
+			tvMsg.setText("Pengguna ini menyembunyikan koleksi favoritnya.");
+			tvMsg.setTextColor(Color.parseColor("#8E95A5"));
+			tvMsg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+			tvMsg.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			tvMsg.setGravity(Gravity.CENTER);
+			LinearLayout.LayoutParams mLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			mLp.topMargin = (int) (12 * d);
+			tvMsg.setLayoutParams(mLp);
+			lockBox.addView(tvMsg);
+			contentContainer.addView(lockBox);
+			return;
+		}
 		ArrayList<HashMap<String, String>> list = new ArrayList<>();
 		if (latestSnapshot != null && latestSnapshot.child("favorites").exists()) {
 			for (DataSnapshot child : latestSnapshot.child("favorites").getChildren()) {
@@ -1334,7 +1396,7 @@ public class ProfileActivity extends AppCompatActivity {
 	}
 
 	private void renderRiwayatTab(float d) {
-		if (!isOwnProfile) {
+		if (!isOwnProfile && !targetShowRiwayat) {
 			LinearLayout lockBox = new LinearLayout(this);
 			lockBox.setOrientation(LinearLayout.VERTICAL);
 			lockBox.setGravity(Gravity.CENTER);

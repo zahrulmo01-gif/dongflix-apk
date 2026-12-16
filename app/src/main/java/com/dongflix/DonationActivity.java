@@ -554,8 +554,15 @@ public class DonationActivity extends AppCompatActivity {
 				if (verifiedBanner != null) {
 					verifiedBanner.setVisibility(isDonatur ? View.VISIBLE : View.GONE);
 				}
+				long nowMs = System.currentTimeMillis();
+				long maxPendingMs = 24L * 60L * 60L * 1000L;
 				List<DataSnapshot> list = new ArrayList<>();
 				for (DataSnapshot item : snapshot.child("donations").getChildren()) {
+					long ts = parseLongSafe(item.child("timestamp").getValue());
+					String st = item.child("status").getValue() != null ? item.child("status").getValue().toString() : "pending";
+					if ("pending".equalsIgnoreCase(st) && ts > 0L && (nowMs - ts) > maxPendingMs && item.getKey() != null) {
+						userRef.child("donations").child(item.getKey()).child("status").setValue("cancelled");
+					}
 					list.add(item);
 				}
 				Collections.sort(list, new Comparator<DataSnapshot>() {
@@ -597,8 +604,9 @@ public class DonationActivity extends AppCompatActivity {
 			long nominal = parseLongSafe(snap.child("nominal").getValue());
 			long ts = parseLongSafe(snap.child("timestamp").getValue());
 			String status = snap.child("status").getValue() != null ? snap.child("status").getValue().toString() : "pending";
-			String reason = snap.child("reason").getValue() != null ? snap.child("reason").getValue().toString() : "";
 			boolean isVerified = "verified".equalsIgnoreCase(status);
+			boolean isCancelled = "cancelled".equalsIgnoreCase(status)
+				|| (!isVerified && ts > 0L && (System.currentTimeMillis() - ts) > 24L * 60L * 60L * 1000L);
 
 			LinearLayout itemCard = createCard(d);
 			itemCard.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
@@ -617,16 +625,21 @@ public class DonationActivity extends AppCompatActivity {
 			tvNom.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 			topRow.addView(tvNom);
 
+			String statusText = isVerified ? "Terverifikasi" : (isCancelled ? "Dibatalkan" : "Diproses");
+			String statusHex = isVerified ? "#38BDF8" : (isCancelled ? "#EF4444" : "#FBBF24");
+			String pillBgHex = isVerified ? "#1838BDF8" : (isCancelled ? "#22EF4444" : "#24F59E0B");
+			String pillStrokeHex = isVerified ? "#5538BDF8" : (isCancelled ? "#55EF4444" : "#55F59E0B");
+
 			TextView tvStatus = new TextView(this);
-			tvStatus.setText(isVerified ? "Terverifikasi" : "Diproses");
-			tvStatus.setTextColor(Color.parseColor(isVerified ? "#38BDF8" : "#FBBF24"));
+			tvStatus.setText(statusText);
+			tvStatus.setTextColor(Color.parseColor(statusHex));
 			tvStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
 			tvStatus.setTypeface(getOutfitTypeface(), Typeface.BOLD);
 			tvStatus.setPadding((int) (10 * d), (int) (3 * d), (int) (10 * d), (int) (3 * d));
 			GradientDrawable stBg = new GradientDrawable();
-			stBg.setColor(Color.parseColor(isVerified ? "#1838BDF8" : "#24F59E0B"));
+			stBg.setColor(Color.parseColor(pillBgHex));
 			stBg.setCornerRadius(999f);
-			stBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor(isVerified ? "#5538BDF8" : "#55F59E0B"));
+			stBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor(pillStrokeHex));
 			tvStatus.setBackground(stBg);
 			topRow.addView(tvStatus);
 			itemCard.addView(topRow);
@@ -642,20 +655,6 @@ public class DonationActivity extends AppCompatActivity {
 			dtLp.topMargin = (int) (3 * d);
 			tvDate.setLayoutParams(dtLp);
 			itemCard.addView(tvDate);
-
-			if (!reason.isEmpty()) {
-				TextView tvReason = new TextView(this);
-				tvReason.setText(reason);
-				tvReason.setTextColor(Color.parseColor("#64748B"));
-				tvReason.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
-				tvReason.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-				LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
-					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-				);
-				rLp.topMargin = (int) (4 * d);
-				tvReason.setLayoutParams(rLp);
-				itemCard.addView(tvReason);
-			}
 
 			historyContainer.addView(itemCard);
 		}
@@ -700,7 +699,7 @@ public class DonationActivity extends AppCompatActivity {
 								if (autoVerified) {
 									DongflixToast.show(DonationActivity.this, "Donasi terverifikasi! Lencana centang biru aktif.");
 								} else {
-									DongflixToast.show(DonationActivity.this, "Bukti dikirim & masuk daftar Diproses untuk cek manual admin.");
+									DongflixToast.show(DonationActivity.this, "Bukti dikirim dan masuk daftar Diproses.");
 								}
 							}
 						});

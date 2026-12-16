@@ -347,7 +347,18 @@ public class QrisDonationHelper {
 				break;
 			}
 		}
-		res.dateMatched = dateFound;
+		// Jika tanggal hari ini tidak ditemukan, cek apakah ada tanggal lain pada struk
+		// (hanya tanggal, jam diabaikan). Jika tidak ada tanggal sama sekali -> tetap verifikasi.
+		boolean otherDateDetected = false;
+		if (!dateFound) {
+			String numericDateRegex = "(?<![0-9])(?:[0-3]?[0-9][/-\\.][01]?[0-9][/-\\.](?:20)?[0-9]{2}|20[0-9]{2}[/-][01]?[0-9][/-][0-3]?[0-9])(?![0-9])";
+			String monthDateRegex = "(?<![A-Z0-9])(?:[0-3]?[0-9]\\s+(?:JAN(?:UARI|UARY)?|FEB(?:RUARI|RUARY)?|MAR(?:ET|CH)?|APR(?:IL)?|MEI|MAY|JUN(?:I|E)?|JUL(?:I|Y)?|AG(?:T|U|USTUS)|AUG(?:UST)?|SEP(?:T|TEMBER)?|OKT(?:OBER)?|OCT(?:OBER)?|NOP|NOV(?:EMBER)?|DES(?:EMBER)?|DEC(?:EMBER)?)(?:\\s+20[0-9]{2})?|(?:JAN(?:UARI|UARY)?|FEB(?:RUARI|RUARY)?|MAR(?:ET|CH)?|APR(?:IL)?|MEI|MAY|JUN(?:I|E)?|JUL(?:I|Y)?|AG(?:T|U|USTUS)|AUG(?:UST)?|SEP(?:T|TEMBER)?|OKT(?:OBER)?|OCT(?:OBER)?|NOP|NOV(?:EMBER)?|DES(?:EMBER)?|DEC(?:EMBER)?)\\s+[0-3]?[0-9],?\\s+20[0-9]{2})(?![A-Z0-9])";
+			if (Pattern.compile(numericDateRegex).matcher(normalizedUpper).find()
+				|| Pattern.compile(monthDateRegex).matcher(normalizedUpper).find()) {
+				otherDateDetected = true;
+			}
+		}
+		res.dateMatched = dateFound || !otherDateDetected;
 
 		res.autoVerified = !res.hasFailureKeyword
 			&& res.merchantMatched
@@ -355,13 +366,15 @@ public class QrisDonationHelper {
 			&& res.dateMatched;
 
 		if (res.autoVerified) {
-			res.summaryReason = "Terverifikasi otomatis (RZ CELL, nominal & tanggal cocok)";
+			res.summaryReason = dateFound
+				? "Terverifikasi otomatis (RZ CELL, nominal & tanggal cocok)"
+				: "Terverifikasi otomatis (RZ CELL & nominal cocok, tanpa tanggal)";
 		} else {
 			List<String> missing = new ArrayList<>();
 			if (res.hasFailureKeyword) missing.add("status transaksi gagal");
 			if (!res.merchantMatched) missing.add("merchant RZ CELL tidak terbaca");
 			if (!res.nominalMatched) missing.add("nominal " + formatRupiah(expectedNominal) + " tidak cocok");
-			if (!res.dateMatched) missing.add("tanggal hari ini tidak cocok");
+			if (!res.dateMatched) missing.add("tanggal pada bukti tidak sesuai hari ini");
 			res.summaryReason = "Menunggu cek manual (" + android.text.TextUtils.join(", ", missing) + ")";
 		}
 		return res;

@@ -54,6 +54,9 @@ public class LeaderboardActivity extends AppCompatActivity {
 		long watchTotalMs;
 		int level;
 		boolean isDonatur;
+		long donaturNominal;
+		long donaturTodayNominal;
+		String nameColor;
 	}
 
 	private final ArrayList<LeaderboardEntry> allEntries = new ArrayList<>();
@@ -178,7 +181,13 @@ public class LeaderboardActivity extends AppCompatActivity {
 		btnMetricToggle.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
-				activeMetric = "EXP".equals(activeMetric) ? "Watch" : "EXP";
+				if ("EXP".equals(activeMetric)) {
+					activeMetric = "Watch";
+				} else if ("Watch".equals(activeMetric)) {
+					activeMetric = "Donasi";
+				} else {
+					activeMetric = "EXP";
+				}
 				tvMetricLabel.setText(activeMetric);
 				renderLeaderboard();
 			}
@@ -446,6 +455,23 @@ public class LeaderboardActivity extends AppCompatActivity {
 					entry.frameUrl = frame;
 					entry.role = role;
 					entry.isDonatur = Boolean.TRUE.equals(userSnap.child("isDonatur").getValue(Boolean.class));
+					entry.nameColor = safeSnapStr(userSnap.child("nameColor").getValue());
+					long donTotal = 0L;
+					long donToday = 0L;
+					for (DataSnapshot dSnap : userSnap.child("donations").getChildren()) {
+						String st = safeSnapStr(dSnap.child("status").getValue());
+						if ("verified".equalsIgnoreCase(st)) {
+							long nom = parseLongSafe(dSnap.child("nominal").getValue());
+							donTotal += nom;
+							long dTs = parseLongSafe(dSnap.child("timestamp").getValue());
+							if (dTs > 0L && todayDate.equals(sdfDay.format(new Date(dTs)))) {
+								donToday += nom;
+							}
+						}
+					}
+					long fallbackDon = parseLongSafe(userSnap.child("donaturNominal").getValue());
+					entry.donaturNominal = Math.max(donTotal, fallbackDon);
+					entry.donaturTodayNominal = donToday;
 					entry.exp = exp;
 					entry.todayExp = todayExp;
 					entry.watchTotalMs = totalWatch;
@@ -473,6 +499,9 @@ public class LeaderboardActivity extends AppCompatActivity {
 		if ("Watch".equals(activeMetric)) {
 			return activePeriod == 0 ? e.watchTodayMs : e.watchTotalMs;
 		}
+		if ("Donasi".equals(activeMetric)) {
+			return activePeriod == 0 ? e.donaturTodayNominal : e.donaturNominal;
+		}
 		return activePeriod == 0 ? e.todayExp : e.exp;
 	}
 
@@ -483,14 +512,15 @@ public class LeaderboardActivity extends AppCompatActivity {
 			return mins + "m";
 		}
 		long val = getEntryScore(e);
+		String prefix = "Donasi".equals(activeMetric) ? "Rp " : "";
 		if (val >= 1000L) {
 			double rb = val / 1000.0;
 			if (Math.abs(rb - Math.round(rb)) < 0.05) {
-				return Math.round(rb) + "rb";
+				return prefix + Math.round(rb) + "rb";
 			}
-			return String.format(new Locale("id", "ID"), "%.1frb", rb);
+			return prefix + String.format(new Locale("id", "ID"), "%.1frb", rb);
 		}
-		return String.valueOf(val);
+		return prefix + val;
 	}
 
 	private void renderLeaderboard() {
@@ -507,7 +537,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 
 		ArrayList<LeaderboardEntry> sorted = new ArrayList<>();
 		for (LeaderboardEntry e : allEntries) {
-			if (activePeriod == 0 && getEntryScore(e) <= 0L) continue;
+			if ((activePeriod == 0 || "Donasi".equals(activeMetric)) && getEntryScore(e) <= 0L) continue;
 			sorted.add(e);
 		}
 		if (sorted.isEmpty()) {
@@ -552,9 +582,10 @@ public class LeaderboardActivity extends AppCompatActivity {
 		wlLp.topMargin = (int) (10 * d);
 		winnerLine.setLayoutParams(wlLp);
 
-		TextView tvWinnerName = new TextView(this);
+		ShimmerTextView tvWinnerName = new ShimmerTextView(this);
 		tvWinnerName.setText(first.name);
-		tvWinnerName.setTextColor(Color.WHITE);
+		tvWinnerName.setDefaultTextColor(Color.WHITE);
+		tvWinnerName.applyCustomNameColor(first.nameColor, "Admin".equalsIgnoreCase(first.role) || first.isDonatur);
 		tvWinnerName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
 		tvWinnerName.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		tvWinnerName.setMaxLines(1);
@@ -776,9 +807,11 @@ public class LeaderboardActivity extends AppCompatActivity {
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 
-		TextView tvName = new TextView(this);
+		boolean isAdminRole = "Admin".equalsIgnoreCase(entry.role);
+		ShimmerTextView tvName = new ShimmerTextView(this);
 		tvName.setText(isSelfFloating ? entry.name + " (Kamu)" : entry.name);
-		tvName.setTextColor(Color.WHITE);
+		tvName.setDefaultTextColor(Color.WHITE);
+		tvName.applyCustomNameColor(entry.nameColor, isAdminRole || entry.isDonatur);
 		tvName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
 		tvName.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		tvName.setMaxLines(1);
@@ -805,7 +838,6 @@ public class LeaderboardActivity extends AppCompatActivity {
 		metaLp.topMargin = (int) (4 * d);
 		metaRow.setLayoutParams(metaLp);
 
-		boolean isAdminRole = "Admin".equalsIgnoreCase(entry.role);
 		if (isAdminRole) {
 			ShimmerIconView ivAdminCrown = new ShimmerIconView(this);
 			LinearLayout.LayoutParams crLp = new LinearLayout.LayoutParams((int) (17 * d), (int) (17 * d));
@@ -827,11 +859,22 @@ public class LeaderboardActivity extends AppCompatActivity {
 			metaRow.addView(tvRole);
 		}
 
-		TextView tvLv = new TextView(this);
+		ShimmerTextView tvLv = new ShimmerTextView(this);
 		tvLv.setText("Lv. " + entry.level);
-		tvLv.setTextColor(Color.parseColor("#94A3B8"));
-		tvLv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
-		tvLv.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvLv.setTextColor(isAdminRole ? Color.parseColor("#451A03") : Color.WHITE);
+		tvLv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+		tvLv.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tvLv.setPadding((int) (8 * d), (int) (2 * d), (int) (8 * d), (int) (2 * d));
+		GradientDrawable lvBg = new GradientDrawable(
+			GradientDrawable.Orientation.LEFT_RIGHT,
+			isAdminRole
+				? new int[]{Color.parseColor("#FDE047"), Color.parseColor("#F59E0B")}
+				: new int[]{Color.parseColor("#0284C7"), Color.parseColor("#6366F1")}
+		);
+		lvBg.setCornerRadius(999f);
+		lvBg.setStroke(Math.max(1, (int) (0.8f * d)), Color.parseColor(isAdminRole ? "#88FEF08A" : "#6638BDF8"));
+		tvLv.setBackground(lvBg);
+		tvLv.setShimmerEnabled(true);
 		LinearLayout.LayoutParams lvLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);

@@ -50,6 +50,7 @@ public class MainActivity extends AppCompatActivity {
 	private String currentFrameUrl = "";
 	private String currentUserRole = "Member";
 	private boolean currentUserIsDonatur = false;
+	private String currentUserNameColor = "";
 	private long currentUserExp = 0L;
 	private long currentTodayExp = 0L;
 	private String currentTodayExpDate = "";
@@ -93,7 +94,7 @@ public class MainActivity extends AppCompatActivity {
 	private String heroLbMetric = "EXP";
 	private final ArrayList<HeroLeaderEntry> heroLbEntries = new ArrayList<>();
 	private static class HeroLeaderEntry {
-		String key, name, photoUrl, frameUrl;
+		String key, name, photoUrl, frameUrl, nameColor;
 		long exp, watchMs;
 		boolean isAdmin, isDonatur;
 	}
@@ -144,7 +145,8 @@ public class MainActivity extends AppCompatActivity {
 	// Akun UI
 	private AvatarDecorationView accountPageDecorView;
 	private ScrollView accountScrollView;
-	private TextView tvAccountName, tvAccountHandle, tvAccountBio;
+	private ShimmerTextView tvAccountName;
+	private TextView tvAccountHandle, tvAccountBio;
 	private TextView tvStatWatchTime, tvStatSavedCount, tvStatExpCount;
 	private TextView tvAccountLevelTitle, tvAccountExpProgressLabel, tvAccountExpPercent;
 	private TextView tvAccountLevelNum, tvAccountRoleBadge, tvCheckinStreak, tvCheckinStatus, tvCheckinClaimLabel;
@@ -797,6 +799,7 @@ public class MainActivity extends AppCompatActivity {
 				}
 				currentUserExp = parseLongSafe(snap.child("exp").getValue());
 				currentUserIsDonatur = Boolean.TRUE.equals(snap.child("isDonatur").getValue(Boolean.class));
+				currentUserNameColor = snap.child("nameColor").getValue() != null ? snap.child("nameColor").getValue().toString().trim() : "";
 				Object expDateObj = snap.child("expTodayDate").getValue();
 				currentTodayExpDate = expDateObj != null ? expDateObj.toString().trim() : "";
 				currentTodayExp = parseLongSafe(snap.child("expToday").getValue());
@@ -1013,6 +1016,7 @@ public class MainActivity extends AppCompatActivity {
 							String stStr = stObj != null ? stObj.toString().trim() : "";
 							e.isAdmin = "admin".equalsIgnoreCase(stStr);
 							e.isDonatur = Boolean.TRUE.equals(userSnap.child("isDonatur").getValue(Boolean.class));
+							e.nameColor = userSnap.child("nameColor").getValue() != null ? userSnap.child("nameColor").getValue().toString().trim() : "";
 							e.exp = parseLongSafe(userSnap.child("exp").getValue());
 							long wMs = 0L;
 							for (DataSnapshot h : userSnap.child("history").getChildren()) {
@@ -1319,9 +1323,10 @@ public class MainActivity extends AppCompatActivity {
 			av.bind(item.photoUrl, item.name, item.frameUrl);
 			pill.addView(av);
 
-			TextView tvN = new TextView(this);
+			ShimmerTextView tvN = new ShimmerTextView(this);
 			tvN.setText(item.name);
-			tvN.setTextColor(Color.WHITE);
+			tvN.setDefaultTextColor(Color.WHITE);
+			tvN.applyCustomNameColor(item.nameColor, item.isAdmin || item.isDonatur);
 			tvN.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 			tvN.setTypeface(getOutfitTypeface(), Typeface.BOLD);
 			tvN.setMaxLines(1);
@@ -2192,8 +2197,9 @@ public class MainActivity extends AppCompatActivity {
 		accountNameRow.setGravity(Gravity.CENTER_VERTICAL);
 		accountNameRow.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-		tvAccountName = new TextView(this);
+		tvAccountName = new ShimmerTextView(this);
 		tvAccountName.setText("R Z");
+		tvAccountName.setDefaultTextColor(Color.WHITE);
 		tvAccountName.setTextColor(Color.WHITE);
 		tvAccountName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18.5f);
 		tvAccountName.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
@@ -3338,6 +3344,9 @@ public class MainActivity extends AppCompatActivity {
 		long expRemaining = Math.max(0L, 1000L - expInLevel);
 		int percent = (int) Math.max(0L, Math.min(100L, (expInLevel * 100L) / 1000L));
 		boolean isAdminRole = "Admin".equalsIgnoreCase(currentUserRole);
+		if (tvAccountName != null) {
+			tvAccountName.applyCustomNameColor(currentUserNameColor, isAdminRole || currentUserIsDonatur);
+		}
 		if (tvAccountRoleBadge != null) {
 			tvAccountRoleBadge.setText(currentUserRole);
 			tvAccountRoleBadge.setVisibility(isAdminRole ? View.GONE : View.VISIBLE);

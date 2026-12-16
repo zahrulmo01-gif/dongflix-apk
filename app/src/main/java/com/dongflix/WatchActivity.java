@@ -2576,6 +2576,7 @@ public class WatchActivity extends AppCompatActivity {
 					profile.put("status", status);
 					profile.put("exp", String.valueOf(exp));
 					profile.put("isDonatur", Boolean.TRUE.equals(child.child("isDonatur").getValue(Boolean.class)) ? "true" : "false");
+					profile.put("nameColor", child.child("nameColor").getValue() != null ? child.child("nameColor").getValue().toString().trim() : "");
 
 					userProfileMap.put(key, profile);
 					if (!email.isEmpty()) {
@@ -3785,7 +3786,8 @@ public class WatchActivity extends AppCompatActivity {
 			nameLine.setOrientation(LinearLayout.HORIZONTAL);
 			nameLine.setGravity(Gravity.CENTER_VERTICAL);
 
-			TextView tvName = new TextView(parent.getContext());
+			ShimmerTextView tvName = new ShimmerTextView(parent.getContext());
+			tvName.setDefaultTextColor(Color.parseColor("#CBD5E1"));
 			tvName.setTextColor(Color.parseColor("#CBD5E1"));
 			tvName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
 			tvName.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
@@ -3972,12 +3974,16 @@ public class WatchActivity extends AppCompatActivity {
 				avatarDecor.setOnClickListener(openCommentProfileClick);
 			}
 
+			boolean isDonatur = "true".equals(prof.get("isDonatur"));
+			String nameColor = prof.get("nameColor") != null ? prof.get("nameColor") : "";
 			if (tvName != null) {
 				tvName.setText(displayName);
+				if (tvName instanceof ShimmerTextView) {
+					((ShimmerTextView) tvName).applyCustomNameColor(nameColor, isAdmin || isDonatur);
+				}
 				tvName.setOnClickListener(openCommentProfileClick);
 			}
 			if (userBadge != null) {
-				boolean isDonatur = "true".equals(prof.get("isDonatur"));
 				userBadge.bindUserBadges(exp, isAdmin, isDonatur);
 				userBadge.setOnClickListener(openCommentProfileClick);
 			}
@@ -4104,9 +4110,12 @@ public class WatchActivity extends AppCompatActivity {
 			nRow.setOrientation(LinearLayout.HORIZONTAL);
 			nRow.setGravity(Gravity.CENTER_VERTICAL);
 
-			TextView tvN = new TextView(ctx);
+			boolean rDonatur = "true".equals(rProf.get("isDonatur"));
+			String rNameColor = rProf.get("nameColor") != null ? rProf.get("nameColor") : "";
+			ShimmerTextView tvN = new ShimmerTextView(ctx);
 			tvN.setText(rName);
-			tvN.setTextColor(Color.parseColor("#CBD5E1"));
+			tvN.setDefaultTextColor(Color.parseColor("#CBD5E1"));
+			tvN.applyCustomNameColor(rNameColor, rAdmin || rDonatur);
 			tvN.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 			tvN.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 			nRow.addView(tvN);
@@ -4117,7 +4126,6 @@ public class WatchActivity extends AppCompatActivity {
 			);
 			rbLp.leftMargin = (int) (6 * d);
 			rBadge.setLayoutParams(rbLp);
-			boolean rDonatur = "true".equals(rProf.get("isDonatur"));
 			rBadge.bindUserBadges(rExp, rAdmin, rDonatur);
 			nRow.addView(rBadge);
 
