@@ -91,6 +91,7 @@ public class SettingsActivity extends AppCompatActivity {
 	private String avatarFrame = "";
 	private String frameName = "Tanpa bingkai";
 	private boolean isDonaturUser = false;
+	private boolean isAdminUser = false;
 	private Typeface outfitFont;
 
 	private TextView tvProfileSummaryName;
@@ -283,6 +284,8 @@ public class SettingsActivity extends AppCompatActivity {
 						if (!fn.isEmpty()) frameName = fn;
 					}
 					isDonaturUser = Boolean.TRUE.equals(snap.child("isDonatur").getValue(Boolean.class));
+					Object statusObj = snap.child("status").getValue();
+					isAdminUser = statusObj != null && "admin".equalsIgnoreCase(statusObj.toString().trim());
 					refreshSummaryTexts();
 				}
 
@@ -1756,8 +1759,10 @@ public class SettingsActivity extends AppCompatActivity {
 		tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		root.addView(tvTitle);
 
+		final boolean hasFullAccess = isDonaturUser || isAdminUser;
+
 		TextView tvSub = new TextView(this);
-		tvSub.setText(isDonaturUser
+		tvSub.setText(hasFullAccess
 			? "Pilih ikon yang ingin ditampilkan di layar utama."
 			: "Beberapa ikon gratis tersedia. Ikon bertanda gembok khusus Donatur.");
 		tvSub.setTextColor(Color.parseColor("#94A3B8"));
@@ -1785,7 +1790,7 @@ public class SettingsActivity extends AppCompatActivity {
 			final String label = APP_ICON_LABELS[i];
 			final int drawableRes = APP_ICON_DRAWABLES[i];
 			final boolean donorOnly = APP_ICON_DONOR_ONLY[i];
-			final boolean isLocked = donorOnly && !isDonaturUser;
+			final boolean isLocked = donorOnly && !hasFullAccess;
 			final boolean isSel = key.equals(curKey);
 
 			LinearLayout row = new LinearLayout(this);

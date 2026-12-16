@@ -218,6 +218,77 @@ public class DonationActivity extends AppCompatActivity {
 		verifiedBanner.addView(tvVerInfo);
 		body.addView(verifiedBanner);
 
+		// Card Keunggulan & Fitur Donatur
+		LinearLayout perksCard = createCard(d);
+		LinearLayout perksHeader = new LinearLayout(this);
+		perksHeader.setOrientation(LinearLayout.HORIZONTAL);
+		perksHeader.setGravity(Gravity.CENTER_VERTICAL);
+		ShimmerIconView ivPerksBadge = new ShimmerIconView(this);
+		LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams((int) (20 * d), (int) (20 * d));
+		pbLp.rightMargin = (int) (8 * d);
+		ivPerksBadge.setLayoutParams(pbLp);
+		ivPerksBadge.setImageResource(R.drawable.ic_verified_blue);
+		perksHeader.addView(ivPerksBadge);
+
+		TextView tvPerksTitle = new TextView(this);
+		tvPerksTitle.setText("Keunggulan Donatur (Donasi Berapapun)");
+		tvPerksTitle.setTextColor(Color.WHITE);
+		tvPerksTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+		tvPerksTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		perksHeader.addView(tvPerksTitle);
+		perksCard.addView(perksHeader);
+
+		TextView tvPerksSub = new TextView(this);
+		tvPerksSub.setText("Dengan berdonasi berapapun, akun kamu langsung mendapatkan fitur eksklusif berikut:");
+		tvPerksSub.setTextColor(Color.parseColor("#94A3B8"));
+		tvPerksSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		tvPerksSub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		LinearLayout.LayoutParams psLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		psLp.topMargin = (int) (4 * d);
+		psLp.bottomMargin = (int) (10 * d);
+		tvPerksSub.setLayoutParams(psLp);
+		perksCard.addView(tvPerksSub);
+
+		String[] perks = new String[]{
+			"Lencana Centang Biru di profil, chat global, komentar & leaderboard",
+			"Akses penuh ke semua 12 Ikon Aplikasi eksklusif di Pengaturan",
+			"Ubah Warna Nama dengan efek shimmer mengikuti bentuk huruf di Edit Profil",
+			"Masuk daftar Leaderboard Donasi & bantu pengembangan server Dongflix"
+		};
+		for (int i = 0; i < perks.length; i++) {
+			LinearLayout pRow = new LinearLayout(this);
+			pRow.setOrientation(LinearLayout.HORIZONTAL);
+			pRow.setGravity(Gravity.CENTER_VERTICAL);
+			LinearLayout.LayoutParams prLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			if (i < perks.length - 1) prLp.bottomMargin = (int) (7 * d);
+			pRow.setLayoutParams(prLp);
+
+			View dot = new View(this);
+			int dotSz = (int) (6 * d);
+			LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(dotSz, dotSz);
+			dLp.rightMargin = (int) (10 * d);
+			dot.setLayoutParams(dLp);
+			GradientDrawable dotBg = new GradientDrawable();
+			dotBg.setShape(GradientDrawable.OVAL);
+			dotBg.setColor(accent);
+			dot.setBackground(dotBg);
+			pRow.addView(dot);
+
+			TextView tvPerk = new TextView(this);
+			tvPerk.setText(perks[i]);
+			tvPerk.setTextColor(Color.parseColor("#E2E8F0"));
+			tvPerk.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+			tvPerk.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			tvPerk.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+			pRow.addView(tvPerk);
+			perksCard.addView(pRow);
+		}
+		body.addView(perksCard);
+
 		// Card Nominal
 		LinearLayout nomCard = createCard(d);
 		TextView tvNomTitle = new TextView(this);
