@@ -224,9 +224,9 @@ public class DonationActivity extends AppCompatActivity {
 		perksHeader.setOrientation(LinearLayout.HORIZONTAL);
 		perksHeader.setGravity(Gravity.CENTER_VERTICAL);
 		ShimmerIconView ivPerksBadge = new ShimmerIconView(this);
-		LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams((int) (20 * d), (int) (20 * d));
-		pbLp.rightMargin = (int) (8 * d);
-		ivPerksBadge.setLayoutParams(pbLp);
+		LinearLayout.LayoutParams perksBadgeLp = new LinearLayout.LayoutParams((int) (20 * d), (int) (20 * d));
+		perksBadgeLp.rightMargin = (int) (8 * d);
+		ivPerksBadge.setLayoutParams(perksBadgeLp);
 		ivPerksBadge.setImageResource(R.drawable.ic_verified_blue);
 		perksHeader.addView(ivPerksBadge);
 
