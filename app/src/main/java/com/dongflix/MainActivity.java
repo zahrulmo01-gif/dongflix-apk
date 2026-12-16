@@ -1625,7 +1625,7 @@ public class MainActivity extends AppCompatActivity {
 				if (existingBorder instanceof CoverGradientBorderView) {
 					borderOverlay = (CoverGradientBorderView) existingBorder;
 				} else {
-					borderOverlay = new CoverGradientBorderView(MainActivity.this, 20f * d, 0.65f * d);
+					borderOverlay = new CoverGradientBorderView(MainActivity.this, 20f * d, 0.4f * d);
 					borderOverlay.setTag("HERO_GRAD_BORDER");
 					heroCard.addView(borderOverlay, new ViewGroup.LayoutParams(
 						ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
@@ -5267,12 +5267,17 @@ public class MainActivity extends AppCompatActivity {
 		public void onBindViewHolder(@NonNull ViewHolder holder, int pos) {
 			if (getItemViewType(pos) == VIEW_TYPE_LOADER) return;
 			View v = holder.itemView;
-			applyGoogleSansRegularRecursive(v);
-			applyGoogleSansRegularRecursive(v);
 			float d = v.getResources().getDisplayMetrics().density;
 			TextView tvTitle = v.findViewById(R.id.text_title);
 			TextView tvStatus = v.findViewById(R.id.text_status);
 			TextView tvEp = v.findViewById(R.id.text_episode);
+			if (tvTitle != null) {
+				tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+				tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+				tvTitle.setIncludeFontPadding(false);
+			}
+			if (tvStatus != null) tvStatus.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			if (tvEp != null) tvEp.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 			ImageView imgCover = v.findViewById(R.id.img_cover);
 			View view2 = v.findViewById(R.id.view2);
 			final HashMap<String, Object> item = data.get(pos);

@@ -941,10 +941,6 @@ public class WatchActivity extends AppCompatActivity {
 			}
 
 			int idx = (selectedServerIndex >= 0 && selectedServerIndex < currentEpisodeServerUrls.size()) ? selectedServerIndex : 0;
-			if (streamRetryCount >= 3 && currentEpisodeServerUrls.size() > 1) {
-				idx = (idx + 1) % currentEpisodeServerUrls.size();
-				selectedServerIndex = idx;
-			}
 			final String srvName = (currentEpisodeServerNames != null && idx < currentEpisodeServerNames.size()) ? currentEpisodeServerNames.get(idx) : "Server";
 			final String srvUrl = currentEpisodeServerUrls.get(idx);
 			if (textActionServer != null) {
@@ -1118,6 +1114,7 @@ public class WatchActivity extends AppCompatActivity {
 
 	private void updateDividerProgressBarVisibility() {
 		if (dividerLineView == null && miniVideoProgressBar == null) return;
+		boolean isLoadingNow = playerLoading != null && playerLoading.getVisibility() == View.VISIBLE;
 		boolean isDf = true;
 		if (webEmbedFallbackActive || (hiddenSnifferWebView != null && hiddenSnifferWebView.getVisibility() == View.VISIBLE)) {
 			isDf = false;
@@ -1131,18 +1128,19 @@ public class WatchActivity extends AppCompatActivity {
 				isDf = disp.startsWith("DF");
 			}
 		}
+		boolean showProgress = isDf && hasVideoRenderedOnce && !isLoadingNow;
 		float d = getResources().getDisplayMetrics().density;
 		if (miniVideoProgressBar != null) {
-			miniVideoProgressBar.setVisibility(isDf ? View.VISIBLE : View.GONE);
+			miniVideoProgressBar.setVisibility(showProgress ? View.VISIBLE : View.GONE);
 		}
 		if (dividerLineView != null) {
 			ViewGroup.LayoutParams lp = dividerLineView.getLayoutParams();
-			int targetH = isDf ? Math.max(2, (int) (2.5f * d)) : Math.max(1, (int) (1 * d));
+			int targetH = showProgress ? Math.max(2, (int) (2.5f * d)) : Math.max(1, (int) (1 * d));
 			if (lp != null && lp.height != targetH) {
 				lp.height = targetH;
 				dividerLineView.setLayoutParams(lp);
 			}
-			dividerLineView.setBackgroundColor(Color.parseColor(isDf ? "#111318" : "#1E2430"));
+			dividerLineView.setBackgroundColor(Color.parseColor(showProgress ? "#111318" : "#1E2430"));
 		}
 	}
 
@@ -1152,6 +1150,7 @@ public class WatchActivity extends AppCompatActivity {
 		if (visible) {
 			playerLoading.bringToFront();
 		}
+		updateDividerProgressBarVisibility();
 	}
 
 	private void stopActivePlayerFast() {
@@ -1193,6 +1192,14 @@ public class WatchActivity extends AppCompatActivity {
 		}
 		stopActivePlayerFast();
 		setCenterLoadingVisible(false);
+		webEmbedFallbackActive = true;
+		updateDividerProgressBarVisibility();
+		if (playerTextureView != null) {
+			playerTextureView.setVisibility(View.GONE);
+		}
+		if (playerControlsOverlay != null) {
+			playerControlsOverlay.setVisibility(View.GONE);
+		}
 		if (btnPlay != null) {
 			btnPlay.setEnabled(true);
 			btnPlay.setAlpha(1.0f);
@@ -5948,7 +5955,9 @@ public class WatchActivity extends AppCompatActivity {
 				@Override
 				public void onItemClick(int which) {
 					selectedServerIndex = which;
+					streamRetryCount = 0;
 					hasRetriedExpiredStream = false;
+					webEmbedFallbackActive = false;
 					String chosenName = currentEpisodeServerNames.get(which);
 					String chosenUrl = currentEpisodeServerUrls.get(which);
 
@@ -5964,8 +5973,15 @@ public class WatchActivity extends AppCompatActivity {
 
 					stopHiddenSniffer();
 					stopActivePlayerFast();
-					setCenterLoadingVisible(true);
-					extractStream(chosenName, chosenUrl, curPos);
+					String disp = formatServerDisplayName(chosenName).trim().toUpperCase(Locale.US);
+					if (!disp.startsWith("DF")) {
+						showSnifferPlayerInLayout(buildWebEmbedUrl(chosenUrl));
+					} else {
+						if (playerTextureView != null) playerTextureView.setVisibility(View.VISIBLE);
+						if (playerControlsOverlay != null) playerControlsOverlay.setVisibility(View.VISIBLE);
+						setCenterLoadingVisible(true);
+						extractStream(chosenName, chosenUrl, curPos);
+					}
 				}
 			}
 		);
@@ -6889,6 +6905,9 @@ public class WatchActivity extends AppCompatActivity {
 
 		if (playerTextureView != null) {
 			playerTextureView.setVisibility(View.VISIBLE);
+		}
+		if (playerControlsOverlay != null) {
+			playerControlsOverlay.setVisibility(View.VISIBLE);
 		}
 
 		String normalized = rawUrl.trim();
@@ -7903,10 +7922,10 @@ public class WatchActivity extends AppCompatActivity {
 										}
 									} catch (Exception ignored) {}
 								}
-							} else if (lastVideoFrameRenderMs == 0L || (nowMs - lastVideoFrameRenderMs) <= 2000L) {
+							} else {
 								setCenterLoadingVisible(false);
 							}
-						} else if (lastProgressAdvanceMs > 0L && (nowMs - lastProgressAdvanceMs) >= 1800L) {
+						} else if (lastProgressAdvanceMs > 0L && (nowMs - lastProgressAdvanceMs) >= 2500L) {
 							setCenterLoadingVisible(true);
 						}
 
@@ -8333,7 +8352,12 @@ public class WatchActivity extends AppCompatActivity {
 			public void onNeedSniffer(String snifferUrl, String referer) {
 				if (reqToken != extractionRequestToken || isFinishing() || isDestroyed()) return;
 				currentStreamReferer = referer != null ? referer : "";
-				sniffStreamForPlayer(snifferUrl, seekOnReadyMs, reqToken);
+				String dispSrv = formatServerDisplayName(server).trim().toUpperCase(Locale.US);
+				if (!dispSrv.startsWith("DF")) {
+					showSnifferPlayerInLayout(buildWebEmbedUrl(snifferUrl));
+				} else {
+					sniffStreamForPlayer(snifferUrl, seekOnReadyMs, reqToken);
+				}
 			}
 		});
 	}
