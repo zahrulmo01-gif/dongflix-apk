@@ -6901,8 +6901,9 @@ public class WatchActivity extends AppCompatActivity {
 					if (playerTextureView != null && playerTextureView.isAvailable()) {
 						SurfaceTexture st = playerTextureView.getSurfaceTexture();
 						if (st != null) {
-							if (playerSurface != null) playerSurface.release();
-							playerSurface = new Surface(st);
+							if (playerSurface == null || !playerSurface.isValid()) {
+								playerSurface = new Surface(st);
+							}
 							mpInstance.setSurface(playerSurface);
 						}
 					} else if (playerSurface != null && playerSurface.isValid()) {
@@ -7044,7 +7045,7 @@ public class WatchActivity extends AppCompatActivity {
 							mp.start();
 							hasVideoRenderedOnce = true;
 							updatePlayerContainerBackground();
-							lastVideoFrameRenderMs = System.currentTimeMillis();
+							lastVideoFrameRenderMs = 0L;
 							lastProgressAdvanceMs = System.currentTimeMillis();
 							lastObservedProgressMs = -1;
 							if (isMinimizedToMiniPlayer) {
@@ -7852,28 +7853,27 @@ public class WatchActivity extends AppCompatActivity {
 						if (cur != lastObservedProgressMs) {
 							lastObservedProgressMs = cur;
 							lastProgressAdvanceMs = nowMs;
-							if (!isMinimizedToMiniPlayer && lastVideoFrameRenderMs > 0L && (nowMs - lastVideoFrameRenderMs) > 2500L) {
+							if (!isMinimizedToMiniPlayer && lastVideoFrameRenderMs > 0L && cur > 2500 && (nowMs - lastVideoFrameRenderMs) > 3500L) {
 								// Timer berjalan tapi frame video macet -> tampilkan loading & pulihkan surface otomatis
 								setCenterLoadingVisible(true);
-								if ((nowMs - lastSurfaceRecoverMs) > 4000L && playerTextureView != null && playerTextureView.isAvailable()) {
+								if ((nowMs - lastSurfaceRecoverMs) > 8000L && playerTextureView != null && playerTextureView.isAvailable()) {
 									lastSurfaceRecoverMs = nowMs;
+									lastVideoFrameRenderMs = 0L;
 									try {
-										if (playerSurface != null) {
-											playerSurface.release();
-											playerSurface = null;
-										}
 										SurfaceTexture st = playerTextureView.getSurfaceTexture();
 										if (st != null) {
-											playerSurface = new Surface(st);
+											if (playerSurface == null || !playerSurface.isValid()) {
+												playerSurface = new Surface(st);
+											}
 											mediaPlayer.setSurface(playerSurface);
 											seekPlayerExact(mediaPlayer, mediaPlayer.getCurrentPosition());
 										}
 									} catch (Exception ignored) {}
 								}
-							} else if (lastVideoFrameRenderMs == 0L || (nowMs - lastVideoFrameRenderMs) <= 1500L) {
+							} else if (lastVideoFrameRenderMs == 0L || (nowMs - lastVideoFrameRenderMs) <= 2000L) {
 								setCenterLoadingVisible(false);
 							}
-						} else if (lastProgressAdvanceMs > 0L && (nowMs - lastProgressAdvanceMs) >= 1000L) {
+						} else if (lastProgressAdvanceMs > 0L && (nowMs - lastProgressAdvanceMs) >= 1800L) {
 							setCenterLoadingVisible(true);
 						}
 
