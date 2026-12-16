@@ -4754,7 +4754,7 @@ public class WatchActivity extends AppCompatActivity {
 		}
 		if (rootWatchView != null) {
 			rootWatchView.setPadding(0, 0, 0, 0);
-			ViewCompat.setOnApplyWindowInsetsListener(rootWatchView, new androidx.core.view.OnApplyWindowInsetsListener() {
+			androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(rootWatchView, new androidx.core.view.OnApplyWindowInsetsListener() {
 				@NonNull
 				@Override
 				public WindowInsetsCompat onApplyWindowInsets(@NonNull View v, @NonNull WindowInsetsCompat insets) {
@@ -7134,7 +7134,7 @@ public class WatchActivity extends AppCompatActivity {
 		}
 		applyWatchMainColumnInsets();
 		if (rootWatchView != null) {
-			ViewCompat.requestApplyInsets(rootWatchView);
+			androidx.core.view.ViewCompat.requestApplyInsets(rootWatchView);
 		}
 	}
 
