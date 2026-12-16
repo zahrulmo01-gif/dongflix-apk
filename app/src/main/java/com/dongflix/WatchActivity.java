@@ -1058,11 +1058,7 @@ public class WatchActivity extends AppCompatActivity {
 	private void seekPlayerExact(MediaPlayer mp, int posMs) {
 		if (mp == null || posMs < 0) return;
 		try {
-			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-				mp.seekTo((long) posMs, MediaPlayer.SEEK_CLOSEST);
-			} else {
-				mp.seekTo(posMs);
-			}
+			mp.seekTo(posMs);
 		} catch (Exception ignored) {}
 	}
 
@@ -1129,18 +1125,11 @@ public class WatchActivity extends AppCompatActivity {
 			}
 		}
 		boolean showProgress = isDf && hasVideoRenderedOnce && !isLoadingNow;
-		float d = getResources().getDisplayMetrics().density;
 		if (miniVideoProgressBar != null) {
 			miniVideoProgressBar.setVisibility(showProgress ? View.VISIBLE : View.GONE);
 		}
 		if (dividerLineView != null) {
-			ViewGroup.LayoutParams lp = dividerLineView.getLayoutParams();
-			int targetH = showProgress ? Math.max(2, (int) (2.5f * d)) : Math.max(1, (int) (1 * d));
-			if (lp != null && lp.height != targetH) {
-				lp.height = targetH;
-				dividerLineView.setLayoutParams(lp);
-			}
-			dividerLineView.setBackgroundColor(Color.parseColor(showProgress ? "#111318" : "#1E2430"));
+			dividerLineView.setBackgroundColor(Color.parseColor(isDf ? "#111318" : "#1E2430"));
 		}
 	}
 
@@ -1218,14 +1207,18 @@ public class WatchActivity extends AppCompatActivity {
 		hiddenSnifferWebView.setVisibility(View.VISIBLE);
 		hiddenSnifferWebView.bringToFront();
 
+		boolean isDtube = activeSnifferEmbedUrl.toLowerCase(Locale.US).contains("dtube");
+		if (!isDtube && currentEpisodeServerNames != null && selectedServerIndex >= 0 && selectedServerIndex < currentEpisodeServerNames.size()) {
+			String sName = currentEpisodeServerNames.get(selectedServerIndex);
+			if (sName != null && sName.toLowerCase(Locale.US).contains("dtube")) {
+				isDtube = true;
+			}
+		}
+		float d = getResources().getDisplayMetrics().density;
 		View existingFsBtn = layoutPlayer.findViewWithTag("iframe_fs_btn");
 		if (existingFsBtn == null) {
-			float d = getResources().getDisplayMetrics().density;
 			ImageView iframeFs = new ImageView(WatchActivity.this);
 			iframeFs.setTag("iframe_fs_btn");
-			FrameLayout.LayoutParams fsLp = new FrameLayout.LayoutParams((int)(36 * d), (int)(36 * d), Gravity.BOTTOM | Gravity.END);
-			fsLp.setMargins(0, 0, (int)(12 * d), (int)(12 * d));
-			iframeFs.setLayoutParams(fsLp);
 			iframeFs.setPadding((int)(8 * d), (int)(8 * d), (int)(8 * d), (int)(8 * d));
 			iframeFs.setImageResource(R.drawable.ic_fullscreen);
 			GradientDrawable fsBg = new GradientDrawable();
@@ -1241,6 +1234,17 @@ public class WatchActivity extends AppCompatActivity {
 			layoutPlayer.addView(iframeFs);
 			existingFsBtn = iframeFs;
 		}
+		FrameLayout.LayoutParams fsLp = new FrameLayout.LayoutParams(
+			(int)(36 * d),
+			(int)(36 * d),
+			(isDtube ? Gravity.TOP : Gravity.BOTTOM) | Gravity.END
+		);
+		if (isDtube) {
+			fsLp.setMargins(0, (int)(12 * d), (int)(12 * d), 0);
+		} else {
+			fsLp.setMargins(0, 0, (int)(12 * d), (int)(12 * d));
+		}
+		existingFsBtn.setLayoutParams(fsLp);
 		existingFsBtn.setVisibility(View.VISIBLE);
 		existingFsBtn.bringToFront();
 
