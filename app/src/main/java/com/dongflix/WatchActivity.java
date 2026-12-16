@@ -191,6 +191,9 @@ public class WatchActivity extends AppCompatActivity {
 	private int ambientPrimaryColor = Color.parseColor("#1E3A5F");
 	private int ambientSecondaryColor = Color.parseColor("#0D1829");
 	private long lastAmbientSampleMs = 0L;
+	private int cachedStatusBarInsetPx = 0;
+	private int cachedNavBarInsetPx = 0;
+	private View watchMainColumnView;
 	private String lastViewedSlugEpisodeKey = "";
 	private ArrayList<String> currentGenresList = new ArrayList<>();
 
@@ -618,6 +621,13 @@ public class WatchActivity extends AppCompatActivity {
 		int topColor = Color.argb(195, Color.red(primaryColor), Color.green(primaryColor), Color.blue(primaryColor));
 		int midColor = Color.argb(145, Color.red(secondaryColor), Color.green(secondaryColor), Color.blue(secondaryColor));
 
+		ViewGroup.LayoutParams topLp = cinemaTopGlow.getLayoutParams();
+		int targetTopH = cachedStatusBarInsetPx + (int) (110 * d);
+		if (topLp != null && topLp.height != targetTopH) {
+			topLp.height = targetTopH;
+			cinemaTopGlow.setLayoutParams(topLp);
+		}
+
 		GradientDrawable topGrad = new GradientDrawable(
 			GradientDrawable.Orientation.TOP_BOTTOM,
 			new int[]{topColor, Color.argb(72, Color.red(primaryColor), Color.green(primaryColor), Color.blue(primaryColor)), Color.TRANSPARENT}
@@ -627,7 +637,7 @@ public class WatchActivity extends AppCompatActivity {
 
 		if (layoutPlayer != null && layoutPlayer.getHeight() > 0) {
 			ViewGroup.LayoutParams lp = cinemaPlayerGlow.getLayoutParams();
-			int targetH = layoutPlayer.getHeight() + (int) (190 * d);
+			int targetH = cachedStatusBarInsetPx + layoutPlayer.getHeight() + (int) (190 * d);
 			if (lp != null && lp.height != targetH) {
 				lp.height = targetH;
 				cinemaPlayerGlow.setLayoutParams(lp);
@@ -4728,15 +4738,35 @@ public class WatchActivity extends AppCompatActivity {
 	private void initializeLogic() {
 		getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
+		Window window = getWindow();
+		WindowCompat.setDecorFitsSystemWindows(window, false);
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-			Window window = getWindow();
 			window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
 			window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-			window.setStatusBarColor(0xFF000000);
+			window.setStatusBarColor(Color.TRANSPARENT);
+			window.setNavigationBarColor(Color.parseColor("#0B0C10"));
 		}
 
+		watchMainColumnView = findViewById(R.id.watchMainColumn);
+		int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
+		if (resId > 0) {
+			cachedStatusBarInsetPx = getResources().getDimensionPixelSize(resId);
+		}
 		if (rootWatchView != null) {
 			rootWatchView.setPadding(0, 0, 0, 0);
+			ViewCompat.setOnApplyWindowInsetsListener(rootWatchView, new androidx.core.view.OnApplyWindowInsetsListener() {
+				@NonNull
+				@Override
+				public WindowInsetsCompat onApplyWindowInsets(@NonNull View v, @NonNull WindowInsetsCompat insets) {
+					int st = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
+					int nb = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+					if (st > 0) cachedStatusBarInsetPx = st;
+					cachedNavBarInsetPx = nb;
+					applyWatchMainColumnInsets();
+					return insets;
+				}
+			});
+			applyWatchMainColumnInsets();
 		}
 
 		if (layoutPlayer != null) {
@@ -7042,8 +7072,23 @@ public class WatchActivity extends AppCompatActivity {
 		});
 	}
 
+	private void applyWatchMainColumnInsets() {
+		if (watchMainColumnView == null) watchMainColumnView = findViewById(R.id.watchMainColumn);
+		if (watchMainColumnView == null) return;
+		if (isFullscreen) {
+			watchMainColumnView.setPadding(0, 0, 0, 0);
+		} else {
+			watchMainColumnView.setPadding(0, cachedStatusBarInsetPx, 0, cachedNavBarInsetPx);
+		}
+	}
+
 	private void applyFullscreenSystemUi(boolean fullscreen) {
 		Window window = getWindow();
+		WindowCompat.setDecorFitsSystemWindows(window, false);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			window.setStatusBarColor(Color.TRANSPARENT);
+			window.setNavigationBarColor(fullscreen ? Color.TRANSPARENT : Color.parseColor("#0B0C10"));
+		}
 		View decorView = window.getDecorView();
 		if (fullscreen) {
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -7081,8 +7126,15 @@ public class WatchActivity extends AppCompatActivity {
 					ctrl.show(WindowInsetsCompat.Type.systemBars());
 				}
 			} else {
-				decorView.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+				decorView.setSystemUiVisibility(
+					View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+					| View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+				);
 			}
+		}
+		applyWatchMainColumnInsets();
+		if (rootWatchView != null) {
+			ViewCompat.requestApplyInsets(rootWatchView);
 		}
 	}
 
