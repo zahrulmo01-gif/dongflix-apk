@@ -2811,7 +2811,7 @@ public class WatchActivity extends AppCompatActivity {
 					if (deltaMs >= 10000L) {
 						lastWatchAccumulateMs = nowMs;
 						final long clampedDelta = Math.min(deltaMs, 60000L);
-						final String todayStr = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(nowMs));
+						final String todayStr = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new java.util.Date(nowMs));
 						final DatabaseReference userRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
 							.getReference("users")
 							.child(userKey);
