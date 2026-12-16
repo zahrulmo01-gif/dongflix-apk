@@ -189,7 +189,7 @@ public class QrisDonationHelper {
 			Paint pTitle = new Paint(Paint.ANTI_ALIAS_FLAG);
 			pTitle.setColor(Color.parseColor("#0F172A"));
 			pTitle.setTextAlign(Paint.Align.CENTER);
-			pTitle.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+			pTitle.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
 			pTitle.setTextSize(36f);
 			c.drawText("QRIS DONASI DONGFLIX", w / 2f, 80f, pTitle);
 
@@ -210,7 +210,7 @@ public class QrisDonationHelper {
 			Paint pNom = new Paint(Paint.ANTI_ALIAS_FLAG);
 			pNom.setColor(Color.parseColor("#0095F6"));
 			pNom.setTextAlign(Paint.Align.CENTER);
-			pNom.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+			pNom.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
 			pNom.setTextSize(34f);
 			c.drawText("Nominal: " + formatRupiah(nominal), w / 2f, 900f, pNom);
 

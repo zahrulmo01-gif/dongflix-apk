@@ -525,7 +525,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 			tvOpt.setText(selected ? "✓  " + opt : "    " + opt);
 			tvOpt.setTextColor(selected ? Color.parseColor("#38BDF8") : Color.WHITE);
 			tvOpt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-			tvOpt.setTypeface(getOutfitTypeface(), selected ? Typeface.BOLD : Typeface.NORMAL);
+			tvOpt.setTypeface(getOutfitTypeface(), selected ? Typeface.NORMAL : Typeface.NORMAL);
 			tvOpt.setPadding((int) (12 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
 			if (selected) {
 				GradientDrawable selBg = new GradientDrawable();
@@ -915,7 +915,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 		tvLv.setText("Lv. " + entry.level);
 		tvLv.setTextColor(isAdminRole ? Color.parseColor("#451A03") : Color.WHITE);
 		tvLv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
-		tvLv.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tvLv.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		tvLv.setPadding((int) (8 * d), (int) (2 * d), (int) (8 * d), (int) (2 * d));
 		GradientDrawable lvBg = new GradientDrawable(
 			GradientDrawable.Orientation.LEFT_RIGHT,

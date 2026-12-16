@@ -321,7 +321,7 @@ public class LoginActivity extends AppCompatActivity {
 		textNextPage.setText("Lanjut");
 		textNextPage.setTextColor(Color.BLACK);
 		textNextPage.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
-		textNextPage.setTypeface(null, Typeface.BOLD);
+		textNextPage.setTypeface(null, Typeface.NORMAL);
 
 		iconNextPage = new ImageView(this);
 		int arrPx = (int) (18 * d);
@@ -363,14 +363,14 @@ public class LoginActivity extends AppCompatActivity {
 		tvStep.setText("01 / 03");
 		tvStep.setTextColor(Color.parseColor("#A1A1AA"));
 		tvStep.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-		tvStep.setTypeface(null, Typeface.BOLD);
+		tvStep.setTypeface(null, Typeface.NORMAL);
 		tvStep.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
 		TextView verPill = new TextView(this);
 		verPill.setText(resolveVersionLabel());
 		verPill.setTextColor(Color.WHITE);
 		verPill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
-		verPill.setTypeface(null, Typeface.BOLD);
+		verPill.setTypeface(null, Typeface.NORMAL);
 		verPill.setPadding((int) (10 * d), (int) (4 * d), (int) (10 * d), (int) (4 * d));
 		GradientDrawable vpBg = new GradientDrawable();
 		vpBg.setColor(Color.parseColor("#141418"));
@@ -386,7 +386,7 @@ public class LoginActivity extends AppCompatActivity {
 		tvTitle.setText("Selamat datang di\nDongflix");
 		tvTitle.setTextColor(Color.WHITE);
 		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f);
-		tvTitle.setTypeface(null, Typeface.BOLD);
+		tvTitle.setTypeface(null, Typeface.NORMAL);
 		tvTitle.setLineSpacing(2 * d, 1.05f);
 		LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -482,7 +482,7 @@ public class LoginActivity extends AppCompatActivity {
 		tvStep.setText("02 / 03");
 		tvStep.setTextColor(Color.parseColor("#A1A1AA"));
 		tvStep.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-		tvStep.setTypeface(null, Typeface.BOLD);
+		tvStep.setTypeface(null, Typeface.NORMAL);
 		slide.addView(tvStep);
 
 		FrameLayout warnCircle = new FrameLayout(this);
@@ -509,7 +509,7 @@ public class LoginActivity extends AppCompatActivity {
 		tvTitle.setText("Sebelum Memulai");
 		tvTitle.setTextColor(Color.WHITE);
 		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 23f);
-		tvTitle.setTypeface(null, Typeface.BOLD);
+		tvTitle.setTypeface(null, Typeface.NORMAL);
 		tvTitle.setGravity(Gravity.CENTER);
 		slide.addView(tvTitle);
 
@@ -609,7 +609,7 @@ public class LoginActivity extends AppCompatActivity {
 		textPageTitle = new TextView(this);
 		textPageTitle.setTextColor(Color.WHITE);
 		textPageTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 25f);
-		textPageTitle.setTypeface(null, Typeface.BOLD);
+		textPageTitle.setTypeface(null, Typeface.NORMAL);
 		textPageTitle.setLineSpacing(2 * d, 1.05f);
 		col.addView(textPageTitle);
 
@@ -732,7 +732,7 @@ public class LoginActivity extends AppCompatActivity {
 		textActionPrimary = new TextView(this);
 		textActionPrimary.setTextColor(Color.BLACK);
 		textActionPrimary.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-		textActionPrimary.setTypeface(null, Typeface.BOLD);
+		textActionPrimary.setTypeface(null, Typeface.NORMAL);
 		textActionPrimary.setLayoutParams(new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER
 		));
@@ -1178,7 +1178,7 @@ public class LoginActivity extends AppCompatActivity {
 		try {
 			final Typeface fontReg = Typeface.createFromAsset(getAssets(), "fonts/GoogleSans-Regular.ttf");
 			final Typeface fontMed = Typeface.createFromAsset(getAssets(), "fonts/GoogleSans-Regular.ttf");
-			final Typeface fontBold = Typeface.createFromAsset(getAssets(), "fonts/GoogleSans-Bold.ttf");
+			final Typeface fontBold = Typeface.createFromAsset(getAssets(), "fonts/GoogleSans-Regular.ttf");
 
 			Queue<View> queue = new LinkedList<>();
 			queue.add(getWindow().getDecorView().findViewById(android.R.id.content));
@@ -1189,7 +1189,7 @@ public class LoginActivity extends AppCompatActivity {
 					TextView tv = (TextView) v;
 					Typeface tf = tv.getTypeface();
 					int style = (tf != null) ? tf.getStyle() : Typeface.NORMAL;
-					if (style == Typeface.BOLD) {
+					if (style == Typeface.NORMAL) {
 						tv.setTypeface(fontBold, Typeface.NORMAL);
 					} else if (style == Typeface.ITALIC) {
 						tv.setTypeface(fontReg, Typeface.ITALIC);

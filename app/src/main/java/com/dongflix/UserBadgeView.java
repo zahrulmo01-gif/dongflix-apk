@@ -26,7 +26,7 @@ public class UserBadgeView extends LinearLayout {
 
 		tvLevelBadge = new ShimmerTextView(context);
 		tvLevelBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
-		tvLevelBadge.setTypeface(null, Typeface.BOLD);
+		tvLevelBadge.setTypeface(null, Typeface.NORMAL);
 		tvLevelBadge.setMaxLines(1);
 		tvLevelBadge.setPadding((int) (7f * d), (int) (1.8f * d), (int) (7f * d), (int) (1.8f * d));
 		tvLevelBadge.setShimmerEnabled(true);

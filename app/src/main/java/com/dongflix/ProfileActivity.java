@@ -275,7 +275,7 @@ public class ProfileActivity extends AppCompatActivity {
 		tvHeaderTitle.setAlpha(0f);
 		tvHeaderTitle.setTextColor(Color.WHITE);
 		tvHeaderTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-		tvHeaderTitle.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tvHeaderTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		tvHeaderTitle.setMaxLines(1);
 		tvHeaderTitle.setEllipsize(TextUtils.TruncateAt.END);
 		tvHeaderTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -373,7 +373,7 @@ public class ProfileActivity extends AppCompatActivity {
 		tvName.setDefaultTextColor(Color.WHITE);
 		tvName.setTextColor(Color.WHITE);
 		tvName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
-		tvName.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tvName.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		tvName.setSingleLine(true);
 		tvName.setEllipsize(null);
 		tvName.setHorizontalFadingEdgeEnabled(true);
@@ -454,7 +454,7 @@ public class ProfileActivity extends AppCompatActivity {
 		btnMainAction = new TextView(this);
 		btnMainAction.setGravity(Gravity.CENTER);
 		btnMainAction.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-		btnMainAction.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		btnMainAction.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		LinearLayout.LayoutParams actLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (46 * d));
 		actLp.topMargin = (int) (20 * d);
 		btnMainAction.setLayoutParams(actLp);
@@ -571,7 +571,7 @@ public class ProfileActivity extends AppCompatActivity {
 		tvFallbackInitial.setText(initial);
 		tvFallbackInitial.setTextColor(Color.WHITE);
 		tvFallbackInitial.setTextSize(TypedValue.COMPLEX_UNIT_SP, 64f);
-		tvFallbackInitial.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tvFallbackInitial.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		tvFallbackInitial.setGravity(Gravity.CENTER);
 		tvFallbackInitial.setLayoutParams(new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER
@@ -591,7 +591,7 @@ public class ProfileActivity extends AppCompatActivity {
 		tvCaption.setText(loadedName);
 		tvCaption.setTextColor(Color.WHITE);
 		tvCaption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f);
-		tvCaption.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tvCaption.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		FrameLayout.LayoutParams capLp = new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
 		);
@@ -824,7 +824,7 @@ public class ProfileActivity extends AppCompatActivity {
 		tvNum.setText(initialVal);
 		tvNum.setTextColor(Color.WHITE);
 		tvNum.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-		tvNum.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tvNum.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		item.addView(tvNum);
 
 		TextView tvLbl = new TextView(this);
@@ -880,7 +880,7 @@ public class ProfileActivity extends AppCompatActivity {
 		tvTitle.setText(isFollowers ? "Daftar Followers" : "Daftar Following");
 		tvTitle.setTextColor(Color.WHITE);
 		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-		tvTitle.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 		tLp.bottomMargin = (int) (14 * d);
 		tvTitle.setLayoutParams(tLp);
@@ -932,7 +932,7 @@ public class ProfileActivity extends AppCompatActivity {
 				tvUName.setText(uKey);
 				tvUName.setTextColor(Color.WHITE);
 				tvUName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-				tvUName.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+				tvUName.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 				tvUName.setMaxLines(1);
 				tvUName.setEllipsize(TextUtils.TruncateAt.END);
 				col.addView(tvUName);
@@ -1182,7 +1182,7 @@ public class ProfileActivity extends AppCompatActivity {
 		tv.setText(label);
 		tv.setTextColor(Color.WHITE);
 		tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-		tv.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tv.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		row.addView(tv);
 
 		row.setOnClickListener(onClick);
@@ -1503,7 +1503,7 @@ public class ProfileActivity extends AppCompatActivity {
 			tvEpTag.setText(String.valueOf(item.get("episode")));
 			tvEpTag.setTextColor(Color.WHITE);
 			tvEpTag.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
-			tvEpTag.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+			tvEpTag.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 			tvEpTag.setPadding((int) (5 * d), (int) (1 * d), (int) (5 * d), (int) (1 * d));
 			FrameLayout.LayoutParams epLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END);
 			epLp.rightMargin = (int) (4 * d);
@@ -1524,7 +1524,7 @@ public class ProfileActivity extends AppCompatActivity {
 			tvT.setText(String.valueOf(item.get("title")));
 			tvT.setTextColor(Color.WHITE);
 			tvT.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-			tvT.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+			tvT.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 			tvT.setMaxLines(1);
 			tvT.setEllipsize(TextUtils.TruncateAt.END);
 			col.addView(tvT);

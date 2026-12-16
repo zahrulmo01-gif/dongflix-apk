@@ -188,6 +188,7 @@ public class WatchActivity extends AppCompatActivity {
 	private long networkReqStartMs = 0L;
 	private boolean isLightDimModeActive = false;
 	private boolean isAmbientCinemaActive = false;
+	private boolean hasVideoRenderedOnce = false;
 	private int ambientPrimaryColor = Color.parseColor("#1E3A5F");
 	private int ambientSecondaryColor = Color.parseColor("#0D1829");
 	private long lastAmbientSampleMs = 0L;
@@ -577,12 +578,25 @@ public class WatchActivity extends AppCompatActivity {
 		}
 	}
 
+	private void updatePlayerContainerBackground() {
+		if (layoutPlayer == null) return;
+		if (!hasVideoRenderedOnce) {
+			layoutPlayer.setBackgroundColor(Color.BLACK);
+		} else if (isAmbientCinemaActive) {
+			layoutPlayer.setBackgroundColor(Color.TRANSPARENT);
+		} else if (isFullscreen) {
+			layoutPlayer.setBackgroundColor(Color.BLACK);
+		} else {
+			layoutPlayer.setBackgroundColor(Color.parseColor("#0B0C10"));
+		}
+	}
+
 	private void updateCinemaGradientDrawables(int primaryColor, int secondaryColor) {
 		if (cinemaTopGlow == null || cinemaPlayerGlow == null) return;
 		if (!isAmbientCinemaActive) {
 			cinemaTopGlow.setVisibility(View.GONE);
 			cinemaPlayerGlow.setVisibility(View.GONE);
-			if (layoutPlayer != null) layoutPlayer.setBackgroundColor(Color.BLACK);
+			updatePlayerContainerBackground();
 			if (isFullscreen && rootWatchView != null) {
 				rootWatchView.setBackgroundColor(Color.BLACK);
 			}
@@ -618,7 +632,7 @@ public class WatchActivity extends AppCompatActivity {
 			return;
 		}
 
-		if (layoutPlayer != null) layoutPlayer.setBackgroundColor(Color.TRANSPARENT);
+		updatePlayerContainerBackground();
 		int topPad = cachedStatusBarInsetPx > 0 ? cachedStatusBarInsetPx : defaultPortraitStatusBarPx;
 		int topColor = Color.argb(235, Color.red(primaryColor), Color.green(primaryColor), Color.blue(primaryColor));
 		int midColor = Color.argb(165, Color.red(secondaryColor), Color.green(secondaryColor), Color.blue(secondaryColor));
@@ -7028,6 +7042,8 @@ public class WatchActivity extends AppCompatActivity {
 								savedSeekPosition = 0;
 							}
 							mp.start();
+							hasVideoRenderedOnce = true;
+							updatePlayerContainerBackground();
 							lastVideoFrameRenderMs = System.currentTimeMillis();
 							lastProgressAdvanceMs = System.currentTimeMillis();
 							lastObservedProgressMs = -1;
@@ -7656,7 +7672,7 @@ public class WatchActivity extends AppCompatActivity {
 		final TextView tvGestureHud = new TextView(WatchActivity.this);
 		tvGestureHud.setTextColor(Color.WHITE);
 		tvGestureHud.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-		tvGestureHud.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tvGestureHud.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		gestureHudPill.addView(tvGestureHud);
 
 		final ProgressBar pbGestureHud = new ProgressBar(WatchActivity.this, null, android.R.attr.progressBarStyleHorizontal);
@@ -7809,6 +7825,10 @@ public class WatchActivity extends AppCompatActivity {
 				}
 				@Override public void onSurfaceTextureUpdated(SurfaceTexture surface) {
 					lastVideoFrameRenderMs = System.currentTimeMillis();
+					if (!hasVideoRenderedOnce) {
+						hasVideoRenderedOnce = true;
+						updatePlayerContainerBackground();
+					}
 					if (isAmbientCinemaActive) {
 						sampleAmbientColorsFromTextureView();
 					}

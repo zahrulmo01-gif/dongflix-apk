@@ -1206,7 +1206,7 @@ public class MainActivity extends AppCompatActivity {
 		tvTitle.setText("Leaderboard");
 		tvTitle.setTextColor(Color.WHITE);
 		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
-		tvTitle.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		titleBtn.addView(tvTitle);
 		ImageView ivArrow = new ImageView(this);
 		LinearLayout.LayoutParams arLp = new LinearLayout.LayoutParams((int) (15 * d), (int) (15 * d));
@@ -1235,7 +1235,7 @@ public class MainActivity extends AppCompatActivity {
 			TextView tvM = new TextView(this);
 			tvM.setText(mLabels[i]);
 			tvM.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-			tvM.setTypeface(getOutfitTypeface(), active ? Typeface.BOLD : Typeface.NORMAL);
+			tvM.setTypeface(getOutfitTypeface(), active ? Typeface.NORMAL : Typeface.NORMAL);
 			tvM.setTextColor(active ? Color.parseColor("#0B0C10") : Color.parseColor("#CBD5E1"));
 			tvM.setPadding((int) (12 * d), (int) (5 * d), (int) (12 * d), (int) (5 * d));
 			if (active) {
@@ -1314,7 +1314,7 @@ public class MainActivity extends AppCompatActivity {
 			tvR.setText("#" + rank);
 			tvR.setTextColor(rank == 1 ? Color.parseColor("#FBBF24") : Color.parseColor("#CBD5E1"));
 			tvR.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-			tvR.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+			tvR.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 			pill.addView(tvR);
 
 			AvatarDecorationView av = new AvatarDecorationView(this, 22, false);
@@ -1330,7 +1330,7 @@ public class MainActivity extends AppCompatActivity {
 			tvN.setDefaultTextColor(Color.WHITE);
 			tvN.applyCustomNameColor(item.nameColor, item.isAdmin || item.isDonatur);
 			tvN.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-			tvN.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+			tvN.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 			tvN.setMaxLines(1);
 			tvN.setEllipsize(TextUtils.TruncateAt.END);
 			tvN.setMaxWidth((int) (96 * d));
@@ -1357,7 +1357,7 @@ public class MainActivity extends AppCompatActivity {
 			tvS.setText("  " + formatCompactHeroScore(item));
 			tvS.setTextColor(Color.parseColor("#38BDF8"));
 			tvS.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-			tvS.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+			tvS.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 			pill.addView(tvS);
 
 			pill.setOnClickListener(new View.OnClickListener() {
@@ -1387,7 +1387,7 @@ public class MainActivity extends AppCompatActivity {
 		TextView badge = new TextView(this);
 		badge.setText("#" + rank);
 		badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
-		badge.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		badge.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		badge.setPadding((int) (8 * d), (int) (1.5f * d), (int) (8 * d), (int) (1.5f * d));
 		GradientDrawable bBg = new GradientDrawable();
 		bBg.setCornerRadius(999f);
@@ -1587,7 +1587,7 @@ public class MainActivity extends AppCompatActivity {
 				));
 			}
 			if (tvTitle != null) {
-				tvTitle.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+				tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 				tvTitle.setText(cleanText(safeStr(item, "title", "")));
 			}
 			if (tvDesc != null) {
@@ -1600,7 +1600,7 @@ public class MainActivity extends AppCompatActivity {
 				epsBg.setCornerRadius(999f);
 				epsBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#33FFFFFF"));
 				tvEps.setBackground(epsBg);
-				tvEps.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+				tvEps.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 				String epRaw = cleanText(safeStr(item, "episode", "")).trim();
 				if (epRaw.isEmpty()) tvEps.setText("Donghua");
 				else if (epRaw.toLowerCase(Locale.US).startsWith("ep")) tvEps.setText(epRaw);
@@ -1612,7 +1612,7 @@ public class MainActivity extends AppCompatActivity {
 				stBg.setCornerRadius(100f);
 				tvSt.setBackground(stBg);
 				tvSt.setTextColor(Color.WHITE);
-				tvSt.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+				tvSt.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 				String stRaw = cleanText(safeStr(item, "status", "")).trim();
 				if (stRaw.isEmpty()) stRaw = "Ongoing";
 				tvSt.setText(stRaw);
@@ -2507,7 +2507,7 @@ public class MainActivity extends AppCompatActivity {
 		tvDonTitle.setText("Donasi Pengembangan");
 		tvDonTitle.setTextColor(Color.WHITE);
 		tvDonTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-		tvDonTitle.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tvDonTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		donCol.addView(tvDonTitle);
 		TextView tvDonSub = new TextView(this);
 		tvDonSub.setText("Bantu aplikasi berkembang & dapat centang biru");
@@ -2521,7 +2521,7 @@ public class MainActivity extends AppCompatActivity {
 		tvDonBtn.setText("Donasi");
 		tvDonBtn.setTextColor(Color.WHITE);
 		tvDonBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-		tvDonBtn.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tvDonBtn.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		tvDonBtn.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
 		GradientDrawable donPillBg = new GradientDrawable();
 		donPillBg.setColor(Color.parseColor("#0095F6"));
@@ -3931,7 +3931,7 @@ public class MainActivity extends AppCompatActivity {
 		tvHead.setText(title);
 		tvHead.setTextColor(Color.WHITE);
 		tvHead.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-		tvHead.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tvHead.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		tvHead.setMaxLines(2);
 		tvHead.setEllipsize(TextUtils.TruncateAt.END);
 		root.addView(tvHead);
@@ -3984,7 +3984,7 @@ public class MainActivity extends AppCompatActivity {
 			tvEpTitle.setText(epLabel);
 			tvEpTitle.setTextColor(Color.WHITE);
 			tvEpTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-			tvEpTitle.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+			tvEpTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 			col.addView(tvEpTitle);
 
 			TextView tvEpSub = new TextView(this);
@@ -4345,8 +4345,8 @@ public class MainActivity extends AppCompatActivity {
 			});
 			imgChatTickerAvatar.setClipToOutline(true);
 		}
-		if (tvLabel != null) tvLabel.setTypeface(getOutfitTypeface(), Typeface.BOLD);
-		if (tvChatTickerAuthor != null) tvChatTickerAuthor.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		if (tvLabel != null) tvLabel.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		if (tvChatTickerAuthor != null) tvChatTickerAuthor.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		if (tvChatTickerMsg != null) tvChatTickerMsg.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		layoutChatTicker.setOnClickListener(new View.OnClickListener() {
 			@Override
@@ -4452,7 +4452,7 @@ public class MainActivity extends AppCompatActivity {
 		Paint txtPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 		txtPaint.setColor(Color.WHITE);
 		txtPaint.setTextSize(size * 0.48f);
-		txtPaint.setTypeface(Typeface.create(getOutfitTypeface(), Typeface.BOLD));
+		txtPaint.setTypeface(Typeface.create(getOutfitTypeface(), Typeface.NORMAL));
 		txtPaint.setTextAlign(Paint.Align.CENTER);
 		Paint.FontMetrics fm = txtPaint.getFontMetrics();
 		float textY = r - (fm.ascent + fm.descent) / 2f;
@@ -4568,7 +4568,7 @@ public class MainActivity extends AppCompatActivity {
 			epsBg.setCornerRadius(999f);
 			epsBg.setStroke(Math.max(1, (int) (1 * heroD)), Color.parseColor("#33FFFFFF"));
 			textHeroEpsBadge.setBackground(epsBg);
-			textHeroEpsBadge.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+			textHeroEpsBadge.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		}
 		if (textHeroStatusBadge != null) {
 			GradientDrawable stBg = new GradientDrawable();
@@ -4576,7 +4576,7 @@ public class MainActivity extends AppCompatActivity {
 			stBg.setCornerRadius(100f);
 			textHeroStatusBadge.setBackground(stBg);
 			textHeroStatusBadge.setTextColor(Color.WHITE);
-			textHeroStatusBadge.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+			textHeroStatusBadge.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		}
 		imgUserAvatar = findViewById(R.id.img_user_avatar);
 		btnHeroPlay = null;

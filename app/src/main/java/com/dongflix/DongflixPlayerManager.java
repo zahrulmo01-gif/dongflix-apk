@@ -777,7 +777,7 @@ public class DongflixPlayerManager {
 		tvTitle.setText(activeTitle.isEmpty() ? "Dongflix" : activeTitle);
 		tvTitle.setTextColor(Color.WHITE);
 		tvTitle.setTextSize(isInlineCompact ? 12.5f : 14f);
-		tvTitle.setTypeface(null, Typeface.BOLD);
+		tvTitle.setTypeface(null, Typeface.NORMAL);
 		tvTitle.setMaxLines(1);
 		tvTitle.setEllipsize(TextUtils.TruncateAt.END);
 		infoCol.addView(tvTitle);

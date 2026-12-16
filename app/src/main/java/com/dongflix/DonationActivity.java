@@ -173,7 +173,7 @@ public class DonationActivity extends AppCompatActivity {
 		tvHeaderTitle.setText("Donasi Pengembangan");
 		tvHeaderTitle.setTextColor(Color.WHITE);
 		tvHeaderTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
-		tvHeaderTitle.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tvHeaderTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		header.addView(tvHeaderTitle);
 		root.addView(header);
 
@@ -224,7 +224,7 @@ public class DonationActivity extends AppCompatActivity {
 		tvNomTitle.setText("Pilih Nominal Donasi");
 		tvNomTitle.setTextColor(Color.WHITE);
 		tvNomTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-		tvNomTitle.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tvNomTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		nomCard.addView(tvNomTitle);
 
 		TextView tvNomSub = new TextView(this);
@@ -256,7 +256,7 @@ public class DonationActivity extends AppCompatActivity {
 		etNominal.setHintTextColor(Color.parseColor("#64748B"));
 		etNominal.setTextColor(Color.WHITE);
 		etNominal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-		etNominal.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		etNominal.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		etNominal.setInputType(InputType.TYPE_CLASS_NUMBER);
 		etNominal.setPadding((int) (14 * d), (int) (11 * d), (int) (14 * d), (int) (11 * d));
 		GradientDrawable etBg = new GradientDrawable();
@@ -292,7 +292,7 @@ public class DonationActivity extends AppCompatActivity {
 			chip.setText(presetLabels[i]);
 			chip.setGravity(Gravity.CENTER);
 			chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-			chip.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+			chip.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 			chip.setPadding(0, (int) (8 * d), 0, (int) (8 * d));
 			LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
 			if (i < presets.length - 1) cLp.rightMargin = (int) (6 * d);
@@ -341,7 +341,7 @@ public class DonationActivity extends AppCompatActivity {
 		tvMerchant.setText("QRIS • " + QrisDonationHelper.MERCHANT_DISPLAY_NAME);
 		tvMerchant.setTextColor(Color.WHITE);
 		tvMerchant.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-		tvMerchant.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tvMerchant.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		tvMerchant.setGravity(Gravity.CENTER);
 		qrisCard.addView(tvMerchant);
 
@@ -378,7 +378,7 @@ public class DonationActivity extends AppCompatActivity {
 		tvQrNominal = new TextView(this);
 		tvQrNominal.setTextColor(Color.parseColor("#38BDF8"));
 		tvQrNominal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
-		tvQrNominal.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tvQrNominal.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		LinearLayout.LayoutParams qnLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
@@ -410,7 +410,7 @@ public class DonationActivity extends AppCompatActivity {
 		btnSaveQr.setText("Simpan QRIS");
 		btnSaveQr.setTextColor(Color.WHITE);
 		btnSaveQr.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-		btnSaveQr.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		btnSaveQr.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		btnSaveQr.setGravity(Gravity.CENTER);
 		btnSaveQr.setPadding(0, (int) (12 * d), 0, (int) (12 * d));
 		GradientDrawable saveBg = new GradientDrawable();
@@ -452,7 +452,7 @@ public class DonationActivity extends AppCompatActivity {
 		tvUploadLabel.setText("Upload Bukti Transfer");
 		tvUploadLabel.setTextColor(Color.WHITE);
 		tvUploadLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-		tvUploadLabel.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tvUploadLabel.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		btnUpload.addView(tvUploadLabel);
 
 		btnUpload.setOnClickListener(new View.OnClickListener() {
@@ -473,7 +473,7 @@ public class DonationActivity extends AppCompatActivity {
 		tvHistTitle.setText("Riwayat Donasi");
 		tvHistTitle.setTextColor(Color.WHITE);
 		tvHistTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
-		tvHistTitle.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tvHistTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		LinearLayout.LayoutParams htLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
@@ -622,7 +622,7 @@ public class DonationActivity extends AppCompatActivity {
 			tvNom.setText(QrisDonationHelper.formatRupiah(nominal));
 			tvNom.setTextColor(Color.WHITE);
 			tvNom.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
-			tvNom.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+			tvNom.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 			tvNom.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 			topRow.addView(tvNom);
 
@@ -635,7 +635,7 @@ public class DonationActivity extends AppCompatActivity {
 			tvStatus.setText(statusText);
 			tvStatus.setTextColor(Color.parseColor(statusHex));
 			tvStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-			tvStatus.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+			tvStatus.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 			tvStatus.setPadding((int) (10 * d), (int) (3 * d), (int) (10 * d), (int) (3 * d));
 			GradientDrawable stBg = new GradientDrawable();
 			stBg.setColor(Color.parseColor(pillBgHex));
