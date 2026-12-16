@@ -63,19 +63,24 @@ public class SettingsActivity extends AppCompatActivity {
 	private static final String KEY_APP_ICON = "app_icon_alias";
 
 	private static final String[] APP_ICON_KEYS = {
-		"default", "monochrome", "ukiran", "platinum", "copper", "hua", "nime", "spiderman"
+		"default", "minimalis", "monochrome", "ukiran", "gurun",
+		"platinum", "copper", "city", "hero", "hua", "nime", "spiderman"
 	};
 	private static final String[] APP_ICON_LABELS = {
-		"Dongflix", "Dongflix Monochrome", "Dongflix Ukiran", "Dongflix Platinum",
-		"Dongflix Copper", "Dongflix Hua", "Dongflix Nime", "Dongflix Spiderman"
+		"Dongflix", "Dongflix Minimalis", "Dongflix Monochrome", "Dongflix Ukiran", "Dongflix Gurun",
+		"Dongflix Platinum", "Dongflix Copper", "Dongflix City", "Dongflix Hero", "Dongflix Hua", "Dongflix Nime", "Dongflix Spiderman"
 	};
 	private static final String[] APP_ICON_ALIASES = {
-		".AppIconDefault", ".AppIconMonochrome", ".AppIconUkiran", ".AppIconPlatinum",
-		".AppIconCopper", ".AppIconHua", ".AppIconNime", ".AppIconSpiderman"
+		".AppIconDefault", ".AppIconMinimalis", ".AppIconMonochrome", ".AppIconUkiran", ".AppIconGurun",
+		".AppIconPlatinum", ".AppIconCopper", ".AppIconCity", ".AppIconHero", ".AppIconHua", ".AppIconNime", ".AppIconSpiderman"
 	};
 	private static final int[] APP_ICON_DRAWABLES = {
-		R.drawable.ic_app_default, R.drawable.ic_app_monochrome, R.drawable.ic_app_ukiran, R.drawable.ic_app_platinum,
-		R.drawable.ic_app_copper, R.drawable.ic_app_hua, R.drawable.ic_app_nime, R.drawable.ic_app_spiderman
+		R.drawable.ic_app_default, R.drawable.ic_app_minimalis, R.drawable.ic_app_monochrome, R.drawable.ic_app_ukiran, R.drawable.ic_app_gurun,
+		R.drawable.ic_app_platinum, R.drawable.ic_app_copper, R.drawable.ic_app_city, R.drawable.ic_app_hero, R.drawable.ic_app_hua, R.drawable.ic_app_nime, R.drawable.ic_app_spiderman
+	};
+	private static final boolean[] APP_ICON_DONOR_ONLY = {
+		false, false, false, false, false,
+		true, true, true, true, true, true, true
 	};
 
 	private String userEmail = "";
@@ -431,7 +436,7 @@ public class SettingsActivity extends AppCompatActivity {
 		appPrefsCard.addView(buildValueRowItem(
 			icAppIcon,
 			"Ikon Aplikasi",
-			"Ubah ikon aplikasi (Khusus Donatur)",
+			"Ubah ikon aplikasi di layar utama",
 			tvAppIconValue,
 			d,
 			new View.OnClickListener() {
@@ -1754,7 +1759,7 @@ public class SettingsActivity extends AppCompatActivity {
 		TextView tvSub = new TextView(this);
 		tvSub.setText(isDonaturUser
 			? "Pilih ikon yang ingin ditampilkan di layar utama."
-			: "Khusus Donatur. Kamu tetap bisa melihat semua pilihan ikon.");
+			: "Beberapa ikon gratis tersedia. Ikon bertanda gembok khusus Donatur.");
 		tvSub.setTextColor(Color.parseColor("#94A3B8"));
 		tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 		tvSub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
@@ -1779,6 +1784,8 @@ public class SettingsActivity extends AppCompatActivity {
 			final String key = APP_ICON_KEYS[i];
 			final String label = APP_ICON_LABELS[i];
 			final int drawableRes = APP_ICON_DRAWABLES[i];
+			final boolean donorOnly = APP_ICON_DONOR_ONLY[i];
+			final boolean isLocked = donorOnly && !isDonaturUser;
 			final boolean isSel = key.equals(curKey);
 
 			LinearLayout row = new LinearLayout(this);
@@ -1826,7 +1833,7 @@ public class SettingsActivity extends AppCompatActivity {
 				tvActive.setTextColor(accent);
 				tvActive.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
 				row.addView(tvActive);
-			} else if (!isDonaturUser) {
+			} else if (isLocked) {
 				ImageView ivLock = new ImageView(this);
 				ivLock.setImageResource(android.R.drawable.ic_lock_lock);
 				ivLock.setColorFilter(Color.parseColor("#94A3B8"));
@@ -1837,8 +1844,8 @@ public class SettingsActivity extends AppCompatActivity {
 			row.setOnClickListener(new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
-					if (!isDonaturUser) {
-						DongflixToast.show(SettingsActivity.this, "Fitur ganti ikon aplikasi khusus Donatur");
+					if (isLocked) {
+						DongflixToast.show(SettingsActivity.this, "Ikon ini khusus Donatur");
 						return;
 					}
 					if (!key.equals(getSavedAppIconKey())) {

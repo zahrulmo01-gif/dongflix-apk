@@ -128,6 +128,58 @@
             </intent-filter>
         </activity-alias>
 
+        <activity-alias
+            android:name=".AppIconCity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_app_city"
+            android:roundIcon="@drawable/ic_app_city"
+            android:targetActivity=".SplashActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".AppIconGurun"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_app_gurun"
+            android:roundIcon="@drawable/ic_app_gurun"
+            android:targetActivity=".SplashActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".AppIconHero"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_app_hero"
+            android:roundIcon="@drawable/ic_app_hero"
+            android:targetActivity=".SplashActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".AppIconMinimalis"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_app_minimalis"
+            android:roundIcon="@drawable/ic_app_minimalis"
+            android:targetActivity=".SplashActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <activity
             android:name=".MainActivity"
             android:exported="false"
