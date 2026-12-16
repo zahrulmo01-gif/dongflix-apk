@@ -1664,7 +1664,8 @@ public class EditProfileActivity extends AppCompatActivity {
 		header.addView(btnConfirmCrop);
 		root.addView(header);
 
-		final CircleCropView cropView = new CircleCropView(this, gifDrawable);
+		int[] gifDims = readGifDimensions(gifBytes);
+		final CircleCropView cropView = new CircleCropView(this, gifDrawable, gifDims[0], gifDims[1]);
 		cropView.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
 		));
@@ -1804,7 +1805,9 @@ public class EditProfileActivity extends AppCompatActivity {
 						? secureUrl.replace("http://", "https://") : secureUrl;
 
 					if ("image/gif".equals(mimeType) && gifCropRect != null && gifCropRect.width() > 0 && gifCropRect.height() > 0) {
-						normalizedUrl = applyCloudinaryGifCrop(normalizedUrl, gifCropRect, 512);
+						int cloudW = extractJsonInt(resp, "width");
+						int cloudH = extractJsonInt(resp, "height");
+						normalizedUrl = applyCloudinaryGifCrop(normalizedUrl, gifCropRect, cloudW, cloudH, 512);
 					}
 
 					final String finalUrl = normalizedUrl;
@@ -1848,16 +1851,61 @@ public class EditProfileActivity extends AppCompatActivity {
 		}
 	}
 
-	private String applyCloudinaryGifCrop(String cloudinaryUrl, Rect cropRect, int outputSize) {
+	private int[] readGifDimensions(byte[] gifBytes) {
+		int w = 0;
+		int h = 0;
+		if (gifBytes != null && gifBytes.length >= 10) {
+			w = (gifBytes[6] & 0xFF) | ((gifBytes[7] & 0xFF) << 8);
+			h = (gifBytes[8] & 0xFF) | ((gifBytes[9] & 0xFF) << 8);
+		}
+		if ((w <= 0 || h <= 0) && gifBytes != null) {
+			try {
+				BitmapFactory.Options opts = new BitmapFactory.Options();
+				opts.inJustDecodeBounds = true;
+				BitmapFactory.decodeByteArray(gifBytes, 0, gifBytes.length, opts);
+				if (opts.outWidth > 0 && opts.outHeight > 0) {
+					w = opts.outWidth;
+					h = opts.outHeight;
+				}
+			} catch (Exception ignored) {}
+		}
+		return new int[]{Math.max(1, w), Math.max(1, h)};
+	}
+
+	private int extractJsonInt(String json, String key) {
+		if (json == null || key == null) return 0;
+		try {
+			org.json.JSONObject obj = new org.json.JSONObject(json);
+			return obj.optInt(key, 0);
+		} catch (Exception ignored) {
+			return 0;
+		}
+	}
+
+	private String applyCloudinaryGifCrop(String cloudinaryUrl, Rect cropRect, int imgW, int imgH, int outputSize) {
 		if (cloudinaryUrl == null || cropRect == null) return cloudinaryUrl;
 		String marker = "/upload/";
 		int idx = cloudinaryUrl.indexOf(marker);
 		if (idx == -1) return cloudinaryUrl;
 
-		String transform = "c_crop,x_" + Math.max(0, cropRect.left)
-			+ ",y_" + Math.max(0, cropRect.top)
-			+ ",w_" + Math.max(1, cropRect.width())
-			+ ",h_" + Math.max(1, cropRect.height())
+		int x = Math.max(0, cropRect.left);
+		int y = Math.max(0, cropRect.top);
+		int w = Math.max(1, cropRect.width());
+		int h = Math.max(1, cropRect.height());
+
+		if (imgW > 0) {
+			if (x >= imgW) x = Math.max(0, imgW - 1);
+			if (x + w > imgW) w = Math.max(1, imgW - x);
+		}
+		if (imgH > 0) {
+			if (y >= imgH) y = Math.max(0, imgH - 1);
+			if (y + h > imgH) h = Math.max(1, imgH - y);
+		}
+
+		String transform = "c_crop,x_" + x
+			+ ",y_" + y
+			+ ",w_" + w
+			+ ",h_" + h
 			+ "/c_fill,w_" + outputSize + ",h_" + outputSize + "/";
 
 		return cloudinaryUrl.substring(0, idx + marker.length())
@@ -2231,12 +2279,12 @@ public class EditProfileActivity extends AppCompatActivity {
 			initCommon(context);
 		}
 
-		CircleCropView(Context context, Drawable gifDrawable) {
+		CircleCropView(Context context, Drawable gifDrawable, int actualW, int actualH) {
 			super(context);
 			this.bitmap = null;
 			this.gifDrawable = gifDrawable;
-			int w = gifDrawable != null ? gifDrawable.getIntrinsicWidth() : 0;
-			int h = gifDrawable != null ? gifDrawable.getIntrinsicHeight() : 0;
+			int w = actualW > 0 ? actualW : (gifDrawable != null ? gifDrawable.getIntrinsicWidth() : 0);
+			int h = actualH > 0 ? actualH : (gifDrawable != null ? gifDrawable.getIntrinsicHeight() : 0);
 			if (w <= 0) w = 512;
 			if (h <= 0) h = 512;
 			this.sourceWidth = w;
