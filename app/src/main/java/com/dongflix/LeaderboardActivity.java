@@ -562,19 +562,15 @@ public class LeaderboardActivity extends AppCompatActivity {
 		winnerLine.addView(tvWinnerName);
 
 		if ("Admin".equalsIgnoreCase(first.role)) {
-			ImageView ivWinnerCrown = new ImageView(this);
+			ShimmerIconView ivWinnerCrown = new ShimmerIconView(this);
 			LinearLayout.LayoutParams wcLp = new LinearLayout.LayoutParams((int) (16 * d), (int) (16 * d));
 			wcLp.leftMargin = (int) (5 * d);
 			ivWinnerCrown.setLayoutParams(wcLp);
 			ivWinnerCrown.setImageResource(R.drawable.ic_crown_admin);
-			android.animation.ObjectAnimator crownAnim = android.animation.ObjectAnimator.ofFloat(ivWinnerCrown, "alpha", 1f, 0.5f, 1f);
-			crownAnim.setDuration(1400L);
-			crownAnim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-			crownAnim.start();
 			winnerLine.addView(ivWinnerCrown);
 		}
 		if (first.isDonatur) {
-			ImageView ivWinnerVer = new ImageView(this);
+			ShimmerIconView ivWinnerVer = new ShimmerIconView(this);
 			LinearLayout.LayoutParams wvLp = new LinearLayout.LayoutParams((int) (15 * d), (int) (15 * d));
 			wvLp.leftMargin = (int) (4 * d);
 			ivWinnerVer.setLayoutParams(wvLp);
@@ -791,7 +787,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 		nameRow.addView(tvName);
 
 		if (entry.isDonatur) {
-			ImageView ivVer = new ImageView(this);
+			ShimmerIconView ivVer = new ShimmerIconView(this);
 			LinearLayout.LayoutParams verLp = new LinearLayout.LayoutParams((int) (14 * d), (int) (14 * d));
 			verLp.leftMargin = (int) (5 * d);
 			ivVer.setLayoutParams(verLp);
@@ -811,15 +807,11 @@ public class LeaderboardActivity extends AppCompatActivity {
 
 		boolean isAdminRole = "Admin".equalsIgnoreCase(entry.role);
 		if (isAdminRole) {
-			ImageView ivAdminCrown = new ImageView(this);
+			ShimmerIconView ivAdminCrown = new ShimmerIconView(this);
 			LinearLayout.LayoutParams crLp = new LinearLayout.LayoutParams((int) (17 * d), (int) (17 * d));
 			crLp.rightMargin = (int) (6 * d);
 			ivAdminCrown.setLayoutParams(crLp);
 			ivAdminCrown.setImageResource(R.drawable.ic_crown_admin);
-			android.animation.ObjectAnimator crownAnim = android.animation.ObjectAnimator.ofFloat(ivAdminCrown, "alpha", 1f, 0.5f, 1f);
-			crownAnim.setDuration(1400L);
-			crownAnim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-			crownAnim.start();
 			metaRow.addView(ivAdminCrown);
 		} else {
 			TextView tvRole = new TextView(this);

@@ -148,7 +148,7 @@ public class MainActivity extends AppCompatActivity {
 	private TextView tvStatWatchTime, tvStatSavedCount, tvStatExpCount;
 	private TextView tvAccountLevelTitle, tvAccountExpProgressLabel, tvAccountExpPercent;
 	private TextView tvAccountLevelNum, tvAccountRoleBadge, tvCheckinStreak, tvCheckinStatus, tvCheckinClaimLabel;
-	private ImageView ivAccountVerified, ivAccountCrown, ivAccountLevelCrown;
+	private ShimmerIconView ivAccountVerified, ivAccountCrown, ivAccountLevelCrown;
 	private LinearLayout btnCheckinClaim;
 	private ImageView ivCheckinClaimIcon;
 	private CircularRingView levelRingView, checkinRingView;
@@ -257,10 +257,6 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	protected void onActivityResult(int requestCode, int resultCode, Intent data) {
 		super.onActivityResult(requestCode, resultCode, data);
-		if (requestCode == QrisDonationHelper.REQ_PICK_DONATION_PROOF && resultCode == RESULT_OK && data != null) {
-			QrisDonationHelper.handleDonationProofResult(this, data.getData());
-			return;
-		}
 		if (requestCode == REQ_EDIT_PROFILE && resultCode == RESULT_OK) {
 			FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
 			if (user != null) {
@@ -1334,19 +1330,15 @@ public class MainActivity extends AppCompatActivity {
 			pill.addView(tvN);
 
 			if (item.isAdmin) {
-				final ImageView ivCr = new ImageView(this);
+				ShimmerIconView ivCr = new ShimmerIconView(this);
 				LinearLayout.LayoutParams crLp = new LinearLayout.LayoutParams((int) (13 * d), (int) (13 * d));
 				crLp.leftMargin = (int) (4 * d);
 				ivCr.setLayoutParams(crLp);
 				ivCr.setImageResource(R.drawable.ic_crown_admin);
-				android.animation.ObjectAnimator crownAnim = android.animation.ObjectAnimator.ofFloat(ivCr, "alpha", 1f, 0.55f, 1f);
-				crownAnim.setDuration(1400L);
-				crownAnim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-				crownAnim.start();
 				pill.addView(ivCr);
 			}
 			if (item.isDonatur) {
-				ImageView ivVer = new ImageView(this);
+				ShimmerIconView ivVer = new ShimmerIconView(this);
 				LinearLayout.LayoutParams verLp = new LinearLayout.LayoutParams((int) (13 * d), (int) (13 * d));
 				verLp.leftMargin = (int) (4 * d);
 				ivVer.setLayoutParams(verLp);
@@ -2209,19 +2201,15 @@ public class MainActivity extends AppCompatActivity {
 		tvAccountName.setEllipsize(TextUtils.TruncateAt.END);
 		accountNameRow.addView(tvAccountName);
 
-		ivAccountCrown = new ImageView(this);
+		ivAccountCrown = new ShimmerIconView(this);
 		LinearLayout.LayoutParams accCrownLp = new LinearLayout.LayoutParams((int) (17 * d), (int) (17 * d));
 		accCrownLp.leftMargin = (int) (6 * d);
 		ivAccountCrown.setLayoutParams(accCrownLp);
 		ivAccountCrown.setImageResource(R.drawable.ic_crown_admin);
 		ivAccountCrown.setVisibility("Admin".equalsIgnoreCase(currentUserRole) ? View.VISIBLE : View.GONE);
-		android.animation.ObjectAnimator accCrownAnim = android.animation.ObjectAnimator.ofFloat(ivAccountCrown, "alpha", 1f, 0.5f, 1f);
-		accCrownAnim.setDuration(1400L);
-		accCrownAnim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-		accCrownAnim.start();
 		accountNameRow.addView(ivAccountCrown);
 
-		ivAccountVerified = new ImageView(this);
+		ivAccountVerified = new ShimmerIconView(this);
 		LinearLayout.LayoutParams accVerLp = new LinearLayout.LayoutParams((int) (16 * d), (int) (16 * d));
 		accVerLp.leftMargin = (int) (5 * d);
 		ivAccountVerified.setLayoutParams(accVerLp);
@@ -2433,19 +2421,7 @@ public class MainActivity extends AppCompatActivity {
 				String uKey = (currentUserKey != null && !currentUserKey.isEmpty())
 					? currentUserKey
 					: (!email.isEmpty() ? email.toLowerCase(Locale.US).trim().replace(".", ",") : fu.getUid());
-				QrisDonationHelper.showDonationSheet(
-					MainActivity.this,
-					uKey,
-					currentDisplayName,
-					email,
-					new QrisDonationHelper.DonationSuccessListener() {
-						@Override
-						public void onVerified(long nominal) {
-							currentUserIsDonatur = true;
-							refreshAccountUi();
-						}
-					}
-				);
+				DonationActivity.open(MainActivity.this, uKey, currentDisplayName, email);
 			}
 		});
 		root.addView(donateBanner);
@@ -2498,16 +2474,12 @@ public class MainActivity extends AppCompatActivity {
 		tvAccountRoleBadge.setBackground(roleBadgeBg);
 		lvlTopRow.addView(tvAccountRoleBadge);
 
-		ivAccountLevelCrown = new ImageView(this);
+		ivAccountLevelCrown = new ShimmerIconView(this);
 		LinearLayout.LayoutParams lvlCrownLp = new LinearLayout.LayoutParams((int) (18 * d), (int) (18 * d));
 		lvlCrownLp.leftMargin = (int) (8 * d);
 		ivAccountLevelCrown.setLayoutParams(lvlCrownLp);
 		ivAccountLevelCrown.setImageResource(R.drawable.ic_crown_admin);
 		ivAccountLevelCrown.setVisibility("Admin".equalsIgnoreCase(currentUserRole) ? View.VISIBLE : View.GONE);
-		android.animation.ObjectAnimator lvlCrownAnim = android.animation.ObjectAnimator.ofFloat(ivAccountLevelCrown, "alpha", 1f, 0.5f, 1f);
-		lvlCrownAnim.setDuration(1400L);
-		lvlCrownAnim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-		lvlCrownAnim.start();
 		lvlTopRow.addView(ivAccountLevelCrown);
 
 		View lvlSpacer = new View(this);

@@ -1,0 +1,708 @@
+package com.dongflix;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.PorterDuff;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.res.ResourcesCompat;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.database.DataSnapshot;
+import com.google.firebase.database.DatabaseError;
+import com.google.firebase.database.DatabaseReference;
+import com.google.firebase.database.FirebaseDatabase;
+import com.google.firebase.database.ValueEventListener;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+public class DonationActivity extends AppCompatActivity {
+
+	private String userKey = "";
+	private String displayName = "Pengguna";
+	private String userEmail = "";
+	private String baseQrisPayload = QrisDonationHelper.DEFAULT_QRIS_PAYLOAD;
+	private long selectedNominal = 10000L;
+	private Bitmap currentQrBitmap;
+
+	private LinearLayout verifiedBanner;
+	private ImageView ivQr;
+	private TextView tvQrNominal;
+	private TextView tvUploadLabel;
+	private ProgressBar uploadProgress;
+	private LinearLayout historyContainer;
+	private ValueEventListener userDonationListener;
+	private DatabaseReference userRef;
+
+	public static void open(Activity activity, String userKey, String displayName, String email) {
+		Intent intent = new Intent(activity, DonationActivity.class);
+		intent.putExtra("userKey", userKey != null ? userKey : "");
+		intent.putExtra("displayName", displayName != null ? displayName : "");
+		intent.putExtra("email", email != null ? email : "");
+		activity.startActivity(intent);
+	}
+
+	private Typeface getOutfitTypeface() {
+		try {
+			Typeface tf = ResourcesCompat.getFont(this, R.font.outfit);
+			if (tf != null) return tf;
+		} catch (Exception ignored) {}
+		return Typeface.DEFAULT;
+	}
+
+	@Override
+	protected void onCreate(@Nullable Bundle savedInstanceState) {
+		super.onCreate(savedInstanceState);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			getWindow().setStatusBarColor(Color.parseColor("#0A0D14"));
+			getWindow().setNavigationBarColor(Color.parseColor("#0A0D14"));
+		}
+
+		userKey = getIntent().getStringExtra("userKey");
+		displayName = getIntent().getStringExtra("displayName");
+		userEmail = getIntent().getStringExtra("email");
+
+		FirebaseUser fu = FirebaseAuth.getInstance().getCurrentUser();
+		if (fu != null) {
+			if (userEmail == null || userEmail.trim().isEmpty()) {
+				userEmail = fu.getEmail() != null ? fu.getEmail() : "";
+			}
+			if (userKey == null || userKey.trim().isEmpty()) {
+				userKey = !userEmail.isEmpty()
+					? userEmail.toLowerCase(Locale.US).trim().replace(".", ",")
+					: fu.getUid();
+			}
+			if (displayName == null || displayName.trim().isEmpty()) {
+				displayName = fu.getDisplayName() != null && !fu.getDisplayName().isEmpty()
+					? fu.getDisplayName()
+					: "Pengguna";
+			}
+		}
+		if (userKey == null) userKey = "";
+		if (displayName == null || displayName.trim().isEmpty()) displayName = "Pengguna";
+		if (userEmail == null) userEmail = "";
+
+		buildUi();
+		loadRemoteQrisIfAny();
+		attachDonationListener();
+	}
+
+	private void buildUi() {
+		float d = getResources().getDisplayMetrics().density;
+		int accent = ThemeAccentHelper.getPrimaryColor(this);
+
+		LinearLayout root = new LinearLayout(this);
+		root.setOrientation(LinearLayout.VERTICAL);
+		root.setBackgroundColor(Color.parseColor("#0A0D14"));
+		root.setLayoutParams(new ViewGroup.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+		));
+
+		// Header
+		LinearLayout header = new LinearLayout(this);
+		header.setOrientation(LinearLayout.HORIZONTAL);
+		header.setGravity(Gravity.CENTER_VERTICAL);
+		header.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (12 * d));
+		header.setBackgroundColor(Color.parseColor("#0A0D14"));
+
+		FrameLayout btnBack = new FrameLayout(this);
+		int backSz = (int) (38 * d);
+		LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(backSz, backSz);
+		backLp.rightMargin = (int) (12 * d);
+		btnBack.setLayoutParams(backLp);
+		GradientDrawable backBg = new GradientDrawable();
+		backBg.setShape(GradientDrawable.OVAL);
+		backBg.setColor(Color.parseColor("#141923"));
+		backBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1FFFFFFF"));
+		btnBack.setBackground(backBg);
+		ImageView ivBack = new ImageView(this);
+		FrameLayout.LayoutParams bIcLp = new FrameLayout.LayoutParams((int) (18 * d), (int) (18 * d), Gravity.CENTER);
+		ivBack.setLayoutParams(bIcLp);
+		ivBack.setImageResource(R.drawable.ic_arrow_back);
+		ivBack.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+		btnBack.addView(ivBack);
+		btnBack.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				finish();
+			}
+		});
+		header.addView(btnBack);
+
+		TextView tvHeaderTitle = new TextView(this);
+		tvHeaderTitle.setText("Donasi Pengembangan");
+		tvHeaderTitle.setTextColor(Color.WHITE);
+		tvHeaderTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+		tvHeaderTitle.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		header.addView(tvHeaderTitle);
+		root.addView(header);
+
+		ScrollView scroll = new ScrollView(this);
+		scroll.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+		));
+
+		LinearLayout body = new LinearLayout(this);
+		body.setOrientation(LinearLayout.VERTICAL);
+		body.setPadding((int) (16 * d), (int) (6 * d), (int) (16 * d), (int) (28 * d));
+
+		// Verified Banner (muncul jika sudah isDonatur)
+		verifiedBanner = new LinearLayout(this);
+		verifiedBanner.setOrientation(LinearLayout.HORIZONTAL);
+		verifiedBanner.setGravity(Gravity.CENTER_VERTICAL);
+		verifiedBanner.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
+		LinearLayout.LayoutParams vbLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		vbLp.bottomMargin = (int) (12 * d);
+		verifiedBanner.setLayoutParams(vbLp);
+		GradientDrawable vbBg = new GradientDrawable();
+		vbBg.setColor(Color.parseColor("#112136"));
+		vbBg.setCornerRadius(14 * d);
+		vbBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#440095F6"));
+		verifiedBanner.setBackground(vbBg);
+		verifiedBanner.setVisibility(View.GONE);
+
+		ShimmerIconView ivVer = new ShimmerIconView(this);
+		LinearLayout.LayoutParams ivVerLp = new LinearLayout.LayoutParams((int) (22 * d), (int) (22 * d));
+		ivVerLp.rightMargin = (int) (10 * d);
+		ivVer.setLayoutParams(ivVerLp);
+		ivVer.setImageResource(R.drawable.ic_verified_blue);
+		verifiedBanner.addView(ivVer);
+
+		TextView tvVerInfo = new TextView(this);
+		tvVerInfo.setText("Akun kamu sudah terverifikasi Donatur. Lencana centang biru aktif di seluruh aplikasi.");
+		tvVerInfo.setTextColor(Color.parseColor("#E0F2FE"));
+		tvVerInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tvVerInfo.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		verifiedBanner.addView(tvVerInfo);
+		body.addView(verifiedBanner);
+
+		// Card Nominal
+		LinearLayout nomCard = createCard(d);
+		TextView tvNomTitle = new TextView(this);
+		tvNomTitle.setText("Pilih Nominal Donasi");
+		tvNomTitle.setTextColor(Color.WHITE);
+		tvNomTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+		tvNomTitle.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		nomCard.addView(tvNomTitle);
+
+		TextView tvNomSub = new TextView(this);
+		tvNomSub.setText("Bantu server & pengembangan Dongflix. Setiap donasi akan mendapatkan lencana centang biru.");
+		tvNomSub.setTextColor(Color.parseColor("#94A3B8"));
+		tvNomSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		tvNomSub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		LinearLayout.LayoutParams nsLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		nsLp.topMargin = (int) (4 * d);
+		nsLp.bottomMargin = (int) (12 * d);
+		tvNomSub.setLayoutParams(nsLp);
+		nomCard.addView(tvNomSub);
+
+		final long[] presets = new long[]{5000L, 10000L, 25000L, 50000L, 100000L};
+		final String[] presetLabels = new String[]{"5rb", "10rb", "25rb", "50rb", "100rb"};
+		final List<TextView> chipViews = new ArrayList<>();
+
+		LinearLayout chipsRow = new LinearLayout(this);
+		chipsRow.setOrientation(LinearLayout.HORIZONTAL);
+		chipsRow.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+
+		final EditText etNominal = new EditText(this);
+		etNominal.setText(String.valueOf(selectedNominal));
+		etNominal.setHint("Nominal custom (min. 1000)");
+		etNominal.setHintTextColor(Color.parseColor("#64748B"));
+		etNominal.setTextColor(Color.WHITE);
+		etNominal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		etNominal.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		etNominal.setInputType(InputType.TYPE_CLASS_NUMBER);
+		etNominal.setPadding((int) (14 * d), (int) (11 * d), (int) (14 * d), (int) (11 * d));
+		GradientDrawable etBg = new GradientDrawable();
+		etBg.setColor(Color.parseColor("#0A0D14"));
+		etBg.setCornerRadius(12 * d);
+		etBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
+		etNominal.setBackground(etBg);
+		LinearLayout.LayoutParams etLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		etLp.topMargin = (int) (10 * d);
+		etNominal.setLayoutParams(etLp);
+
+		final Runnable refreshChipStyles = new Runnable() {
+			@Override
+			public void run() {
+				for (int i = 0; i < chipViews.size(); i++) {
+					TextView tv = chipViews.get(i);
+					boolean active = presets[i] == selectedNominal;
+					GradientDrawable bg = new GradientDrawable();
+					bg.setCornerRadius(999f);
+					bg.setColor(active ? accent : Color.parseColor("#181D29"));
+					bg.setStroke(Math.max(1, (int) (1 * d)), active ? accent : Color.parseColor("#26FFFFFF"));
+					tv.setBackground(bg);
+					tv.setTextColor(active ? Color.WHITE : Color.parseColor("#CBD5E1"));
+				}
+			}
+		};
+
+		for (int i = 0; i < presets.length; i++) {
+			final long val = presets[i];
+			TextView chip = new TextView(this);
+			chip.setText(presetLabels[i]);
+			chip.setGravity(Gravity.CENTER);
+			chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+			chip.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+			chip.setPadding(0, (int) (8 * d), 0, (int) (8 * d));
+			LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+			if (i < presets.length - 1) cLp.rightMargin = (int) (6 * d);
+			chip.setLayoutParams(cLp);
+			chip.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					selectedNominal = val;
+					etNominal.setText(String.valueOf(val));
+					etNominal.setSelection(etNominal.getText().length());
+					refreshChipStyles.run();
+					updateQrCode();
+				}
+			});
+			chipViews.add(chip);
+			chipsRow.addView(chip);
+		}
+		nomCard.addView(chipsRow);
+		nomCard.addView(etNominal);
+		body.addView(nomCard);
+
+		etNominal.addTextChangedListener(new TextWatcher() {
+			@Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+			@Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+			@Override
+			public void afterTextChanged(Editable s) {
+				try {
+					long v = Long.parseLong(s.toString().trim());
+					if (v >= 1000L) {
+						selectedNominal = v;
+						refreshChipStyles.run();
+						updateQrCode();
+					}
+				} catch (Exception ignored) {}
+			}
+		});
+		refreshChipStyles.run();
+
+		// Card QRIS
+		LinearLayout qrisCard = createCard(d);
+		LinearLayout.LayoutParams qcLp = (LinearLayout.LayoutParams) qrisCard.getLayoutParams();
+		qcLp.topMargin = (int) (12 * d);
+		qrisCard.setGravity(Gravity.CENTER_HORIZONTAL);
+
+		TextView tvMerchant = new TextView(this);
+		tvMerchant.setText("QRIS • " + QrisDonationHelper.MERCHANT_DISPLAY_NAME);
+		tvMerchant.setTextColor(Color.WHITE);
+		tvMerchant.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		tvMerchant.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tvMerchant.setGravity(Gravity.CENTER);
+		qrisCard.addView(tvMerchant);
+
+		TextView tvNmid = new TextView(this);
+		tvNmid.setText("NMID : " + QrisDonationHelper.MERCHANT_NMID);
+		tvNmid.setTextColor(Color.parseColor("#94A3B8"));
+		tvNmid.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+		tvNmid.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvNmid.setGravity(Gravity.CENTER);
+		LinearLayout.LayoutParams nmLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		nmLp.topMargin = (int) (2 * d);
+		nmLp.bottomMargin = (int) (12 * d);
+		tvNmid.setLayoutParams(nmLp);
+		qrisCard.addView(tvNmid);
+
+		FrameLayout qrBox = new FrameLayout(this);
+		int qrWrapPx = (int) (220 * d);
+		qrBox.setLayoutParams(new LinearLayout.LayoutParams(qrWrapPx, qrWrapPx));
+		qrBox.setPadding((int) (12 * d), (int) (12 * d), (int) (12 * d), (int) (12 * d));
+		GradientDrawable qrWrapBg = new GradientDrawable();
+		qrWrapBg.setColor(Color.WHITE);
+		qrWrapBg.setCornerRadius(16 * d);
+		qrBox.setBackground(qrWrapBg);
+
+		ivQr = new ImageView(this);
+		ivQr.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+		));
+		qrBox.addView(ivQr);
+		qrisCard.addView(qrBox);
+
+		tvQrNominal = new TextView(this);
+		tvQrNominal.setTextColor(Color.parseColor("#38BDF8"));
+		tvQrNominal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+		tvQrNominal.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		LinearLayout.LayoutParams qnLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		qnLp.topMargin = (int) (12 * d);
+		tvQrNominal.setLayoutParams(qnLp);
+		qrisCard.addView(tvQrNominal);
+
+		TextView tvHintScan = new TextView(this);
+		tvHintScan.setText("Scan QRIS di atas dengan DANA, OVO, GoPay, ShopeePay, atau m-Banking lalu upload bukti transfernya di bawah.");
+		tvHintScan.setTextColor(Color.parseColor("#94A3B8"));
+		tvHintScan.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+		tvHintScan.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvHintScan.setGravity(Gravity.CENTER);
+		LinearLayout.LayoutParams hsLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		hsLp.topMargin = (int) (6 * d);
+		hsLp.bottomMargin = (int) (14 * d);
+		tvHintScan.setLayoutParams(hsLp);
+		qrisCard.addView(tvHintScan);
+
+		LinearLayout btnRow = new LinearLayout(this);
+		btnRow.setOrientation(LinearLayout.HORIZONTAL);
+		btnRow.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+
+		TextView btnSaveQr = new TextView(this);
+		btnSaveQr.setText("Simpan QRIS");
+		btnSaveQr.setTextColor(Color.WHITE);
+		btnSaveQr.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		btnSaveQr.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		btnSaveQr.setGravity(Gravity.CENTER);
+		btnSaveQr.setPadding(0, (int) (12 * d), 0, (int) (12 * d));
+		GradientDrawable saveBg = new GradientDrawable();
+		saveBg.setColor(Color.parseColor("#181E2B"));
+		saveBg.setCornerRadius(12 * d);
+		saveBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#29FFFFFF"));
+		btnSaveQr.setBackground(saveBg);
+		LinearLayout.LayoutParams sqLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.9f);
+		sqLp.rightMargin = (int) (8 * d);
+		btnSaveQr.setLayoutParams(sqLp);
+		btnSaveQr.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				boolean ok = QrisDonationHelper.saveQrisCardToGallery(DonationActivity.this, currentQrBitmap, selectedNominal);
+				DongflixToast.show(DonationActivity.this, ok ? "QRIS disimpan ke Galeri (Pictures/Dongflix)" : "Gagal menyimpan QRIS");
+			}
+		});
+		btnRow.addView(btnSaveQr);
+
+		LinearLayout btnUpload = new LinearLayout(this);
+		btnUpload.setOrientation(LinearLayout.HORIZONTAL);
+		btnUpload.setGravity(Gravity.CENTER);
+		btnUpload.setPadding((int) (10 * d), (int) (12 * d), (int) (10 * d), (int) (12 * d));
+		GradientDrawable upBg = new GradientDrawable();
+		upBg.setColor(Color.parseColor("#0095F6"));
+		upBg.setCornerRadius(12 * d);
+		btnUpload.setBackground(upBg);
+		btnUpload.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.3f));
+
+		uploadProgress = new ProgressBar(this);
+		int pbSz = (int) (16 * d);
+		LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(pbSz, pbSz);
+		pbLp.rightMargin = (int) (6 * d);
+		uploadProgress.setLayoutParams(pbLp);
+		uploadProgress.setVisibility(View.GONE);
+		btnUpload.addView(uploadProgress);
+
+		tvUploadLabel = new TextView(this);
+		tvUploadLabel.setText("Upload Bukti Transfer");
+		tvUploadLabel.setTextColor(Color.WHITE);
+		tvUploadLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		tvUploadLabel.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		btnUpload.addView(tvUploadLabel);
+
+		btnUpload.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				if (uploadProgress.getVisibility() == View.VISIBLE) return;
+				Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+				pick.setType("image/*");
+				startActivityForResult(Intent.createChooser(pick, "Pilih Bukti Transfer"), QrisDonationHelper.REQ_PICK_DONATION_PROOF);
+			}
+		});
+		btnRow.addView(btnUpload);
+		qrisCard.addView(btnRow);
+		body.addView(qrisCard);
+
+		// Section Riwayat Donasi
+		TextView tvHistTitle = new TextView(this);
+		tvHistTitle.setText("Riwayat Donasi");
+		tvHistTitle.setTextColor(Color.WHITE);
+		tvHistTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
+		tvHistTitle.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		LinearLayout.LayoutParams htLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		htLp.topMargin = (int) (18 * d);
+		htLp.bottomMargin = (int) (8 * d);
+		tvHistTitle.setLayoutParams(htLp);
+		body.addView(tvHistTitle);
+
+		historyContainer = new LinearLayout(this);
+		historyContainer.setOrientation(LinearLayout.VERTICAL);
+		historyContainer.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+		body.addView(historyContainer);
+
+		scroll.addView(body);
+		root.addView(scroll);
+		setContentView(root);
+		updateQrCode();
+	}
+
+	private LinearLayout createCard(float d) {
+		LinearLayout card = new LinearLayout(this);
+		card.setOrientation(LinearLayout.VERTICAL);
+		card.setPadding((int) (16 * d), (int) (16 * d), (int) (16 * d), (int) (16 * d));
+		card.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+		GradientDrawable bg = new GradientDrawable();
+		bg.setColor(Color.parseColor("#121620"));
+		bg.setCornerRadius(16 * d);
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#18FFFFFF"));
+		card.setBackground(bg);
+		return card;
+	}
+
+	private void updateQrCode() {
+		if (ivQr == null) return;
+		String dynamicPayload = QrisDonationHelper.buildDynamicQris(baseQrisPayload, selectedNominal);
+		currentQrBitmap = QrisDonationHelper.generateQrBitmap(dynamicPayload, 640);
+		if (currentQrBitmap != null) {
+			ivQr.setImageBitmap(currentQrBitmap);
+		}
+		if (tvQrNominal != null) {
+			tvQrNominal.setText("Nominal: " + QrisDonationHelper.formatRupiah(selectedNominal));
+		}
+	}
+
+	private void loadRemoteQrisIfAny() {
+		FirebaseDatabase.getInstance().getReference("settings")
+			.addListenerForSingleValueEvent(new ValueEventListener() {
+				@Override
+				public void onDataChange(@NonNull DataSnapshot snapshot) {
+					if (isFinishing() || isDestroyed()) return;
+					String p = snapshot.child("qris_payload").getValue() != null
+						? snapshot.child("qris_payload").getValue().toString().trim()
+						: (snapshot.child("qris_code").getValue() != null
+							? snapshot.child("qris_code").getValue().toString().trim() : "");
+					if (!p.isEmpty()) {
+						baseQrisPayload = p;
+						updateQrCode();
+					}
+				}
+				@Override public void onCancelled(@NonNull DatabaseError error) {}
+			});
+	}
+
+	private void attachDonationListener() {
+		if (userKey == null || userKey.trim().isEmpty()) {
+			renderDonationHistory(new ArrayList<DataSnapshot>());
+			return;
+		}
+		userRef = FirebaseDatabase.getInstance().getReference("users").child(userKey);
+		userDonationListener = new ValueEventListener() {
+			@Override
+			public void onDataChange(@NonNull DataSnapshot snapshot) {
+				if (isFinishing() || isDestroyed()) return;
+				boolean isDonatur = Boolean.TRUE.equals(snapshot.child("isDonatur").getValue(Boolean.class));
+				if (verifiedBanner != null) {
+					verifiedBanner.setVisibility(isDonatur ? View.VISIBLE : View.GONE);
+				}
+				List<DataSnapshot> list = new ArrayList<>();
+				for (DataSnapshot item : snapshot.child("donations").getChildren()) {
+					list.add(item);
+				}
+				Collections.sort(list, new Comparator<DataSnapshot>() {
+					@Override
+					public int compare(DataSnapshot a, DataSnapshot b) {
+						long ta = parseLongSafe(a.child("timestamp").getValue());
+						long tb = parseLongSafe(b.child("timestamp").getValue());
+						return Long.compare(tb, ta);
+					}
+				});
+				renderDonationHistory(list);
+			}
+			@Override public void onCancelled(@NonNull DatabaseError error) {}
+		};
+		userRef.addValueEventListener(userDonationListener);
+	}
+
+	private void renderDonationHistory(List<DataSnapshot> list) {
+		if (historyContainer == null) return;
+		historyContainer.removeAllViews();
+		float d = getResources().getDisplayMetrics().density;
+
+		if (list.isEmpty()) {
+			LinearLayout emptyCard = createCard(d);
+			TextView tvEmpty = new TextView(this);
+			tvEmpty.setText("Belum ada riwayat donasi.");
+			tvEmpty.setTextColor(Color.parseColor("#64748B"));
+			tvEmpty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+			tvEmpty.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			tvEmpty.setGravity(Gravity.CENTER);
+			emptyCard.addView(tvEmpty);
+			historyContainer.addView(emptyCard);
+			return;
+		}
+
+		SimpleDateFormat sdf = new SimpleDateFormat("dd MMM yyyy • HH:mm", new Locale("id", "ID"));
+		for (int i = 0; i < list.size(); i++) {
+			DataSnapshot snap = list.get(i);
+			long nominal = parseLongSafe(snap.child("nominal").getValue());
+			long ts = parseLongSafe(snap.child("timestamp").getValue());
+			String status = snap.child("status").getValue() != null ? snap.child("status").getValue().toString() : "pending";
+			String reason = snap.child("reason").getValue() != null ? snap.child("reason").getValue().toString() : "";
+			boolean isVerified = "verified".equalsIgnoreCase(status);
+
+			LinearLayout itemCard = createCard(d);
+			itemCard.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
+			LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) itemCard.getLayoutParams();
+			if (i > 0) lp.topMargin = (int) (8 * d);
+
+			LinearLayout topRow = new LinearLayout(this);
+			topRow.setOrientation(LinearLayout.HORIZONTAL);
+			topRow.setGravity(Gravity.CENTER_VERTICAL);
+
+			TextView tvNom = new TextView(this);
+			tvNom.setText(QrisDonationHelper.formatRupiah(nominal));
+			tvNom.setTextColor(Color.WHITE);
+			tvNom.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+			tvNom.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+			tvNom.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+			topRow.addView(tvNom);
+
+			TextView tvStatus = new TextView(this);
+			tvStatus.setText(isVerified ? "Terverifikasi" : "Diproses");
+			tvStatus.setTextColor(Color.parseColor(isVerified ? "#38BDF8" : "#FBBF24"));
+			tvStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+			tvStatus.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+			tvStatus.setPadding((int) (10 * d), (int) (3 * d), (int) (10 * d), (int) (3 * d));
+			GradientDrawable stBg = new GradientDrawable();
+			stBg.setColor(Color.parseColor(isVerified ? "#1838BDF8" : "#24F59E0B"));
+			stBg.setCornerRadius(999f);
+			stBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor(isVerified ? "#5538BDF8" : "#55F59E0B"));
+			tvStatus.setBackground(stBg);
+			topRow.addView(tvStatus);
+			itemCard.addView(topRow);
+
+			TextView tvDate = new TextView(this);
+			tvDate.setText(ts > 0 ? sdf.format(new Date(ts)) : "-");
+			tvDate.setTextColor(Color.parseColor("#94A3B8"));
+			tvDate.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+			tvDate.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			LinearLayout.LayoutParams dtLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			dtLp.topMargin = (int) (3 * d);
+			tvDate.setLayoutParams(dtLp);
+			itemCard.addView(tvDate);
+
+			if (!reason.isEmpty()) {
+				TextView tvReason = new TextView(this);
+				tvReason.setText(reason);
+				tvReason.setTextColor(Color.parseColor("#64748B"));
+				tvReason.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+				tvReason.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+				LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+				);
+				rLp.topMargin = (int) (4 * d);
+				tvReason.setLayoutParams(rLp);
+				itemCard.addView(tvReason);
+			}
+
+			historyContainer.addView(itemCard);
+		}
+	}
+
+	private long parseLongSafe(Object val) {
+		if (val == null) return 0L;
+		try {
+			return Long.parseLong(val.toString().trim());
+		} catch (Exception e) {
+			return 0L;
+		}
+	}
+
+	@Override
+	protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+		super.onActivityResult(requestCode, resultCode, data);
+		if (requestCode == QrisDonationHelper.REQ_PICK_DONATION_PROOF && resultCode == RESULT_OK && data != null && data.getData() != null) {
+			final Uri imgUri = data.getData();
+			if (userKey == null || userKey.trim().isEmpty()) {
+				DongflixToast.show(this, "Silakan masuk akun terlebih dahulu");
+				return;
+			}
+			uploadProgress.setVisibility(View.VISIBLE);
+			tvUploadLabel.setText("Memverifikasi...");
+
+			QrisDonationHelper.processDonationReceipt(
+				this,
+				imgUri,
+				userKey,
+				displayName,
+				userEmail,
+				selectedNominal,
+				new QrisDonationHelper.VerificationCallback() {
+					@Override
+					public void onResult(boolean autoVerified, long nominal, String status, String reason) {
+						runOnUiThread(new Runnable() {
+							@Override
+							public void run() {
+								uploadProgress.setVisibility(View.GONE);
+								tvUploadLabel.setText("Upload Bukti Transfer");
+								if (autoVerified) {
+									DongflixToast.show(DonationActivity.this, "Donasi terverifikasi! Lencana centang biru aktif.");
+								} else {
+									DongflixToast.show(DonationActivity.this, "Bukti dikirim & masuk daftar Diproses untuk cek manual admin.");
+								}
+							}
+						});
+					}
+				}
+			);
+		}
+	}
+
+	@Override
+	protected void onDestroy() {
+		if (userRef != null && userDonationListener != null) {
+			userRef.removeEventListener(userDonationListener);
+		}
+		super.onDestroy();
+	}
+}
