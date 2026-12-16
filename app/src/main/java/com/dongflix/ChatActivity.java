@@ -769,7 +769,17 @@ public class ChatActivity extends AppCompatActivity {
 		profileBtn.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
-				showCurrentUserProfileInfo();
+				if (currentUser == null) {
+					startActivity(new Intent(ChatActivity.this, LoginActivity.class));
+					return;
+				}
+				String email = currentUser.getEmail() != null ? currentUser.getEmail().trim().toLowerCase(Locale.US) : "";
+				String userKey = !email.isEmpty() ? email.replace(".", ",") : currentUser.getUid();
+				HashMap<String, Object> prof = findUserProfile(currentUser.getUid(), email);
+				String name = (prof != null && prof.get("name") != null) ? prof.get("name").toString().trim() : "";
+				String photo = (prof != null && prof.get("photoURL") != null) ? prof.get("photoURL").toString().trim() : "";
+				String status = (prof != null && prof.get("status") != null) ? prof.get("status").toString().trim() : "Member";
+				ProfileActivity.open(ChatActivity.this, userKey, name, photo, status);
 			}
 		});
 
@@ -1278,11 +1288,18 @@ public class ChatActivity extends AppCompatActivity {
 			headerProfileAvatar.clearColorFilter();
 			headerProfileAvatar.setBackgroundColor(Color.parseColor("#161A24"));
 			if (photoSrc.startsWith("data:image")) {
-				Bitmap bmp = decodeBase64AvatarBitmap(photoSrc);
-				if (bmp != null) {
-					headerProfileAvatar.setImageBitmap(bmp);
-					return;
-				}
+				try {
+					int commaIdx = photoSrc.indexOf(",");
+					String b64 = commaIdx >= 0 ? photoSrc.substring(commaIdx + 1) : photoSrc;
+					byte[] raw = Base64.decode(b64.replaceAll("\\s+", ""), Base64.DEFAULT);
+					if (raw != null && raw.length > 0) {
+						Glide.with(getApplicationContext())
+							.load(raw)
+							.circleCrop()
+							.into(headerProfileAvatar);
+						return;
+					}
+				} catch (Throwable ignored) {}
 			} else {
 				Glide.with(getApplicationContext())
 					.load(Uri.parse(photoSrc))

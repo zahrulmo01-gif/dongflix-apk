@@ -646,19 +646,9 @@ public class MainActivity extends AppCompatActivity {
 				try {
 					String base64Part = cleanUrl.substring(cleanUrl.indexOf(",") + 1);
 					byte[] decoded = android.util.Base64.decode(base64Part, android.util.Base64.DEFAULT);
-					Bitmap rawBmp = BitmapFactory.decodeByteArray(decoded, 0, decoded.length);
-					if (rawBmp != null) {
-						int edge = Math.min(rawBmp.getWidth(), rawBmp.getHeight());
-						Bitmap square = Bitmap.createBitmap(rawBmp, (rawBmp.getWidth() - edge) / 2, (rawBmp.getHeight() - edge) / 2, edge, edge);
-						Bitmap scaled = Bitmap.createScaledBitmap(square, sizePx, sizePx, true);
-						Bitmap out = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888);
-						Canvas canvas = new Canvas(out);
-						Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-						Rect r = new Rect(0, 0, sizePx, sizePx);
-						canvas.drawCircle(sizePx / 2f, sizePx / 2f, sizePx / 2f, p);
-						p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
-						canvas.drawBitmap(scaled, r, r, p);
-						target.setImageBitmap(out);
+					if (decoded != null && decoded.length > 0 && !isFinishing() && !isDestroyed()) {
+						Glide.with(this).load(decoded).circleCrop()
+							.placeholder(R.drawable.ic_profile).error(R.drawable.ic_profile).into(target);
 						return;
 					}
 				} catch (Exception ignored) {}
@@ -669,15 +659,23 @@ public class MainActivity extends AppCompatActivity {
 			}
 		}
 		int pad = (int) (3 * d);
-		target.setBackground(null);
+		GradientDrawable fallbackBg = new GradientDrawable();
+		fallbackBg.setShape(GradientDrawable.OVAL);
+		fallbackBg.setColor(Color.parseColor("#1D4ED8"));
+		target.setBackground(fallbackBg);
 		target.setScaleType(ImageView.ScaleType.FIT_CENTER);
 		target.setPadding(pad, pad, pad, pad);
 		target.setImageResource(R.drawable.ic_profile);
+		target.setAlpha(1f);
+		target.setImageAlpha(255);
 		target.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
 	}
 
 	private void syncNavbarProfileIcon() {
 		if (imgProfile == null) return;
+		imgProfile.setVisibility(View.VISIBLE);
+		imgProfile.setAlpha(1f);
+		imgProfile.setImageAlpha(255);
 		float d = getResources().getDisplayMetrics().density;
 		int iconPx = (int) (32 * d);
 		ViewGroup.LayoutParams lp = imgProfile.getLayoutParams();
@@ -707,23 +705,35 @@ public class MainActivity extends AppCompatActivity {
 
 		if (imgHome != null) {
 			boolean sel = (activeIdx == 0);
+			imgHome.setVisibility(View.VISIBLE);
+			imgHome.setAlpha(1f);
+			imgHome.setImageAlpha(255);
 			imgHome.setImageResource(sel ? R.drawable.ic_home_bold : R.drawable.ic_home);
-			imgHome.setColorFilter(sel ? activeColor : inactiveColor);
+			imgHome.setColorFilter(sel ? activeColor : inactiveColor, PorterDuff.Mode.SRC_IN);
 		}
 		if (imgJelajahi != null) {
 			boolean sel = (activeIdx == 1);
+			imgJelajahi.setVisibility(View.VISIBLE);
+			imgJelajahi.setAlpha(1f);
+			imgJelajahi.setImageAlpha(255);
 			imgJelajahi.setImageResource(sel ? R.drawable.ic_jelajahi_bold : R.drawable.ic_jelajahi);
-			imgJelajahi.setColorFilter(sel ? activeColor : inactiveColor);
+			imgJelajahi.setColorFilter(sel ? activeColor : inactiveColor, PorterDuff.Mode.SRC_IN);
 		}
 		if (imgFavorite != null) {
 			boolean sel = (activeIdx == 2);
+			imgFavorite.setVisibility(View.VISIBLE);
+			imgFavorite.setAlpha(1f);
+			imgFavorite.setImageAlpha(255);
 			imgFavorite.setImageResource(sel ? R.drawable.ic_pustaka_bold : R.drawable.ic_pustaka);
-			imgFavorite.setColorFilter(sel ? activeColor : inactiveColor);
+			imgFavorite.setColorFilter(sel ? activeColor : inactiveColor, PorterDuff.Mode.SRC_IN);
 		}
 		if (imgSearch != null) {
 			boolean sel = (activeIdx == 4);
+			imgSearch.setVisibility(View.VISIBLE);
+			imgSearch.setAlpha(1f);
+			imgSearch.setImageAlpha(255);
 			imgSearch.setImageResource(sel ? R.drawable.ic_search_bold : R.drawable.ic_search);
-			imgSearch.setColorFilter(sel ? activeColor : inactiveColor);
+			imgSearch.setColorFilter(sel ? activeColor : inactiveColor, PorterDuff.Mode.SRC_IN);
 		}
 		syncNavbarProfileIcon();
 	}
@@ -4453,10 +4463,11 @@ public class MainActivity extends AppCompatActivity {
 				DongflixPlayerManager.getInstance().cachedAllCatalogJson = response;
 				try {
 					fullCatalogList = new Gson().fromJson(response, new TypeToken<ArrayList<HashMap<String, Object>>>(){}.getType());
-				} catch (Exception e) {
+				} catch (Throwable e) {
 					fullCatalogList = new ArrayList<>();
 				}
 				if (fullCatalogList == null) fullCatalogList = new ArrayList<>();
+				fullCatalogList.removeAll(Collections.singleton(null));
 				listMap = new ArrayList<>(fullCatalogList.subList(0, Math.min(12, fullCatalogList.size())));
 				if (gridview1 != null) {
 					gridview1.setAdapter(new Gridview1Adapter(listMap));

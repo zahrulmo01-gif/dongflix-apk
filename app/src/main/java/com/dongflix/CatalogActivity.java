@@ -315,8 +315,10 @@ public class CatalogActivity extends AppCompatActivity {
 			ArrayList<HashMap<String, Object>> parsed = new Gson().fromJson(
 				json, new TypeToken<ArrayList<HashMap<String, Object>>>(){}.getType()
 			);
-			return parsed != null ? parsed : new ArrayList<HashMap<String, Object>>();
-		} catch (Exception e) {
+			if (parsed == null) return new ArrayList<>();
+			parsed.removeAll(java.util.Collections.singleton(null));
+			return parsed;
+		} catch (Throwable e) {
 			return new ArrayList<>();
 		}
 	}

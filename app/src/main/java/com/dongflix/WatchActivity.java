@@ -4334,6 +4334,9 @@ public class WatchActivity extends AppCompatActivity {
 				eps = null;
 			}
 		}
+		if (eps != null) {
+			eps.removeAll(Collections.singleton(null));
+		}
 		if (eps != null && !eps.isEmpty()) {
 			Collections.reverse(eps);
 			isNewestFirst = true;
@@ -4441,11 +4444,14 @@ public class WatchActivity extends AppCompatActivity {
 				}
 
 				ArrayList<HashMap<String, Object>> allList = new Gson().fromJson(_response, new TypeToken<ArrayList<HashMap<String, Object>>>(){}.getType());
+				if (allList != null) {
+					allList.removeAll(Collections.singleton(null));
+				}
 				if (allList != null && recyclerRekomendasi != null) {
 					ArrayList<HashMap<String, Object>> smartRekomList = getSmartRecommendations(allList, targetSlug, 6);
 					recyclerRekomendasi.setAdapter(new RecyclerRekomendasiAdapter(smartRekomList));
 				}
-			} catch (Exception e) {
+			} catch (Throwable e) {
 				e.printStackTrace();
 			}
 		}
