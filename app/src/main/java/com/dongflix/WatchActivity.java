@@ -1110,7 +1110,15 @@ public class WatchActivity extends AppCompatActivity {
 
 	private void updateDividerProgressBarVisibility() {
 		if (dividerLineView == null && miniVideoProgressBar == null) return;
+		if (isFullscreen) {
+			if (dividerLineView != null) dividerLineView.setVisibility(View.GONE);
+			return;
+		}
+		if (dividerLineView != null) dividerLineView.setVisibility(View.VISIBLE);
+
 		boolean isLoadingNow = playerLoading != null && playerLoading.getVisibility() == View.VISIBLE;
+		boolean controlsShown = areControlsVisible
+			|| (playerControlsOverlay != null && playerControlsOverlay.getVisibility() == View.VISIBLE);
 		boolean isDf = true;
 		if (webEmbedFallbackActive || (hiddenSnifferWebView != null && hiddenSnifferWebView.getVisibility() == View.VISIBLE)) {
 			isDf = false;
@@ -1124,12 +1132,12 @@ public class WatchActivity extends AppCompatActivity {
 				isDf = disp.startsWith("DF");
 			}
 		}
-		boolean showProgress = isDf && hasVideoRenderedOnce && !isLoadingNow;
+		boolean showProgress = isDf && hasVideoRenderedOnce && !isLoadingNow && !controlsShown;
 		if (miniVideoProgressBar != null) {
-			miniVideoProgressBar.setVisibility(showProgress ? View.VISIBLE : View.GONE);
+			miniVideoProgressBar.setVisibility(showProgress ? View.VISIBLE : View.INVISIBLE);
 		}
 		if (dividerLineView != null) {
-			dividerLineView.setBackgroundColor(Color.parseColor(isDf ? "#111318" : "#1E2430"));
+			dividerLineView.setBackgroundColor(Color.parseColor(showProgress ? "#111318" : "#1E2430"));
 		}
 	}
 
@@ -5103,14 +5111,7 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	private void updateBottomDividerState() {
-		if (dividerLineView == null || miniVideoProgressBar == null) return;
-
-		if (isFullscreen) {
-			dividerLineView.setVisibility(View.GONE);
-		} else {
-			dividerLineView.setVisibility(View.VISIBLE);
-			miniVideoProgressBar.setVisibility(areControlsVisible ? View.INVISIBLE : View.VISIBLE);
-		}
+		updateDividerProgressBarVisibility();
 	}
 
 	private void applyPlaybackSpeedValue(float speed) {
