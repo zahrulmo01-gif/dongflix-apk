@@ -84,6 +84,8 @@ public class DongflixPlayerManager {
 	private Application appContext;
 	private int startedActivityCount = 0;
 	private WeakReference<Activity> currentActivityRef = new WeakReference<>(null);
+	private WeakReference<Activity> previousNonWatchRef = new WeakReference<>(null);
+	private WeakReference<Activity> minimizedWatchRef = new WeakReference<>(null);
 	private WeakReference<Activity> miniPlayerHostRef = new WeakReference<>(null);
 	private WeakReference<ImageView> miniPlayBtnRef = new WeakReference<>(null);
 	private boolean keepPlayingAcrossSwitch = false;
@@ -122,6 +124,9 @@ public class DongflixPlayerManager {
 			@Override
 			public void onActivityResumed(Activity activity) {
 				currentActivityRef = new WeakReference<>(activity);
+				if (!(activity instanceof WatchActivity) && !(activity instanceof SplashActivity) && !(activity instanceof LoginActivity)) {
+					previousNonWatchRef = new WeakReference<>(activity);
+				}
 				if (FirebaseAuth.getInstance().getCurrentUser() == null) {
 					if (isMiniPlayerActive || sharedMediaPlayer != null) {
 						stopAndCloseEverything(activity);
@@ -456,7 +461,27 @@ public class DongflixPlayerManager {
 		}
 	}
 
+	public void minimizeWatchActivity(Activity watchActivity) {
+		if (watchActivity == null) return;
+		minimizedWatchRef = new WeakReference<>(watchActivity);
+		Activity prev = previousNonWatchRef.get();
+		Class<?> targetCls = (prev != null && !prev.isFinishing() && !prev.isDestroyed() && !(prev instanceof WatchActivity))
+			? prev.getClass()
+			: MainActivity.class;
+		Intent i = new Intent(watchActivity, targetCls);
+		i.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+		watchActivity.startActivity(i);
+		watchActivity.overridePendingTransition(R.anim.no_anim, R.anim.slide_down_exit);
+	}
+
 	public void stopAndCloseEverything(Context ctx) {
+		Activity minWatch = minimizedWatchRef.get();
+		if (minWatch != null && minWatch != ctx && !minWatch.isFinishing() && !minWatch.isDestroyed()) {
+			try {
+				minWatch.finish();
+			} catch (Throwable ignored) {}
+		}
+		minimizedWatchRef.clear();
 		isMiniPlayerActive = false;
 		isScrolledDownCompact = false;
 		userPausedMiniPlayer = false;

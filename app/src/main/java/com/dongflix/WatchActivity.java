@@ -5941,8 +5941,56 @@ public class WatchActivity extends AppCompatActivity {
 			} catch (Exception ignored) {}
 			mediaPlayer = null;
 		}
-		finish();
-		overridePendingTransition(R.anim.no_anim, R.anim.slide_down_exit);
+		DongflixPlayerManager.getInstance().minimizeWatchActivity(this);
+	}
+
+	@Override
+	protected void onNewIntent(Intent intent) {
+		super.onNewIntent(intent);
+		setIntent(intent);
+		if (intent == null) return;
+		boolean resumeMini = intent.getBooleanExtra("resume_mini_player", false)
+			|| intent.getBooleanExtra("from_mini_player", false)
+			|| intent.getBooleanExtra("skip_reload", false);
+		String incomingSlug = intent.getStringExtra("slug");
+		if (resumeMini && (incomingSlug == null || incomingSlug.trim().isEmpty() || incomingSlug.trim().equals(currentSlug))) {
+			DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
+			mgr.isMiniPlayerActive = false;
+			isResumingFromMiniPlayer = true;
+			if (mgr.sharedMediaPlayer != null) {
+				mediaPlayer = mgr.sharedMediaPlayer;
+				try {
+					if (playerTextureView != null && playerTextureView.isAvailable()) {
+						if (playerSurface == null) {
+							playerSurface = new Surface(playerTextureView.getSurfaceTexture());
+						}
+						mediaPlayer.setSurface(playerSurface);
+					}
+					if (!mgr.userPausedMiniPlayer && !mediaPlayer.isPlaying()) {
+						mediaPlayer.start();
+					}
+					if (btnPlay != null) {
+						btnPlay.setEnabled(true);
+						btnPlay.setAlpha(1.0f);
+						btnPlay.setImageResource(mediaPlayer.isPlaying() ? R.drawable.ic_pause : R.drawable.ic_play1);
+					}
+					int dur = mediaPlayer.getDuration();
+					if (playerSeekBar != null && dur > 0) playerSeekBar.setMax(dur);
+				} catch (Exception ignored) {}
+			}
+			adjustVideoAspectRatio();
+			updateQualityBadgeText();
+			updateEpisodeNavButtons();
+			if (playerHandler != null && progressLoop != null) {
+				playerHandler.removeCallbacks(progressLoop);
+				playerHandler.post(progressLoop);
+			}
+			return;
+		}
+		if (incomingSlug != null && !incomingSlug.trim().isEmpty() && !incomingSlug.trim().equals(currentSlug)) {
+			finish();
+			startActivity(intent);
+		}
 	}
 
 	@Override
