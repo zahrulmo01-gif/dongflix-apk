@@ -303,6 +303,7 @@ public class ChatActivity extends AppCompatActivity {
 	private Typeface getAppFont() {
 		if (appFont != null) return appFont;
 		String[] candidates = {
+			"fonts/GoogleSans-Regular.ttf",
 			"fonts/outfit_regular.ttf",
 			"fonts/outfit_medium.ttf",
 			"fonts/outfit.ttf",
@@ -708,7 +709,7 @@ public class ChatActivity extends AppCompatActivity {
 		headerOverlayWrapper.setLayoutParams(new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP
 		));
-		headerOverlayWrapper.setBackgroundColor(Color.TRANSPARENT);
+		headerOverlayWrapper.setBackgroundColor(Color.parseColor("#0D1017"));
 		headerOverlayWrapper.setClipChildren(false);
 		headerOverlayWrapper.setClipToPadding(false);
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {

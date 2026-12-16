@@ -281,6 +281,7 @@ public class UpdateCheckerDialog {
 
 	private static Typeface resolveFont(Context ctx) {
 		String[] candidates = {
+			"fonts/GoogleSans-Regular.ttf",
 			"fonts/outfit_regular.ttf",
 			"fonts/outfit_medium.ttf",
 			"fonts/outfit.ttf",

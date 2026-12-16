@@ -192,6 +192,7 @@ public class WatchActivity extends AppCompatActivity {
 	private int ambientSecondaryColor = Color.parseColor("#0D1829");
 	private long lastAmbientSampleMs = 0L;
 	private int cachedStatusBarInsetPx = 0;
+	private int defaultPortraitStatusBarPx = 0;
 	private int cachedNavBarInsetPx = 0;
 	private View watchMainColumnView;
 	private String lastViewedSlugEpisodeKey = "";
@@ -618,11 +619,12 @@ public class WatchActivity extends AppCompatActivity {
 		}
 
 		if (layoutPlayer != null) layoutPlayer.setBackgroundColor(Color.TRANSPARENT);
-		int topColor = Color.argb(195, Color.red(primaryColor), Color.green(primaryColor), Color.blue(primaryColor));
-		int midColor = Color.argb(145, Color.red(secondaryColor), Color.green(secondaryColor), Color.blue(secondaryColor));
+		int topPad = cachedStatusBarInsetPx > 0 ? cachedStatusBarInsetPx : defaultPortraitStatusBarPx;
+		int topColor = Color.argb(235, Color.red(primaryColor), Color.green(primaryColor), Color.blue(primaryColor));
+		int midColor = Color.argb(165, Color.red(secondaryColor), Color.green(secondaryColor), Color.blue(secondaryColor));
 
 		ViewGroup.LayoutParams topLp = cinemaTopGlow.getLayoutParams();
-		int targetTopH = cachedStatusBarInsetPx + (int) (110 * d);
+		int targetTopH = topPad + (int) (130 * d);
 		if (topLp != null && topLp.height != targetTopH) {
 			topLp.height = targetTopH;
 			cinemaTopGlow.setLayoutParams(topLp);
@@ -630,14 +632,14 @@ public class WatchActivity extends AppCompatActivity {
 
 		GradientDrawable topGrad = new GradientDrawable(
 			GradientDrawable.Orientation.TOP_BOTTOM,
-			new int[]{topColor, Color.argb(72, Color.red(primaryColor), Color.green(primaryColor), Color.blue(primaryColor)), Color.TRANSPARENT}
+			new int[]{topColor, Color.argb(120, Color.red(primaryColor), Color.green(primaryColor), Color.blue(primaryColor)), Color.TRANSPARENT}
 		);
 		cinemaTopGlow.setBackground(topGrad);
 		cinemaTopGlow.setVisibility(View.VISIBLE);
 
 		if (layoutPlayer != null && layoutPlayer.getHeight() > 0) {
 			ViewGroup.LayoutParams lp = cinemaPlayerGlow.getLayoutParams();
-			int targetH = cachedStatusBarInsetPx + layoutPlayer.getHeight() + (int) (190 * d);
+			int targetH = topPad + layoutPlayer.getHeight() + (int) (190 * d);
 			if (lp != null && lp.height != targetH) {
 				lp.height = targetH;
 				cinemaPlayerGlow.setLayoutParams(lp);
@@ -2357,6 +2359,7 @@ public class WatchActivity extends AppCompatActivity {
 	private Typeface getOutfitTypeface() {
 		if (outfitFont != null) return outfitFont;
 		String[] candidates = {
+			"fonts/GoogleSans-Regular.ttf",
 			"fonts/outfit_regular.ttf",
 			"fonts/outfit_medium.ttf",
 			"fonts/outfit.ttf",
@@ -4750,8 +4753,12 @@ public class WatchActivity extends AppCompatActivity {
 		watchMainColumnView = findViewById(R.id.watchMainColumn);
 		int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
 		if (resId > 0) {
-			cachedStatusBarInsetPx = getResources().getDimensionPixelSize(resId);
+			defaultPortraitStatusBarPx = getResources().getDimensionPixelSize(resId);
 		}
+		if (defaultPortraitStatusBarPx <= 0) {
+			defaultPortraitStatusBarPx = (int) (28 * getResources().getDisplayMetrics().density);
+		}
+		cachedStatusBarInsetPx = defaultPortraitStatusBarPx;
 		if (rootWatchView != null) {
 			rootWatchView.setPadding(0, 0, 0, 0);
 			androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(rootWatchView, new androidx.core.view.OnApplyWindowInsetsListener() {
@@ -4759,10 +4766,17 @@ public class WatchActivity extends AppCompatActivity {
 				@Override
 				public WindowInsetsCompat onApplyWindowInsets(@NonNull View v, @NonNull WindowInsetsCompat insets) {
 					int st = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
+					int cut = insets.getInsets(WindowInsetsCompat.Type.displayCutout()).top;
+					int topInset = Math.max(st, cut);
 					int nb = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
-					if (st > 0) cachedStatusBarInsetPx = st;
-					cachedNavBarInsetPx = nb;
+					if (!isFullscreen && topInset > 0) {
+						cachedStatusBarInsetPx = topInset;
+					}
+					if (!isFullscreen) {
+						cachedNavBarInsetPx = nb;
+					}
 					applyWatchMainColumnInsets();
+					updateCinemaGradientDrawables(ambientPrimaryColor, ambientSecondaryColor);
 					return insets;
 				}
 			});
@@ -7078,7 +7092,8 @@ public class WatchActivity extends AppCompatActivity {
 		if (isFullscreen) {
 			watchMainColumnView.setPadding(0, 0, 0, 0);
 		} else {
-			watchMainColumnView.setPadding(0, cachedStatusBarInsetPx, 0, cachedNavBarInsetPx);
+			int topPad = cachedStatusBarInsetPx > 0 ? cachedStatusBarInsetPx : defaultPortraitStatusBarPx;
+			watchMainColumnView.setPadding(0, topPad, 0, cachedNavBarInsetPx);
 		}
 	}
 
@@ -7135,6 +7150,21 @@ public class WatchActivity extends AppCompatActivity {
 		applyWatchMainColumnInsets();
 		if (rootWatchView != null) {
 			androidx.core.view.ViewCompat.requestApplyInsets(rootWatchView);
+		}
+		if (!fullscreen && watchMainColumnView != null) {
+			Runnable ensurePortraitInsets = new Runnable() {
+				@Override
+				public void run() {
+					if (isFinishing() || isDestroyed() || isFullscreen) return;
+					applyWatchMainColumnInsets();
+					updateCinemaGradientDrawables(ambientPrimaryColor, ambientSecondaryColor);
+					if (rootWatchView != null) {
+						androidx.core.view.ViewCompat.requestApplyInsets(rootWatchView);
+					}
+				}
+			};
+			watchMainColumnView.postDelayed(ensurePortraitInsets, 160L);
+			watchMainColumnView.postDelayed(ensurePortraitInsets, 420L);
 		}
 	}
 

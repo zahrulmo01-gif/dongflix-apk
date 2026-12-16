@@ -175,6 +175,7 @@ public class EditProfileActivity extends AppCompatActivity {
 	private Typeface getOutfitFont() {
 		if (outfitFont != null) return outfitFont;
 		String[] candidates = {
+			"fonts/GoogleSans-Regular.ttf",
 			"fonts/outfit_regular.ttf",
 			"fonts/outfit_medium.ttf",
 			"fonts/outfit.ttf",

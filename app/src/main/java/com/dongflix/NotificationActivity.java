@@ -99,6 +99,7 @@ public class NotificationActivity extends AppCompatActivity {
 	private Typeface getAppFont() {
 		if (appFont != null) return appFont;
 		String[] candidates = {
+			"fonts/GoogleSans-Regular.ttf",
 			"fonts/outfit_regular.ttf",
 			"fonts/outfit_medium.ttf",
 			"fonts/outfit.ttf",
