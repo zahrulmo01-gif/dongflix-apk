@@ -27,7 +27,6 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.res.ResourcesCompat;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.database.DataSnapshot;
@@ -69,12 +68,25 @@ public class DonationActivity extends AppCompatActivity {
 		activity.startActivity(intent);
 	}
 
+	private Typeface outfitFont;
+
 	private Typeface getOutfitTypeface() {
-		try {
-			Typeface tf = ResourcesCompat.getFont(this, R.font.outfit);
-			if (tf != null) return tf;
-		} catch (Exception ignored) {}
-		return Typeface.DEFAULT;
+		if (outfitFont != null) return outfitFont;
+		String[] candidates = {
+			"fonts/outfit_regular.ttf",
+			"fonts/outfit_medium.ttf",
+			"fonts/outfit.ttf",
+			"fonts/Outfit-Regular.ttf",
+			"fonts/productsans_reg.ttf"
+		};
+		for (String path : candidates) {
+			try {
+				outfitFont = Typeface.createFromAsset(getAssets(), path);
+				if (outfitFont != null) return outfitFont;
+			} catch (Exception ignored) {}
+		}
+		outfitFont = Typeface.DEFAULT;
+		return outfitFont;
 	}
 
 	@Override
@@ -145,7 +157,7 @@ public class DonationActivity extends AppCompatActivity {
 		ImageView ivBack = new ImageView(this);
 		FrameLayout.LayoutParams bIcLp = new FrameLayout.LayoutParams((int) (18 * d), (int) (18 * d), Gravity.CENTER);
 		ivBack.setLayoutParams(bIcLp);
-		ivBack.setImageResource(R.drawable.ic_arrow_back);
+		ivBack.setImageResource(R.drawable.ic_back_arrow);
 		ivBack.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
 		btnBack.addView(ivBack);
 		btnBack.setOnClickListener(new View.OnClickListener() {
