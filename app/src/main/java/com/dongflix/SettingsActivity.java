@@ -526,6 +526,46 @@ public class SettingsActivity extends AppCompatActivity {
 		));
 		body.addView(sessionCard);
 
+		body.addView(buildSectionLabel("Komunitas Telegram", d, 18));
+		LinearLayout telegramCard = createSectionCard(d);
+		int icTeleChannel = resolveDrawableRes(new String[]{"ic_send", "ic_chat"}, R.drawable.ic_chat);
+		int icTeleGroup = resolveDrawableRes(new String[]{"ic_chat", "ic_profile"}, R.drawable.ic_chat);
+
+		telegramCard.addView(buildRowItem(
+			icTeleChannel,
+			"Channel Telegram",
+			"https://t.me/dongflix",
+			null,
+			Color.WHITE,
+			Color.parseColor("#38BDF8"),
+			d,
+			new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					openExternalUrl("https://t.me/dongflix");
+				}
+			}
+		));
+
+		telegramCard.addView(buildRowDivider(d));
+
+		telegramCard.addView(buildRowItem(
+			icTeleGroup,
+			"Grup Telegram",
+			"https://t.me/dongflixgrup",
+			null,
+			Color.WHITE,
+			Color.parseColor("#38BDF8"),
+			d,
+			new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					openExternalUrl("https://t.me/dongflixgrup");
+				}
+			}
+		));
+		body.addView(telegramCard);
+
 		// Bagian paling bawah: Tentang Aplikasi
 		body.addView(buildSectionLabel("Tentang aplikasi", d, 18));
 		LinearLayout aboutCard = createSectionCard(d);
@@ -1133,6 +1173,15 @@ public class SettingsActivity extends AppCompatActivity {
 		div.setLayoutParams(lp);
 		div.setBackgroundColor(Color.parseColor("#1AFFFFFF"));
 		return div;
+	}
+
+	private void openExternalUrl(String url) {
+		try {
+			Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+			startActivity(intent);
+		} catch (Exception e) {
+			DongflixToast.show(this, "Tidak dapat membuka tautan");
+		}
 	}
 
 	private LinearLayout buildSwitchRowItem(
