@@ -53,6 +53,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 		long watchTodayMs;
 		long watchTotalMs;
 		int level;
+		boolean isDonatur;
 	}
 
 	private final ArrayList<LeaderboardEntry> allEntries = new ArrayList<>();
@@ -444,6 +445,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 					entry.bannerUrl = banner;
 					entry.frameUrl = frame;
 					entry.role = role;
+					entry.isDonatur = Boolean.TRUE.equals(userSnap.child("isDonatur").getValue(Boolean.class));
 					entry.exp = exp;
 					entry.todayExp = todayExp;
 					entry.watchTotalMs = totalWatch;
@@ -558,6 +560,27 @@ public class LeaderboardActivity extends AppCompatActivity {
 		tvWinnerName.setMaxLines(1);
 		tvWinnerName.setEllipsize(TextUtils.TruncateAt.END);
 		winnerLine.addView(tvWinnerName);
+
+		if ("Admin".equalsIgnoreCase(first.role)) {
+			ImageView ivWinnerCrown = new ImageView(this);
+			LinearLayout.LayoutParams wcLp = new LinearLayout.LayoutParams((int) (16 * d), (int) (16 * d));
+			wcLp.leftMargin = (int) (5 * d);
+			ivWinnerCrown.setLayoutParams(wcLp);
+			ivWinnerCrown.setImageResource(R.drawable.ic_crown_admin);
+			android.animation.ObjectAnimator crownAnim = android.animation.ObjectAnimator.ofFloat(ivWinnerCrown, "alpha", 1f, 0.5f, 1f);
+			crownAnim.setDuration(1400L);
+			crownAnim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+			crownAnim.start();
+			winnerLine.addView(ivWinnerCrown);
+		}
+		if (first.isDonatur) {
+			ImageView ivWinnerVer = new ImageView(this);
+			LinearLayout.LayoutParams wvLp = new LinearLayout.LayoutParams((int) (15 * d), (int) (15 * d));
+			wvLp.leftMargin = (int) (4 * d);
+			ivWinnerVer.setLayoutParams(wvLp);
+			ivWinnerVer.setImageResource(R.drawable.ic_verified_blue);
+			winnerLine.addView(ivWinnerVer);
+		}
 
 		TextView tvWinnerScore = new TextView(this);
 		tvWinnerScore.setText(formatScoreLabel(first));
@@ -750,6 +773,13 @@ public class LeaderboardActivity extends AppCompatActivity {
 		mid.setOrientation(LinearLayout.VERTICAL);
 		mid.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
+		LinearLayout nameRow = new LinearLayout(this);
+		nameRow.setOrientation(LinearLayout.HORIZONTAL);
+		nameRow.setGravity(Gravity.CENTER_VERTICAL);
+		nameRow.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+
 		TextView tvName = new TextView(this);
 		tvName.setText(isSelfFloating ? entry.name + " (Kamu)" : entry.name);
 		tvName.setTextColor(Color.WHITE);
@@ -758,7 +788,17 @@ public class LeaderboardActivity extends AppCompatActivity {
 		tvName.setMaxLines(1);
 		tvName.setSingleLine(true);
 		tvName.setEllipsize(TextUtils.TruncateAt.END);
-		mid.addView(tvName);
+		nameRow.addView(tvName);
+
+		if (entry.isDonatur) {
+			ImageView ivVer = new ImageView(this);
+			LinearLayout.LayoutParams verLp = new LinearLayout.LayoutParams((int) (14 * d), (int) (14 * d));
+			verLp.leftMargin = (int) (5 * d);
+			ivVer.setLayoutParams(verLp);
+			ivVer.setImageResource(R.drawable.ic_verified_blue);
+			nameRow.addView(ivVer);
+		}
+		mid.addView(nameRow);
 
 		LinearLayout metaRow = new LinearLayout(this);
 		metaRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -769,19 +809,31 @@ public class LeaderboardActivity extends AppCompatActivity {
 		metaLp.topMargin = (int) (4 * d);
 		metaRow.setLayoutParams(metaLp);
 
-		TextView tvRole = new TextView(this);
-		tvRole.setText(entry.role);
 		boolean isAdminRole = "Admin".equalsIgnoreCase(entry.role);
-		tvRole.setTextColor(Color.parseColor(isAdminRole ? "#FBBF24" : "#CBD5E1"));
-		tvRole.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
-		tvRole.setTypeface(getOutfitTypeface(), isAdminRole ? Typeface.BOLD : Typeface.NORMAL);
-		tvRole.setPadding((int) (8 * d), (int) (2 * d), (int) (8 * d), (int) (2 * d));
-		GradientDrawable roleBg = new GradientDrawable();
-		roleBg.setColor(Color.parseColor(isAdminRole ? "#2A2010" : "#181B22"));
-		roleBg.setCornerRadius(6 * d);
-		if (isAdminRole) roleBg.setStroke(1, Color.parseColor("#66F59E0B"));
-		tvRole.setBackground(roleBg);
-		metaRow.addView(tvRole);
+		if (isAdminRole) {
+			ImageView ivAdminCrown = new ImageView(this);
+			LinearLayout.LayoutParams crLp = new LinearLayout.LayoutParams((int) (17 * d), (int) (17 * d));
+			crLp.rightMargin = (int) (6 * d);
+			ivAdminCrown.setLayoutParams(crLp);
+			ivAdminCrown.setImageResource(R.drawable.ic_crown_admin);
+			android.animation.ObjectAnimator crownAnim = android.animation.ObjectAnimator.ofFloat(ivAdminCrown, "alpha", 1f, 0.5f, 1f);
+			crownAnim.setDuration(1400L);
+			crownAnim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+			crownAnim.start();
+			metaRow.addView(ivAdminCrown);
+		} else {
+			TextView tvRole = new TextView(this);
+			tvRole.setText(entry.role);
+			tvRole.setTextColor(Color.parseColor("#CBD5E1"));
+			tvRole.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+			tvRole.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			tvRole.setPadding((int) (8 * d), (int) (2 * d), (int) (8 * d), (int) (2 * d));
+			GradientDrawable roleBg = new GradientDrawable();
+			roleBg.setColor(Color.parseColor("#181B22"));
+			roleBg.setCornerRadius(6 * d);
+			tvRole.setBackground(roleBg);
+			metaRow.addView(tvRole);
+		}
 
 		TextView tvLv = new TextView(this);
 		tvLv.setText("Lv. " + entry.level);

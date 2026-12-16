@@ -2141,6 +2141,8 @@ public class ChatActivity extends AppCompatActivity {
 			boolean isMsgAdmin = isTestMsg
 				? Boolean.TRUE.equals(item.get("isAdmin"))
 				: (isUserAdmin(liveProf, email) || Boolean.TRUE.equals(item.get("isAdmin")));
+			boolean isDonatur = (liveProf != null && Boolean.TRUE.equals(liveProf.get("isDonatur")))
+				|| Boolean.TRUE.equals(item.get("isDonatur"));
 			final boolean isMine = isTestMsg
 				? Boolean.TRUE.equals(item.get("isMineTest"))
 				: ((!myEmail.isEmpty() && myEmail.equalsIgnoreCase(email))
@@ -2258,7 +2260,7 @@ public class ChatActivity extends AppCompatActivity {
 				styleText(tvSender);
 
 				UserBadgeView badgeView = new UserBadgeView(this);
-				badgeView.bindUserBadges(exp, isMsgAdmin);
+				badgeView.bindUserBadges(exp, isMsgAdmin, isDonatur);
 				LinearLayout.LayoutParams bvLp = new LinearLayout.LayoutParams(
 					ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 				);

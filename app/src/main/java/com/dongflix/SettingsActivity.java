@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.PorterDuff;
@@ -23,6 +24,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
+import android.widget.CompoundButton;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -31,6 +33,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.SwitchCompat;
 import com.google.android.gms.tasks.OnCompleteListener;
 import com.google.android.gms.tasks.Task;
 import com.google.firebase.auth.FirebaseAuth;
@@ -418,24 +421,18 @@ public class SettingsActivity extends AppCompatActivity {
 		appPrefsCard.addView(buildRowDivider(d));
 
 		int icBannerHide = resolveDrawableRes(new String[]{"ic_image", "ic_chat"}, R.drawable.ic_chat);
-		final TextView tvHideBannerValue = new TextView(this);
 		boolean hideBanner = getPrefs().getBoolean(ThemeAccentHelper.KEY_HIDE_CHAT_BANNER, false);
-		tvHideBannerValue.setText(hideBanner ? "Aktif" : "Nonaktif");
-		tvHideBannerValue.setTextColor(hideBanner ? ThemeAccentHelper.getPrimaryColor(this) : Color.parseColor("#94A3B8"));
-		appPrefsCard.addView(buildValueRowItem(
+		appPrefsCard.addView(buildSwitchRowItem(
 			icBannerHide,
 			"Sembunyikan Banner di Chat",
 			"Tampilkan pesan chat lebih ringkas tanpa banner",
-			tvHideBannerValue,
+			hideBanner,
 			d,
-			new View.OnClickListener() {
+			new CompoundButton.OnCheckedChangeListener() {
 				@Override
-				public void onClick(View v) {
-					boolean next = !getPrefs().getBoolean(ThemeAccentHelper.KEY_HIDE_CHAT_BANNER, false);
-					getPrefs().edit().putBoolean(ThemeAccentHelper.KEY_HIDE_CHAT_BANNER, next).apply();
-					tvHideBannerValue.setText(next ? "Aktif" : "Nonaktif");
-					tvHideBannerValue.setTextColor(next ? ThemeAccentHelper.getPrimaryColor(SettingsActivity.this) : Color.parseColor("#94A3B8"));
-					DongflixToast.show(SettingsActivity.this, next ? "Banner di chat disembunyikan" : "Banner di chat ditampilkan");
+				public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+					getPrefs().edit().putBoolean(ThemeAccentHelper.KEY_HIDE_CHAT_BANNER, isChecked).apply();
+					DongflixToast.show(SettingsActivity.this, isChecked ? "Banner di chat disembunyikan" : "Banner di chat ditampilkan");
 				}
 			}
 		));
@@ -443,24 +440,18 @@ public class SettingsActivity extends AppCompatActivity {
 		appPrefsCard.addView(buildRowDivider(d));
 
 		int icPip = resolveDrawableRes(new String[]{"ic_pip", "ic_fullscreen", "ic_play1"}, R.drawable.ic_fullscreen);
-		final TextView tvPipValue = new TextView(this);
 		boolean pipEnabled = getPrefs().getBoolean("pip_enabled", false);
-		tvPipValue.setText(pipEnabled ? "Aktif" : "Nonaktif");
-		tvPipValue.setTextColor(Color.parseColor(pipEnabled ? "#3B82F6" : "#94A3B8"));
-		appPrefsCard.addView(buildValueRowItem(
+		appPrefsCard.addView(buildSwitchRowItem(
 			icPip,
 			"Picture-in-Picture (PiP)",
 			"Putar video dalam jendela mengambang",
-			tvPipValue,
+			pipEnabled,
 			d,
-			new View.OnClickListener() {
+			new CompoundButton.OnCheckedChangeListener() {
 				@Override
-				public void onClick(View v) {
-					boolean next = !getPrefs().getBoolean("pip_enabled", false);
-					getPrefs().edit().putBoolean("pip_enabled", next).apply();
-					tvPipValue.setText(next ? "Aktif" : "Nonaktif");
-					tvPipValue.setTextColor(Color.parseColor(next ? "#3B82F6" : "#94A3B8"));
-					DongflixToast.show(SettingsActivity.this, next ? "PiP diaktifkan" : "PiP dinonaktifkan");
+				public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+					getPrefs().edit().putBoolean("pip_enabled", isChecked).apply();
+					DongflixToast.show(SettingsActivity.this, isChecked ? "PiP diaktifkan" : "PiP dinonaktifkan");
 				}
 			}
 		));
@@ -468,27 +459,21 @@ public class SettingsActivity extends AppCompatActivity {
 		appPrefsCard.addView(buildRowDivider(d));
 
 		int icMiniPlayer = resolveDrawableRes(new String[]{"ic_minimize", "ic_play", "ic_play1"}, R.drawable.ic_play1);
-		final TextView tvMiniPlayerValue = new TextView(this);
 		boolean miniPlayerEnabled = getPrefs().getBoolean("mini_player_enabled", true);
-		tvMiniPlayerValue.setText(miniPlayerEnabled ? "Aktif" : "Nonaktif");
-		tvMiniPlayerValue.setTextColor(Color.parseColor(miniPlayerEnabled ? "#3B82F6" : "#94A3B8"));
-		appPrefsCard.addView(buildValueRowItem(
+		appPrefsCard.addView(buildSwitchRowItem(
 			icMiniPlayer,
 			"Mini Player",
 			"Kecilkan pemutar saat kembali ke beranda",
-			tvMiniPlayerValue,
+			miniPlayerEnabled,
 			d,
-			new View.OnClickListener() {
+			new CompoundButton.OnCheckedChangeListener() {
 				@Override
-				public void onClick(View v) {
-					boolean next = !getPrefs().getBoolean("mini_player_enabled", true);
-					getPrefs().edit().putBoolean("mini_player_enabled", next).apply();
-					tvMiniPlayerValue.setText(next ? "Aktif" : "Nonaktif");
-					tvMiniPlayerValue.setTextColor(Color.parseColor(next ? "#3B82F6" : "#94A3B8"));
-					if (!next) {
+				public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+					getPrefs().edit().putBoolean("mini_player_enabled", isChecked).apply();
+					if (!isChecked) {
 						DongflixPlayerManager.getInstance().stopAndCloseEverything(SettingsActivity.this);
 					}
-					DongflixToast.show(SettingsActivity.this, next ? "Mini Player diaktifkan" : "Mini Player dinonaktifkan");
+					DongflixToast.show(SettingsActivity.this, isChecked ? "Mini Player diaktifkan" : "Mini Player dinonaktifkan");
 				}
 			}
 		));
@@ -1148,6 +1133,81 @@ public class SettingsActivity extends AppCompatActivity {
 		div.setLayoutParams(lp);
 		div.setBackgroundColor(Color.parseColor("#1AFFFFFF"));
 		return div;
+	}
+
+	private LinearLayout buildSwitchRowItem(
+		int iconRes,
+		String title,
+		String subtitle,
+		boolean checked,
+		float d,
+		final CompoundButton.OnCheckedChangeListener listener
+	) {
+		LinearLayout row = new LinearLayout(this);
+		row.setOrientation(LinearLayout.HORIZONTAL);
+		row.setGravity(Gravity.CENTER_VERTICAL);
+		row.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (14 * d));
+		row.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+
+		ImageView icon = new ImageView(this);
+		int icSz = (int) (20 * d);
+		LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(icSz, icSz);
+		icLp.rightMargin = (int) (12 * d);
+		icon.setLayoutParams(icLp);
+		icon.setImageResource(iconRes);
+		icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+		icon.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+
+		LinearLayout col = new LinearLayout(this);
+		col.setOrientation(LinearLayout.VERTICAL);
+		LinearLayout.LayoutParams colLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+		colLp.rightMargin = (int) (8 * d);
+		col.setLayoutParams(colLp);
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText(title);
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+
+		TextView tvSub = new TextView(this);
+		tvSub.setText(subtitle);
+		tvSub.setTextColor(Color.parseColor("#64748B"));
+		tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+		tvSub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		sLp.topMargin = (int) (2 * d);
+		tvSub.setLayoutParams(sLp);
+
+		col.addView(tvTitle);
+		col.addView(tvSub);
+
+		final SwitchCompat sw = new SwitchCompat(this);
+		sw.setChecked(checked);
+		int accent = ThemeAccentHelper.getPrimaryColor(this);
+		int[][] states = new int[][]{
+			new int[]{android.R.attr.state_checked},
+			new int[]{}
+		};
+		sw.setThumbTintList(new ColorStateList(states, new int[]{Color.WHITE, Color.parseColor("#94A3B8")}));
+		sw.setTrackTintList(new ColorStateList(states, new int[]{accent, Color.parseColor("#2A303E")}));
+		sw.setOnCheckedChangeListener(listener);
+
+		row.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				sw.toggle();
+			}
+		});
+
+		row.addView(icon);
+		row.addView(col);
+		row.addView(sw);
+		return row;
 	}
 
 	private LinearLayout buildValueRowItem(

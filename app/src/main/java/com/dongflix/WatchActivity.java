@@ -2575,6 +2575,7 @@ public class WatchActivity extends AppCompatActivity {
 					profile.put("avatarFrame", frame);
 					profile.put("status", status);
 					profile.put("exp", String.valueOf(exp));
+					profile.put("isDonatur", Boolean.TRUE.equals(child.child("isDonatur").getValue(Boolean.class)) ? "true" : "false");
 
 					userProfileMap.put(key, profile);
 					if (!email.isEmpty()) {
@@ -3976,7 +3977,8 @@ public class WatchActivity extends AppCompatActivity {
 				tvName.setOnClickListener(openCommentProfileClick);
 			}
 			if (userBadge != null) {
-				userBadge.bindUserBadges(exp, isAdmin);
+				boolean isDonatur = "true".equals(prof.get("isDonatur"));
+				userBadge.bindUserBadges(exp, isAdmin, isDonatur);
 				userBadge.setOnClickListener(openCommentProfileClick);
 			}
 			if (tvBody != null) {
@@ -4115,7 +4117,8 @@ public class WatchActivity extends AppCompatActivity {
 			);
 			rbLp.leftMargin = (int) (6 * d);
 			rBadge.setLayoutParams(rbLp);
-			rBadge.bindUserBadges(rExp, rAdmin);
+			boolean rDonatur = "true".equals(rProf.get("isDonatur"));
+			rBadge.bindUserBadges(rExp, rAdmin, rDonatur);
 			nRow.addView(rBadge);
 
 			final String finalRPhoto = rPhoto;

@@ -14,13 +14,15 @@ import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.animation.LinearInterpolator;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 public class UserBadgeView extends LinearLayout {
 
 	private final TextView tvLevelBadge;
-	private final TextView tvAdminBadge;
+	private final ImageView ivAdminCrown;
+	private final ImageView ivVerifiedBlue;
 	private final Paint shimmerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final Matrix shimmerMatrix = new Matrix();
 	private final RectF shimmerRect = new RectF();
@@ -44,20 +46,27 @@ public class UserBadgeView extends LinearLayout {
 		tvLevelBadge.setMaxLines(1);
 		tvLevelBadge.setPadding((int) (6.5f * d), (int) (1.5f * d), (int) (6.5f * d), (int) (1.5f * d));
 
-		tvAdminBadge = new TextView(context);
-		tvAdminBadge.setText("★ ADMIN");
-		tvAdminBadge.setTextColor(Color.WHITE);
-		tvAdminBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
-		tvAdminBadge.setTypeface(null, Typeface.BOLD);
-		tvAdminBadge.setMaxLines(1);
-		tvAdminBadge.setPadding((int) (6.5f * d), (int) (1.5f * d), (int) (6.5f * d), (int) (1.5f * d));
-		LayoutParams admLp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-		admLp.leftMargin = (int) (5 * d);
-		tvAdminBadge.setLayoutParams(admLp);
-		tvAdminBadge.setVisibility(GONE);
+		ivAdminCrown = new ImageView(context);
+		int crownPx = (int) (16 * d);
+		LayoutParams crownLp = new LayoutParams(crownPx, crownPx);
+		crownLp.leftMargin = (int) (5 * d);
+		ivAdminCrown.setLayoutParams(crownLp);
+		ivAdminCrown.setImageResource(R.drawable.ic_crown_admin);
+		ivAdminCrown.setScaleType(ImageView.ScaleType.FIT_CENTER);
+		ivAdminCrown.setVisibility(GONE);
+
+		ivVerifiedBlue = new ImageView(context);
+		int verPx = (int) (15 * d);
+		LayoutParams verLp = new LayoutParams(verPx, verPx);
+		verLp.leftMargin = (int) (4 * d);
+		ivVerifiedBlue.setLayoutParams(verLp);
+		ivVerifiedBlue.setImageResource(R.drawable.ic_verified_blue);
+		ivVerifiedBlue.setScaleType(ImageView.ScaleType.FIT_CENTER);
+		ivVerifiedBlue.setVisibility(GONE);
 
 		addView(tvLevelBadge, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
-		addView(tvAdminBadge);
+		addView(ivAdminCrown);
+		addView(ivVerifiedBlue);
 	}
 
 	public static int computeLevelFromExp(long exp) {
@@ -66,6 +75,10 @@ public class UserBadgeView extends LinearLayout {
 	}
 
 	public void bindUserBadges(long exp, boolean isAdmin) {
+		bindUserBadges(exp, isAdmin, false);
+	}
+
+	public void bindUserBadges(long exp, boolean isAdmin, boolean isVerifiedDonatur) {
 		float d = getContext().getResources().getDisplayMetrics().density;
 
 		if (isAdmin) {
@@ -75,12 +88,7 @@ public class UserBadgeView extends LinearLayout {
 			lvBg.setCornerRadius(100f);
 			lvBg.setColor(Color.parseColor("#FBBF24"));
 			tvLevelBadge.setBackground(lvBg);
-
-			GradientDrawable admBg = new GradientDrawable();
-			admBg.setCornerRadius(100f);
-			admBg.setColor(Color.parseColor("#EA580C"));
-			tvAdminBadge.setBackground(admBg);
-			tvAdminBadge.setVisibility(VISIBLE);
+			ivAdminCrown.setVisibility(VISIBLE);
 		} else {
 			int level = computeLevelFromExp(exp);
 			tvLevelBadge.setText("Lv" + level);
@@ -90,8 +98,9 @@ public class UserBadgeView extends LinearLayout {
 			lvBg.setColor(Color.parseColor("#2638BDF8"));
 			lvBg.setStroke(Math.max(1, (int) (0.8f * d)), Color.parseColor("#5538BDF8"));
 			tvLevelBadge.setBackground(lvBg);
-			tvAdminBadge.setVisibility(GONE);
+			ivAdminCrown.setVisibility(GONE);
 		}
+		ivVerifiedBlue.setVisibility(isVerifiedDonatur ? VISIBLE : GONE);
 	}
 
 	@Override
@@ -132,49 +141,26 @@ public class UserBadgeView extends LinearLayout {
 	@Override
 	protected void dispatchDraw(Canvas canvas) {
 		super.dispatchDraw(canvas);
-
 		int w = getWidth();
 		int h = getHeight();
 		if (w <= 0 || h <= 0) return;
 
 		if (shimmerGradient == null || lastShimmerWidth != w) {
 			lastShimmerWidth = w;
+			float bandW = Math.max(40f, w * 0.45f);
 			shimmerGradient = new LinearGradient(
-				0f, 0f, w, 0f,
-				new int[]{
-					Color.TRANSPARENT,
-					Color.parseColor("#40FFFFFF"),
-					Color.parseColor("#99FFFFFF"),
-					Color.parseColor("#40FFFFFF"),
-					Color.TRANSPARENT
-				},
-				new float[]{0f, 0.35f, 0.5f, 0.65f, 1f},
+				-bandW, 0f, bandW, h * 0.5f,
+				new int[]{0x00FFFFFF, 0x77FFFFFF, 0x00FFFFFF},
+				new float[]{0f, 0.5f, 1f},
 				Shader.TileMode.CLAMP
 			);
 			shimmerPaint.setShader(shimmerGradient);
 		}
 
-		float tx = -w + (2f * w * shimmerPhase);
-		shimmerMatrix.setTranslate(tx, 0f);
+		float travel = (w * 2.2f) * shimmerPhase - (w * 0.6f);
+		shimmerMatrix.setTranslate(travel, 0f);
 		shimmerGradient.setLocalMatrix(shimmerMatrix);
-
-		drawShimmerOnChild(canvas, tvLevelBadge);
-		if (tvAdminBadge.getVisibility() == VISIBLE) {
-			drawShimmerOnChild(canvas, tvAdminBadge);
-		}
-	}
-
-	private void drawShimmerOnChild(Canvas canvas, TextView child) {
-		if (child == null || child.getVisibility() != VISIBLE || child.getWidth() <= 0 || child.getHeight() <= 0) {
-			return;
-		}
-		float left = child.getLeft();
-		float top = child.getTop();
-		float right = child.getRight();
-		float bottom = child.getBottom();
-		float radius = (bottom - top) / 2f;
-
-		shimmerRect.set(left, top, right, bottom);
-		canvas.drawRoundRect(shimmerRect, radius, radius, shimmerPaint);
+		shimmerRect.set(0f, 0f, w, h);
+		canvas.drawRoundRect(shimmerRect, h / 2f, h / 2f, shimmerPaint);
 	}
 }

@@ -49,6 +49,7 @@ public class MainActivity extends AppCompatActivity {
 	private String currentPhotoUrl = "";
 	private String currentFrameUrl = "";
 	private String currentUserRole = "Member";
+	private boolean currentUserIsDonatur = false;
 	private long currentUserExp = 0L;
 	private long currentTodayExp = 0L;
 	private String currentTodayExpDate = "";
@@ -94,6 +95,7 @@ public class MainActivity extends AppCompatActivity {
 	private static class HeroLeaderEntry {
 		String key, name, photoUrl, frameUrl;
 		long exp, watchMs;
+		boolean isAdmin, isDonatur;
 	}
 	private float heroSwipeStartY = 0f;
 	private boolean isSwipingHero = false;
@@ -146,6 +148,7 @@ public class MainActivity extends AppCompatActivity {
 	private TextView tvStatWatchTime, tvStatSavedCount, tvStatExpCount;
 	private TextView tvAccountLevelTitle, tvAccountExpProgressLabel, tvAccountExpPercent;
 	private TextView tvAccountLevelNum, tvAccountRoleBadge, tvCheckinStreak, tvCheckinStatus, tvCheckinClaimLabel;
+	private ImageView ivAccountVerified, ivAccountCrown, ivAccountLevelCrown;
 	private LinearLayout btnCheckinClaim;
 	private ImageView ivCheckinClaimIcon;
 	private CircularRingView levelRingView, checkinRingView;
@@ -254,6 +257,10 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	protected void onActivityResult(int requestCode, int resultCode, Intent data) {
 		super.onActivityResult(requestCode, resultCode, data);
+		if (requestCode == QrisDonationHelper.REQ_PICK_DONATION_PROOF && resultCode == RESULT_OK && data != null) {
+			QrisDonationHelper.handleDonationProofResult(this, data.getData());
+			return;
+		}
 		if (requestCode == REQ_EDIT_PROFILE && resultCode == RESULT_OK) {
 			FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
 			if (user != null) {
@@ -793,6 +800,7 @@ public class MainActivity extends AppCompatActivity {
 					currentUserRole = "Member";
 				}
 				currentUserExp = parseLongSafe(snap.child("exp").getValue());
+				currentUserIsDonatur = Boolean.TRUE.equals(snap.child("isDonatur").getValue(Boolean.class));
 				Object expDateObj = snap.child("expTodayDate").getValue();
 				currentTodayExpDate = expDateObj != null ? expDateObj.toString().trim() : "";
 				currentTodayExp = parseLongSafe(snap.child("expToday").getValue());
@@ -1005,6 +1013,10 @@ public class MainActivity extends AppCompatActivity {
 							e.name = !n.isEmpty() ? n : (!un.isEmpty() ? un : "Pengguna");
 							e.photoUrl = userSnap.child("photoURL").getValue() != null ? userSnap.child("photoURL").getValue().toString().trim() : "";
 							e.frameUrl = userSnap.child("avatarFrame").getValue() != null ? userSnap.child("avatarFrame").getValue().toString().trim() : "";
+							Object stObj = userSnap.child("status").getValue();
+							String stStr = stObj != null ? stObj.toString().trim() : "";
+							e.isAdmin = "admin".equalsIgnoreCase(stStr);
+							e.isDonatur = Boolean.TRUE.equals(userSnap.child("isDonatur").getValue(Boolean.class));
 							e.exp = parseLongSafe(userSnap.child("exp").getValue());
 							long wMs = 0L;
 							for (DataSnapshot h : userSnap.child("history").getChildren()) {
@@ -1320,6 +1332,27 @@ public class MainActivity extends AppCompatActivity {
 			tvN.setEllipsize(TextUtils.TruncateAt.END);
 			tvN.setMaxWidth((int) (96 * d));
 			pill.addView(tvN);
+
+			if (item.isAdmin) {
+				final ImageView ivCr = new ImageView(this);
+				LinearLayout.LayoutParams crLp = new LinearLayout.LayoutParams((int) (13 * d), (int) (13 * d));
+				crLp.leftMargin = (int) (4 * d);
+				ivCr.setLayoutParams(crLp);
+				ivCr.setImageResource(R.drawable.ic_crown_admin);
+				android.animation.ObjectAnimator crownAnim = android.animation.ObjectAnimator.ofFloat(ivCr, "alpha", 1f, 0.55f, 1f);
+				crownAnim.setDuration(1400L);
+				crownAnim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+				crownAnim.start();
+				pill.addView(ivCr);
+			}
+			if (item.isDonatur) {
+				ImageView ivVer = new ImageView(this);
+				LinearLayout.LayoutParams verLp = new LinearLayout.LayoutParams((int) (13 * d), (int) (13 * d));
+				verLp.leftMargin = (int) (4 * d);
+				ivVer.setLayoutParams(verLp);
+				ivVer.setImageResource(R.drawable.ic_verified_blue);
+				pill.addView(ivVer);
+			}
 
 			TextView tvS = new TextView(this);
 			tvS.setText("  " + formatCompactHeroScore(item));
@@ -2162,6 +2195,11 @@ public class MainActivity extends AppCompatActivity {
 		LinearLayout identityCol = new LinearLayout(this);
 		identityCol.setOrientation(LinearLayout.VERTICAL);
 		identityCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		LinearLayout accountNameRow = new LinearLayout(this);
+		accountNameRow.setOrientation(LinearLayout.HORIZONTAL);
+		accountNameRow.setGravity(Gravity.CENTER_VERTICAL);
+		accountNameRow.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
 		tvAccountName = new TextView(this);
 		tvAccountName.setText("R Z");
 		tvAccountName.setTextColor(Color.WHITE);
@@ -2169,6 +2207,28 @@ public class MainActivity extends AppCompatActivity {
 		tvAccountName.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		tvAccountName.setMaxLines(1);
 		tvAccountName.setEllipsize(TextUtils.TruncateAt.END);
+		accountNameRow.addView(tvAccountName);
+
+		ivAccountCrown = new ImageView(this);
+		LinearLayout.LayoutParams accCrownLp = new LinearLayout.LayoutParams((int) (17 * d), (int) (17 * d));
+		accCrownLp.leftMargin = (int) (6 * d);
+		ivAccountCrown.setLayoutParams(accCrownLp);
+		ivAccountCrown.setImageResource(R.drawable.ic_crown_admin);
+		ivAccountCrown.setVisibility("Admin".equalsIgnoreCase(currentUserRole) ? View.VISIBLE : View.GONE);
+		android.animation.ObjectAnimator accCrownAnim = android.animation.ObjectAnimator.ofFloat(ivAccountCrown, "alpha", 1f, 0.5f, 1f);
+		accCrownAnim.setDuration(1400L);
+		accCrownAnim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+		accCrownAnim.start();
+		accountNameRow.addView(ivAccountCrown);
+
+		ivAccountVerified = new ImageView(this);
+		LinearLayout.LayoutParams accVerLp = new LinearLayout.LayoutParams((int) (16 * d), (int) (16 * d));
+		accVerLp.leftMargin = (int) (5 * d);
+		ivAccountVerified.setLayoutParams(accVerLp);
+		ivAccountVerified.setImageResource(R.drawable.ic_verified_blue);
+		ivAccountVerified.setVisibility(currentUserIsDonatur ? View.VISIBLE : View.GONE);
+		accountNameRow.addView(ivAccountVerified);
+
 		tvAccountHandle = new TextView(this);
 		tvAccountHandle.setText("@rulsz");
 		tvAccountHandle.setTextColor(Color.parseColor("#94A3B8"));
@@ -2187,7 +2247,7 @@ public class MainActivity extends AppCompatActivity {
 		LinearLayout.LayoutParams bioLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 		bioLp.topMargin = (int) (4 * d);
 		tvAccountBio.setLayoutParams(bioLp);
-		identityCol.addView(tvAccountName);
+		identityCol.addView(accountNameRow);
 		identityCol.addView(tvAccountHandle);
 		identityCol.addView(tvAccountBio);
 
@@ -2308,6 +2368,88 @@ public class MainActivity extends AppCompatActivity {
 		lifetimeBanner.addView(lifeInner);
 		root.addView(lifetimeBanner);
 
+		// Card Donasi Pengembangan (dibawah Premium)
+		LinearLayout donateBanner = new LinearLayout(this);
+		donateBanner.setOrientation(LinearLayout.HORIZONTAL);
+		donateBanner.setGravity(Gravity.CENTER_VERTICAL);
+		donateBanner.setPadding((int) (16 * d), (int) (13 * d), (int) (14 * d), (int) (13 * d));
+		LinearLayout.LayoutParams donLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		donLp.topMargin = (int) (10 * d);
+		donateBanner.setLayoutParams(donLp);
+		GradientDrawable donBg = new GradientDrawable(
+			GradientDrawable.Orientation.TL_BR,
+			new int[]{Color.parseColor("#111C2E"), Color.parseColor("#0C1322")}
+		);
+		donBg.setCornerRadius(16 * d);
+		donBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#330095F6"));
+		donateBanner.setBackground(donBg);
+
+		ImageView donIcon = new ImageView(this);
+		LinearLayout.LayoutParams donIcLp = new LinearLayout.LayoutParams((int) (26 * d), (int) (26 * d));
+		donIcLp.rightMargin = (int) (12 * d);
+		donIcon.setLayoutParams(donIcLp);
+		donIcon.setImageResource(R.drawable.ic_donate);
+		donIcon.setColorFilter(Color.parseColor("#38BDF8"), PorterDuff.Mode.SRC_IN);
+		donateBanner.addView(donIcon);
+
+		LinearLayout donCol = new LinearLayout(this);
+		donCol.setOrientation(LinearLayout.VERTICAL);
+		donCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		TextView tvDonTitle = new TextView(this);
+		tvDonTitle.setText("Donasi Pengembangan");
+		tvDonTitle.setTextColor(Color.WHITE);
+		tvDonTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		tvDonTitle.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		donCol.addView(tvDonTitle);
+		TextView tvDonSub = new TextView(this);
+		tvDonSub.setText("Bantu aplikasi berkembang & dapat centang biru");
+		tvDonSub.setTextColor(Color.parseColor("#94A3B8"));
+		tvDonSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+		tvDonSub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		donCol.addView(tvDonSub);
+		donateBanner.addView(donCol);
+
+		TextView tvDonBtn = new TextView(this);
+		tvDonBtn.setText("Donasi");
+		tvDonBtn.setTextColor(Color.WHITE);
+		tvDonBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		tvDonBtn.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tvDonBtn.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
+		GradientDrawable donPillBg = new GradientDrawable();
+		donPillBg.setColor(Color.parseColor("#0095F6"));
+		donPillBg.setCornerRadius(999f);
+		tvDonBtn.setBackground(donPillBg);
+		donateBanner.addView(tvDonBtn);
+
+		donateBanner.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				FirebaseUser fu = FirebaseAuth.getInstance().getCurrentUser();
+				if (fu == null) {
+					DongflixToast.show(MainActivity.this, "Silakan masuk akun terlebih dahulu untuk berdonasi");
+					return;
+				}
+				String email = fu.getEmail() != null ? fu.getEmail() : currentUserEmail;
+				String uKey = (currentUserKey != null && !currentUserKey.isEmpty())
+					? currentUserKey
+					: (!email.isEmpty() ? email.toLowerCase(Locale.US).trim().replace(".", ",") : fu.getUid());
+				QrisDonationHelper.showDonationSheet(
+					MainActivity.this,
+					uKey,
+					currentDisplayName,
+					email,
+					new QrisDonationHelper.DonationSuccessListener() {
+						@Override
+						public void onVerified(long nominal) {
+							currentUserIsDonatur = true;
+							refreshAccountUi();
+						}
+					}
+				);
+			}
+		});
+		root.addView(donateBanner);
+
 		FrameLayout levelCard = new FrameLayout(this);
 		LinearLayout.LayoutParams lvlCardLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 		lvlCardLp.topMargin = (int) (12 * d);
@@ -2355,6 +2497,18 @@ public class MainActivity extends AppCompatActivity {
 		roleBadgeBg.setCornerRadius(6 * d);
 		tvAccountRoleBadge.setBackground(roleBadgeBg);
 		lvlTopRow.addView(tvAccountRoleBadge);
+
+		ivAccountLevelCrown = new ImageView(this);
+		LinearLayout.LayoutParams lvlCrownLp = new LinearLayout.LayoutParams((int) (18 * d), (int) (18 * d));
+		lvlCrownLp.leftMargin = (int) (8 * d);
+		ivAccountLevelCrown.setLayoutParams(lvlCrownLp);
+		ivAccountLevelCrown.setImageResource(R.drawable.ic_crown_admin);
+		ivAccountLevelCrown.setVisibility("Admin".equalsIgnoreCase(currentUserRole) ? View.VISIBLE : View.GONE);
+		android.animation.ObjectAnimator lvlCrownAnim = android.animation.ObjectAnimator.ofFloat(ivAccountLevelCrown, "alpha", 1f, 0.5f, 1f);
+		lvlCrownAnim.setDuration(1400L);
+		lvlCrownAnim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+		lvlCrownAnim.start();
+		lvlTopRow.addView(ivAccountLevelCrown);
 
 		View lvlSpacer = new View(this);
 		lvlSpacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
@@ -3211,7 +3365,20 @@ public class MainActivity extends AppCompatActivity {
 		long expInLevel = currentUserExp <= 0L ? 0L : ((currentUserExp - 1L) % 1000L) + 1L;
 		long expRemaining = Math.max(0L, 1000L - expInLevel);
 		int percent = (int) Math.max(0L, Math.min(100L, (expInLevel * 100L) / 1000L));
-		if (tvAccountRoleBadge != null) tvAccountRoleBadge.setText(currentUserRole);
+		boolean isAdminRole = "Admin".equalsIgnoreCase(currentUserRole);
+		if (tvAccountRoleBadge != null) {
+			tvAccountRoleBadge.setText(currentUserRole);
+			tvAccountRoleBadge.setVisibility(isAdminRole ? View.GONE : View.VISIBLE);
+		}
+		if (ivAccountLevelCrown != null) {
+			ivAccountLevelCrown.setVisibility(isAdminRole ? View.VISIBLE : View.GONE);
+		}
+		if (ivAccountCrown != null) {
+			ivAccountCrown.setVisibility(isAdminRole ? View.VISIBLE : View.GONE);
+		}
+		if (ivAccountVerified != null) {
+			ivAccountVerified.setVisibility(currentUserIsDonatur ? View.VISIBLE : View.GONE);
+		}
 		if (tvAccountLevelNum != null) tvAccountLevelNum.setText(String.valueOf(level));
 		if (levelRingView != null) levelRingView.setProgress(expInLevel / 1000f);
 		if (tvAccountLevelTitle != null) tvAccountLevelTitle.setText("Kumpulkan EXP");

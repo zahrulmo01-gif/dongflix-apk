@@ -1221,8 +1221,9 @@ public class ProfileActivity extends AppCompatActivity {
 				bindBannerImage(loadedBannerUrl);
 
 				long exp = parseLongVal(snapshot.child("exp").getValue());
+				boolean isDonatur = Boolean.TRUE.equals(snapshot.child("isDonatur").getValue(Boolean.class));
 				if (userBadgeView != null) {
-					userBadgeView.bindUserBadges(exp, isAdmin);
+					userBadgeView.bindUserBadges(exp, isAdmin, isDonatur);
 				}
 
 				long fCount = parseLongVal(snapshot.child("followersCount").getValue());
