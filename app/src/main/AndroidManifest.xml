@@ -22,12 +22,111 @@
             android:name=".SplashActivity"
             android:exported="true"
             android:screenOrientation="portrait"
-            android:theme="@style/Theme.Dongflix">
+            android:theme="@style/Theme.Dongflix" />
+
+        <activity-alias
+            android:name=".AppIconDefault"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@drawable/ic_app_default"
+            android:roundIcon="@drawable/ic_app_default"
+            android:targetActivity=".SplashActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".AppIconMonochrome"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_app_monochrome"
+            android:roundIcon="@drawable/ic_app_monochrome"
+            android:targetActivity=".SplashActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".AppIconUkiran"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_app_ukiran"
+            android:roundIcon="@drawable/ic_app_ukiran"
+            android:targetActivity=".SplashActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".AppIconPlatinum"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_app_platinum"
+            android:roundIcon="@drawable/ic_app_platinum"
+            android:targetActivity=".SplashActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".AppIconCopper"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_app_copper"
+            android:roundIcon="@drawable/ic_app_copper"
+            android:targetActivity=".SplashActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".AppIconHua"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_app_hua"
+            android:roundIcon="@drawable/ic_app_hua"
+            android:targetActivity=".SplashActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".AppIconNime"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_app_nime"
+            android:roundIcon="@drawable/ic_app_nime"
+            android:targetActivity=".SplashActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".AppIconSpiderman"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_app_spiderman"
+            android:roundIcon="@drawable/ic_app_spiderman"
+            android:targetActivity=".SplashActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <activity
             android:name=".MainActivity"

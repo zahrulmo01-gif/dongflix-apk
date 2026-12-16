@@ -539,7 +539,7 @@ public class EditProfileActivity extends AppCompatActivity {
 		ncBg.setCornerRadius(16 * d);
 		ncBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#16FFFFFF"));
 		nameColorCard.setBackground(ncBg);
-		nameColorCard.setVisibility(View.GONE);
+		nameColorCard.setVisibility(View.VISIBLE);
 
 		LinearLayout ncCol = new LinearLayout(this);
 		ncCol.setOrientation(LinearLayout.VERTICAL);
@@ -805,10 +805,17 @@ public class EditProfileActivity extends AppCompatActivity {
 			bannerPreviewView.loadBannerUrl(currentBannerUrl);
 		}
 		if (nameColorCard != null) {
-			nameColorCard.setVisibility((isAdminUser || isDonaturUser) ? View.VISIBLE : View.GONE);
+			nameColorCard.setVisibility(View.VISIBLE);
 		}
+		boolean canChangeNameColor = isAdminUser || isDonaturUser;
 		if (tvNameColorValue != null) {
-			tvNameColorValue.setText(currentNameColor.isEmpty() ? "Default" : currentNameColor.toUpperCase(Locale.US));
+			if (!canChangeNameColor) {
+				tvNameColorValue.setText("Terkunci • Khusus Donatur");
+				tvNameColorValue.setTextColor(Color.parseColor("#FBBF24"));
+			} else {
+				tvNameColorValue.setText(currentNameColor.isEmpty() ? "Default" : currentNameColor.toUpperCase(Locale.US));
+				tvNameColorValue.setTextColor(Color.parseColor("#94A3B8"));
+			}
 		}
 		if (nameColorDot != null) {
 			GradientDrawable dotBg = new GradientDrawable();
@@ -907,8 +914,11 @@ public class EditProfileActivity extends AppCompatActivity {
 		styleText(tvTitle);
 		root.addView(tvTitle);
 
+		final boolean canChangeNameColor = isAdminUser || isDonaturUser;
 		TextView tvSub = new TextView(this);
-		tvSub.setText("Nama akan tampil dengan efek shimmer mengikuti bentuk huruf.");
+		tvSub.setText(canChangeNameColor
+			? "Nama akan tampil dengan efek shimmer mengikuti bentuk huruf."
+			: "Khusus Donatur. Kamu tetap bisa melihat semua pilihan warna di bawah ini.");
 		tvSub.setTextColor(Color.parseColor("#94A3B8"));
 		tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 		styleText(tvSub);
@@ -939,7 +949,7 @@ public class EditProfileActivity extends AppCompatActivity {
 			LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 			iLp.bottomMargin = (int) (6 * d);
 			item.setLayoutParams(iLp);
-			boolean selected = hex.equalsIgnoreCase(currentNameColor);
+			boolean selected = canChangeNameColor && hex.equalsIgnoreCase(currentNameColor);
 			GradientDrawable iBg = new GradientDrawable();
 			iBg.setColor(Color.parseColor(selected ? "#1C2434" : "#0E1118"));
 			iBg.setCornerRadius(12 * d);
@@ -960,12 +970,25 @@ public class EditProfileActivity extends AppCompatActivity {
 			tvL.setText(label);
 			tvL.setTextColor(hex.isEmpty() ? Color.WHITE : Color.parseColor(hex));
 			tvL.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+			tvL.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 			styleText(tvL);
 			item.addView(tvL);
+
+			if (!canChangeNameColor) {
+				ImageView ivLock = new ImageView(this);
+				ivLock.setImageResource(android.R.drawable.ic_lock_lock);
+				ivLock.setColorFilter(Color.parseColor("#94A3B8"));
+				ivLock.setLayoutParams(new LinearLayout.LayoutParams((int) (16 * d), (int) (16 * d)));
+				item.addView(ivLock);
+			}
 
 			item.setOnClickListener(new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
+					if (!canChangeNameColor) {
+						DongflixToast.show(EditProfileActivity.this, "Fitur ubah warna nama khusus Donatur");
+						return;
+					}
 					currentNameColor = hex;
 					if (userNodeRef != null) {
 						userNodeRef.child("nameColor").setValue(hex);

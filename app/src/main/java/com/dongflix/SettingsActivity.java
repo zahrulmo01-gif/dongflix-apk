@@ -3,10 +3,12 @@ package com.dongflix;
 import android.app.Dialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
@@ -58,6 +60,23 @@ public class SettingsActivity extends AppCompatActivity {
 	private static final String PREFS_NAME = "dongflix_prefs";
 	private static final String KEY_THEME = "app_theme";
 	private static final String KEY_DEFAULT_QUALITY = "default_quality";
+	private static final String KEY_APP_ICON = "app_icon_alias";
+
+	private static final String[] APP_ICON_KEYS = {
+		"default", "monochrome", "ukiran", "platinum", "copper", "hua", "nime", "spiderman"
+	};
+	private static final String[] APP_ICON_LABELS = {
+		"Dongflix", "Dongflix Monochrome", "Dongflix Ukiran", "Dongflix Platinum",
+		"Dongflix Copper", "Dongflix Hua", "Dongflix Nime", "Dongflix Spiderman"
+	};
+	private static final String[] APP_ICON_ALIASES = {
+		".AppIconDefault", ".AppIconMonochrome", ".AppIconUkiran", ".AppIconPlatinum",
+		".AppIconCopper", ".AppIconHua", ".AppIconNime", ".AppIconSpiderman"
+	};
+	private static final int[] APP_ICON_DRAWABLES = {
+		R.drawable.ic_app_default, R.drawable.ic_app_monochrome, R.drawable.ic_app_ukiran, R.drawable.ic_app_platinum,
+		R.drawable.ic_app_copper, R.drawable.ic_app_hua, R.drawable.ic_app_nime, R.drawable.ic_app_spiderman
+	};
 
 	private String userEmail = "";
 	private String displayName = "R Z";
@@ -66,11 +85,13 @@ public class SettingsActivity extends AppCompatActivity {
 	private String photoUrl = "";
 	private String avatarFrame = "";
 	private String frameName = "Tanpa bingkai";
+	private boolean isDonaturUser = false;
 	private Typeface outfitFont;
 
 	private TextView tvProfileSummaryName;
 	private TextView tvProfileSummarySub;
 	private TextView tvThemeValue;
+	private TextView tvAppIconValue;
 	private TextView tvQualityValue;
 	private LinearLayout settingsBody;
 
@@ -256,6 +277,7 @@ public class SettingsActivity extends AppCompatActivity {
 						String fn = snap.child("avatarFrameName").getValue().toString().trim();
 						if (!fn.isEmpty()) frameName = fn;
 					}
+					isDonaturUser = Boolean.TRUE.equals(snap.child("isDonatur").getValue(Boolean.class));
 					refreshSummaryTexts();
 				}
 
@@ -398,6 +420,24 @@ public class SettingsActivity extends AppCompatActivity {
 				@Override
 				public void onClick(View v) {
 					showThemePickerSheet();
+				}
+			}
+		));
+
+		appPrefsCard.addView(buildRowDivider(d));
+
+		int icAppIcon = resolveDrawableRes(new String[]{"ic_apps", "ic_grid", "ic_fill"}, R.drawable.ic_fill);
+		tvAppIconValue = new TextView(this);
+		appPrefsCard.addView(buildValueRowItem(
+			icAppIcon,
+			"Ikon Aplikasi",
+			"Ubah ikon aplikasi (Khusus Donatur)",
+			tvAppIconValue,
+			d,
+			new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					showAppIconPickerSheet();
 				}
 			}
 		));
@@ -1664,9 +1704,170 @@ public class SettingsActivity extends AppCompatActivity {
 		sheet.show();
 	}
 
+	private String getSavedAppIconKey() {
+		return getPrefs().getString(KEY_APP_ICON, "default");
+	}
+
+	private String getSavedAppIconLabel() {
+		String key = getSavedAppIconKey();
+		for (int i = 0; i < APP_ICON_KEYS.length; i++) {
+			if (APP_ICON_KEYS[i].equals(key)) return APP_ICON_LABELS[i];
+		}
+		return APP_ICON_LABELS[0];
+	}
+
+	private void applyAppIconAlias(String targetKey) {
+		PackageManager pm = getPackageManager();
+		String pkg = getPackageName();
+		for (int i = 0; i < APP_ICON_KEYS.length; i++) {
+			boolean enable = APP_ICON_KEYS[i].equals(targetKey);
+			ComponentName cn = new ComponentName(pkg, pkg + APP_ICON_ALIASES[i]);
+			int newState = enable
+				? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+				: PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
+			pm.setComponentEnabledSetting(cn, newState, PackageManager.DONT_KILL_APP);
+		}
+		getPrefs().edit().putString(KEY_APP_ICON, targetKey).apply();
+	}
+
+	private void showAppIconPickerSheet() {
+		float d = getResources().getDisplayMetrics().density;
+		final Dialog sheet = new Dialog(this);
+		sheet.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+		LinearLayout root = new LinearLayout(this);
+		root.setOrientation(LinearLayout.VERTICAL);
+		root.setPadding((int) (20 * d), (int) (16 * d), (int) (20 * d), (int) (22 * d));
+		GradientDrawable bg = new GradientDrawable();
+		bg.setColor(Color.parseColor("#12141A"));
+		float r = 24 * d;
+		bg.setCornerRadii(new float[]{r, r, r, r, 0f, 0f, 0f, 0f});
+		root.setBackground(bg);
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText("Pilih Ikon Aplikasi");
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+		tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		root.addView(tvTitle);
+
+		TextView tvSub = new TextView(this);
+		tvSub.setText(isDonaturUser
+			? "Pilih ikon yang ingin ditampilkan di layar utama."
+			: "Khusus Donatur. Kamu tetap bisa melihat semua pilihan ikon.");
+		tvSub.setTextColor(Color.parseColor("#94A3B8"));
+		tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		tvSub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvSub.setPadding(0, (int) (4 * d), 0, (int) (12 * d));
+		root.addView(tvSub);
+
+		ScrollView scroll = new ScrollView(this);
+		scroll.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (380 * d)
+		));
+		scroll.setVerticalScrollBarEnabled(false);
+
+		LinearLayout list = new LinearLayout(this);
+		list.setOrientation(LinearLayout.VERTICAL);
+		scroll.addView(list);
+		root.addView(scroll);
+
+		final String curKey = getSavedAppIconKey();
+		int accent = ThemeAccentHelper.getPrimaryColor(this);
+
+		for (int i = 0; i < APP_ICON_KEYS.length; i++) {
+			final String key = APP_ICON_KEYS[i];
+			final String label = APP_ICON_LABELS[i];
+			final int drawableRes = APP_ICON_DRAWABLES[i];
+			final boolean isSel = key.equals(curKey);
+
+			LinearLayout row = new LinearLayout(this);
+			row.setOrientation(LinearLayout.HORIZONTAL);
+			row.setGravity(Gravity.CENTER_VERTICAL);
+			row.setPadding((int) (12 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
+			GradientDrawable rowBg = new GradientDrawable();
+			rowBg.setCornerRadius(14 * d);
+			rowBg.setColor(isSel ? Color.argb(45, Color.red(accent), Color.green(accent), Color.blue(accent)) : Color.parseColor("#181C26"));
+			if (isSel) rowBg.setStroke(Math.max(1, (int) (1 * d)), accent);
+			row.setBackground(rowBg);
+			LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			rowLp.bottomMargin = (int) (8 * d);
+			row.setLayoutParams(rowLp);
+
+			ImageView ivIcon = new ImageView(this);
+			int iconSize = (int) (42 * d);
+			LinearLayout.LayoutParams ivLp = new LinearLayout.LayoutParams(iconSize, iconSize);
+			ivLp.rightMargin = (int) (12 * d);
+			ivIcon.setLayoutParams(ivLp);
+			ivIcon.setScaleType(ImageView.ScaleType.CENTER_CROP);
+			GradientDrawable clipBg = new GradientDrawable();
+			clipBg.setCornerRadius(10 * d);
+			clipBg.setColor(Color.parseColor("#0B0C10"));
+			ivIcon.setBackground(clipBg);
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+				ivIcon.setClipToOutline(true);
+			}
+			ivIcon.setImageResource(drawableRes);
+			row.addView(ivIcon);
+
+			TextView tvName = new TextView(this);
+			tvName.setText(label);
+			tvName.setTextColor(isSel ? Color.WHITE : Color.parseColor("#CBD5E1"));
+			tvName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+			tvName.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			tvName.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+			row.addView(tvName);
+
+			if (isSel) {
+				TextView tvActive = new TextView(this);
+				tvActive.setText("✓");
+				tvActive.setTextColor(accent);
+				tvActive.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+				row.addView(tvActive);
+			} else if (!isDonaturUser) {
+				ImageView ivLock = new ImageView(this);
+				ivLock.setImageResource(android.R.drawable.ic_lock_lock);
+				ivLock.setColorFilter(Color.parseColor("#94A3B8"));
+				ivLock.setLayoutParams(new LinearLayout.LayoutParams((int) (16 * d), (int) (16 * d)));
+				row.addView(ivLock);
+			}
+
+			row.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					if (!isDonaturUser) {
+						DongflixToast.show(SettingsActivity.this, "Fitur ganti ikon aplikasi khusus Donatur");
+						return;
+					}
+					if (!key.equals(getSavedAppIconKey())) {
+						applyAppIconAlias(key);
+						refreshPreferencesTexts();
+						DongflixToast.show(SettingsActivity.this, "Ikon aplikasi diubah ke " + label);
+					}
+					sheet.dismiss();
+				}
+			});
+			list.addView(row);
+		}
+
+		sheet.setContentView(root);
+		Window win = sheet.getWindow();
+		if (win != null) {
+			win.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+			win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			win.setGravity(Gravity.BOTTOM);
+		}
+		sheet.show();
+	}
+
 	private void refreshPreferencesTexts() {
 		if (tvThemeValue != null) {
 			tvThemeValue.setText(getSavedTheme());
+		}
+		if (tvAppIconValue != null) {
+			tvAppIconValue.setText(getSavedAppIconLabel());
 		}
 		if (tvQualityValue != null) {
 			tvQualityValue.setText(getSavedDefaultQuality());
