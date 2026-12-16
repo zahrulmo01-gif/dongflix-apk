@@ -1567,6 +1567,7 @@ public class MainActivity extends AppCompatActivity {
 			}
 			if (listMap == null || position - 1 >= listMap.size()) return;
 			View v = holder.itemView;
+			applyGoogleSansRegularRecursive(v);
 			float d = v.getResources().getDisplayMetrics().density;
 			HashMap<String, Object> item = listMap.get(position - 1);
 			final String heroSlug = safeStr(item, "slug", "");
@@ -1623,7 +1624,7 @@ public class MainActivity extends AppCompatActivity {
 				if (existingBorder instanceof CoverGradientBorderView) {
 					borderOverlay = (CoverGradientBorderView) existingBorder;
 				} else {
-					borderOverlay = new CoverGradientBorderView(MainActivity.this, 20f * d, 1.6f * d);
+					borderOverlay = new CoverGradientBorderView(MainActivity.this, 20f * d, 0.65f * d);
 					borderOverlay.setTag("HERO_GRAD_BORDER");
 					heroCard.addView(borderOverlay, new ViewGroup.LayoutParams(
 						ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
@@ -1741,6 +1742,17 @@ public class MainActivity extends AppCompatActivity {
 			float half = strokeWidthPx / 2f;
 			rect.set(half, half, w - half, h - half);
 			canvas.drawRoundRect(rect, cornerRadiusPx, cornerRadiusPx, paint);
+		}
+	}
+
+	private void applyGoogleSansRegularRecursive(View root) {
+		if (root instanceof TextView) {
+			((TextView) root).setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		} else if (root instanceof ViewGroup) {
+			ViewGroup vg = (ViewGroup) root;
+			for (int i = 0; i < vg.getChildCount(); i++) {
+				applyGoogleSansRegularRecursive(vg.getChildAt(i));
+			}
 		}
 	}
 
@@ -5074,6 +5086,7 @@ public class MainActivity extends AppCompatActivity {
 		setupMatchingBlurView(navBlur, rootMain, 18f);
 		setupMatchingBlurView(compactBlur, rootMain, 18f);
 		setupMatchingBlurView(searchBlur, rootMain, 18f);
+		applyGoogleSansRegularRecursive(rootMain);
 
 		applyGlassCapsuleStyle(topActionPill, 1000f);
 		applyGlassCapsuleStyle(navbarExpanded, 1000f);
@@ -5246,12 +5259,14 @@ public class MainActivity extends AppCompatActivity {
 			int halfGap = (int) (4 * d);
 			lp.setMargins(halfGap, 0, halfGap, (int) (14 * d));
 			v.setLayoutParams(lp);
+			applyGoogleSansRegularRecursive(v);
 			return new ViewHolder(v);
 		}
 		@Override
 		public void onBindViewHolder(@NonNull ViewHolder holder, int pos) {
 			if (getItemViewType(pos) == VIEW_TYPE_LOADER) return;
 			View v = holder.itemView;
+			applyGoogleSansRegularRecursive(v);
 			float d = v.getResources().getDisplayMetrics().density;
 			TextView tvTitle = v.findViewById(R.id.text_title);
 			TextView tvStatus = v.findViewById(R.id.text_status);
@@ -5508,6 +5523,7 @@ public class MainActivity extends AppCompatActivity {
 		@Override
 		public void onBindViewHolder(ViewHolder holder, final int pos) {
 			View v = holder.itemView;
+			applyGoogleSansRegularRecursive(v);
 			float d = v.getResources().getDisplayMetrics().density;
 			if (v.getLayoutParams() instanceof RecyclerView.LayoutParams) {
 				RecyclerView.LayoutParams rlp = (RecyclerView.LayoutParams) v.getLayoutParams();
@@ -5841,6 +5857,7 @@ public class MainActivity extends AppCompatActivity {
 		@Override
 		public void onBindViewHolder(ViewHolder holder, final int pos) {
 			View v = holder.itemView;
+			applyGoogleSansRegularRecursive(v);
 			float d = v.getResources().getDisplayMetrics().density;
 			TextView tvTitle = v.findViewById(getResources().getIdentifier("text_popular_title", "id", getPackageName()));
 			TextView tvDesc = v.findViewById(getResources().getIdentifier("text_popular_desc", "id", getPackageName()));

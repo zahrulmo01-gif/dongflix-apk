@@ -677,9 +677,9 @@ public class DongflixPlayerManager {
 		final FrameLayout glassRoot = new FrameLayout(activity);
 		glassRoot.setTag("DONGFLIX_MINI_PLAYER");
 		GradientDrawable pillBg = new GradientDrawable();
-		pillBg.setColor(Color.parseColor("#EB111318"));
+		pillBg.setColor(Color.TRANSPARENT);
 		pillBg.setCornerRadius(1000f);
-		pillBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
+		pillBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1EFFFFFF"));
 		glassRoot.setBackground(pillBg);
 		glassRoot.setOutlineProvider(new ViewOutlineProvider() {
 			@Override
@@ -688,6 +688,13 @@ public class DongflixPlayerManager {
 			}
 		});
 		glassRoot.setClipToOutline(true);
+
+		BlurView miniBlur = new BlurView(activity);
+		miniBlur.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+		));
+		configureGlassBlur(activity, miniBlur, 18f);
+		glassRoot.addView(miniBlur);
 
 		LinearLayout row = new LinearLayout(activity);
 		row.setOrientation(LinearLayout.HORIZONTAL);

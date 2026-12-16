@@ -709,7 +709,7 @@ public class ChatActivity extends AppCompatActivity {
 		headerOverlayWrapper.setLayoutParams(new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP
 		));
-		headerOverlayWrapper.setBackgroundColor(Color.parseColor("#0D1017"));
+		headerOverlayWrapper.setBackgroundColor(Color.TRANSPARENT);
 		headerOverlayWrapper.setClipChildren(false);
 		headerOverlayWrapper.setClipToPadding(false);
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -742,7 +742,7 @@ public class ChatActivity extends AppCompatActivity {
 		LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(btnSize, btnSize);
 		backLp.rightMargin = (int) (10 * d);
 		backBtn.setLayoutParams(backLp);
-		backBtn.setBackground(createSolidSurface(btnSize / 2f, Color.parseColor("#E6141824"), Color.parseColor("#28FFFFFF")));
+		backBtn.setBackground(createSolidSurface(btnSize / 2f, Color.parseColor("#141824"), Color.parseColor("#28FFFFFF")));
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) backBtn.setElevation(14f);
 
 		ImageView backArrow = new ImageView(this);
@@ -764,7 +764,7 @@ public class ChatActivity extends AppCompatActivity {
 		LinearLayout.LayoutParams capLp = new LinearLayout.LayoutParams(0, btnSize, 1f);
 		capLp.rightMargin = (int) (10 * d);
 		headerCapsule.setLayoutParams(capLp);
-		headerCapsule.setBackground(createSolidSurface(pillCorner, Color.parseColor("#E6141824"), Color.parseColor("#28FFFFFF")));
+		headerCapsule.setBackground(createSolidSurface(pillCorner, Color.parseColor("#141824"), Color.parseColor("#28FFFFFF")));
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) headerCapsule.setElevation(14f);
 
 		LinearLayout titleCol = new LinearLayout(this);
@@ -792,7 +792,7 @@ public class ChatActivity extends AppCompatActivity {
 
 		FrameLayout profileBtn = new FrameLayout(this);
 		profileBtn.setLayoutParams(new LinearLayout.LayoutParams(btnSize, btnSize));
-		profileBtn.setBackground(createSolidSurface(btnSize / 2f, Color.parseColor("#E6141824"), Color.parseColor("#28FFFFFF")));
+		profileBtn.setBackground(createSolidSurface(btnSize / 2f, Color.parseColor("#141824"), Color.parseColor("#28FFFFFF")));
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) profileBtn.setElevation(14f);
 
 		headerProfileAvatar = new ImageView(this);
