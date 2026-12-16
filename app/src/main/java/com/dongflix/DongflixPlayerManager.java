@@ -52,6 +52,8 @@ public class DongflixPlayerManager {
 	public MediaPlayer sharedMediaPlayer;
 	public boolean isMiniPlayerActive = false;
 	public boolean userPausedMiniPlayer = false;
+	public int anchorPlaybackPosMs = -1;
+	public long anchorElapsedMs = 0L;
 	private TextureView sharedMiniTexture;
 	private Surface sharedMiniSurface;
 	private android.support.v4.media.session.MediaSessionCompat mediaSession;
@@ -620,10 +622,10 @@ public class DongflixPlayerManager {
 
 		if (sharedMediaPlayer != null) {
 			try {
-				sharedMediaPlayer.setSurface(null);
+				anchorPlaybackPosMs = sharedMediaPlayer.getCurrentPosition();
+				anchorElapsedMs = android.os.SystemClock.elapsedRealtime();
 			} catch (Exception ignored) {}
 		}
-		releasePersistentMiniSurface();
 		if (mediaSession != null) {
 			try {
 				mediaSession.setActive(false);
@@ -717,6 +719,18 @@ public class DongflixPlayerManager {
 					if (sharedMediaPlayer != null) {
 						try {
 							sharedMediaPlayer.setSurface(sharedMiniSurface);
+							if (anchorPlaybackPosMs > 0 && anchorElapsedMs > 0L) {
+								int expectedPos = anchorPlaybackPosMs + (int) Math.max(0L, android.os.SystemClock.elapsedRealtime() - anchorElapsedMs);
+								int actualPos = sharedMediaPlayer.getCurrentPosition();
+								if (actualPos < expectedPos - 800) {
+									if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+										sharedMediaPlayer.seekTo((long) expectedPos, MediaPlayer.SEEK_CLOSEST);
+									} else {
+										sharedMediaPlayer.seekTo(expectedPos);
+									}
+								}
+								anchorPlaybackPosMs = -1;
+							}
 							if (!userPausedMiniPlayer && !sharedMediaPlayer.isPlaying()) {
 								sharedMediaPlayer.start();
 							}

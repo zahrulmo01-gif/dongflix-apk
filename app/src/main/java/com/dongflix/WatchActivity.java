@@ -578,9 +578,9 @@ public class WatchActivity extends AppCompatActivity {
 		if (!isAmbientCinemaActive) {
 			cinemaTopGlow.setVisibility(View.GONE);
 			cinemaPlayerGlow.setVisibility(View.GONE);
-			if (isFullscreen) {
-				if (rootWatchView != null) rootWatchView.setBackgroundColor(Color.BLACK);
-				if (layoutPlayer != null) layoutPlayer.setBackgroundColor(Color.BLACK);
+			if (layoutPlayer != null) layoutPlayer.setBackgroundColor(Color.BLACK);
+			if (isFullscreen && rootWatchView != null) {
+				rootWatchView.setBackgroundColor(Color.BLACK);
 			}
 			return;
 		}
@@ -614,7 +614,7 @@ public class WatchActivity extends AppCompatActivity {
 			return;
 		}
 
-		if (layoutPlayer != null) layoutPlayer.setBackgroundColor(Color.BLACK);
+		if (layoutPlayer != null) layoutPlayer.setBackgroundColor(Color.TRANSPARENT);
 		int topColor = Color.argb(195, Color.red(primaryColor), Color.green(primaryColor), Color.blue(primaryColor));
 		int midColor = Color.argb(145, Color.red(secondaryColor), Color.green(secondaryColor), Color.blue(secondaryColor));
 
@@ -6061,14 +6061,13 @@ public class WatchActivity extends AppCompatActivity {
 		if (mediaPlayer != null && !currentPlayingUrl.isEmpty()) {
 			mgr.sharedMediaPlayer = mediaPlayer;
 			try {
+				mgr.anchorPlaybackPosMs = mediaPlayer.getCurrentPosition();
+				mgr.anchorElapsedMs = android.os.SystemClock.elapsedRealtime();
 				mgr.userPausedMiniPlayer = !mediaPlayer.isPlaying();
 			} catch (Exception ignored) {
 				mgr.userPausedMiniPlayer = false;
 			}
 			mgr.updatePlaybackNotification(this);
-			try {
-				mediaPlayer.setSurface(null);
-			} catch (Exception ignored) {}
 			mediaPlayer = null;
 		} else {
 			mgr.userPausedMiniPlayer = false;
@@ -6081,7 +6080,7 @@ public class WatchActivity extends AppCompatActivity {
 		super.onNewIntent(intent);
 		setIntent(intent);
 		isMinimizedToMiniPlayer = false;
-		lastVideoFrameRenderMs = System.currentTimeMillis();
+		lastVideoFrameRenderMs = System.currentTimeMillis() + 3000L;
 		if (intent == null) return;
 		boolean resumeMini = intent.getBooleanExtra("resume_mini_player", false)
 			|| intent.getBooleanExtra("from_mini_player", false)
@@ -6100,6 +6099,14 @@ public class WatchActivity extends AppCompatActivity {
 							playerSurface = new Surface(playerTextureView.getSurfaceTexture());
 						}
 						mediaPlayer.setSurface(playerSurface);
+						mgr.releasePersistentMiniSurface();
+						if (mgr.anchorPlaybackPosMs > 0 && mgr.anchorElapsedMs > 0L) {
+							int expectedPos = mgr.anchorPlaybackPosMs + (int) Math.max(0L, android.os.SystemClock.elapsedRealtime() - mgr.anchorElapsedMs);
+							if (mediaPlayer.getCurrentPosition() < expectedPos - 800) {
+								seekPlayerExact(mediaPlayer, expectedPos);
+							}
+							mgr.anchorPlaybackPosMs = -1;
+						}
 					}
 					if (!mgr.userPausedMiniPlayer && !mediaPlayer.isPlaying()) {
 						mediaPlayer.start();
@@ -6273,7 +6280,7 @@ public class WatchActivity extends AppCompatActivity {
 	public void onResume() {
 		super.onResume();
 		isMinimizedToMiniPlayer = false;
-		lastVideoFrameRenderMs = System.currentTimeMillis();
+		lastVideoFrameRenderMs = System.currentTimeMillis() + 3000L;
 		if (downloadProgressReceiver != null) {
 			try {
 				ContextCompat.registerReceiver(
@@ -7680,11 +7687,21 @@ public class WatchActivity extends AppCompatActivity {
 			playerTextureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
 				@Override
 				public void onSurfaceTextureAvailable(SurfaceTexture surfaceTexture, int width, int height) {
+					lastVideoFrameRenderMs = System.currentTimeMillis() + 3000L;
 					playerSurface = new Surface(surfaceTexture);
 					if (mediaPlayer != null) {
 						try {
 							mediaPlayer.setSurface(playerSurface);
-							if (isResumingFromMiniPlayer && !DongflixPlayerManager.getInstance().userPausedMiniPlayer
+							DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
+							mgr.releasePersistentMiniSurface();
+							if (isResumingFromMiniPlayer && mgr.anchorPlaybackPosMs > 0 && mgr.anchorElapsedMs > 0L) {
+								int expectedPos = mgr.anchorPlaybackPosMs + (int) Math.max(0L, android.os.SystemClock.elapsedRealtime() - mgr.anchorElapsedMs);
+								if (mediaPlayer.getCurrentPosition() < expectedPos - 800) {
+									seekPlayerExact(mediaPlayer, expectedPos);
+								}
+								mgr.anchorPlaybackPosMs = -1;
+							}
+							if (isResumingFromMiniPlayer && !mgr.userPausedMiniPlayer
 									&& !mediaPlayer.isPlaying()) {
 								mediaPlayer.start();
 								if (btnPlay != null) btnPlay.setImageResource(R.drawable.ic_pause);
