@@ -344,7 +344,7 @@ public class CatalogActivity extends AppCompatActivity {
 			@Override
 			public void onCancelled(@NonNull DatabaseError error) {}
 		};
-		viewsTotalRef.addValueEventListener(viewsTotalListener);
+		viewsTotalRef.addListenerForSingleValueEvent(viewsTotalListener);
 	}
 
 	private void detachFirebaseViewsListener() {

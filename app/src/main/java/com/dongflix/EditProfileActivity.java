@@ -1255,6 +1255,9 @@ public class EditProfileActivity extends AppCompatActivity {
 		}
 		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
 			.getReference("users")
+			.orderByChild("username")
+			.equalTo(candidate.toLowerCase(Locale.US))
+			.limitToFirst(1)
 			.addListenerForSingleValueEvent(new ValueEventListener() {
 				@Override
 				public void onDataChange(@NonNull DataSnapshot snap) {

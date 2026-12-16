@@ -980,6 +980,8 @@ public class MainActivity extends AppCompatActivity {
 		try {
 			FirebaseDatabase.getInstance(FIREBASE_DB_URL)
 				.getReference("users")
+				.orderByChild("exp")
+				.limitToLast(30)
 				.addListenerForSingleValueEvent(new ValueEventListener() {
 					@Override
 					public void onDataChange(@NonNull DataSnapshot snapshot) {
@@ -3902,8 +3904,8 @@ public class MainActivity extends AppCompatActivity {
 			}
 			@Override public void onCancelled(@NonNull DatabaseError error) {}
 		};
-		viewsTotalRef.addValueEventListener(viewsTotalListener);
-		viewsDailyTodayRef.addValueEventListener(viewsDailyListener);
+		viewsTotalRef.addListenerForSingleValueEvent(viewsTotalListener);
+		viewsDailyTodayRef.addListenerForSingleValueEvent(viewsDailyListener);
 	}
 
 	private void detachFirebasePopularityListeners() {

@@ -1257,7 +1257,7 @@ public class ChatActivity extends AppCompatActivity {
 
 			@Override public void onCancelled(@NonNull DatabaseError error) {}
 		};
-		usersRef.addValueEventListener(usersListener);
+		usersRef.addListenerForSingleValueEvent(usersListener);
 	}
 
 	private void bindHeaderProfileAvatar() {

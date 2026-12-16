@@ -2524,7 +2524,7 @@ public class WatchActivity extends AppCompatActivity {
 	private void loadUsersAndStickersFromFirebase() {
 		DatabaseReference rootDb = FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference();
 
-		rootDb.child("users").addValueEventListener(new ValueEventListener() {
+		rootDb.child("users").addListenerForSingleValueEvent(new ValueEventListener() {
 			@Override
 			public void onDataChange(@NonNull DataSnapshot snap) {
 				if (isFinishing() || isDestroyed() || !snap.exists()) return;
@@ -2917,7 +2917,7 @@ public class WatchActivity extends AppCompatActivity {
 			@Override public void onCancelled(@NonNull DatabaseError error) {}
 		};
 
-		commentsRef.addValueEventListener(commentsListener);
+		commentsRef.limitToLast(100).addValueEventListener(commentsListener);
 	}
 
 	private void detachCommentsListener() {
@@ -4316,7 +4316,24 @@ public class WatchActivity extends AppCompatActivity {
 
 	private void handleEpisodesJson(String _response, boolean fromCache) {
 		isEpisodesLoading = false;
-		eps = new Gson().fromJson(_response, new TypeToken<ArrayList<HashMap<String, Object>>>(){}.getType());
+		eps = null;
+		if (_response != null) {
+			String trimmed = _response.trim();
+			try {
+				if (trimmed.startsWith("[")) {
+					eps = new Gson().fromJson(trimmed, new TypeToken<ArrayList<HashMap<String, Object>>>(){}.getType());
+				} else if (trimmed.startsWith("{")) {
+					JSONObject obj = new JSONObject(trimmed);
+					JSONArray arr = obj.optJSONArray("episodes");
+					if (arr == null) arr = obj.optJSONArray("data");
+					if (arr != null) {
+						eps = new Gson().fromJson(arr.toString(), new TypeToken<ArrayList<HashMap<String, Object>>>(){}.getType());
+					}
+				}
+			} catch (Throwable ignored) {
+				eps = null;
+			}
+		}
 		if (eps != null && !eps.isEmpty()) {
 			Collections.reverse(eps);
 			isNewestFirst = true;
@@ -4327,7 +4344,7 @@ public class WatchActivity extends AppCompatActivity {
 			}
 			episodeList = eps;
 
-			if (fromCache || (isResumingFromMiniPlayer && mediaPlayer != null)) {
+			if (isResumingFromMiniPlayer && mediaPlayer != null) {
 				DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
 				currentEpisodeIndex = mgr.activeEpisodeIndex;
 				if (recyclerEpisode != null) {
