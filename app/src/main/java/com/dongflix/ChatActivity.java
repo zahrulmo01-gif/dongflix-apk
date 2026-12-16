@@ -1060,7 +1060,7 @@ public class ChatActivity extends AppCompatActivity {
 		ImageView imageIcon = new ImageView(this);
 		int imgIconSize = (int) (18 * d);
 		imageIcon.setLayoutParams(new FrameLayout.LayoutParams(imgIconSize, imgIconSize, Gravity.CENTER));
-		imageIcon.setImageResource(android.R.drawable.ic_menu_gallery);
+		imageIcon.setImageResource(R.drawable.ic_image);
 		imageIcon.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
 		imageIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
 		imageBtn.addView(imageIcon);
@@ -2147,9 +2147,12 @@ public class ChatActivity extends AppCompatActivity {
 					|| (currentUser != null && currentUser.getUid().equals(uid)));
 			boolean isEdited = Boolean.TRUE.equals(item.get("edited"));
 
-			String bannerUrl = isMine ? extractBannerUrl(myProf) : extractBannerUrl(liveProf);
-			if (bannerUrl.isEmpty()) {
-				bannerUrl = extractBannerUrl(liveProf != null ? liveProf : myProf);
+			String bannerUrl = "";
+			if (!ThemeAccentHelper.isHideChatBannerEnabled(this)) {
+				bannerUrl = isMine ? extractBannerUrl(myProf) : extractBannerUrl(liveProf);
+				if (bannerUrl.isEmpty()) {
+					bannerUrl = extractBannerUrl(liveProf != null ? liveProf : myProf);
+				}
 			}
 
 			final String text = item.get("text") != null ? item.get("text").toString() : "";
@@ -3218,14 +3221,11 @@ public class ChatActivity extends AppCompatActivity {
 							if (isFinishing() || isDestroyed()) return;
 							String cur = chatInput != null ? chatInput.getText().toString().trim() : "";
 							if (chatInput != null) {
-								chatInput.setText(cur.isEmpty() ? bracketed : (cur + "\n" + bracketed));
+								chatInput.setText(cur.isEmpty() ? (bracketed + " ") : (cur + "\n" + bracketed));
 								chatInput.setSelection(chatInput.getText().length());
 							}
-							if (cur.isEmpty()) {
-								sendMessage();
-							} else {
-								updateSendButtonVisibility();
-							}
+							updateSendButtonVisibility();
+							DongflixToast.show(ChatActivity.this, "Gambar siap, tambahkan pesan lalu kirim");
 						}
 					});
 				} catch (final Exception e) {

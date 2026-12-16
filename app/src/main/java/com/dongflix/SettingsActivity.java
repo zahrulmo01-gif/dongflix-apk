@@ -150,7 +150,7 @@ public class SettingsActivity extends AppCompatActivity {
 	}
 
 	private String getSavedTheme() {
-		return getPrefs().getString(KEY_THEME, "Gelap");
+		return ThemeAccentHelper.getThemeName(this);
 	}
 
 	private String getSavedDefaultQuality() {
@@ -387,13 +387,13 @@ public class SettingsActivity extends AppCompatActivity {
 		appPrefsCard.addView(buildValueRowItem(
 			icTheme,
 			"Tema",
-			"Tampilan warna aplikasi",
+			"Ubah warna utama aplikasi",
 			tvThemeValue,
 			d,
 			new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
-					DongflixToast.show(SettingsActivity.this, "Fitur ini masih beta");
+					showThemePickerSheet();
 				}
 			}
 		));
@@ -404,13 +404,38 @@ public class SettingsActivity extends AppCompatActivity {
 		appPrefsCard.addView(buildValueRowItem(
 			icQuality,
 			"Kualitas Default",
-			"Resolusi pemutaran bawaan",
+			"Resolusi bawaan untuk DF Server",
 			tvQualityValue,
 			d,
 			new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
-					DongflixToast.show(SettingsActivity.this, "Fitur ini masih beta");
+					showDefaultQualityPickerSheet();
+				}
+			}
+		));
+
+		appPrefsCard.addView(buildRowDivider(d));
+
+		int icBannerHide = resolveDrawableRes(new String[]{"ic_image", "ic_chat"}, R.drawable.ic_chat);
+		final TextView tvHideBannerValue = new TextView(this);
+		boolean hideBanner = getPrefs().getBoolean(ThemeAccentHelper.KEY_HIDE_CHAT_BANNER, false);
+		tvHideBannerValue.setText(hideBanner ? "Aktif" : "Nonaktif");
+		tvHideBannerValue.setTextColor(hideBanner ? ThemeAccentHelper.getPrimaryColor(this) : Color.parseColor("#94A3B8"));
+		appPrefsCard.addView(buildValueRowItem(
+			icBannerHide,
+			"Sembunyikan Banner di Chat",
+			"Tampilkan pesan chat lebih ringkas tanpa banner",
+			tvHideBannerValue,
+			d,
+			new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					boolean next = !getPrefs().getBoolean(ThemeAccentHelper.KEY_HIDE_CHAT_BANNER, false);
+					getPrefs().edit().putBoolean(ThemeAccentHelper.KEY_HIDE_CHAT_BANNER, next).apply();
+					tvHideBannerValue.setText(next ? "Aktif" : "Nonaktif");
+					tvHideBannerValue.setTextColor(next ? ThemeAccentHelper.getPrimaryColor(SettingsActivity.this) : Color.parseColor("#94A3B8"));
+					DongflixToast.show(SettingsActivity.this, next ? "Banner di chat disembunyikan" : "Banner di chat ditampilkan");
 				}
 			}
 		));
@@ -1436,6 +1461,97 @@ public class SettingsActivity extends AppCompatActivity {
 			String emailPart = TextUtils.isEmpty(userEmail) ? "" : userEmail + " • ";
 			tvProfileSummarySub.setText(emailPart + "Versi " + ver);
 		}
+	}
+
+	private void showThemePickerSheet() {
+		final String[] options = {"Biru", "Ungu", "Hijau", "Merah", "Emas", "Pink"};
+		final String cur = getSavedTheme();
+		showSettingsPickerSheet("Pilih Warna Utama", options, cur, new OnOptionPickListener() {
+			@Override
+			public void onPick(String selected) {
+				getPrefs().edit().putString(KEY_THEME, selected).apply();
+				refreshPreferencesTexts();
+				DongflixToast.show(SettingsActivity.this, "Tema diubah ke " + selected);
+			}
+		});
+	}
+
+	private void showDefaultQualityPickerSheet() {
+		final String[] options = {"Otomatis", "1080p", "720p", "480p", "360p"};
+		final String cur = getSavedDefaultQuality();
+		showSettingsPickerSheet("Kualitas Default (DF Server)", options, cur, new OnOptionPickListener() {
+			@Override
+			public void onPick(String selected) {
+				getPrefs().edit().putString(KEY_DEFAULT_QUALITY, selected).apply();
+				refreshPreferencesTexts();
+				DongflixToast.show(SettingsActivity.this, "Kualitas default DF Server: " + selected);
+			}
+		});
+	}
+
+	private interface OnOptionPickListener {
+		void onPick(String selected);
+	}
+
+	private void showSettingsPickerSheet(String title, final String[] options, String activeOption, final OnOptionPickListener listener) {
+		float d = getResources().getDisplayMetrics().density;
+		final Dialog sheet = new Dialog(this);
+		sheet.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+		LinearLayout root = new LinearLayout(this);
+		root.setOrientation(LinearLayout.VERTICAL);
+		root.setPadding((int) (20 * d), (int) (16 * d), (int) (20 * d), (int) (22 * d));
+		GradientDrawable bg = new GradientDrawable();
+		bg.setColor(Color.parseColor("#12141A"));
+		float r = 24 * d;
+		bg.setCornerRadii(new float[]{r, r, r, r, 0f, 0f, 0f, 0f});
+		root.setBackground(bg);
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText(title);
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+		tvTitle.setPadding(0, 0, 0, (int) (12 * d));
+		tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		root.addView(tvTitle);
+
+		int accent = ThemeAccentHelper.getPrimaryColor(this);
+		for (final String opt : options) {
+			boolean isSel = opt.equalsIgnoreCase(activeOption);
+			TextView tvOpt = new TextView(this);
+			tvOpt.setText(isSel ? (opt + "  ✓") : opt);
+			tvOpt.setTextColor(isSel ? Color.WHITE : Color.parseColor("#CBD5E1"));
+			tvOpt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+			tvOpt.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			tvOpt.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
+			GradientDrawable optBg = new GradientDrawable();
+			optBg.setCornerRadius(14 * d);
+			optBg.setColor(isSel ? Color.argb(45, Color.red(accent), Color.green(accent), Color.blue(accent)) : Color.parseColor("#181C26"));
+			if (isSel) optBg.setStroke(Math.max(1, (int) (1 * d)), accent);
+			tvOpt.setBackground(optBg);
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			lp.bottomMargin = (int) (8 * d);
+			tvOpt.setLayoutParams(lp);
+			tvOpt.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					sheet.dismiss();
+					listener.onPick(opt);
+				}
+			});
+			root.addView(tvOpt);
+		}
+
+		sheet.setContentView(root);
+		Window win = sheet.getWindow();
+		if (win != null) {
+			win.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+			win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			win.setGravity(Gravity.BOTTOM);
+		}
+		sheet.show();
 	}
 
 	private void refreshPreferencesTexts() {

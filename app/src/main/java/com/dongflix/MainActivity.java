@@ -1575,7 +1575,7 @@ public class MainActivity extends AppCompatActivity {
 			}
 			if (tvSt != null) {
 				GradientDrawable stBg = new GradientDrawable();
-				stBg.setColor(0xB33B82F6);
+				stBg.setColor(ThemeAccentHelper.getPrimaryColorAlpha(MainActivity.this, 0xB3));
 				stBg.setCornerRadius(100f);
 				tvSt.setBackground(stBg);
 				tvSt.setTextColor(Color.WHITE);
@@ -5281,7 +5281,7 @@ public class MainActivity extends AppCompatActivity {
 					tvStatus.setVisibility(View.VISIBLE);
 					GradientDrawable badge = new GradientDrawable();
 					badge.setCornerRadius(100f);
-					badge.setColor(Color.parseColor("#B33B82F6"));
+					badge.setColor(ThemeAccentHelper.getPrimaryColorAlpha(MainActivity.this, 0xB3));
 					tvStatus.setBackground(badge);
 					tvStatus.setText(safeStr(item, "status", ""));
 				}

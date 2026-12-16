@@ -947,6 +947,13 @@ public class WatchActivity extends AppCompatActivity {
 		triedAutoDowngradeIndices.clear();
 
 		int idx;
+		String activeSrv = (currentEpisodeServerNames != null && selectedServerIndex >= 0 && selectedServerIndex < currentEpisodeServerNames.size())
+			? currentEpisodeServerNames.get(selectedServerIndex).toLowerCase(Locale.US)
+			: "";
+		boolean isDfServer = activeSrv.isEmpty() || activeSrv.contains("df server") || activeSrv.contains("ok") || activeSrv.contains("odnoklassniki");
+		String savedDefQual = getSharedPreferences(ThemeAccentHelper.PREFS_NAME, MODE_PRIVATE)
+			.getString(ThemeAccentHelper.KEY_DEFAULT_QUALITY, "Otomatis");
+
 		if (!isAutoQualityMode && !manualLockedQualityLabel.isEmpty()) {
 			int lockedIdx = findIndexForQualityLabel(manualLockedQualityLabel);
 			if (lockedIdx >= 0 && lockedIdx < qualityUrls.size()) {
@@ -958,6 +965,17 @@ public class WatchActivity extends AppCompatActivity {
 			}
 		} else if (!isAutoQualityMode && selectedQualityIndex >= 0 && selectedQualityIndex < qualityUrls.size()) {
 			idx = selectedQualityIndex;
+		} else if (isDfServer && savedDefQual != null && !"Otomatis".equalsIgnoreCase(savedDefQual.trim())) {
+			int prefIdx = findIndexForQualityLabel(savedDefQual.trim());
+			if (prefIdx >= 0 && prefIdx < qualityUrls.size()) {
+				idx = prefIdx;
+				isAutoQualityMode = false;
+				manualLockedQualityLabel = qualityNames.get(idx);
+			} else {
+				isAutoQualityMode = true;
+				idx = getRecommendedQualityIndex();
+				if (idx < 0 || idx >= qualityUrls.size()) idx = 0;
+			}
 		} else {
 			isAutoQualityMode = true;
 			idx = getRecommendedQualityIndex();
@@ -5674,7 +5692,7 @@ public class WatchActivity extends AppCompatActivity {
 
 					GradientDrawable cellBg = new GradientDrawable();
 					cellBg.setCornerRadius(10 * d);
-					cellBg.setColor(isActive ? Color.parseColor("#3B82F6") : Color.parseColor("#1B1F2A"));
+					cellBg.setColor(isActive ? ThemeAccentHelper.getPrimaryColor(WatchActivity.this) : Color.parseColor("#1B1F2A"));
 					if (!isActive) {
 						cellBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1FFFFFFF"));
 					}
@@ -8102,7 +8120,7 @@ public class WatchActivity extends AppCompatActivity {
 			if (textStatus != null) {
 				GradientDrawable statusBg = new GradientDrawable();
 				statusBg.setCornerRadius(100f);
-				statusBg.setColor(0xB33B82F6);
+				statusBg.setColor(ThemeAccentHelper.getPrimaryColorAlpha(WatchActivity.this, 0xB3));
 				textStatus.setBackground(statusBg);
 				textStatus.setTextColor(Color.WHITE);
 				textStatus.setTypeface(getOutfitTypeface(), Typeface.NORMAL);

@@ -133,7 +133,7 @@ public class DongflixPlayerManager {
 					}
 					return;
 				}
-				if (activity instanceof WatchActivity || activity instanceof SplashActivity || activity instanceof LoginActivity) {
+				if (activity instanceof WatchActivity || activity instanceof ChatActivity || activity instanceof SplashActivity || activity instanceof LoginActivity) {
 					removeMiniPlayerFromActivity(activity);
 				} else if (isMiniPlayerActive && sharedMediaPlayer != null) {
 					attachMiniPlayerToActivity(activity);
@@ -842,7 +842,7 @@ public class DongflixPlayerManager {
 	}
 
 	public void attachMiniPlayerToActivity(final Activity activity) {
-		if (activity == null || activity instanceof SplashActivity || activity instanceof LoginActivity) return;
+		if (activity == null || activity instanceof WatchActivity || activity instanceof ChatActivity || activity instanceof SplashActivity || activity instanceof LoginActivity) return;
 		if (!activity.getSharedPreferences("dongflix_prefs", Context.MODE_PRIVATE).getBoolean("mini_player_enabled", true)) {
 			stopAndCloseEverything(activity);
 			return;
