@@ -5810,6 +5810,7 @@ public class MainActivity extends AppCompatActivity {
 		@Override
 		public View getView(final int pos, View convertView, ViewGroup parent) {
 			View v = getLayoutInflater().inflate(R.layout.custom_anime, parent, false);
+			applyGoogleSansRegularRecursive(v);
 			float d = v.getResources().getDisplayMetrics().density;
 			TextView tvTitle = v.findViewById(R.id.text_title);
 			TextView tvStatus = v.findViewById(R.id.text_status);
