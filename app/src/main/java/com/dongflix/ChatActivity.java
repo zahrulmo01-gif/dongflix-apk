@@ -64,6 +64,7 @@ import androidx.core.view.WindowInsetsCompat;
 import com.bumptech.glide.Glide;
 import com.google.android.gms.tasks.OnCompleteListener;
 import com.google.android.gms.tasks.Task;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.database.DataSnapshot;
@@ -71,6 +72,17 @@ import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
+import com.google.gson.Gson;
+import com.google.gson.reflect.TypeToken;
+import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -89,6 +101,15 @@ public class ChatActivity extends AppCompatActivity {
 
 	private static final String FIREBASE_DB_URL = "https://donghu-91808-default-rtdb.asia-southeast1.firebasedatabase.app";
 	private static final String ADMIN_EMAIL = "zahrulms01@gmail.com";
+	private static final String CLOUDINARY_UPLOAD_URL = "https://api.cloudinary.com/v1_1/pqyvpk17/image/upload";
+	private static final String CLOUDINARY_UPLOAD_PRESET = "dongflix";
+	private static final String CATALOG_URL = "https://dongflix-api1.zahrulmo01.workers.dev/";
+	private static final int REQ_PICK_CHAT_IMAGE = 701;
+	private static final String PREFS_CHAT_TEST = "dongflix_chat_test";
+	private static final String KEY_TEST_MODE_ACTIVE = "test_mode_active";
+	private static final String KEY_TEST_SEND_AS_ME = "test_send_as_me";
+	private static final String KEY_TEST_MESSAGES = "test_messages";
+	private static final Pattern BRACKET_TOKEN_PATTERN = Pattern.compile("\\[([^\\]\\s]+)\\]");
 	private static final String PINNED_WARNING_MESSAGE =
 		"hati hati penipuan, jangan bagikan info pribadi disini, kami tidak bertanggung jawab jika data pribadi anda disalah gunakan.";
 
@@ -150,6 +171,14 @@ public class ChatActivity extends AppCompatActivity {
 	private final List<String> stickerUrls = new ArrayList<>();
 	private final Map<String, View> messageRowMap = new LinkedHashMap<>();
 	private List<HashMap<String, Object>> latestMessages = new ArrayList<>();
+	private final ArrayList<HashMap<String, Object>> catalogDonghuaList = new ArrayList<>();
+	private final HashMap<String, HashMap<String, Object>> catalogBySlug = new HashMap<>();
+	private final ArrayList<HashMap<String, Object>> localTestMessages = new ArrayList<>();
+	private boolean isTestModeActive = false;
+	private boolean testSendAsMe = true;
+	private boolean isUploadingChatImage = false;
+	private LinearLayout testModeBanner;
+	private TextView tvTestModeBannerLabel;
 
 	private String selectedStickerUrl = "";
 	private String replyToId = "";
@@ -182,6 +211,7 @@ public class ChatActivity extends AppCompatActivity {
 		liveChatRef = db.getReference("live_chat");
 		usersRef = db.getReference("users");
 
+		loadTestModePrefs();
 		buildActivityLayout();
 		applyAppFontToHierarchy(chatRoot);
 		setupKeyboardFollowBehavior();
@@ -189,6 +219,7 @@ public class ChatActivity extends AppCompatActivity {
 		armFastLoadTimeout();
 		startListeningUsersRealtime();
 		loadStickersFromFirebase();
+		loadCatalogForChat();
 		startListeningMessages();
 	}
 
@@ -779,7 +810,11 @@ public class ChatActivity extends AppCompatActivity {
 				String name = (prof != null && prof.get("name") != null) ? prof.get("name").toString().trim() : "";
 				String photo = (prof != null && prof.get("photoURL") != null) ? prof.get("photoURL").toString().trim() : "";
 				String status = (prof != null && prof.get("status") != null) ? prof.get("status").toString().trim() : "Member";
-				ProfileActivity.open(ChatActivity.this, userKey, name, photo, status);
+				if (isUserAdmin(prof, email)) {
+					showAdminProfileOrTestModeSheet(userKey, name, photo, status);
+				} else {
+					ProfileActivity.open(ChatActivity.this, userKey, name, photo, status);
+				}
 			}
 		});
 
@@ -961,6 +996,10 @@ public class ChatActivity extends AppCompatActivity {
 		mentionMenu.setVisibility(View.GONE);
 		chatBottomBar.addView(mentionMenu);
 
+		testModeBanner = buildTestModeBanner(d);
+		chatBottomBar.addView(testModeBanner);
+		refreshTestModeBanner();
+
 		FrameLayout inputGlassFrame = new FrameLayout(this);
 		FrameLayout.LayoutParams igLp = new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -1005,6 +1044,31 @@ public class ChatActivity extends AppCompatActivity {
 				updateSendButtonVisibility();
 			}
 			@Override public void afterTextChanged(Editable s) {}
+		});
+
+		FrameLayout imageBtn = new FrameLayout(this);
+		int imgBtnPx = (int) (38 * d);
+		LinearLayout.LayoutParams imgBtnLp = new LinearLayout.LayoutParams(imgBtnPx, imgBtnPx);
+		imgBtnLp.gravity = Gravity.CENTER_VERTICAL;
+		imgBtnLp.rightMargin = (int) (6 * d);
+		imageBtn.setLayoutParams(imgBtnLp);
+		GradientDrawable imgBtnBg = new GradientDrawable();
+		imgBtnBg.setShape(GradientDrawable.OVAL);
+		imgBtnBg.setColor(Color.parseColor("#26FFFFFF"));
+		imageBtn.setBackground(imgBtnBg);
+
+		ImageView imageIcon = new ImageView(this);
+		int imgIconSize = (int) (18 * d);
+		imageIcon.setLayoutParams(new FrameLayout.LayoutParams(imgIconSize, imgIconSize, Gravity.CENTER));
+		imageIcon.setImageResource(android.R.drawable.ic_menu_gallery);
+		imageIcon.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+		imageIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+		imageBtn.addView(imageIcon);
+		imageBtn.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				openChatImagePicker();
+			}
 		});
 
 		FrameLayout stickerBtn = new FrameLayout(this);
@@ -1058,6 +1122,7 @@ public class ChatActivity extends AppCompatActivity {
 		});
 
 		inputRow.addView(chatInput);
+		inputRow.addView(imageBtn);
 		inputRow.addView(stickerBtn);
 		inputRow.addView(sendBtn);
 		inputGlassFrame.addView(inputRow, new FrameLayout.LayoutParams(
@@ -1803,6 +1868,59 @@ public class ChatActivity extends AppCompatActivity {
 		int cursor = chatInput != null ? chatInput.getSelectionStart() : fullText.length();
 		String before = fullText.substring(0, Math.max(0, Math.min(cursor, fullText.length())));
 		int atIdx = before.lastIndexOf('@');
+		int hashIdx = before.lastIndexOf('#');
+
+		if (hashIdx > atIdx && (hashIdx == 0 || Character.isWhitespace(before.charAt(hashIdx - 1)))) {
+			String q = before.substring(hashIdx + 1).toLowerCase(Locale.US);
+			List<HashMap<String, Object>> dMatches = new ArrayList<>();
+			for (HashMap<String, Object> item : catalogDonghuaList) {
+				if (item == null) continue;
+				String title = item.get("title") != null ? item.get("title").toString().trim() : "";
+				String slug = item.get("slug") != null ? item.get("slug").toString().trim() : "";
+				if (slug.isEmpty()) continue;
+				if (q.isEmpty() || title.toLowerCase(Locale.US).contains(q) || slug.toLowerCase(Locale.US).contains(q)) {
+					dMatches.add(item);
+				}
+				if (dMatches.size() >= 6) break;
+			}
+			if (dMatches.isEmpty()) {
+				mentionMenu.setVisibility(View.GONE);
+				return;
+			}
+			mentionMenu.removeAllViews();
+			mentionMenu.setVisibility(View.VISIBLE);
+			float d = getResources().getDisplayMetrics().density;
+			for (HashMap<String, Object> item : dMatches) {
+				String title = item.get("title") != null ? item.get("title").toString().trim() : "";
+				final String slug = item.get("slug") != null ? item.get("slug").toString().trim() : "";
+				String ep = item.get("episode") != null ? item.get("episode").toString().trim() : "";
+				TextView itemTv = new TextView(this);
+				itemTv.setText("# " + title + (ep.isEmpty() ? "" : " (" + ep + ")"));
+				itemTv.setTextColor(Color.parseColor("#38BDF8"));
+				itemTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+				itemTv.setMaxLines(1);
+				itemTv.setEllipsize(TextUtils.TruncateAt.END);
+				itemTv.setPadding((int) (10 * d), (int) (8 * d), (int) (10 * d), (int) (8 * d));
+				styleText(itemTv);
+				itemTv.setOnClickListener(new View.OnClickListener() {
+					@Override
+					public void onClick(View v) {
+						String currentVal = chatInput.getText().toString();
+						int pos = chatInput.getSelectionStart();
+						String pre = currentVal.substring(0, Math.max(0, Math.min(pos, currentVal.length())));
+						int lastHash = pre.lastIndexOf('#');
+						String post = currentVal.substring(Math.max(0, Math.min(pos, currentVal.length())));
+						String token = "[" + slug + "] ";
+						String updated = (lastHash >= 0 ? pre.substring(0, lastHash) : pre) + token + post;
+						chatInput.setText(updated);
+						chatInput.setSelection(Math.min(updated.length(), (lastHash >= 0 ? lastHash : pre.length()) + token.length()));
+						mentionMenu.setVisibility(View.GONE);
+					}
+				});
+				mentionMenu.addView(itemTv);
+			}
+			return;
+		}
 
 		if (atIdx == -1 || (atIdx > 0 && !Character.isWhitespace(before.charAt(atIdx - 1)))) {
 			mentionMenu.setVisibility(View.GONE);
@@ -1902,10 +2020,22 @@ public class ChatActivity extends AppCompatActivity {
 			}
 		});
 		if (msgList.size() > MAX_VISIBLE_MESSAGES) {
-			msgList = msgList.subList(msgList.size() - MAX_VISIBLE_MESSAGES, msgList.size());
+			msgList = new ArrayList<>(msgList.subList(msgList.size() - MAX_VISIBLE_MESSAGES, msgList.size()));
 		}
-		latestMessages = msgList;
-		renderMessages(msgList);
+		latestMessages = new ArrayList<>(msgList);
+		if (isTestModeActive && !localTestMessages.isEmpty()) {
+			List<HashMap<String, Object>> combined = new ArrayList<>(msgList);
+			combined.addAll(localTestMessages);
+			Collections.sort(combined, new Comparator<HashMap<String, Object>>() {
+				@Override
+				public int compare(HashMap<String, Object> a, HashMap<String, Object> b) {
+					return Long.compare(parseLongVal(a.get("timestamp")), parseLongVal(b.get("timestamp")));
+				}
+			});
+			renderMessages(combined);
+		} else {
+			renderMessages(msgList);
+		}
 	}
 
 	private String getSenderIdentity(HashMap<String, Object> item) {
@@ -2007,9 +2137,14 @@ public class ChatActivity extends AppCompatActivity {
 				? parseLongVal(liveProf.get("exp"))
 				: parseLongVal(item.get("exp"));
 
-			boolean isMsgAdmin = isUserAdmin(liveProf, email) || Boolean.TRUE.equals(item.get("isAdmin"));
-			final boolean isMine = (!myEmail.isEmpty() && myEmail.equalsIgnoreCase(email))
-				|| (currentUser != null && currentUser.getUid().equals(uid));
+			boolean isTestMsg = Boolean.TRUE.equals(item.get("isTestMessage"));
+			boolean isMsgAdmin = isTestMsg
+				? Boolean.TRUE.equals(item.get("isAdmin"))
+				: (isUserAdmin(liveProf, email) || Boolean.TRUE.equals(item.get("isAdmin")));
+			final boolean isMine = isTestMsg
+				? Boolean.TRUE.equals(item.get("isMineTest"))
+				: ((!myEmail.isEmpty() && myEmail.equalsIgnoreCase(email))
+					|| (currentUser != null && currentUser.getUid().equals(uid)));
 			boolean isEdited = Boolean.TRUE.equals(item.get("edited"));
 
 			String bannerUrl = isMine ? extractBannerUrl(myProf) : extractBannerUrl(liveProf);
@@ -2209,15 +2344,70 @@ public class ChatActivity extends AppCompatActivity {
 			bubble.setLayoutParams(bLp);
 
 			if (!text.isEmpty()) {
-				TextView tvBody = new TextView(this);
-				tvBody.setText(formatMentionsSpannable(text));
-				tvBody.setTextColor(Color.parseColor("#F8FAFC"));
-				tvBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-				styleText(tvBody);
-				tvBody.setLayoutParams(new LinearLayout.LayoutParams(
-					ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-				));
-				bubble.addView(tvBody);
+				ArrayList<String> imageUrls = new ArrayList<>();
+				ArrayList<String> donghuaSlugs = new ArrayList<>();
+				StringBuffer cleanSb = new StringBuffer();
+				Matcher tokMatcher = BRACKET_TOKEN_PATTERN.matcher(text);
+				while (tokMatcher.find()) {
+					String inner = tokMatcher.group(1) != null ? tokMatcher.group(1).trim() : "";
+					if (isBracketImageUrl(inner)) {
+						imageUrls.add(inner);
+						tokMatcher.appendReplacement(cleanSb, "");
+					} else if (!inner.isEmpty() && catalogBySlug.containsKey(inner.toLowerCase(Locale.US))) {
+						donghuaSlugs.add(inner);
+						tokMatcher.appendReplacement(cleanSb, "");
+					} else {
+						tokMatcher.appendReplacement(cleanSb, Matcher.quoteReplacement(tokMatcher.group(0)));
+					}
+				}
+				tokMatcher.appendTail(cleanSb);
+				String displayBody = cleanSb.toString().trim();
+
+				for (final String imgUrl : imageUrls) {
+					final ImageView chatImg = new ImageView(this);
+					LinearLayout.LayoutParams imgLp = new LinearLayout.LayoutParams(
+						(int) (210 * d), ViewGroup.LayoutParams.WRAP_CONTENT
+					);
+					imgLp.bottomMargin = (int) (6 * d);
+					chatImg.setLayoutParams(imgLp);
+					chatImg.setAdjustViewBounds(true);
+					chatImg.setMaxHeight((int) (240 * d));
+					chatImg.setScaleType(ImageView.ScaleType.FIT_CENTER);
+					chatImg.setOutlineProvider(new ViewOutlineProvider() {
+						@Override
+						public void getOutline(View view, Outline outline) {
+							outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), 12 * d);
+						}
+					});
+					chatImg.setClipToOutline(true);
+					Glide.with(getApplicationContext()).load(Uri.parse(imgUrl)).into(chatImg);
+					chatImg.setOnClickListener(new View.OnClickListener() {
+						@Override
+						public void onClick(View v) {
+							showFullImagePreviewDialog(imgUrl);
+						}
+					});
+					bubble.addView(chatImg);
+				}
+
+				for (final String dSlug : donghuaSlugs) {
+					HashMap<String, Object> dItem = catalogBySlug.get(dSlug.toLowerCase(Locale.US));
+					if (dItem != null) {
+						bubble.addView(buildChatDonghuaCard(dItem, dSlug, d));
+					}
+				}
+
+				if (!displayBody.isEmpty()) {
+					TextView tvBody = new TextView(this);
+					tvBody.setText(formatMentionsSpannable(displayBody));
+					tvBody.setTextColor(Color.parseColor("#F8FAFC"));
+					tvBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+					styleText(tvBody);
+					tvBody.setLayoutParams(new LinearLayout.LayoutParams(
+						ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+					));
+					bubble.addView(tvBody);
+				}
 			}
 
 			if (!stickerUrl.isEmpty()) {
@@ -2245,7 +2435,7 @@ public class ChatActivity extends AppCompatActivity {
 			bubbleCol.addView(bubble);
 
 			TextView tvTime = new TextView(this);
-			tvTime.setText((isEdited ? "diedit • " : "") + formatClock(ts));
+			tvTime.setText((isTestMsg ? "Tes • " : (isEdited ? "diedit • " : "")) + formatClock(ts));
 			tvTime.setTextColor(Color.parseColor("#94A3B8"));
 			tvTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
 			styleText(tvTime);
@@ -2474,6 +2664,42 @@ public class ChatActivity extends AppCompatActivity {
 		final String sentText = text;
 		final String sentSticker = selectedStickerUrl;
 
+		if (isTestModeActive && isAdm) {
+			boolean asMe = testSendAsMe;
+			HashMap<String, Object> testPayload = new HashMap<>();
+			testPayload.put("_id", "test_" + nowTs);
+			testPayload.put("isTestMessage", true);
+			testPayload.put("isMineTest", asMe);
+			testPayload.put("uid", asMe ? currentUser.getUid() : "test_user_sim");
+			testPayload.put("email", asMe ? email : "tesuser@dongflix.local");
+			testPayload.put("author", asMe ? author : "User Tes");
+			testPayload.put("username", asMe ? username : "usertes");
+			testPayload.put("photoURL", asMe ? photo : "");
+			testPayload.put("avatarFrame", asMe ? frame : "");
+			testPayload.put("exp", asMe ? exp : 1200L);
+			testPayload.put("text", sentText);
+			testPayload.put("stickerUrl", sentSticker);
+			testPayload.put("timestamp", nowTs);
+			testPayload.put("isAdmin", asMe);
+			if (!replyToId.isEmpty()) {
+				HashMap<String, Object> repMap = new HashMap<>();
+				repMap.put("id", replyToId);
+				repMap.put("userKey", replyToUserKey);
+				repMap.put("author", replyToAuthor);
+				repMap.put("snippet", replyToSnippet);
+				testPayload.put("replyTo", repMap);
+			}
+			localTestMessages.add(testPayload);
+			saveLocalTestMessages();
+			chatInput.setText("");
+			selectedStickerUrl = "";
+			if (stickerPreviewBox != null) stickerPreviewBox.setVisibility(View.GONE);
+			clearReplyTarget();
+			updateSendButtonVisibility();
+			renderMessagesWithLocalTest();
+			return;
+		}
+
 		HashMap<String, Object> payload = new HashMap<>();
 		payload.put("uid", currentUser.getUid());
 		payload.put("email", email);
@@ -2521,6 +2747,502 @@ public class ChatActivity extends AppCompatActivity {
 			if (!st.isEmpty()) return "admin".equalsIgnoreCase(st);
 		}
 		return email != null && !email.trim().isEmpty() && ADMIN_EMAIL.equalsIgnoreCase(email.trim());
+	}
+
+	private void loadTestModePrefs() {
+		android.content.SharedPreferences sp = getSharedPreferences(PREFS_CHAT_TEST, MODE_PRIVATE);
+		isTestModeActive = sp.getBoolean(KEY_TEST_MODE_ACTIVE, false);
+		testSendAsMe = sp.getBoolean(KEY_TEST_SEND_AS_ME, true);
+		String raw = sp.getString(KEY_TEST_MESSAGES, "");
+		localTestMessages.clear();
+		if (raw != null && !raw.isEmpty()) {
+			try {
+				ArrayList<HashMap<String, Object>> parsed = new Gson().fromJson(
+					raw, new TypeToken<ArrayList<HashMap<String, Object>>>(){}.getType()
+				);
+				if (parsed != null) localTestMessages.addAll(parsed);
+			} catch (Throwable ignored) {}
+		}
+	}
+
+	private void saveLocalTestMessages() {
+		try {
+			getSharedPreferences(PREFS_CHAT_TEST, MODE_PRIVATE)
+				.edit()
+				.putBoolean(KEY_TEST_MODE_ACTIVE, isTestModeActive)
+				.putBoolean(KEY_TEST_SEND_AS_ME, testSendAsMe)
+				.putString(KEY_TEST_MESSAGES, new Gson().toJson(localTestMessages))
+				.apply();
+		} catch (Throwable ignored) {}
+	}
+
+	private LinearLayout buildTestModeBanner(float d) {
+		LinearLayout bar = new LinearLayout(this);
+		bar.setOrientation(LinearLayout.HORIZONTAL);
+		bar.setGravity(Gravity.CENTER_VERTICAL);
+		bar.setBackground(createSolidSurface(14 * d, Color.parseColor("#E61E293B"), Color.parseColor("#4438BDF8")));
+		bar.setPadding((int) (12 * d), (int) (7 * d), (int) (10 * d), (int) (7 * d));
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		lp.bottomMargin = (int) (6 * d);
+		bar.setLayoutParams(lp);
+
+		tvTestModeBannerLabel = new TextView(this);
+		tvTestModeBannerLabel.setTextColor(Color.parseColor("#38BDF8"));
+		tvTestModeBannerLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+		tvTestModeBannerLabel.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		styleText(tvTestModeBannerLabel);
+
+		TextView btnSwitch = new TextView(this);
+		btnSwitch.setText("Ganti");
+		btnSwitch.setTextColor(Color.WHITE);
+		btnSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+		btnSwitch.setPadding((int) (10 * d), (int) (4 * d), (int) (10 * d), (int) (4 * d));
+		btnSwitch.setBackground(createSolidSurface(50f, Color.parseColor("#2563EB"), Color.TRANSPARENT));
+		styleText(btnSwitch);
+		btnSwitch.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				testSendAsMe = !testSendAsMe;
+				saveLocalTestMessages();
+				refreshTestModeBanner();
+			}
+		});
+
+		TextView btnClose = new TextView(this);
+		btnClose.setText("✕");
+		btnClose.setTextColor(Color.parseColor("#94A3B8"));
+		btnClose.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		btnClose.setPadding((int) (10 * d), (int) (4 * d), (int) (4 * d), (int) (4 * d));
+		styleText(btnClose);
+		btnClose.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				isTestModeActive = false;
+				saveLocalTestMessages();
+				refreshTestModeBanner();
+				renderMessagesWithLocalTest();
+			}
+		});
+
+		bar.addView(tvTestModeBannerLabel);
+		bar.addView(btnSwitch);
+		bar.addView(btnClose);
+		return bar;
+	}
+
+	private void refreshTestModeBanner() {
+		if (testModeBanner == null) return;
+		testModeBanner.setVisibility(isTestModeActive ? View.VISIBLE : View.GONE);
+		if (tvTestModeBannerLabel != null) {
+			tvTestModeBannerLabel.setText("Mode Tes (Lokal) • Kirim sebagai: " + (testSendAsMe ? "Me (Admin)" : "User"));
+		}
+	}
+
+	private void renderMessagesWithLocalTest() {
+		if (isTestModeActive && !localTestMessages.isEmpty()) {
+			List<HashMap<String, Object>> combined = new ArrayList<>(latestMessages);
+			combined.addAll(localTestMessages);
+			Collections.sort(combined, new Comparator<HashMap<String, Object>>() {
+				@Override
+				public int compare(HashMap<String, Object> a, HashMap<String, Object> b) {
+					return Long.compare(parseLongVal(a.get("timestamp")), parseLongVal(b.get("timestamp")));
+				}
+			});
+			renderMessages(combined);
+		} else {
+			renderMessages(latestMessages);
+		}
+	}
+
+	private void showAdminProfileOrTestModeSheet(final String userKey, final String name, final String photo, final String status) {
+		final BottomSheetDialog sheet = new BottomSheetDialog(this);
+		float d = getResources().getDisplayMetrics().density;
+		LinearLayout root = new LinearLayout(this);
+		root.setOrientation(LinearLayout.VERTICAL);
+		root.setBackgroundColor(Color.parseColor("#0E1118"));
+		root.setPadding((int) (18 * d), (int) (18 * d), (int) (18 * d), (int) (24 * d));
+
+		TextView title = new TextView(this);
+		title.setText("Menu Admin");
+		title.setTextColor(Color.WHITE);
+		title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+		title.setPadding(0, 0, 0, (int) (12 * d));
+		styleText(title);
+		root.addView(title);
+
+		TextView btnProfile = buildAdminSheetBtn("Lihat Profil Saya", Color.WHITE, Color.parseColor("#161B26"), d);
+		btnProfile.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				sheet.dismiss();
+				ProfileActivity.open(ChatActivity.this, userKey, name, photo, status);
+			}
+		});
+		root.addView(btnProfile);
+
+		TextView btnToggleTest = buildAdminSheetBtn(
+			isTestModeActive ? "Matikan Mode Tes (Lokal)" : "Aktifkan Mode Tes (Lokal)",
+			isTestModeActive ? Color.parseColor("#F87171") : Color.parseColor("#38BDF8"),
+			Color.parseColor("#161B26"),
+			d
+		);
+		btnToggleTest.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				isTestModeActive = !isTestModeActive;
+				saveLocalTestMessages();
+				refreshTestModeBanner();
+				renderMessagesWithLocalTest();
+				sheet.dismiss();
+				DongflixToast.show(ChatActivity.this, isTestModeActive ? "Mode Tes aktif (simpan lokal)" : "Mode Tes dimatikan");
+			}
+		});
+		root.addView(btnToggleTest);
+
+		TextView btnRole = buildAdminSheetBtn(
+			"Mode Tes Kirim Sebagai: " + (testSendAsMe ? "Me (Admin) → Ganti ke User" : "User → Ganti ke Me"),
+			Color.WHITE,
+			Color.parseColor("#161B26"),
+			d
+		);
+		btnRole.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				isTestModeActive = true;
+				testSendAsMe = !testSendAsMe;
+				saveLocalTestMessages();
+				refreshTestModeBanner();
+				renderMessagesWithLocalTest();
+				sheet.dismiss();
+				DongflixToast.show(ChatActivity.this, "Kirim sebagai: " + (testSendAsMe ? "Me (Admin)" : "User"));
+			}
+		});
+		root.addView(btnRole);
+
+		if (!localTestMessages.isEmpty()) {
+			TextView btnClearTest = buildAdminSheetBtn("Hapus Semua Pesan Tes Lokal", Color.parseColor("#EF4444"), Color.parseColor("#241418"), d);
+			btnClearTest.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					localTestMessages.clear();
+					saveLocalTestMessages();
+					renderMessagesWithLocalTest();
+					sheet.dismiss();
+					DongflixToast.show(ChatActivity.this, "Pesan tes lokal dihapus");
+				}
+			});
+			root.addView(btnClearTest);
+		}
+
+		sheet.setContentView(root);
+		sheet.show();
+	}
+
+	private TextView buildAdminSheetBtn(String label, int textColor, int bgColor, float d) {
+		TextView tv = new TextView(this);
+		tv.setText(label);
+		tv.setTextColor(textColor);
+		tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		tv.setPadding((int) (14 * d), (int) (13 * d), (int) (14 * d), (int) (13 * d));
+		tv.setBackground(createSolidSurface(14 * d, bgColor, Color.parseColor("#1F2937")));
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		lp.bottomMargin = (int) (8 * d);
+		tv.setLayoutParams(lp);
+		styleText(tv);
+		return tv;
+	}
+
+	private void loadCatalogForChat() {
+		String cached = DongflixPlayerManager.getInstance().cachedAllCatalogJson;
+		if (cached != null && !cached.isEmpty()) {
+			parseCatalogForChat(cached);
+			return;
+		}
+		RequestNetwork rn = new RequestNetwork(this);
+		rn.startRequestNetwork("GET", CATALOG_URL, "chat_cat", new RequestNetwork.RequestListener() {
+			@Override
+			public void onResponse(String tag, String response, HashMap<String, Object> responseHeaders) {
+				if (isFinishing() || isDestroyed()) return;
+				if (response != null && !response.isEmpty()) {
+					DongflixPlayerManager.getInstance().cachedAllCatalogJson = response;
+					parseCatalogForChat(response);
+				}
+			}
+
+			@Override
+			public void onErrorResponse(String tag, String message) {}
+		});
+	}
+
+	private void parseCatalogForChat(String json) {
+		try {
+			ArrayList<HashMap<String, Object>> parsed = new Gson().fromJson(
+				json, new TypeToken<ArrayList<HashMap<String, Object>>>(){}.getType()
+			);
+			if (parsed == null) return;
+			catalogDonghuaList.clear();
+			catalogBySlug.clear();
+			for (HashMap<String, Object> item : parsed) {
+				if (item == null) continue;
+				String slug = item.get("slug") != null ? item.get("slug").toString().trim() : "";
+				if (!slug.isEmpty()) {
+					catalogDonghuaList.add(item);
+					catalogBySlug.put(slug.toLowerCase(Locale.US), item);
+				}
+			}
+			if (!latestMessages.isEmpty()) {
+				renderMessagesWithLocalTest();
+			}
+		} catch (Throwable ignored) {}
+	}
+
+	private boolean isBracketImageUrl(String inner) {
+		if (inner == null) return false;
+		String low = inner.trim().toLowerCase(Locale.US);
+		if (!low.startsWith("https://") && !low.startsWith("http://")) return false;
+		return low.contains("res.cloudinary.com")
+			|| low.endsWith(".jpg") || low.endsWith(".jpeg") || low.endsWith(".png")
+			|| low.endsWith(".gif") || low.endsWith(".webp")
+			|| low.contains("/image/upload/");
+	}
+
+	private LinearLayout buildChatDonghuaCard(HashMap<String, Object> item, final String slug, float d) {
+		LinearLayout card = new LinearLayout(this);
+		card.setOrientation(LinearLayout.HORIZONTAL);
+		card.setGravity(Gravity.CENTER_VERTICAL);
+		card.setBackground(createSolidSurface(12 * d, Color.parseColor("#141B2D"), Color.parseColor("#2E3B52")));
+		card.setPadding((int) (8 * d), (int) (8 * d), (int) (10 * d), (int) (8 * d));
+		LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
+			(int) (220 * d), ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		cLp.bottomMargin = (int) (6 * d);
+		card.setLayoutParams(cLp);
+
+		ImageView coverIv = new ImageView(this);
+		LinearLayout.LayoutParams ivLp = new LinearLayout.LayoutParams((int) (42 * d), (int) (56 * d));
+		ivLp.rightMargin = (int) (10 * d);
+		coverIv.setLayoutParams(ivLp);
+		coverIv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+		coverIv.setOutlineProvider(new ViewOutlineProvider() {
+			@Override
+			public void getOutline(View view, Outline outline) {
+				outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), 8 * d);
+			}
+		});
+		coverIv.setClipToOutline(true);
+		String cover = item.get("cover") != null ? item.get("cover").toString().trim() : "";
+		if (cover.contains("i.ibb.co.com")) cover = cover.replace("i.ibb.co.com", "i.ibb.co");
+		if (!cover.isEmpty()) {
+			Glide.with(getApplicationContext()).load(Uri.parse(cover)).centerCrop().into(coverIv);
+		}
+		card.addView(coverIv);
+
+		LinearLayout col = new LinearLayout(this);
+		col.setOrientation(LinearLayout.VERTICAL);
+		col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText(item.get("title") != null ? item.get("title").toString().trim() : slug);
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tvTitle.setMaxLines(2);
+		tvTitle.setEllipsize(TextUtils.TruncateAt.END);
+		styleText(tvTitle);
+		col.addView(tvTitle);
+
+		String ep = item.get("episode") != null ? item.get("episode").toString().trim() : "";
+		String st = item.get("status") != null ? item.get("status").toString().trim() : "";
+		String sub = ep + (!ep.isEmpty() && !st.isEmpty() ? " • " : "") + st;
+		if (!sub.isEmpty()) {
+			TextView tvSub = new TextView(this);
+			tvSub.setText(sub);
+			tvSub.setTextColor(Color.parseColor("#38BDF8"));
+			tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+			tvSub.setMaxLines(1);
+			styleText(tvSub);
+			col.addView(tvSub);
+		}
+		card.addView(col);
+
+		card.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				StreamExtractorHelper.prefetchForSlug(slug);
+				Intent wi = new Intent(ChatActivity.this, WatchActivity.class);
+				wi.putExtra("slug", slug);
+				startActivity(wi);
+			}
+		});
+		return card;
+	}
+
+	private void showFullImagePreviewDialog(String imgUrl) {
+		final Dialog dlg = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+		FrameLayout root = new FrameLayout(this);
+		root.setBackgroundColor(Color.BLACK);
+		ImageView iv = new ImageView(this);
+		iv.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+		));
+		iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+		Glide.with(getApplicationContext()).load(Uri.parse(imgUrl)).into(iv);
+		root.addView(iv);
+		root.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				dlg.dismiss();
+			}
+		});
+		dlg.setContentView(root);
+		dlg.show();
+	}
+
+	private void openChatImagePicker() {
+		if (isUploadingChatImage) {
+			DongflixToast.show(this, "Sedang mengunggah gambar...");
+			return;
+		}
+		try {
+			Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+			intent.setType("image/*");
+			intent.addCategory(Intent.CATEGORY_OPENABLE);
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+				intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/jpeg", "image/png", "image/webp", "image/gif"});
+			}
+			startActivityForResult(Intent.createChooser(intent, "Pilih Gambar"), REQ_PICK_CHAT_IMAGE);
+		} catch (Exception e) {
+			DongflixToast.show(this, "Tidak dapat membuka galeri");
+		}
+	}
+
+	@Override
+	protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+		super.onActivityResult(requestCode, resultCode, data);
+		if (requestCode == REQ_PICK_CHAT_IMAGE && resultCode == RESULT_OK && data != null && data.getData() != null) {
+			uploadChatImageToCloudinary(data.getData());
+		}
+	}
+
+	private void uploadChatImageToCloudinary(final Uri uri) {
+		isUploadingChatImage = true;
+		DongflixToast.show(this, "Mengunggah gambar...");
+		new Thread(new Runnable() {
+			@Override
+			public void run() {
+				HttpURLConnection conn = null;
+				try {
+					String mime = getContentResolver().getType(uri);
+					boolean isGif = mime != null && "image/gif".equalsIgnoreCase(mime.trim());
+					byte[] uploadBytes;
+					String fileName = isGif ? "chat.gif" : "chat.jpg";
+					String sendMime = isGif ? "image/gif" : "image/jpeg";
+
+					InputStream in = getContentResolver().openInputStream(uri);
+					if (in == null) throw new Exception("Gagal membaca gambar");
+					ByteArrayOutputStream rawOut = new ByteArrayOutputStream();
+					byte[] buf = new byte[8192];
+					int n;
+					while ((n = in.read(buf)) != -1) {
+						rawOut.write(buf, 0, n);
+					}
+					in.close();
+					byte[] rawBytes = rawOut.toByteArray();
+
+					if (isGif || (rawBytes.length >= 6 && new String(rawBytes, 0, 6).startsWith("GIF8"))) {
+						uploadBytes = rawBytes;
+						fileName = "chat.gif";
+						sendMime = "image/gif";
+					} else {
+						Bitmap bmp = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.length);
+						if (bmp == null) throw new Exception("Format gambar tidak didukung");
+						int maxDim = 1280;
+						int w = bmp.getWidth();
+						int h = bmp.getHeight();
+						if (w > maxDim || h > maxDim) {
+							float sc = Math.min((float) maxDim / w, (float) maxDim / h);
+							bmp = Bitmap.createScaledBitmap(bmp, Math.max(1, Math.round(w * sc)), Math.max(1, Math.round(h * sc)), true);
+						}
+						ByteArrayOutputStream jpgOut = new ByteArrayOutputStream();
+						bmp.compress(Bitmap.CompressFormat.JPEG, 85, jpgOut);
+						uploadBytes = jpgOut.toByteArray();
+					}
+
+					String boundary = "----DongflixChatUpload" + System.currentTimeMillis();
+					String lineEnd = "\r\n";
+					String twoHyphens = "--";
+					conn = (HttpURLConnection) new URL(CLOUDINARY_UPLOAD_URL).openConnection();
+					conn.setDoInput(true);
+					conn.setDoOutput(true);
+					conn.setUseCaches(false);
+					conn.setRequestMethod("POST");
+					conn.setConnectTimeout(15000);
+					conn.setReadTimeout(25000);
+					conn.setRequestProperty("Content-Type", "multipart/form-data;boundary=" + boundary);
+
+					DataOutputStream dos = new DataOutputStream(conn.getOutputStream());
+					dos.writeBytes(twoHyphens + boundary + lineEnd);
+					dos.writeBytes("Content-Disposition: form-data; name=\"upload_preset\"" + lineEnd + lineEnd);
+					dos.writeBytes(CLOUDINARY_UPLOAD_PRESET + lineEnd);
+					dos.writeBytes(twoHyphens + boundary + lineEnd);
+					dos.writeBytes("Content-Disposition: form-data; name=\"file\"; filename=\"" + fileName + "\"" + lineEnd);
+					dos.writeBytes("Content-Type: " + sendMime + lineEnd + lineEnd);
+					dos.write(uploadBytes);
+					dos.writeBytes(lineEnd);
+					dos.writeBytes(twoHyphens + boundary + twoHyphens + lineEnd);
+					dos.flush();
+					dos.close();
+
+					int status = conn.getResponseCode();
+					InputStream respStream = (status >= 200 && status < 300) ? conn.getInputStream() : conn.getErrorStream();
+					BufferedReader br = new BufferedReader(new InputStreamReader(respStream));
+					StringBuilder sb = new StringBuilder();
+					String line;
+					while ((line = br.readLine()) != null) sb.append(line);
+					br.close();
+
+					if (status < 200 || status >= 300) throw new Exception("HTTP " + status);
+					org.json.JSONObject obj = new org.json.JSONObject(sb.toString());
+					String secureUrl = obj.optString("secure_url", obj.optString("url", "")).trim();
+					if (secureUrl.isEmpty()) throw new Exception("URL gambar kosong");
+					if (secureUrl.startsWith("http://")) secureUrl = secureUrl.replace("http://", "https://");
+
+					final String bracketed = "[" + secureUrl + "]";
+					runOnUiThread(new Runnable() {
+						@Override
+						public void run() {
+							isUploadingChatImage = false;
+							if (isFinishing() || isDestroyed()) return;
+							String cur = chatInput != null ? chatInput.getText().toString().trim() : "";
+							if (chatInput != null) {
+								chatInput.setText(cur.isEmpty() ? bracketed : (cur + "\n" + bracketed));
+								chatInput.setSelection(chatInput.getText().length());
+							}
+							if (cur.isEmpty()) {
+								sendMessage();
+							} else {
+								updateSendButtonVisibility();
+							}
+						}
+					});
+				} catch (final Exception e) {
+					runOnUiThread(new Runnable() {
+						@Override
+						public void run() {
+							isUploadingChatImage = false;
+							if (!isFinishing() && !isDestroyed()) {
+								DongflixToast.show(ChatActivity.this, "Gagal unggah gambar");
+							}
+						}
+					});
+				} finally {
+					if (conn != null) conn.disconnect();
+				}
+			}
+		}).start();
 	}
 
 	private void addExpToCurrentUser(final long amount) {
