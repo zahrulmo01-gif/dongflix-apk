@@ -1033,6 +1033,17 @@ public class WatchActivity extends AppCompatActivity {
 		playVideoUrl(qualityUrls.get(idx), seekMs);
 	}
 
+	private void seekPlayerExact(MediaPlayer mp, int posMs) {
+		if (mp == null || posMs < 0) return;
+		try {
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+				mp.seekTo((long) posMs, MediaPlayer.SEEK_CLOSEST);
+			} else {
+				mp.seekTo(posMs);
+			}
+		} catch (Exception ignored) {}
+	}
+
 	/** Hanya jalan di mode Auto dan maksimal 1x per pemutaran stream agar tidak naik-turun terus. */
 	private void detectPlaybackStall(int cur) {
 		long now = System.currentTimeMillis();
@@ -6080,6 +6091,7 @@ public class WatchActivity extends AppCompatActivity {
 			DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
 			mgr.isMiniPlayerActive = false;
 			isResumingFromMiniPlayer = true;
+			savedSeekPosition = 0;
 			if (mgr.sharedMediaPlayer != null) {
 				mediaPlayer = mgr.sharedMediaPlayer;
 				try {
@@ -6961,7 +6973,7 @@ public class WatchActivity extends AppCompatActivity {
 							if (playerSeekBar != null) playerSeekBar.setMax(duration);
 
 							if (savedSeekPosition > 0 && savedSeekPosition < duration) {
-								mp.seekTo(savedSeekPosition);
+								seekPlayerExact(mp, savedSeekPosition);
 								savedSeekPosition = 0;
 							}
 							mp.start();
@@ -7735,7 +7747,7 @@ public class WatchActivity extends AppCompatActivity {
 										if (st != null) {
 											playerSurface = new Surface(st);
 											mediaPlayer.setSurface(playerSurface);
-											mediaPlayer.seekTo(cur);
+											seekPlayerExact(mediaPlayer, mediaPlayer.getCurrentPosition());
 										}
 									} catch (Exception ignored) {}
 								}

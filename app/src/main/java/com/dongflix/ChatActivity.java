@@ -161,6 +161,14 @@ public class ChatActivity extends AppCompatActivity {
 
 	private LinearLayout stickerPreviewBox;
 	private ImageView stickerPreviewImg;
+	private LinearLayout attachmentPreviewStrip;
+	private FrameLayout imageAttachPreviewBox, donghuaAttachPreviewBox;
+	private ImageView ivImageAttachPreview, ivDonghuaAttachCover;
+	private TextView tvDonghuaAttachTitle;
+	private String pendingImageUrl = "";
+	private String pendingDonghuaSlug = "";
+	private String pendingDonghuaTitle = "";
+	private String pendingDonghuaCover = "";
 	private LinearLayout mentionMenu;
 	private EditText chatInput;
 	private LinearLayout stickerPanel;
@@ -589,7 +597,10 @@ public class ChatActivity extends AppCompatActivity {
 	private void updateSendButtonVisibility() {
 		if (sendBtn == null) return;
 		String currentText = chatInput != null ? chatInput.getText().toString().trim() : "";
-		boolean hasContent = !currentText.isEmpty() || !selectedStickerUrl.isEmpty();
+		boolean hasContent = !currentText.isEmpty()
+			|| !selectedStickerUrl.isEmpty()
+			|| !pendingImageUrl.isEmpty()
+			|| !pendingDonghuaSlug.isEmpty();
 		sendBtn.setVisibility(hasContent ? View.VISIBLE : View.GONE);
 	}
 
@@ -980,6 +991,9 @@ public class ChatActivity extends AppCompatActivity {
 		stickerPreviewBox.addView(stickerPreviewImg);
 		stickerPreviewBox.addView(removeStickerBtn);
 		chatBottomBar.addView(stickerPreviewBox);
+
+		attachmentPreviewStrip = buildAttachmentPreviewStrip(d);
+		chatBottomBar.addView(attachmentPreviewStrip);
 
 		mentionMenu = new LinearLayout(this);
 		mentionMenu.setOrientation(LinearLayout.VERTICAL);
@@ -1891,8 +1905,9 @@ public class ChatActivity extends AppCompatActivity {
 			mentionMenu.setVisibility(View.VISIBLE);
 			float d = getResources().getDisplayMetrics().density;
 			for (HashMap<String, Object> item : dMatches) {
-				String title = item.get("title") != null ? item.get("title").toString().trim() : "";
+				final String title = item.get("title") != null ? item.get("title").toString().trim() : "";
 				final String slug = item.get("slug") != null ? item.get("slug").toString().trim() : "";
+				final String cover = item.get("cover") != null ? item.get("cover").toString().trim() : "";
 				String ep = item.get("episode") != null ? item.get("episode").toString().trim() : "";
 				TextView itemTv = new TextView(this);
 				itemTv.setText("# " + title + (ep.isEmpty() ? "" : " (" + ep + ")"));
@@ -1910,10 +1925,14 @@ public class ChatActivity extends AppCompatActivity {
 						String pre = currentVal.substring(0, Math.max(0, Math.min(pos, currentVal.length())));
 						int lastHash = pre.lastIndexOf('#');
 						String post = currentVal.substring(Math.max(0, Math.min(pos, currentVal.length())));
-						String token = "[" + slug + "] ";
-						String updated = (lastHash >= 0 ? pre.substring(0, lastHash) : pre) + token + post;
+						String updated = ((lastHash >= 0 ? pre.substring(0, lastHash) : pre) + post).replaceAll("^\\s+", "");
 						chatInput.setText(updated);
-						chatInput.setSelection(Math.min(updated.length(), (lastHash >= 0 ? lastHash : pre.length()) + token.length()));
+						chatInput.setSelection(Math.min(updated.length(), lastHash >= 0 ? lastHash : updated.length()));
+						pendingDonghuaSlug = slug;
+						pendingDonghuaTitle = title;
+						pendingDonghuaCover = cover;
+						refreshAttachmentPreviewStrip();
+						updateSendButtonVisibility();
 						mentionMenu.setVisibility(View.GONE);
 					}
 				});
@@ -2647,7 +2666,21 @@ public class ChatActivity extends AppCompatActivity {
 			return;
 		}
 
-		if (text.isEmpty() && selectedStickerUrl.isEmpty()) return;
+		if (text.isEmpty() && selectedStickerUrl.isEmpty() && pendingImageUrl.isEmpty() && pendingDonghuaSlug.isEmpty()) return;
+
+		StringBuilder composed = new StringBuilder();
+		if (!pendingImageUrl.isEmpty()) {
+			composed.append("[").append(pendingImageUrl).append("]");
+		}
+		if (!pendingDonghuaSlug.isEmpty()) {
+			if (composed.length() > 0) composed.append("\n");
+			composed.append("[").append(pendingDonghuaSlug).append("]");
+		}
+		if (!text.isEmpty()) {
+			if (composed.length() > 0) composed.append(" ");
+			composed.append(text);
+		}
+		final String finalWireText = composed.toString().trim();
 
 		String email = currentUser.getEmail() != null ? currentUser.getEmail().trim().toLowerCase(Locale.US) : "";
 		HashMap<String, Object> prof = findUserProfile(currentUser.getUid(), email);
@@ -2671,7 +2704,7 @@ public class ChatActivity extends AppCompatActivity {
 		final long exp = prof != null && prof.get("exp") != null ? parseLongVal(prof.get("exp")) : 0L;
 		final boolean isAdm = isUserAdmin(prof, email);
 		final long nowTs = System.currentTimeMillis();
-		final String sentText = text;
+		final String sentText = finalWireText;
 		final String sentSticker = selectedStickerUrl;
 
 		if (isTestModeActive && isAdm) {
@@ -2703,6 +2736,11 @@ public class ChatActivity extends AppCompatActivity {
 			saveLocalTestMessages();
 			chatInput.setText("");
 			selectedStickerUrl = "";
+			pendingImageUrl = "";
+			pendingDonghuaSlug = "";
+			pendingDonghuaTitle = "";
+			pendingDonghuaCover = "";
+			refreshAttachmentPreviewStrip();
 			if (stickerPreviewBox != null) stickerPreviewBox.setVisibility(View.GONE);
 			clearReplyTarget();
 			updateSendButtonVisibility();
@@ -2741,6 +2779,11 @@ public class ChatActivity extends AppCompatActivity {
 					addExpToCurrentUser(500L + new java.util.Random().nextInt(100));
 					chatInput.setText("");
 					selectedStickerUrl = "";
+					pendingImageUrl = "";
+					pendingDonghuaSlug = "";
+					pendingDonghuaTitle = "";
+					pendingDonghuaCover = "";
+					refreshAttachmentPreviewStrip();
 					if (stickerPreviewBox != null) stickerPreviewBox.setVisibility(View.GONE);
 					clearReplyTarget();
 					updateSendButtonVisibility();
@@ -3137,6 +3180,129 @@ public class ChatActivity extends AppCompatActivity {
 		}
 	}
 
+	private LinearLayout buildAttachmentPreviewStrip(float d) {
+		LinearLayout strip = new LinearLayout(this);
+		strip.setOrientation(LinearLayout.HORIZONTAL);
+		strip.setGravity(Gravity.CENTER_VERTICAL);
+		strip.setPadding((int) (4 * d), (int) (4 * d), (int) (4 * d), (int) (6 * d));
+		strip.setVisibility(View.GONE);
+
+		imageAttachPreviewBox = new FrameLayout(this);
+		int imgBoxSz = (int) (62 * d);
+		LinearLayout.LayoutParams ibLp = new LinearLayout.LayoutParams(imgBoxSz, imgBoxSz);
+		ibLp.rightMargin = (int) (8 * d);
+		imageAttachPreviewBox.setLayoutParams(ibLp);
+		imageAttachPreviewBox.setBackground(createSolidSurface(12 * d, Color.parseColor("#181E2B"), Color.parseColor("#2AFFFFFF")));
+		imageAttachPreviewBox.setVisibility(View.GONE);
+
+		ivImageAttachPreview = new ImageView(this);
+		ivImageAttachPreview.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		ivImageAttachPreview.setScaleType(ImageView.ScaleType.CENTER_CROP);
+		imageAttachPreviewBox.addView(ivImageAttachPreview);
+
+		TextView btnRmImg = new TextView(this);
+		btnRmImg.setText("×");
+		btnRmImg.setTextColor(Color.WHITE);
+		btnRmImg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		btnRmImg.setGravity(Gravity.CENTER);
+		GradientDrawable rmBg1 = new GradientDrawable();
+		rmBg1.setShape(GradientDrawable.OVAL);
+		rmBg1.setColor(Color.parseColor("#CC000000"));
+		btnRmImg.setBackground(rmBg1);
+		FrameLayout.LayoutParams r1Lp = new FrameLayout.LayoutParams((int) (20 * d), (int) (20 * d), Gravity.TOP | Gravity.END);
+		r1Lp.setMargins(0, (int) (3 * d), (int) (3 * d), 0);
+		btnRmImg.setLayoutParams(r1Lp);
+		btnRmImg.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				pendingImageUrl = "";
+				refreshAttachmentPreviewStrip();
+				updateSendButtonVisibility();
+			}
+		});
+		imageAttachPreviewBox.addView(btnRmImg);
+		strip.addView(imageAttachPreviewBox);
+
+		donghuaAttachPreviewBox = new FrameLayout(this);
+		LinearLayout.LayoutParams dbLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		donghuaAttachPreviewBox.setLayoutParams(dbLp);
+		donghuaAttachPreviewBox.setBackground(createSolidSurface(12 * d, Color.parseColor("#162338"), Color.parseColor("#4438BDF8")));
+		donghuaAttachPreviewBox.setPadding((int) (8 * d), (int) (6 * d), (int) (8 * d), (int) (6 * d));
+		donghuaAttachPreviewBox.setVisibility(View.GONE);
+
+		LinearLayout dRow = new LinearLayout(this);
+		dRow.setOrientation(LinearLayout.HORIZONTAL);
+		dRow.setGravity(Gravity.CENTER_VERTICAL);
+
+		ivDonghuaAttachCover = new ImageView(this);
+		LinearLayout.LayoutParams dcLp = new LinearLayout.LayoutParams((int) (30 * d), (int) (40 * d));
+		dcLp.rightMargin = (int) (8 * d);
+		ivDonghuaAttachCover.setLayoutParams(dcLp);
+		ivDonghuaAttachCover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+		dRow.addView(ivDonghuaAttachCover);
+
+		tvDonghuaAttachTitle = new TextView(this);
+		tvDonghuaAttachTitle.setTextColor(Color.WHITE);
+		tvDonghuaAttachTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tvDonghuaAttachTitle.setMaxLines(1);
+		tvDonghuaAttachTitle.setEllipsize(TextUtils.TruncateAt.END);
+		tvDonghuaAttachTitle.setMaxWidth((int) (180 * d));
+		styleText(tvDonghuaAttachTitle);
+		dRow.addView(tvDonghuaAttachTitle);
+
+		TextView btnRmDong = new TextView(this);
+		btnRmDong.setText("×");
+		btnRmDong.setTextColor(Color.parseColor("#94A3B8"));
+		btnRmDong.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+		btnRmDong.setPadding((int) (8 * d), 0, (int) (2 * d), 0);
+		btnRmDong.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				pendingDonghuaSlug = "";
+				pendingDonghuaTitle = "";
+				pendingDonghuaCover = "";
+				refreshAttachmentPreviewStrip();
+				updateSendButtonVisibility();
+			}
+		});
+		dRow.addView(btnRmDong);
+		donghuaAttachPreviewBox.addView(dRow);
+		strip.addView(donghuaAttachPreviewBox);
+		return strip;
+	}
+
+	private void refreshAttachmentPreviewStrip() {
+		if (attachmentPreviewStrip == null) return;
+		boolean hasImg = !pendingImageUrl.isEmpty();
+		boolean hasDong = !pendingDonghuaSlug.isEmpty();
+		if (!hasImg && !hasDong) {
+			attachmentPreviewStrip.setVisibility(View.GONE);
+			return;
+		}
+		attachmentPreviewStrip.setVisibility(View.VISIBLE);
+		if (imageAttachPreviewBox != null) {
+			imageAttachPreviewBox.setVisibility(hasImg ? View.VISIBLE : View.GONE);
+			if (hasImg && ivImageAttachPreview != null && !isFinishing() && !isDestroyed()) {
+				Glide.with(this).load(Uri.parse(pendingImageUrl)).centerCrop().into(ivImageAttachPreview);
+			}
+		}
+		if (donghuaAttachPreviewBox != null) {
+			donghuaAttachPreviewBox.setVisibility(hasDong ? View.VISIBLE : View.GONE);
+			if (hasDong) {
+				if (tvDonghuaAttachTitle != null) {
+					tvDonghuaAttachTitle.setText(pendingDonghuaTitle.isEmpty() ? pendingDonghuaSlug : pendingDonghuaTitle);
+				}
+				if (ivDonghuaAttachCover != null && !isFinishing() && !isDestroyed()) {
+					if (!pendingDonghuaCover.isEmpty()) {
+						Glide.with(this).load(Uri.parse(pendingDonghuaCover)).placeholder(R.drawable.default_image).centerCrop().into(ivDonghuaAttachCover);
+					} else {
+						ivDonghuaAttachCover.setImageResource(R.drawable.default_image);
+					}
+				}
+			}
+		}
+	}
+
 	private void uploadChatImageToCloudinary(final Uri uri) {
 		isUploadingChatImage = true;
 		DongflixToast.show(this, "Mengunggah gambar...");
@@ -3220,17 +3386,14 @@ public class ChatActivity extends AppCompatActivity {
 					if (secureUrl.isEmpty()) throw new Exception("URL gambar kosong");
 					if (secureUrl.startsWith("http://")) secureUrl = secureUrl.replace("http://", "https://");
 
-					final String bracketed = "[" + secureUrl + "]";
+					final String uploadedUrl = secureUrl;
 					runOnUiThread(new Runnable() {
 						@Override
 						public void run() {
 							isUploadingChatImage = false;
 							if (isFinishing() || isDestroyed()) return;
-							String cur = chatInput != null ? chatInput.getText().toString().trim() : "";
-							if (chatInput != null) {
-								chatInput.setText(cur.isEmpty() ? (bracketed + " ") : (cur + "\n" + bracketed));
-								chatInput.setSelection(chatInput.getText().length());
-							}
+							pendingImageUrl = uploadedUrl;
+							refreshAttachmentPreviewStrip();
 							updateSendButtonVisibility();
 							DongflixToast.show(ChatActivity.this, "Gambar siap, tambahkan pesan lalu kirim");
 						}
