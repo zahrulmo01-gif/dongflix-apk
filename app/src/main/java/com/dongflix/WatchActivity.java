@@ -575,26 +575,59 @@ public class WatchActivity extends AppCompatActivity {
 
 	private void updateCinemaGradientDrawables(int primaryColor, int secondaryColor) {
 		if (cinemaTopGlow == null || cinemaPlayerGlow == null) return;
-		if (!isAmbientCinemaActive || isFullscreen) {
+		if (!isAmbientCinemaActive) {
 			cinemaTopGlow.setVisibility(View.GONE);
 			cinemaPlayerGlow.setVisibility(View.GONE);
+			if (isFullscreen) {
+				if (rootWatchView != null) rootWatchView.setBackgroundColor(Color.BLACK);
+				if (layoutPlayer != null) layoutPlayer.setBackgroundColor(Color.BLACK);
+			}
 			return;
 		}
 
 		float d = getResources().getDisplayMetrics().density;
-		int topColor = Color.argb(145, Color.red(primaryColor), Color.green(primaryColor), Color.blue(primaryColor));
-		int midColor = Color.argb(115, Color.red(secondaryColor), Color.green(secondaryColor), Color.blue(secondaryColor));
+		if (isFullscreen) {
+			if (rootWatchView != null) rootWatchView.setBackgroundColor(Color.BLACK);
+			if (layoutPlayer != null) layoutPlayer.setBackgroundColor(Color.TRANSPARENT);
+
+			ViewGroup.LayoutParams pLp = cinemaPlayerGlow.getLayoutParams();
+			if (pLp != null && (pLp.width != ViewGroup.LayoutParams.MATCH_PARENT || pLp.height != ViewGroup.LayoutParams.MATCH_PARENT)) {
+				pLp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+				pLp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+				cinemaPlayerGlow.setLayoutParams(pLp);
+			}
+			int edgeGlow = Color.argb(175, Color.red(primaryColor), Color.green(primaryColor), Color.blue(primaryColor));
+			int midGlow = Color.argb(120, Color.red(secondaryColor), Color.green(secondaryColor), Color.blue(secondaryColor));
+			GradientDrawable fullGrad = new GradientDrawable(
+				GradientDrawable.Orientation.LEFT_RIGHT,
+				new int[]{edgeGlow, midGlow, Color.argb(36, Color.red(secondaryColor), Color.green(secondaryColor), Color.blue(secondaryColor)), midGlow, edgeGlow}
+			);
+			cinemaPlayerGlow.setBackground(fullGrad);
+			cinemaPlayerGlow.setVisibility(View.VISIBLE);
+
+			GradientDrawable topFullGrad = new GradientDrawable(
+				GradientDrawable.Orientation.TOP_BOTTOM,
+				new int[]{Color.argb(135, Color.red(primaryColor), Color.green(primaryColor), Color.blue(primaryColor)), Color.TRANSPARENT}
+			);
+			cinemaTopGlow.setBackground(topFullGrad);
+			cinemaTopGlow.setVisibility(View.VISIBLE);
+			return;
+		}
+
+		if (layoutPlayer != null) layoutPlayer.setBackgroundColor(Color.BLACK);
+		int topColor = Color.argb(195, Color.red(primaryColor), Color.green(primaryColor), Color.blue(primaryColor));
+		int midColor = Color.argb(145, Color.red(secondaryColor), Color.green(secondaryColor), Color.blue(secondaryColor));
 
 		GradientDrawable topGrad = new GradientDrawable(
 			GradientDrawable.Orientation.TOP_BOTTOM,
-			new int[]{topColor, Color.argb(48, Color.red(primaryColor), Color.green(primaryColor), Color.blue(primaryColor)), Color.TRANSPARENT}
+			new int[]{topColor, Color.argb(72, Color.red(primaryColor), Color.green(primaryColor), Color.blue(primaryColor)), Color.TRANSPARENT}
 		);
 		cinemaTopGlow.setBackground(topGrad);
 		cinemaTopGlow.setVisibility(View.VISIBLE);
 
 		if (layoutPlayer != null && layoutPlayer.getHeight() > 0) {
 			ViewGroup.LayoutParams lp = cinemaPlayerGlow.getLayoutParams();
-			int targetH = layoutPlayer.getHeight() + (int) (155 * d);
+			int targetH = layoutPlayer.getHeight() + (int) (190 * d);
 			if (lp != null && lp.height != targetH) {
 				lp.height = targetH;
 				cinemaPlayerGlow.setLayoutParams(lp);
@@ -604,10 +637,10 @@ public class WatchActivity extends AppCompatActivity {
 		GradientDrawable playerGlowGrad = new GradientDrawable(
 			GradientDrawable.Orientation.TOP_BOTTOM,
 			new int[]{
-				Color.argb(65, Color.red(primaryColor), Color.green(primaryColor), Color.blue(primaryColor)),
+				Color.argb(95, Color.red(primaryColor), Color.green(primaryColor), Color.blue(primaryColor)),
 				topColor,
 				midColor,
-				Color.argb(38, Color.red(secondaryColor), Color.green(secondaryColor), Color.blue(secondaryColor)),
+				Color.argb(56, Color.red(secondaryColor), Color.green(secondaryColor), Color.blue(secondaryColor)),
 				Color.TRANSPARENT
 			}
 		);
@@ -644,18 +677,25 @@ public class WatchActivity extends AppCompatActivity {
 			float avgG = gSum / (float) count;
 			float avgB = bSum / (float) count;
 
-			int r1 = Math.min(255, Math.max(18, (int) (avgR * 0.85f)));
-			int g1 = Math.min(255, Math.max(24, (int) (avgG * 0.85f)));
-			int b1 = Math.min(255, Math.max(36, (int) (avgB * 0.85f)));
+			float[] hsv = new float[3];
+			Color.RGBToHSV((int) avgR, (int) avgG, (int) avgB, hsv);
+			hsv[1] = Math.min(1.0f, Math.max(0.32f, hsv[1] * 1.35f));
+			hsv[2] = Math.min(0.95f, Math.max(0.28f, hsv[2] * 1.15f));
+			int targetPrimary = Color.HSVToColor(hsv);
+			hsv[2] = Math.max(0.16f, hsv[2] * 0.65f);
+			int targetSecondary = Color.HSVToColor(hsv);
 
-			int r2 = Math.min(255, Math.max(12, (int) (avgR * 0.55f)));
-			int g2 = Math.min(255, Math.max(16, (int) (avgG * 0.55f)));
-			int b2 = Math.min(255, Math.max(24, (int) (avgB * 0.55f)));
-
-			ambientPrimaryColor = Color.rgb(r1, g1, b1);
-			ambientSecondaryColor = Color.rgb(r2, g2, b2);
+			ambientPrimaryColor = blendColorSmooth(ambientPrimaryColor, targetPrimary, 0.35f);
+			ambientSecondaryColor = blendColorSmooth(ambientSecondaryColor, targetSecondary, 0.35f);
 			updateCinemaGradientDrawables(ambientPrimaryColor, ambientSecondaryColor);
 		} catch (Exception ignored) {}
+	}
+
+	private int blendColorSmooth(int from, int to, float factor) {
+		int r = (int) (Color.red(from) + (Color.red(to) - Color.red(from)) * factor);
+		int g = (int) (Color.green(from) + (Color.green(to) - Color.green(from)) * factor);
+		int b = (int) (Color.blue(from) + (Color.blue(to) - Color.blue(from)) * factor);
+		return Color.rgb(Math.max(0, Math.min(255, r)), Math.max(0, Math.min(255, g)), Math.max(0, Math.min(255, b)));
 	}
 
 	private void refreshChipVisuals() {
@@ -7042,12 +7082,13 @@ public class WatchActivity extends AppCompatActivity {
 
 			if (rootWatch != null) {
 				rootWatch.setPadding(0, 0, 0, 0);
+				rootWatch.setBackgroundColor(Color.BLACK);
 			}
+			getWindow().getDecorView().setBackgroundColor(Color.BLACK);
 			applyFullscreenSystemUi(true);
 
 			if (scrollContent != null) scrollContent.setVisibility(View.GONE);
-			if (cinemaTopGlow != null) cinemaTopGlow.setVisibility(View.GONE);
-			if (cinemaPlayerGlow != null) cinemaPlayerGlow.setVisibility(View.GONE);
+			updateCinemaGradientDrawables(ambientPrimaryColor, ambientSecondaryColor);
 
 			if (layoutPlayer != null) {
 				ViewGroup.LayoutParams lp = layoutPlayer.getLayoutParams();
@@ -7147,7 +7188,9 @@ public class WatchActivity extends AppCompatActivity {
 
 			if (rootWatch != null) {
 				rootWatch.setPadding(0, 0, 0, 0);
+				rootWatch.setBackgroundColor(Color.parseColor("#0B0C10"));
 			}
+			getWindow().getDecorView().setBackgroundColor(Color.parseColor("#0B0C10"));
 			applyFullscreenSystemUi(false);
 			updateCinemaGradientDrawables(ambientPrimaryColor, ambientSecondaryColor);
 
@@ -7497,15 +7540,115 @@ public class WatchActivity extends AppCompatActivity {
 			}
 		});
 
+		final float gDens = getResources().getDisplayMetrics().density;
+		final LinearLayout gestureHudPill = new LinearLayout(WatchActivity.this);
+		gestureHudPill.setOrientation(LinearLayout.VERTICAL);
+		gestureHudPill.setGravity(Gravity.CENTER);
+		gestureHudPill.setPadding((int) (18 * gDens), (int) (10 * gDens), (int) (18 * gDens), (int) (10 * gDens));
+		GradientDrawable gHudBg = new GradientDrawable();
+		gHudBg.setColor(Color.parseColor("#CC111622"));
+		gHudBg.setCornerRadius(999f);
+		gHudBg.setStroke(Math.max(1, (int) (1 * gDens)), Color.parseColor("#33FFFFFF"));
+		gestureHudPill.setBackground(gHudBg);
+		gestureHudPill.setVisibility(View.GONE);
+
+		final TextView tvGestureHud = new TextView(WatchActivity.this);
+		tvGestureHud.setTextColor(Color.WHITE);
+		tvGestureHud.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		tvGestureHud.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		gestureHudPill.addView(tvGestureHud);
+
+		final ProgressBar pbGestureHud = new ProgressBar(WatchActivity.this, null, android.R.attr.progressBarStyleHorizontal);
+		pbGestureHud.setMax(100);
+		LinearLayout.LayoutParams pbHudLp = new LinearLayout.LayoutParams((int) (120 * gDens), (int) (4 * gDens));
+		pbHudLp.topMargin = (int) (6 * gDens);
+		pbGestureHud.setLayoutParams(pbHudLp);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			pbGestureHud.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#38BDF8")));
+		}
+		gestureHudPill.addView(pbGestureHud);
+
+		if (layoutPlayer instanceof FrameLayout) {
+			FrameLayout.LayoutParams hudLp = new FrameLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL
+			);
+			hudLp.topMargin = (int) (32 * gDens);
+			((FrameLayout) layoutPlayer).addView(gestureHudPill, hudLp);
+		}
+
+		final Runnable hideGestureHudRunnable = new Runnable() {
+			@Override
+			public void run() {
+				gestureHudPill.setVisibility(View.GONE);
+			}
+		};
+		final AudioManager gestureAudioMgr = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+		final float[] swipeStartX = new float[]{0f};
+		final float[] swipeStartY = new float[]{0f};
+		final int[] swipeMode = new int[]{0}; // 0=none, 1=brightness(left), 2=volume(right)
+		final float[] startBrightness = new float[]{0.5f};
+		final int[] startVolume = new int[]{0};
+
 		View.OnTouchListener playerTouchListener = new View.OnTouchListener() {
 			@Override
 			public boolean onTouch(View v, MotionEvent event) {
-				if (event.getAction() == MotionEvent.ACTION_DOWN) {
+				int action = event.getActionMasked();
+				if (action == MotionEvent.ACTION_DOWN) {
 					resetControlsTimer();
-				}
-				if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) {
+					swipeStartX[0] = event.getX();
+					swipeStartY[0] = event.getY();
+					swipeMode[0] = 0;
+				} else if (action == MotionEvent.ACTION_MOVE && isFullscreen && !isScreenLocked && !isHolding2xSpeed && layoutPlayer != null) {
+					float dx = event.getX() - swipeStartX[0];
+					float dy = event.getY() - swipeStartY[0];
+					if (swipeMode[0] == 0 && Math.abs(dy) > (24f * gDens) && Math.abs(dy) > Math.abs(dx) * 1.3f) {
+						int w = Math.max(1, layoutPlayer.getWidth());
+						swipeMode[0] = (swipeStartX[0] < w / 2f) ? 1 : 2;
+						if (swipeMode[0] == 1) {
+							float curB = getWindow().getAttributes().screenBrightness;
+							startBrightness[0] = curB >= 0f ? curB : 0.5f;
+						} else if (gestureAudioMgr != null) {
+							startVolume[0] = gestureAudioMgr.getStreamVolume(AudioManager.STREAM_MUSIC);
+						}
+					}
+					if (swipeMode[0] == 1) {
+						float h = Math.max(1f, layoutPlayer.getHeight() * 0.65f);
+						float nextB = Math.max(0.05f, Math.min(1.0f, startBrightness[0] + (-dy / h)));
+						WindowManager.LayoutParams lp = getWindow().getAttributes();
+						lp.screenBrightness = nextB;
+						getWindow().setAttributes(lp);
+						int pct = Math.round(nextB * 100f);
+						tvGestureHud.setText("Kecerahan  " + pct + "%");
+						pbGestureHud.setProgress(pct);
+						if (playerHandler != null) playerHandler.removeCallbacks(hideGestureHudRunnable);
+						gestureHudPill.setVisibility(View.VISIBLE);
+						return true;
+					} else if (swipeMode[0] == 2 && gestureAudioMgr != null) {
+						int maxVol = Math.max(1, gestureAudioMgr.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+						float h = Math.max(1f, layoutPlayer.getHeight() * 0.65f);
+						int deltaVol = Math.round((-dy / h) * maxVol);
+						int nextVol = Math.max(0, Math.min(maxVol, startVolume[0] + deltaVol));
+						gestureAudioMgr.setStreamVolume(AudioManager.STREAM_MUSIC, nextVol, 0);
+						int pct = Math.round((nextVol * 100f) / maxVol);
+						tvGestureHud.setText("Volume  " + pct + "%");
+						pbGestureHud.setProgress(pct);
+						if (playerHandler != null) playerHandler.removeCallbacks(hideGestureHudRunnable);
+						gestureHudPill.setVisibility(View.VISIBLE);
+						return true;
+					}
+				} else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
 					if (isHolding2xSpeed) {
 						stopHold2xSpeed();
+						return true;
+					}
+					if (swipeMode[0] != 0) {
+						swipeMode[0] = 0;
+						if (playerHandler != null) {
+							playerHandler.removeCallbacks(hideGestureHudRunnable);
+							playerHandler.postDelayed(hideGestureHudRunnable, 650);
+						} else {
+							gestureHudPill.setVisibility(View.GONE);
+						}
 						return true;
 					}
 				}
