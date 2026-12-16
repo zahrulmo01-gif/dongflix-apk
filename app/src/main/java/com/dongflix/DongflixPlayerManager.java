@@ -448,7 +448,7 @@ public class DongflixPlayerManager {
 		}
 	}
 
-	private void releasePersistentMiniSurface() {
+	public void releasePersistentMiniSurface() {
 		if (sharedMiniTexture != null) {
 			try {
 				if (sharedMiniTexture.getParent() instanceof ViewGroup) {
