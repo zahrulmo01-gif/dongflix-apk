@@ -403,7 +403,8 @@ public class LeaderboardActivity extends AppCompatActivity {
 
 				long now = System.currentTimeMillis();
 				long dayMs = 24L * 60L * 60L * 1000L;
-				String todayDate = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new java.util.Date());
+				java.text.SimpleDateFormat sdfDay = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US);
+				String todayDate = sdfDay.format(new java.util.Date());
 
 				for (DataSnapshot userSnap : snapshot.getChildren()) {
 					String name = safeSnapStr(userSnap.child("name").getValue());
@@ -464,7 +465,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 							long nom = parseLongSafe(dSnap.child("nominal").getValue());
 							donTotal += nom;
 							long dTs = parseLongSafe(dSnap.child("timestamp").getValue());
-							if (dTs > 0L && todayDate.equals(sdfDay.format(new Date(dTs)))) {
+							if (dTs > 0L && todayDate.equals(sdfDay.format(new java.util.Date(dTs)))) {
 								donToday += nom;
 							}
 						}
