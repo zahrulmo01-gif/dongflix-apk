@@ -841,13 +841,42 @@ public class DongflixPlayerManager {
 		return glassRoot;
 	}
 
+	public void onBackgroundPlayerPrepared(MediaPlayer mp, String streamUrl) {
+		if (mp == null) return;
+		sharedMediaPlayer = mp;
+		if (streamUrl != null && !streamUrl.isEmpty()) {
+			activeStreamUrl = streamUrl;
+		}
+		isMiniPlayerActive = true;
+		userPausedMiniPlayer = false;
+		if (sharedMiniSurface != null && sharedMiniSurface.isValid()) {
+			try {
+				mp.setSurface(sharedMiniSurface);
+			} catch (Throwable ignored) {}
+		}
+		lifecycleHandler.post(new Runnable() {
+			@Override
+			public void run() {
+				ImageView btn = miniPlayBtnRef.get();
+				if (btn != null) {
+					btn.setImageResource(R.drawable.ic_pause);
+				}
+				Activity cur = currentActivityRef.get();
+				if (cur != null && !cur.isFinishing() && !cur.isDestroyed()) {
+					attachMiniPlayerToActivity(cur);
+					updatePlaybackNotification(cur);
+				}
+			}
+		});
+	}
+
 	public void attachMiniPlayerToActivity(final Activity activity) {
 		if (activity == null || activity instanceof WatchActivity || activity instanceof ChatActivity || activity instanceof SplashActivity || activity instanceof LoginActivity) return;
 		if (!activity.getSharedPreferences("dongflix_prefs", Context.MODE_PRIVATE).getBoolean("mini_player_enabled", true)) {
 			stopAndCloseEverything(activity);
 			return;
 		}
-		if (!isMiniPlayerActive || sharedMediaPlayer == null) return;
+		if (!isMiniPlayerActive || (sharedMediaPlayer == null && activeSlug.isEmpty() && activeTitle.isEmpty())) return;
 		if (FirebaseAuth.getInstance().getCurrentUser() == null) {
 			stopAndCloseEverything(activity);
 			return;

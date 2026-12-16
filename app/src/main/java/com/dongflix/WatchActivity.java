@@ -219,6 +219,12 @@ public class WatchActivity extends AppCompatActivity {
 	public boolean isFullscreen = false;
 	public int savedSeekPosition = 0;
 	private int lastKnownPositionMs = 0;
+	private long lastVideoFrameRenderMs = 0L;
+	private int lastObservedProgressMs = -1;
+	private long lastProgressAdvanceMs = 0L;
+	private long lastSurfaceRecoverMs = 0L;
+	private boolean isMinimizedToMiniPlayer = false;
+	private long lastWatchAccumulateMs = 0L;
 
 	public int currentVideoWidth = 0;
 	public int currentVideoHeight = 0;
@@ -989,7 +995,6 @@ public class WatchActivity extends AppCompatActivity {
 
 	/** Hanya jalan di mode Auto dan maksimal 1x per pemutaran stream agar tidak naik-turun terus. */
 	private void detectPlaybackStall(int cur) {
-		if (!isAutoQualityMode || hasAutoDowngradedCurrentStream) return;
 		long now = System.currentTimeMillis();
 		if (now - lastStallTickMs > 1500L || cur != lastPlayPosValue) {
 			lastPlayPosValue = cur;
@@ -998,6 +1003,10 @@ public class WatchActivity extends AppCompatActivity {
 			return;
 		}
 		lastStallTickMs = now;
+		if (now - lastPlayPosChangeMs >= 1100L) {
+			setCenterLoadingVisible(true);
+		}
+		if (!isAutoQualityMode || hasAutoDowngradedCurrentStream) return;
 		if (now - lastPlayPosChangeMs >= 4500L && now - lastDowngradeAtMs >= 10000L) {
 			lastDowngradeAtMs = now;
 			lastPlayPosChangeMs = now;
@@ -2790,6 +2799,44 @@ public class WatchActivity extends AppCompatActivity {
 			.child("history")
 			.child(currentSlug)
 			.updateChildren(data);
+
+		// Akumulasi total & harian waktu tonton untuk Leaderboard Watch
+		try {
+			if (mediaPlayer != null && mediaPlayer.isPlaying()) {
+				long nowMs = System.currentTimeMillis();
+				if (lastWatchAccumulateMs == 0L) {
+					lastWatchAccumulateMs = nowMs;
+				} else {
+					long deltaMs = nowMs - lastWatchAccumulateMs;
+					if (deltaMs >= 10000L) {
+						lastWatchAccumulateMs = nowMs;
+						final long clampedDelta = Math.min(deltaMs, 60000L);
+						final String todayStr = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(nowMs));
+						final DatabaseReference userRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+							.getReference("users")
+							.child(userKey);
+						Map<String, Object> wUpdates = new HashMap<>();
+						wUpdates.put("watchTotalMs", com.google.firebase.database.ServerValue.increment(clampedDelta));
+						userRef.updateChildren(wUpdates);
+						userRef.child("watchTodayDate").addListenerForSingleValueEvent(new ValueEventListener() {
+							@Override
+							public void onDataChange(@NonNull DataSnapshot s) {
+								String prevDate = s.getValue() != null ? s.getValue().toString() : "";
+								if (todayStr.equals(prevDate)) {
+									userRef.child("watchTodayMs").setValue(com.google.firebase.database.ServerValue.increment(clampedDelta));
+								} else {
+									Map<String, Object> resetDay = new HashMap<>();
+									resetDay.put("watchTodayDate", todayStr);
+									resetDay.put("watchTodayMs", clampedDelta);
+									userRef.updateChildren(resetDay);
+								}
+							}
+							@Override public void onCancelled(@NonNull DatabaseError e) {}
+						});
+					}
+				}
+			}
+		} catch (Exception ignored) {}
 	}
 
 	private long parseLongSafe(Object val, long fallback) {
@@ -5934,41 +5981,46 @@ public class WatchActivity extends AppCompatActivity {
 			} catch (Exception ignored) {}
 		}
 
+		isMinimizedToMiniPlayer = true;
+		DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
+		mgr.isMiniPlayerActive = true;
+		mgr.activeSlug = currentSlug;
+		mgr.activeTitle = detailTitle.isEmpty() ? (textJudul != null ? textJudul.getText().toString() : "Dongflix") : detailTitle;
+		mgr.activeCoverUrl = detailCover;
+		mgr.activeStreamUrl = currentPlayingUrl;
+		mgr.activeEpisodeIndex = currentEpisodeIndex;
+		mgr.activeEpisodeList = new ArrayList<>(episodeList);
+
+		mgr.activeServerName = (textActionServer != null) ? textActionServer.getText().toString() : "";
+		mgr.activeSelectedServerIndex = selectedServerIndex;
+		mgr.activeServerNames = new ArrayList<>(currentEpisodeServerNames);
+		mgr.activeServerUrls = new ArrayList<>(currentEpisodeServerUrls);
+		mgr.activeQualityNames = new ArrayList<>(qualityNames);
+		mgr.activeQualityUrls = new ArrayList<>(qualityUrls);
+		mgr.activeSelectedQualityIndex = selectedQualityIndex;
+		mgr.activeIsAutoQuality = isAutoQualityMode;
+
+		if (episodeList != null && currentEpisodeIndex >= 0 && currentEpisodeIndex < episodeList.size()) {
+			Object epObj = episodeList.get(currentEpisodeIndex).get("episode");
+			mgr.activeEpisodeLabel = epObj != null ? epObj.toString().replace("Ep ", "").replace("Eps ", "").trim() : String.valueOf(currentEpisodeIndex + 1);
+		} else {
+			mgr.activeEpisodeLabel = "Memuat...";
+		}
+
 		if (mediaPlayer != null && !currentPlayingUrl.isEmpty()) {
-			DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
 			mgr.sharedMediaPlayer = mediaPlayer;
-			mgr.isMiniPlayerActive = true;
 			try {
 				mgr.userPausedMiniPlayer = !mediaPlayer.isPlaying();
 			} catch (Exception ignored) {
 				mgr.userPausedMiniPlayer = false;
 			}
-			mgr.activeSlug = currentSlug;
-			mgr.activeTitle = detailTitle.isEmpty() ? (textJudul != null ? textJudul.getText().toString() : "Dongflix") : detailTitle;
-			mgr.activeCoverUrl = detailCover;
-			mgr.activeStreamUrl = currentPlayingUrl;
-			mgr.activeEpisodeIndex = currentEpisodeIndex;
-			mgr.activeEpisodeList = new ArrayList<>(episodeList);
-
-			mgr.activeServerName = (textActionServer != null) ? textActionServer.getText().toString() : "";
-			mgr.activeSelectedServerIndex = selectedServerIndex;
-			mgr.activeServerNames = new ArrayList<>(currentEpisodeServerNames);
-			mgr.activeServerUrls = new ArrayList<>(currentEpisodeServerUrls);
-			mgr.activeQualityNames = new ArrayList<>(qualityNames);
-			mgr.activeQualityUrls = new ArrayList<>(qualityUrls);
-			mgr.activeSelectedQualityIndex = selectedQualityIndex;
-			mgr.activeIsAutoQuality = isAutoQualityMode;
-
-			if (episodeList != null && currentEpisodeIndex >= 0 && currentEpisodeIndex < episodeList.size()) {
-				Object epObj = episodeList.get(currentEpisodeIndex).get("episode");
-				mgr.activeEpisodeLabel = epObj != null ? epObj.toString().replace("Ep ", "").replace("Eps ", "").trim() : String.valueOf(currentEpisodeIndex + 1);
-			}
-
 			mgr.updatePlaybackNotification(this);
 			try {
 				mediaPlayer.setSurface(null);
 			} catch (Exception ignored) {}
 			mediaPlayer = null;
+		} else {
+			mgr.userPausedMiniPlayer = false;
 		}
 		DongflixPlayerManager.getInstance().minimizeWatchActivity(this);
 	}
@@ -5977,6 +6029,8 @@ public class WatchActivity extends AppCompatActivity {
 	protected void onNewIntent(Intent intent) {
 		super.onNewIntent(intent);
 		setIntent(intent);
+		isMinimizedToMiniPlayer = false;
+		lastVideoFrameRenderMs = System.currentTimeMillis();
 		if (intent == null) return;
 		boolean resumeMini = intent.getBooleanExtra("resume_mini_player", false)
 			|| intent.getBooleanExtra("from_mini_player", false)
@@ -6166,6 +6220,8 @@ public class WatchActivity extends AppCompatActivity {
 	@Override
 	public void onResume() {
 		super.onResume();
+		isMinimizedToMiniPlayer = false;
+		lastVideoFrameRenderMs = System.currentTimeMillis();
 		if (downloadProgressReceiver != null) {
 			try {
 				ContextCompat.registerReceiver(
@@ -6869,6 +6925,13 @@ public class WatchActivity extends AppCompatActivity {
 								savedSeekPosition = 0;
 							}
 							mp.start();
+							lastVideoFrameRenderMs = System.currentTimeMillis();
+							lastProgressAdvanceMs = System.currentTimeMillis();
+							lastObservedProgressMs = -1;
+							if (isMinimizedToMiniPlayer) {
+								DongflixPlayerManager.getInstance().onBackgroundPlayerPrepared(mp, currentPlayingUrl);
+								mediaPlayer = null;
+							}
 							preExtractNextEpisode();
 							lastAmbientSampleMs = 0L;
 							sampleAmbientColorsFromTextureView();
@@ -7491,6 +7554,7 @@ public class WatchActivity extends AppCompatActivity {
 					return true;
 				}
 				@Override public void onSurfaceTextureUpdated(SurfaceTexture surface) {
+					lastVideoFrameRenderMs = System.currentTimeMillis();
 					if (isAmbientCinemaActive) {
 						sampleAmbientColorsFromTextureView();
 					}
@@ -7509,6 +7573,35 @@ public class WatchActivity extends AppCompatActivity {
 						int cur = mediaPlayer.getCurrentPosition();
 						int tot = mediaPlayer.getDuration();
 						if (cur > 0) lastKnownPositionMs = cur;
+
+						long nowMs = System.currentTimeMillis();
+						if (cur != lastObservedProgressMs) {
+							lastObservedProgressMs = cur;
+							lastProgressAdvanceMs = nowMs;
+							if (!isMinimizedToMiniPlayer && lastVideoFrameRenderMs > 0L && (nowMs - lastVideoFrameRenderMs) > 2500L) {
+								// Timer berjalan tapi frame video macet -> tampilkan loading & pulihkan surface otomatis
+								setCenterLoadingVisible(true);
+								if ((nowMs - lastSurfaceRecoverMs) > 4000L && playerTextureView != null && playerTextureView.isAvailable()) {
+									lastSurfaceRecoverMs = nowMs;
+									try {
+										if (playerSurface != null) {
+											playerSurface.release();
+											playerSurface = null;
+										}
+										SurfaceTexture st = playerTextureView.getSurfaceTexture();
+										if (st != null) {
+											playerSurface = new Surface(st);
+											mediaPlayer.setSurface(playerSurface);
+											mediaPlayer.seekTo(cur);
+										}
+									} catch (Exception ignored) {}
+								}
+							} else if (lastVideoFrameRenderMs == 0L || (nowMs - lastVideoFrameRenderMs) <= 1500L) {
+								setCenterLoadingVisible(false);
+							}
+						} else if (lastProgressAdvanceMs > 0L && (nowMs - lastProgressAdvanceMs) >= 1000L) {
+							setCenterLoadingVisible(true);
+						}
 
 						if (playerSeekBar != null) {
 							playerSeekBar.setProgress(cur);

@@ -181,15 +181,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 		btnMetricToggle.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
-				if ("EXP".equals(activeMetric)) {
-					activeMetric = "Watch";
-				} else if ("Watch".equals(activeMetric)) {
-					activeMetric = "Donasi";
-				} else {
-					activeMetric = "EXP";
-				}
-				tvMetricLabel.setText(activeMetric);
-				renderLeaderboard();
+				showMetricDropdownMenu(v);
 			}
 		});
 
@@ -473,6 +465,14 @@ public class LeaderboardActivity extends AppCompatActivity {
 					long fallbackDon = parseLongSafe(userSnap.child("donaturNominal").getValue());
 					entry.donaturNominal = Math.max(donTotal, fallbackDon);
 					entry.donaturTodayNominal = donToday;
+					long accTotalWatch = parseLongSafe(userSnap.child("watchTotalMs").getValue());
+					long accTodayWatch = 0L;
+					String wDate = safeSnapStr(userSnap.child("watchTodayDate").getValue());
+					if (todayDate.equals(wDate)) {
+						accTodayWatch = parseLongSafe(userSnap.child("watchTodayMs").getValue());
+					}
+					totalWatch = Math.max(totalWatch, accTotalWatch);
+					todayWatch = Math.max(todayWatch, accTodayWatch);
 					entry.exp = exp;
 					entry.todayExp = todayExp;
 					entry.watchTotalMs = totalWatch;
@@ -494,6 +494,57 @@ public class LeaderboardActivity extends AppCompatActivity {
 				}
 			}
 		});
+	}
+
+	private void showMetricDropdownMenu(View anchor) {
+		float d = getResources().getDisplayMetrics().density;
+		LinearLayout menuLayout = new LinearLayout(this);
+		menuLayout.setOrientation(LinearLayout.VERTICAL);
+		menuLayout.setPadding((int) (6 * d), (int) (6 * d), (int) (6 * d), (int) (6 * d));
+		GradientDrawable bg = new GradientDrawable();
+		bg.setColor(Color.parseColor("#141821"));
+		bg.setCornerRadius(14 * d);
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#28FFFFFF"));
+		menuLayout.setBackground(bg);
+
+		final android.widget.PopupWindow popup = new android.widget.PopupWindow(
+			menuLayout,
+			(int) (140 * d),
+			ViewGroup.LayoutParams.WRAP_CONTENT,
+			true
+		);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			popup.setElevation(18f);
+		}
+		popup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+
+		final String[] options = new String[]{"EXP", "Watch", "Donasi"};
+		for (final String opt : options) {
+			boolean selected = opt.equals(activeMetric);
+			TextView tvOpt = new TextView(this);
+			tvOpt.setText(selected ? "✓  " + opt : "    " + opt);
+			tvOpt.setTextColor(selected ? Color.parseColor("#38BDF8") : Color.WHITE);
+			tvOpt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+			tvOpt.setTypeface(getOutfitTypeface(), selected ? Typeface.BOLD : Typeface.NORMAL);
+			tvOpt.setPadding((int) (12 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
+			if (selected) {
+				GradientDrawable selBg = new GradientDrawable();
+				selBg.setColor(Color.parseColor("#1A38BDF8"));
+				selBg.setCornerRadius(10 * d);
+				tvOpt.setBackground(selBg);
+			}
+			tvOpt.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					activeMetric = opt;
+					if (tvMetricLabel != null) tvMetricLabel.setText(activeMetric);
+					renderLeaderboard();
+					popup.dismiss();
+				}
+			});
+			menuLayout.addView(tvOpt);
+		}
+		popup.showAsDropDown(anchor, 0, (int) (6 * d));
 	}
 
 	private long getEntryScore(LeaderboardEntry e) {

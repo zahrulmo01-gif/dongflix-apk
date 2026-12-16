@@ -1083,7 +1083,7 @@ public class CatalogActivity extends AppCompatActivity {
 				}
 				updateDisplayedList(false);
 			}
-		}, 250);
+		}, 2000);
 	}
 
 	private void applyHeaderGlassStyle() {

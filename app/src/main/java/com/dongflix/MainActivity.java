@@ -1022,7 +1022,8 @@ public class MainActivity extends AppCompatActivity {
 							for (DataSnapshot h : userSnap.child("history").getChildren()) {
 								wMs += parseLongSafe(h.child("positionMs").getValue());
 							}
-							e.watchMs = wMs;
+							long accW = parseLongSafe(userSnap.child("watchTotalMs").getValue());
+							e.watchMs = Math.max(wMs, accW);
 							heroLbEntries.add(e);
 						}
 						if (heroCurrentIndex == 0 && heroLeaderboardCard != null) {
@@ -1961,7 +1962,7 @@ public class MainActivity extends AppCompatActivity {
 				isJelajahiLoadingMore = false;
 				updateJelajahiDisplayedAdapter();
 			}
-		}, 380);
+		}, 2000);
 	}
 
 	private void updateJelajahiDisplayedAdapter() {
