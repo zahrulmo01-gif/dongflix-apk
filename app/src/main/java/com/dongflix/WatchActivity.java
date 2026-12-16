@@ -1116,6 +1116,36 @@ public class WatchActivity extends AppCompatActivity {
 		return true;
 	}
 
+	private void updateDividerProgressBarVisibility() {
+		if (dividerLineView == null && miniVideoProgressBar == null) return;
+		boolean isDf = true;
+		if (webEmbedFallbackActive || (hiddenSnifferWebView != null && hiddenSnifferWebView.getVisibility() == View.VISIBLE)) {
+			isDf = false;
+		} else if (currentEpisodeServerNames != null && selectedServerIndex >= 0 && selectedServerIndex < currentEpisodeServerNames.size()) {
+			String srv = currentEpisodeServerNames.get(selectedServerIndex);
+			String disp = formatServerDisplayName(srv);
+			isDf = disp != null && disp.trim().toUpperCase(Locale.US).startsWith("DF");
+		} else if (textActionServer != null) {
+			String disp = textActionServer.getText().toString().trim().toUpperCase(Locale.US);
+			if (!disp.isEmpty() && !disp.equals("SERVER")) {
+				isDf = disp.startsWith("DF");
+			}
+		}
+		float d = getResources().getDisplayMetrics().density;
+		if (miniVideoProgressBar != null) {
+			miniVideoProgressBar.setVisibility(isDf ? View.VISIBLE : View.GONE);
+		}
+		if (dividerLineView != null) {
+			ViewGroup.LayoutParams lp = dividerLineView.getLayoutParams();
+			int targetH = isDf ? Math.max(2, (int) (2.5f * d)) : Math.max(1, (int) (1 * d));
+			if (lp != null && lp.height != targetH) {
+				lp.height = targetH;
+				dividerLineView.setLayoutParams(lp);
+			}
+			dividerLineView.setBackgroundColor(Color.parseColor(isDf ? "#111318" : "#1E2430"));
+		}
+	}
+
 	private void setCenterLoadingVisible(boolean visible) {
 		if (playerLoading == null) return;
 		playerLoading.setVisibility(visible ? View.VISIBLE : View.GONE);
@@ -5925,6 +5955,7 @@ public class WatchActivity extends AppCompatActivity {
 					if (textActionServer != null) {
 						textActionServer.setText(formatServerDisplayName(chosenName));
 					}
+					updateDividerProgressBarVisibility();
 					int curPos = 0;
 					if (mediaPlayer != null) {
 						try { curPos = mediaPlayer.getCurrentPosition(); } catch (Exception ignored) {}
@@ -6695,6 +6726,7 @@ public class WatchActivity extends AppCompatActivity {
 				if (textActionServer != null) {
 					textActionServer.setText(formatServerDisplayName(chosenServerName));
 				}
+				updateDividerProgressBarVisibility();
 
 				saveWatchHistoryToFirebase(savedSeekPosition, 0, true);
 				extractStream(chosenServerName, chosenServerUrl, savedSeekPosition);
@@ -6874,6 +6906,7 @@ public class WatchActivity extends AppCompatActivity {
 			@Override
 			public void run() {
 				if (playToken != extractionRequestToken || isFinishing() || isDestroyed()) return;
+				updateDividerProgressBarVisibility();
 				setCenterLoadingVisible(true);
 				if (btnPlay != null) {
 					btnPlay.setEnabled(false);

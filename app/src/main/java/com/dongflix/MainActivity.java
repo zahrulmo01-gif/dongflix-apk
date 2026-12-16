@@ -402,6 +402,7 @@ public class MainActivity extends AppCompatActivity {
 
 	private void applyTwoToneSectionTitle(TextView tv, String rawTitle) {
 		if (tv == null || rawTitle == null) return;
+		tv.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		String trimmed = rawTitle.trim();
 		if (trimmed.isEmpty()) return;
 		int firstSpace = trimmed.indexOf(' ');
@@ -5266,6 +5267,7 @@ public class MainActivity extends AppCompatActivity {
 		public void onBindViewHolder(@NonNull ViewHolder holder, int pos) {
 			if (getItemViewType(pos) == VIEW_TYPE_LOADER) return;
 			View v = holder.itemView;
+			applyGoogleSansRegularRecursive(v);
 			applyGoogleSansRegularRecursive(v);
 			float d = v.getResources().getDisplayMetrics().density;
 			TextView tvTitle = v.findViewById(R.id.text_title);
