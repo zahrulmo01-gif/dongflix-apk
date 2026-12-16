@@ -401,7 +401,7 @@ public class QrisDonationHelper {
 			.addListenerForSingleValueEvent(new ValueEventListener() {
 				@Override
 				public void onDataChange(@NonNull DataSnapshot snapshot) {
-					boolean dupName = !safeFileKey.isEmpty() && snapshot.child("files").child(safeFileKey).exists();
+					boolean dupName = !safeFileKey.isEmpty() && snapshot.child("user_files").child(userKey).child(safeFileKey).exists();
 					boolean dupHash = !fileHash.isEmpty() && snapshot.child("hashes").child(fileHash).exists();
 					if (dupName || dupHash) {
 						callback.onResult(false, nominal, "duplicate", "Bukti transfer ini sudah pernah digunakan sebelumnya.");
@@ -503,7 +503,7 @@ public class QrisDonationHelper {
 		proofMeta.put("nominal", nominal);
 		proofMeta.put("timestamp", now);
 		if (!safeFileKey.isEmpty()) {
-			proofsRef.child("files").child(safeFileKey).setValue(proofMeta);
+			proofsRef.child("user_files").child(userKey).child(safeFileKey).setValue(proofMeta);
 		}
 		if (!fileHash.isEmpty()) {
 			proofsRef.child("hashes").child(fileHash).setValue(proofMeta);
