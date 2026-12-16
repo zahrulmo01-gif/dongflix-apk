@@ -1572,7 +1572,8 @@ public class MainActivity extends AppCompatActivity {
 			final String heroSlug = safeStr(item, "slug", "");
 			String heroCover = normalizeCoverUrl(safeStr(item, "cover", ""));
 
-			ImageView img = v.findViewById(R.id.img_hero_item_banner);
+			final ImageView img = v.findViewById(R.id.img_hero_item_banner);
+			ViewGroup heroCard = v.findViewById(R.id.hero_item_card);
 			View scrim = v.findViewById(R.id.hero_item_scrim);
 			TextView tvTitle = v.findViewById(R.id.text_hero_item_title);
 			TextView tvEps = v.findViewById(R.id.text_hero_item_eps_badge);
@@ -1616,9 +1617,39 @@ public class MainActivity extends AppCompatActivity {
 				if (stRaw.isEmpty()) stRaw = "Ongoing";
 				tvSt.setText(stRaw);
 			}
+			CoverGradientBorderView borderOverlay = null;
+			if (heroCard != null) {
+				View existingBorder = heroCard.findViewWithTag("HERO_GRAD_BORDER");
+				if (existingBorder instanceof CoverGradientBorderView) {
+					borderOverlay = (CoverGradientBorderView) existingBorder;
+				} else {
+					borderOverlay = new CoverGradientBorderView(MainActivity.this, 20f * d, 1.6f * d);
+					borderOverlay.setTag("HERO_GRAD_BORDER");
+					heroCard.addView(borderOverlay, new ViewGroup.LayoutParams(
+						ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+					));
+				}
+			}
+			final CoverGradientBorderView finalBorderOverlay = borderOverlay;
+
 			if (img != null && !heroCover.isEmpty() && !isFinishing() && !isDestroyed()) {
-				Glide.with(MainActivity.this).load(Uri.parse(heroCover)).centerCrop()
-					.placeholder(R.drawable.default_image).error(R.drawable.default_image).into(img);
+				Glide.with(MainActivity.this).asBitmap().load(Uri.parse(heroCover))
+					.placeholder(R.drawable.default_image).error(R.drawable.default_image)
+					.into(new com.bumptech.glide.request.target.CustomTarget<Bitmap>() {
+						@Override
+						public void onResourceReady(@NonNull Bitmap resource,
+							com.bumptech.glide.request.transition.Transition<? super Bitmap> transition) {
+							if (isFinishing() || isDestroyed()) return;
+							img.setImageBitmap(resource);
+							if (finalBorderOverlay != null) {
+								finalBorderOverlay.setColorsFromBitmap(resource);
+							}
+						}
+						@Override
+						public void onLoadCleared(@Nullable android.graphics.drawable.Drawable placeholder) {
+							if (placeholder != null) img.setImageDrawable(placeholder);
+						}
+					});
 			}
 			v.setOnClickListener(new View.OnClickListener() {
 				@Override
@@ -1629,6 +1660,87 @@ public class MainActivity extends AppCompatActivity {
 					openWatchBySlug(heroSlug);
 				}
 			});
+		}
+	}
+
+	private static class CoverGradientBorderView extends View {
+		private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final RectF rect = new RectF();
+		private final float cornerRadiusPx;
+		private final float strokeWidthPx;
+		private int cTop = Color.parseColor("#CC38BDF8");
+		private int cRight = Color.parseColor("#CC6366F1");
+		private int cBottom = Color.parseColor("#CC1E293B");
+		private int cLeft = Color.parseColor("#CC0EA5E9");
+		private android.graphics.SweepGradient sweepShader;
+		private int lastW = -1;
+		private int lastH = -1;
+
+		CoverGradientBorderView(Context ctx, float cornerRadiusPx, float strokeWidthPx) {
+			super(ctx);
+			this.cornerRadiusPx = cornerRadiusPx;
+			this.strokeWidthPx = strokeWidthPx;
+			paint.setStyle(Paint.Style.STROKE);
+			paint.setStrokeWidth(strokeWidthPx);
+		}
+
+		void setColorsFromBitmap(Bitmap bmp) {
+			if (bmp == null || bmp.isRecycled()) return;
+			int w = bmp.getWidth();
+			int h = bmp.getHeight();
+			if (w <= 2 || h <= 2) return;
+			cTop = boostEdgeColor(sampleRegionAvg(bmp, (int) (w * 0.35f), 0, (int) (w * 0.65f), Math.max(1, (int) (h * 0.18f))));
+			cRight = boostEdgeColor(sampleRegionAvg(bmp, Math.max(0, (int) (w * 0.82f)), (int) (h * 0.3f), w, (int) (h * 0.7f)));
+			cBottom = boostEdgeColor(sampleRegionAvg(bmp, (int) (w * 0.35f), Math.max(0, (int) (h * 0.82f)), (int) (w * 0.65f), h));
+			cLeft = boostEdgeColor(sampleRegionAvg(bmp, 0, (int) (h * 0.3f), Math.max(1, (int) (w * 0.18f)), (int) (h * 0.7f)));
+			sweepShader = null;
+			invalidate();
+		}
+
+		private int sampleRegionAvg(Bitmap bmp, int x0, int y0, int x1, int y1) {
+			long r = 0, g = 0, b = 0, n = 0;
+			int stepX = Math.max(1, (x1 - x0) / 8);
+			int stepY = Math.max(1, (y1 - y0) / 8);
+			for (int y = Math.max(0, y0); y < Math.min(bmp.getHeight(), y1); y += stepY) {
+				for (int x = Math.max(0, x0); x < Math.min(bmp.getWidth(), x1); x += stepX) {
+					int p = bmp.getPixel(x, y);
+					r += Color.red(p);
+					g += Color.green(p);
+					b += Color.blue(p);
+					n++;
+				}
+			}
+			if (n == 0) return Color.parseColor("#38BDF8");
+			return Color.rgb((int) (r / n), (int) (g / n), (int) (b / n));
+		}
+
+		private int boostEdgeColor(int rgb) {
+			float[] hsv = new float[3];
+			Color.colorToHSV(rgb, hsv);
+			hsv[1] = Math.min(1f, Math.max(0.35f, hsv[1] * 1.25f));
+			hsv[2] = Math.min(0.95f, Math.max(0.42f, hsv[2] * 1.2f));
+			int boosted = Color.HSVToColor(hsv);
+			return Color.argb(215, Color.red(boosted), Color.green(boosted), Color.blue(boosted));
+		}
+
+		@Override
+		protected void onDraw(Canvas canvas) {
+			int w = getWidth();
+			int h = getHeight();
+			if (w <= 0 || h <= 0) return;
+			if (sweepShader == null || lastW != w || lastH != h) {
+				lastW = w;
+				lastH = h;
+				sweepShader = new android.graphics.SweepGradient(
+					w / 2f, h / 2f,
+					new int[]{cRight, cBottom, cLeft, cTop, cRight},
+					new float[]{0f, 0.25f, 0.5f, 0.75f, 1f}
+				);
+				paint.setShader(sweepShader);
+			}
+			float half = strokeWidthPx / 2f;
+			rect.set(half, half, w - half, h - half);
+			canvas.drawRoundRect(rect, cornerRadiusPx, cornerRadiusPx, paint);
 		}
 	}
 

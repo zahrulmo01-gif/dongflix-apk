@@ -14,6 +14,7 @@ import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
 import com.google.firebase.auth.FirebaseAuth;
@@ -45,7 +46,7 @@ public class DongflixNotificationHelper {
 		FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
 		if (user == null || user.getEmail() == null) return;
 
-		final View dotView = ensureDotView(activity, bellContainer);
+		final TextView badgeView = ensureBadgeView(activity, bellContainer);
 		String userKey = user.getEmail().trim().toLowerCase(Locale.US).replace(".", ",");
 
 		detachListener();
@@ -60,7 +61,7 @@ public class DongflixNotificationHelper {
 			public void onDataChange(@NonNull DataSnapshot snapshot) {
 				if (activity.isFinishing() || activity.isDestroyed()) return;
 
-				boolean hasUnread = false;
+				int unreadCount = 0;
 				if (snapshot.exists()) {
 					for (DataSnapshot child : snapshot.getChildren()) {
 						String key = child.getKey() != null ? child.getKey() : "";
@@ -68,7 +69,7 @@ public class DongflixNotificationHelper {
 						boolean isRead = Boolean.TRUE.equals(readObj);
 
 						if (!isRead) {
-							hasUnread = true;
+							unreadCount++;
 							// Kirim notif ke HP untuk notifikasi baru yang masuk setelah listener aktif
 							if (initialSnapshotLoaded && !key.isEmpty() && !shownSystemNotifIds.contains(key)) {
 								shownSystemNotifIds.add(key);
@@ -91,7 +92,12 @@ public class DongflixNotificationHelper {
 					}
 				}
 				initialSnapshotLoaded = true;
-				dotView.setVisibility(hasUnread ? View.VISIBLE : View.GONE);
+				if (unreadCount > 0) {
+					badgeView.setText(unreadCount >= 10 ? "9+" : String.valueOf(unreadCount));
+					badgeView.setVisibility(View.VISIBLE);
+				} else {
+					badgeView.setVisibility(View.GONE);
+				}
 			}
 
 			@Override
@@ -109,29 +115,42 @@ public class DongflixNotificationHelper {
 		}
 	}
 
-	private static View ensureDotView(Context ctx, FrameLayout container) {
+	private static TextView ensureBadgeView(Context ctx, FrameLayout container) {
 		View existing = container.findViewWithTag(DOT_VIEW_TAG);
-		if (existing != null) return existing;
+		if (existing instanceof TextView) return (TextView) existing;
+		if (existing != null) container.removeView(existing);
 
 		float d = ctx.getResources().getDisplayMetrics().density;
-		int dotSize = (int) (8.5f * d);
+		int minSize = (int) (16 * d);
 
-		View dot = new View(ctx);
-		dot.setTag(DOT_VIEW_TAG);
-		FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dotSize, dotSize, Gravity.TOP | Gravity.END);
-		lp.topMargin = (int) (7 * d);
-		lp.rightMargin = (int) (7 * d);
-		dot.setLayoutParams(lp);
+		TextView badge = new TextView(ctx);
+		badge.setTag(DOT_VIEW_TAG);
+		FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+			android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+			minSize,
+			Gravity.TOP | Gravity.END
+		);
+		lp.topMargin = (int) (4 * d);
+		lp.rightMargin = (int) (4 * d);
+		badge.setLayoutParams(lp);
+		badge.setMinWidth(minSize);
+		badge.setGravity(Gravity.CENTER);
+		badge.setPadding((int) (4 * d), 0, (int) (4 * d), 0);
+		badge.setTextColor(Color.WHITE);
+		badge.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 9.5f);
+		badge.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+		badge.setIncludeFontPadding(false);
 
-		GradientDrawable circle = new GradientDrawable();
-		circle.setShape(GradientDrawable.OVAL);
-		circle.setColor(Color.parseColor("#EF4444"));
-		circle.setStroke(Math.max(1, (int) (1.2f * d)), Color.parseColor("#0B0C10"));
-		dot.setBackground(circle);
-		dot.setVisibility(View.GONE);
+		GradientDrawable pill = new GradientDrawable();
+		pill.setShape(GradientDrawable.RECTANGLE);
+		pill.setCornerRadius(999f);
+		pill.setColor(Color.parseColor("#EF4444"));
+		pill.setStroke(Math.max(1, (int) (1.2f * d)), Color.parseColor("#0B0C10"));
+		badge.setBackground(pill);
+		badge.setVisibility(View.GONE);
 
-		container.addView(dot);
-		return dot;
+		container.addView(badge);
+		return badge;
 	}
 
 	public static void pushPhoneNotification(Context context, String title, String message, int notifId) {

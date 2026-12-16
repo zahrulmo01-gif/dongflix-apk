@@ -14,7 +14,7 @@
 		android:layout_height="match_parent"
 		android:fillViewport="true"
 		android:clipToPadding="false"
-		android:paddingBottom="165dp">
+		android:paddingBottom="105dp">
 
 		<LinearLayout
 			android:id="@+id/linear81"
@@ -831,7 +831,7 @@
 				android:id="@+id/recyclerMovieDonghua"
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
-				android:layout_marginBottom="40dp"
+				android:layout_marginBottom="8dp"
 				android:clipToPadding="false"
 				android:clipChildren="false"
 				android:nestedScrollingEnabled="false" />
