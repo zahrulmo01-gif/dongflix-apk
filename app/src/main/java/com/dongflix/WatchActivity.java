@@ -2930,6 +2930,7 @@ public class WatchActivity extends AppCompatActivity {
 		// Akumulasi total & harian waktu tonton untuk Leaderboard Watch
 		try {
 			if (mediaPlayer != null && mediaPlayer.isPlaying()) {
+				DailyEventHelper.recordDonghuaWatch(currentSlug);
 				long nowMs = System.currentTimeMillis();
 				if (lastWatchAccumulateMs == 0L) {
 					lastWatchAccumulateMs = nowMs;
@@ -3664,6 +3665,7 @@ public class WatchActivity extends AppCompatActivity {
 					});
 
 				addExpToCurrentUser(500L + new java.util.Random().nextInt(100));
+				DailyEventHelper.recordDonghuaComment();
 
 				etInput.setText("");
 				selectedStickerUrl[0] = "";

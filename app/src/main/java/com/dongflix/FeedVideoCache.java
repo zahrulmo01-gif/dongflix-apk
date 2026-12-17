@@ -46,4 +46,37 @@ public class FeedVideoCache {
 	public static MediaSource.Factory getMediaSourceFactory(Context ctx) {
 		return new DefaultMediaSourceFactory(getCacheDataSourceFactory(ctx));
 	}
+
+	/**
+	 * Release SimpleCache and delete all cached Fliix video files from disk.
+	 */
+	public static synchronized void clearCache(Context ctx) {
+		if (simpleCache != null) {
+			try {
+				simpleCache.release();
+			} catch (Throwable ignored) {}
+			simpleCache = null;
+		}
+		cacheDataSourceFactory = null;
+		if (ctx == null) return;
+		try {
+			File cacheDir = new File(ctx.getApplicationContext().getCacheDir(), "fliix_video_cache");
+			deleteRecursively(cacheDir);
+		} catch (Throwable ignored) {}
+	}
+
+	private static void deleteRecursively(File file) {
+		if (file == null || !file.exists()) return;
+		if (file.isDirectory()) {
+			File[] children = file.listFiles();
+			if (children != null) {
+				for (File child : children) {
+					deleteRecursively(child);
+				}
+			}
+		}
+		try {
+			file.delete();
+		} catch (Throwable ignored) {}
+	}
 }

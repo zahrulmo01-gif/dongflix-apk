@@ -10,6 +10,7 @@ public class DongflixApp extends Application {
 	@Override
 	public void onCreate() {
 		super.onCreate();
+		FeedVideoCache.clearCache(this);
 		try {
 			com.google.firebase.database.FirebaseDatabase
 				.getInstance("https://donghu-91808-default-rtdb.asia-southeast1.firebasedatabase.app")

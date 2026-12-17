@@ -258,6 +258,9 @@ public class MainActivity extends AppCompatActivity {
 			return;
 		}
 		setContentView(R.layout.activity_main);
+		try {
+			startService(new Intent(this, FeedCacheCleanupService.class));
+		} catch (Throwable ignored) {}
 		DongflixPlayerManager.getInstance().initWithApplication(getApplication());
 		favPrefs = getSharedPreferences("dongflix_favorites", Context.MODE_PRIVATE);
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
@@ -3161,6 +3164,74 @@ public class MainActivity extends AppCompatActivity {
 		checkinCard.addView(checkinInner);
 		root.addView(checkinCard);
 
+		// Card Event Harian (bisa dibuka ke DailyEventActivity)
+		LinearLayout dailyEventBanner = new LinearLayout(this);
+		dailyEventBanner.setOrientation(LinearLayout.HORIZONTAL);
+		dailyEventBanner.setGravity(Gravity.CENTER_VERTICAL);
+		dailyEventBanner.setPadding((int) (16 * d), (int) (13 * d), (int) (14 * d), (int) (13 * d));
+		LinearLayout.LayoutParams deLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		deLp.topMargin = (int) (10 * d);
+		dailyEventBanner.setLayoutParams(deLp);
+		GradientDrawable deBg = new GradientDrawable(
+			GradientDrawable.Orientation.TL_BR,
+			new int[]{Color.parseColor("#182136"), Color.parseColor("#111318")}
+		);
+		deBg.setCornerRadius(16 * d);
+		deBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#4038BDF8"));
+		dailyEventBanner.setBackground(deBg);
+
+		FrameLayout deIconBox = new FrameLayout(this);
+		int deBoxPx = (int) (36 * d);
+		LinearLayout.LayoutParams deIcBoxLp = new LinearLayout.LayoutParams(deBoxPx, deBoxPx);
+		deIcBoxLp.rightMargin = (int) (12 * d);
+		deIconBox.setLayoutParams(deIcBoxLp);
+		GradientDrawable deIcBg = new GradientDrawable();
+		deIcBg.setShape(GradientDrawable.OVAL);
+		deIcBg.setColor(Color.parseColor("#1F38BDF8"));
+		deIconBox.setBackground(deIcBg);
+		ImageView deIcon = new ImageView(this);
+		deIcon.setLayoutParams(new FrameLayout.LayoutParams((int) (18 * d), (int) (18 * d), Gravity.CENTER));
+		deIcon.setImageDrawable(createSparkleIconDrawable(Color.parseColor("#38BDF8")));
+		deIconBox.addView(deIcon);
+		dailyEventBanner.addView(deIconBox);
+
+		LinearLayout deCol = new LinearLayout(this);
+		deCol.setOrientation(LinearLayout.VERTICAL);
+		deCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		TextView tvDeTitle = new TextView(this);
+		tvDeTitle.setText("Event Harian");
+		tvDeTitle.setTextColor(Color.WHITE);
+		tvDeTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		tvDeTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		deCol.addView(tvDeTitle);
+		TextView tvDeSub = new TextView(this);
+		tvDeSub.setText("Selesaikan misi harian & dapatkan hingga 3.500 EXP");
+		tvDeSub.setTextColor(Color.parseColor("#94A3B8"));
+		tvDeSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+		tvDeSub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		deCol.addView(tvDeSub);
+		dailyEventBanner.addView(deCol);
+
+		TextView tvDeBtn = new TextView(this);
+		tvDeBtn.setText("Buka");
+		tvDeBtn.setTextColor(Color.WHITE);
+		tvDeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		tvDeBtn.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvDeBtn.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
+		GradientDrawable dePillBg = new GradientDrawable();
+		dePillBg.setColor(Color.parseColor("#0095F6"));
+		dePillBg.setCornerRadius(999f);
+		tvDeBtn.setBackground(dePillBg);
+		dailyEventBanner.addView(tvDeBtn);
+
+		dailyEventBanner.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				startActivity(new Intent(MainActivity.this, DailyEventActivity.class));
+			}
+		});
+		root.addView(dailyEventBanner);
+
 		LinearLayout menuCard = new LinearLayout(this);
 		menuCard.setOrientation(LinearLayout.VERTICAL);
 		menuCard.setPadding((int) (6 * d), (int) (6 * d), (int) (6 * d), (int) (6 * d));
@@ -4594,6 +4665,9 @@ public class MainActivity extends AppCompatActivity {
 		}
 		activeSoundExoPlayers.clear();
 		feedSoundPlayersByPos.clear();
+		if (!isChangingConfigurations()) {
+			FeedVideoCache.clearCache(this);
+		}
 		super.onDestroy();
 	}
 
@@ -8454,6 +8528,7 @@ public class MainActivity extends AppCompatActivity {
 								FeedStorageConfig.createPostInSupabase(email, aName, aUser, aAvatar, "video", publicUrl, caption,
 									new FeedStorageConfig.SupabasePostCallback() {
 										@Override public void onSuccess() {
+											DailyEventHelper.recordVideoUpload();
 											DongflixToast.show(MainActivity.this, "Postingan diunggah");
 											dlg.dismiss();
 											loadFeedPosts();
