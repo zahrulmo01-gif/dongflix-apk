@@ -328,6 +328,58 @@ public final class FeedStorageConfig {
 		});
 	}
 
+	public static void deleteStoryFromSupabase(
+		final String storyId,
+		final SupabasePostCallback callback
+	) {
+		if (!isSupabaseConfigured() || storyId == null || storyId.trim().isEmpty()) {
+			MAIN_HANDLER.post(new Runnable() {
+				@Override public void run() {
+					if (callback != null) callback.onError("Story tidak ditemukan");
+				}
+			});
+			return;
+		}
+		IO_EXEC.execute(new Runnable() {
+			@Override
+			public void run() {
+				try {
+					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+					String urlStr = base + "/rest/v1/stories?id=eq." + storyId.trim();
+					HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+					conn.setRequestMethod("DELETE");
+					conn.setConnectTimeout(15000);
+					conn.setReadTimeout(15000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+
+					int code = conn.getResponseCode();
+					conn.disconnect();
+					if (code >= 200 && code < 300) {
+						MAIN_HANDLER.post(new Runnable() {
+							@Override public void run() {
+								if (callback != null) callback.onSuccess();
+							}
+						});
+					} else {
+						MAIN_HANDLER.post(new Runnable() {
+							@Override public void run() {
+								if (callback != null) callback.onError("Gagal menghapus story (HTTP " + code + ")");
+							}
+						});
+					}
+				} catch (Exception e) {
+					final String msg = e.getMessage();
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() {
+							if (callback != null) callback.onError(msg != null ? msg : "Gagal menghapus story");
+						}
+					});
+				}
+			}
+		});
+	}
+
 	private static byte[] readUriBytes(Context ctx, Uri uri) throws Exception {
 		InputStream is = ctx.getContentResolver().openInputStream(uri);
 		if (is == null) return null;
