@@ -31,21 +31,12 @@ import java.nio.FloatBuffer;
 
 /**
  * Hardware-accelerated video compressor using MediaCodec + MediaMuxer + EGL/GLES20.
- * Enforces clear quality within max 8 MB cap based on video duration:
- * - <= 1 min: <= 2.5 MB (720p clear)
- * - 1..2 min: <= 5 MB
- * - 2..3 min: <= 8 MB
+ * Keeps original quality if <= 8 MB, and gently compresses larger videos to fit <= 8 MB clearly.
  */
 public class VideoCompressor {
 
 	public static long getMaxBytesForDuration(long durationMs) {
-		if (durationMs <= 60_000L) {
-			return 2_500_000L;
-		} else if (durationMs <= 120_000L) {
-			return 5L * 1024L * 1024L;
-		} else {
-			return 8L * 1024L * 1024L;
-		}
+		return 8L * 1024L * 1024L;
 	}
 
 	public static long getDurationMs(Context ctx, Uri uri) {
@@ -98,10 +89,10 @@ public class VideoCompressor {
 
 			double durSec = Math.max(1.0, durMs / 1000.0);
 			int maxDim1 = 720;
-			long targetTotalBps = (long) ((maxBytes * 0.88 * 8.0) / durSec);
+			long targetTotalBps = (long) ((maxBytes * 0.90 * 8.0) / durSec);
 			// Reserve ~64kbps for audio
 			long audioBudgetBps = Math.min(64_000L, targetTotalBps / 4L);
-			int videoBitrate1 = (int) Math.max(350_000L, Math.min(2_200_000L, targetTotalBps - audioBudgetBps));
+			int videoBitrate1 = (int) Math.max(450_000L, Math.min(3_500_000L, targetTotalBps - audioBudgetBps));
 
 			boolean ok = transcodeFile(inFile, outFile1, srcW, srcH, rotation, maxDim1, videoBitrate1, maxBytes);
 			if (ok && outFile1.exists() && outFile1.length() > 0 && outFile1.length() <= maxBytes) {
@@ -110,7 +101,7 @@ public class VideoCompressor {
 
 			// Second pass at 540p if still larger than maxBytes (keeps video sharp)
 			int maxDim2 = 540;
-			int videoBitrate2 = (int) Math.max(250_000L, (long) (videoBitrate1 * 0.65));
+			int videoBitrate2 = (int) Math.max(300_000L, (long) (videoBitrate1 * 0.72));
 			boolean ok2 = transcodeFile(inFile, outFile2, srcW, srcH, rotation, maxDim2, videoBitrate2, maxBytes);
 			if (ok2 && outFile2.exists() && outFile2.length() > 0) {
 				if (!outFile1.exists() || outFile2.length() < outFile1.length()) {
