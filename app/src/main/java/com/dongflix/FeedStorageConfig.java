@@ -188,6 +188,10 @@ public final class FeedStorageConfig {
 					SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
 					iso.setTimeZone(TimeZone.getTimeZone("UTC"));
 					String nowIso = iso.format(new Date());
+
+					// Auto-hapus story yang sudah lewat 24 jam dari Cloudflare R2 & Supabase
+					cleanupExpiredStoriesSync(base, nowIso);
+
 					String urlStr = base + "/rest/v1/stories?select=*&expires_at=gt." + nowIso + "&order=created_at.desc&limit=50";
 
 					HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
@@ -328,8 +332,90 @@ public final class FeedStorageConfig {
 		});
 	}
 
+	private static void cleanupExpiredStoriesSync(String base, String nowIso) {
+		try {
+			String expUrl = base + "/rest/v1/stories?select=id,media_url&expires_at=lte." + nowIso + "&limit=30";
+			HttpURLConnection conn = (HttpURLConnection) new URL(expUrl).openConnection();
+			conn.setRequestMethod("GET");
+			conn.setConnectTimeout(10000);
+			conn.setReadTimeout(10000);
+			conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+			conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+			int code = conn.getResponseCode();
+			if (code >= 200 && code < 300) {
+				String raw = readStream(conn.getInputStream());
+				conn.disconnect();
+				JSONArray arr = new JSONArray(raw);
+				if (arr.length() > 0) {
+					for (int i = 0; i < arr.length(); i++) {
+						JSONObject o = arr.optJSONObject(i);
+						if (o == null) continue;
+						String mUrl = o.optString("media_url", "");
+						if (!mUrl.isEmpty()) deleteMediaFromR2Sync(mUrl);
+					}
+					HttpURLConnection delConn = (HttpURLConnection) new URL(base + "/rest/v1/stories?expires_at=lte." + nowIso).openConnection();
+					delConn.setRequestMethod("DELETE");
+					delConn.setConnectTimeout(10000);
+					delConn.setReadTimeout(10000);
+					delConn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					delConn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					delConn.getResponseCode();
+					delConn.disconnect();
+				}
+			} else {
+				conn.disconnect();
+			}
+		} catch (Exception ignored) {}
+	}
+
+	private static void deleteMediaFromR2Sync(String publicUrl) {
+		if (!isR2Configured() || publicUrl == null || publicUrl.trim().isEmpty()) return;
+		try {
+			String base = R2_PUBLIC_BASE_URL.endsWith("/") ? R2_PUBLIC_BASE_URL.substring(0, R2_PUBLIC_BASE_URL.length() - 1) : R2_PUBLIC_BASE_URL;
+			String objectKey = publicUrl.startsWith(base + "/") ? publicUrl.substring((base + "/").length()) : "";
+			if (objectKey.isEmpty()) return;
+
+			String host = R2_ACCOUNT_ID + ".r2.cloudflarestorage.com";
+			String endpoint = "https://" + host + "/" + R2_BUCKET_NAME + "/" + objectKey;
+			SimpleDateFormat amzFmt = new SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'", Locale.US);
+			amzFmt.setTimeZone(TimeZone.getTimeZone("UTC"));
+			SimpleDateFormat dateFmt = new SimpleDateFormat("yyyyMMdd", Locale.US);
+			dateFmt.setTimeZone(TimeZone.getTimeZone("UTC"));
+			Date now = new Date();
+			String amzDate = amzFmt.format(now);
+			String dateStamp = dateFmt.format(now);
+
+			String payloadHash = sha256Hex(new byte[0]);
+			String canonicalUri = "/" + R2_BUCKET_NAME + "/" + objectKey;
+			String canonicalHeaders = "host:" + host + "\n"
+				+ "x-amz-content-sha256:" + payloadHash + "\n"
+				+ "x-amz-date:" + amzDate + "\n";
+			String signedHeaders = "host;x-amz-content-sha256;x-amz-date";
+			String canonicalRequest = "DELETE\n" + canonicalUri + "\n\n" + canonicalHeaders + "\n" + signedHeaders + "\n" + payloadHash;
+
+			String credentialScope = dateStamp + "/auto/s3/aws4_request";
+			String stringToSign = "AWS4-HMAC-SHA256\n" + amzDate + "\n" + credentialScope + "\n" + sha256Hex(canonicalRequest.getBytes(StandardCharsets.UTF_8));
+			byte[] signingKey = getSignatureKey(R2_SECRET_ACCESS_KEY, dateStamp, "auto", "s3");
+			String signature = bytesToHex(hmacSha256(signingKey, stringToSign));
+			String authHeader = "AWS4-HMAC-SHA256 Credential=" + R2_ACCESS_KEY_ID + "/" + credentialScope
+				+ ", SignedHeaders=" + signedHeaders + ", Signature=" + signature;
+
+			HttpURLConnection conn = (HttpURLConnection) new URL(endpoint).openConnection();
+			conn.setRequestMethod("DELETE");
+			conn.setConnectTimeout(15000);
+			conn.setReadTimeout(15000);
+			conn.setRequestProperty("Host", host);
+			conn.setRequestProperty("x-amz-content-sha256", payloadHash);
+			conn.setRequestProperty("x-amz-date", amzDate);
+			conn.setRequestProperty("Authorization", authHeader);
+			conn.getResponseCode();
+			conn.disconnect();
+		} catch (Exception ignored) {}
+	}
+
 	public static void deleteStoryFromSupabase(
 		final String storyId,
+		final String mediaUrl,
 		final SupabasePostCallback callback
 	) {
 		if (!isSupabaseConfigured() || storyId == null || storyId.trim().isEmpty()) {
@@ -344,6 +430,9 @@ public final class FeedStorageConfig {
 			@Override
 			public void run() {
 				try {
+					if (mediaUrl != null && !mediaUrl.trim().isEmpty()) {
+						deleteMediaFromR2Sync(mediaUrl.trim());
+					}
 					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
 					String urlStr = base + "/rest/v1/stories?id=eq." + storyId.trim();
 					HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
@@ -376,6 +465,229 @@ public final class FeedStorageConfig {
 						}
 					});
 				}
+			}
+		});
+	}
+
+	public static void fetchPostsFromSupabase(final SupabaseListCallback callback) {
+		if (!isSupabaseConfigured()) {
+			MAIN_HANDLER.post(new Runnable() {
+				@Override public void run() {
+					if (callback != null) callback.onSuccess(new ArrayList<HashMap<String, Object>>());
+				}
+			});
+			return;
+		}
+		IO_EXEC.execute(new Runnable() {
+			@Override
+			public void run() {
+				try {
+					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+					String urlStr = base + "/rest/v1/posts?select=*&order=created_at.desc&limit=50";
+					HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+					conn.setRequestMethod("GET");
+					conn.setConnectTimeout(15000);
+					conn.setReadTimeout(15000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					int code = conn.getResponseCode();
+					InputStream is = (code >= 200 && code < 300) ? conn.getInputStream() : conn.getErrorStream();
+					String raw = readStream(is);
+					conn.disconnect();
+					if (code >= 200 && code < 300) {
+						JSONArray arr = new JSONArray(raw);
+						final ArrayList<HashMap<String, Object>> list = new ArrayList<>();
+						for (int i = 0; i < arr.length(); i++) {
+							JSONObject o = arr.optJSONObject(i);
+							if (o == null) continue;
+							HashMap<String, Object> m = new HashMap<>();
+							m.put("id", o.optString("id", ""));
+							m.put("author_email", o.optString("author_email", ""));
+							m.put("author_name", o.optString("author_name", "Pengguna"));
+							m.put("author_username", o.optString("author_username", ""));
+							m.put("author_avatar", o.optString("author_avatar", ""));
+							m.put("media_type", o.optString("media_type", "text"));
+							m.put("media_url", o.optString("media_url", ""));
+							m.put("caption", o.optString("caption", ""));
+							m.put("likes_count", o.optInt("likes_count", 0));
+							m.put("created_at", o.optString("created_at", ""));
+							list.add(m);
+						}
+						MAIN_HANDLER.post(new Runnable() {
+							@Override public void run() {
+								if (callback != null) callback.onSuccess(list);
+							}
+						});
+					} else {
+						MAIN_HANDLER.post(new Runnable() {
+							@Override public void run() {
+								if (callback != null) callback.onError("Gagal memuat postingan");
+							}
+						});
+					}
+				} catch (Exception e) {
+					final String msg = e.getMessage();
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() {
+							if (callback != null) callback.onError(msg != null ? msg : "Gagal memuat postingan");
+						}
+					});
+				}
+			}
+		});
+	}
+
+	public static void createPostInSupabase(
+		final String authorEmail,
+		final String authorName,
+		final String authorUsername,
+		final String authorAvatar,
+		final String mediaType,
+		final String mediaUrl,
+		final String caption,
+		final SupabasePostCallback callback
+	) {
+		if (!isSupabaseConfigured()) {
+			MAIN_HANDLER.post(new Runnable() {
+				@Override public void run() {
+					if (callback != null) callback.onError("Konfigurasi Supabase belum diisi");
+				}
+			});
+			return;
+		}
+		IO_EXEC.execute(new Runnable() {
+			@Override
+			public void run() {
+				try {
+					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+					SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
+					iso.setTimeZone(TimeZone.getTimeZone("UTC"));
+					JSONObject body = new JSONObject();
+					body.put("author_email", authorEmail != null ? authorEmail : "");
+					body.put("author_name", authorName != null ? authorName : "Pengguna");
+					body.put("author_username", authorUsername != null ? authorUsername : "");
+					body.put("author_avatar", authorAvatar != null ? authorAvatar : "");
+					body.put("media_type", mediaType != null ? mediaType : "text");
+					body.put("media_url", mediaUrl != null ? mediaUrl : "");
+					body.put("caption", caption != null ? caption : "");
+					body.put("likes_count", 0);
+					body.put("created_at", iso.format(new Date()));
+
+					HttpURLConnection conn = (HttpURLConnection) new URL(base + "/rest/v1/posts").openConnection();
+					conn.setRequestMethod("POST");
+					conn.setDoOutput(true);
+					conn.setConnectTimeout(15000);
+					conn.setReadTimeout(15000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Content-Type", "application/json");
+					conn.setRequestProperty("Prefer", "return=minimal");
+					byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
+					OutputStream os = conn.getOutputStream();
+					os.write(payload);
+					os.flush();
+					os.close();
+					int code = conn.getResponseCode();
+					conn.disconnect();
+					if (code >= 200 && code < 300) {
+						MAIN_HANDLER.post(new Runnable() {
+							@Override public void run() {
+								if (callback != null) callback.onSuccess();
+							}
+						});
+					} else {
+						MAIN_HANDLER.post(new Runnable() {
+							@Override public void run() {
+								if (callback != null) callback.onError("Supabase HTTP " + code);
+							}
+						});
+					}
+				} catch (Exception e) {
+					final String msg = e.getMessage();
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() {
+							if (callback != null) callback.onError(msg != null ? msg : "Gagal membuat postingan");
+						}
+					});
+				}
+			}
+		});
+	}
+
+	public static void deletePostFromSupabase(final String postId, final String mediaUrl, final SupabasePostCallback callback) {
+		if (!isSupabaseConfigured() || postId == null || postId.trim().isEmpty()) {
+			MAIN_HANDLER.post(new Runnable() {
+				@Override public void run() {
+					if (callback != null) callback.onError("Postingan tidak ditemukan");
+				}
+			});
+			return;
+		}
+		IO_EXEC.execute(new Runnable() {
+			@Override
+			public void run() {
+				try {
+					if (mediaUrl != null && !mediaUrl.trim().isEmpty()) {
+						deleteMediaFromR2Sync(mediaUrl.trim());
+					}
+					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+					HttpURLConnection conn = (HttpURLConnection) new URL(base + "/rest/v1/posts?id=eq." + postId.trim()).openConnection();
+					conn.setRequestMethod("DELETE");
+					conn.setConnectTimeout(15000);
+					conn.setReadTimeout(15000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					int code = conn.getResponseCode();
+					conn.disconnect();
+					if (code >= 200 && code < 300) {
+						MAIN_HANDLER.post(new Runnable() {
+							@Override public void run() {
+								if (callback != null) callback.onSuccess();
+							}
+						});
+					} else {
+						MAIN_HANDLER.post(new Runnable() {
+							@Override public void run() {
+								if (callback != null) callback.onError("Gagal menghapus postingan");
+							}
+						});
+					}
+				} catch (Exception e) {
+					final String msg = e.getMessage();
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() {
+							if (callback != null) callback.onError(msg != null ? msg : "Gagal menghapus postingan");
+						}
+					});
+				}
+			}
+		});
+	}
+
+	public static void updatePostLikesInSupabase(final String postId, final int newLikesCount) {
+		if (!isSupabaseConfigured() || postId == null || postId.trim().isEmpty()) return;
+		IO_EXEC.execute(new Runnable() {
+			@Override
+			public void run() {
+				try {
+					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+					JSONObject body = new JSONObject();
+					body.put("likes_count", Math.max(0, newLikesCount));
+					HttpURLConnection conn = (HttpURLConnection) new URL(base + "/rest/v1/posts?id=eq." + postId.trim()).openConnection();
+					conn.setRequestMethod("PATCH");
+					conn.setDoOutput(true);
+					conn.setConnectTimeout(10000);
+					conn.setReadTimeout(10000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Content-Type", "application/json");
+					OutputStream os = conn.getOutputStream();
+					os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+					os.flush();
+					os.close();
+					conn.getResponseCode();
+					conn.disconnect();
+				} catch (Exception ignored) {}
 			}
 		});
 	}
