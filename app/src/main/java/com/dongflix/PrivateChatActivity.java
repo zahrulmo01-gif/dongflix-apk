@@ -61,12 +61,14 @@ public class PrivateChatActivity extends AppCompatActivity {
 	private TextView tvThreadName;
 	private TextView tvThreadSub;
 	private ImageView ivThreadAvatar;
+	private FrameLayout threadAvatarRing;
 
 	private final ArrayList<HashMap<String, Object>> allMessages = new ArrayList<>();
 	private final ArrayList<HashMap<String, Object>> threadMessages = new ArrayList<>();
 	private final ArrayList<String[]> allFirebaseUsers = new ArrayList<>();
 	private final HashMap<String, String[]> userCache = new HashMap<>();
 	private final HashSet<String> pendingProfiles = new HashSet<>();
+	private final HashSet<String> storyAuthorEmails = new HashSet<>();
 
 	private final Handler pollHandler = new Handler(Looper.getMainLooper());
 	private final Runnable pollRunnable = new Runnable() {
@@ -99,8 +101,44 @@ public class PrivateChatActivity extends AppCompatActivity {
 		buildUi();
 		loadCachedMessages();
 		loadFirebaseUsersList();
+		loadActiveStoryAuthors();
 		fetchMessagesFromNetwork(true);
 		pollHandler.postDelayed(pollRunnable, 3500);
+	}
+
+	private void loadActiveStoryAuthors() {
+		FeedStorageConfig.fetchStoriesFromSupabase(new FeedStorageConfig.SupabaseListCallback() {
+			@Override public void onSuccess(ArrayList<HashMap<String, Object>> stories) {
+				if (isFinishing() || isDestroyed()) return;
+				storyAuthorEmails.clear();
+				if (stories != null) {
+					for (HashMap<String, Object> s : stories) {
+						String em = safeStr(s, "author_email", "").trim().toLowerCase(Locale.US);
+						if (!em.isEmpty()) storyAuthorEmails.add(em);
+					}
+				}
+				if (peerEmail.isEmpty() && rvInbox != null && rvInbox.getAdapter() != null) {
+					rvInbox.getAdapter().notifyDataSetChanged();
+				} else if (!peerEmail.isEmpty()) {
+					updateThreadHeader();
+				}
+			}
+			@Override public void onError(String message) {}
+		});
+	}
+
+	private void openProfileOrStory(String email) {
+		if (email == null || email.isEmpty()) return;
+		if (storyAuthorEmails.contains(email)) {
+			Intent mi = new Intent(this, MainActivity.class);
+			mi.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+			mi.putExtra("open_story_email", email);
+			startActivity(mi);
+		} else {
+			Intent pi = new Intent(this, ProfileActivity.class);
+			pi.putExtra("email", email);
+			startActivity(pi);
+		}
 	}
 
 	@Override
@@ -195,19 +233,24 @@ public class PrivateChatActivity extends AppCompatActivity {
 		});
 		threadTop.addView(ivThreadBack, new LinearLayout.LayoutParams((int) (36 * d), (int) (36 * d)));
 
-		ivThreadAvatar = new ImageView(this);
-		int avSz = (int) (38 * d);
-		LinearLayout.LayoutParams tavLp = new LinearLayout.LayoutParams(avSz, avSz);
+		threadAvatarRing = new FrameLayout(this);
+		int ringSz = (int) (42 * d);
+		LinearLayout.LayoutParams tavLp = new LinearLayout.LayoutParams(ringSz, ringSz);
 		tavLp.leftMargin = (int) (4 * d);
 		tavLp.rightMargin = (int) (10 * d);
-		ivThreadAvatar.setLayoutParams(tavLp);
+		threadAvatarRing.setLayoutParams(tavLp);
+
+		ivThreadAvatar = new ImageView(this);
+		int avSz = (int) (36 * d);
+		ivThreadAvatar.setLayoutParams(new FrameLayout.LayoutParams(avSz, avSz, Gravity.CENTER));
 		ivThreadAvatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
 		GradientDrawable avBg = new GradientDrawable();
 		avBg.setShape(GradientDrawable.OVAL);
 		avBg.setColor(Color.parseColor("#1E293B"));
 		ivThreadAvatar.setBackground(avBg);
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) ivThreadAvatar.setClipToOutline(true);
-		threadTop.addView(ivThreadAvatar);
+		threadAvatarRing.addView(ivThreadAvatar);
+		threadTop.addView(threadAvatarRing);
 
 		LinearLayout nameCol = new LinearLayout(this);
 		nameCol.setOrientation(LinearLayout.VERTICAL);
@@ -235,7 +278,9 @@ public class PrivateChatActivity extends AppCompatActivity {
 				}
 			}
 		};
-		ivThreadAvatar.setOnClickListener(openPeerProfile);
+		threadAvatarRing.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { openProfileOrStory(peerEmail); }
+		});
 		nameCol.setOnClickListener(openPeerProfile);
 		threadTop.addView(nameCol);
 		threadContainer.addView(threadTop);
@@ -309,11 +354,23 @@ public class PrivateChatActivity extends AppCompatActivity {
 	}
 
 	private void updateThreadHeader() {
+		final float d = getResources().getDisplayMetrics().density;
 		String[] info = getCachedUser(peerEmail);
 		tvThreadName.setText(info[0]);
 		tvThreadSub.setText(!info[2].isEmpty() ? ("@" + info[2]) : peerEmail);
 		if (!info[1].isEmpty()) Glide.with(this).load(info[1]).circleCrop().into(ivThreadAvatar);
 		else ivThreadAvatar.setImageResource(R.drawable.ic_profile);
+		if (threadAvatarRing != null) {
+			if (storyAuthorEmails.contains(peerEmail)) {
+				GradientDrawable ring = new GradientDrawable();
+				ring.setShape(GradientDrawable.OVAL);
+				ring.setColor(Color.TRANSPARENT);
+				ring.setStroke((int) (2 * d), Color.parseColor("#F97316"));
+				threadAvatarRing.setBackground(ring);
+			} else {
+				threadAvatarRing.setBackground(null);
+			}
+		}
 		resolveProfile(peerEmail, new Runnable() {
 			@Override public void run() {
 				String[] live = getCachedUser(peerEmail);
@@ -440,18 +497,23 @@ public class PrivateChatActivity extends AppCompatActivity {
 				row.setPadding((int) (16 * d), (int) (11 * d), (int) (16 * d), (int) (11 * d));
 				row.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+				FrameLayout avRing = new FrameLayout(parent.getContext());
+				avRing.setId(android.R.id.background);
+				LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams((int) (50 * d), (int) (50 * d));
+				iLp.rightMargin = (int) (12 * d);
+				avRing.setLayoutParams(iLp);
+
 				ImageView iv = new ImageView(parent.getContext());
 				iv.setId(android.R.id.icon);
-				LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams((int) (46 * d), (int) (46 * d));
-				iLp.rightMargin = (int) (12 * d);
-				iv.setLayoutParams(iLp);
+				iv.setLayoutParams(new FrameLayout.LayoutParams((int) (44 * d), (int) (44 * d), Gravity.CENTER));
 				iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
 				GradientDrawable bg = new GradientDrawable();
 				bg.setShape(GradientDrawable.OVAL);
 				bg.setColor(Color.parseColor("#1E293B"));
 				iv.setBackground(bg);
 				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) iv.setClipToOutline(true);
-				row.addView(iv);
+				avRing.addView(iv);
+				row.addView(avRing);
 
 				LinearLayout col = new LinearLayout(parent.getContext());
 				col.setOrientation(LinearLayout.VERTICAL);
@@ -476,14 +538,32 @@ public class PrivateChatActivity extends AppCompatActivity {
 			@Override public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int pos) {
 				final String[] it = items.get(pos);
 				String[] live = getCachedUser(it[0]);
+				FrameLayout avRing = holder.itemView.findViewById(android.R.id.background);
 				ImageView iv = holder.itemView.findViewById(android.R.id.icon);
 				TextView t1 = holder.itemView.findViewById(android.R.id.text1);
 				TextView t2 = holder.itemView.findViewById(android.R.id.text2);
 				t1.setText(live[0]);
-				t2.setText(it[2]);
+				String previewTxt = it[2];
+				if (previewTxt.startsWith("[FLIIX_SHARE:")) previewTxt = "Membagikan video Fliix";
+				t2.setText(previewTxt);
 				String av = !live[1].isEmpty() ? live[1] : it[3];
 				if (!av.isEmpty()) Glide.with(PrivateChatActivity.this).load(av).circleCrop().into(iv);
 				else iv.setImageResource(R.drawable.ic_profile);
+				if (avRing != null) {
+					if (storyAuthorEmails.contains(it[0])) {
+						GradientDrawable ring = new GradientDrawable();
+						ring.setShape(GradientDrawable.OVAL);
+						ring.setColor(Color.TRANSPARENT);
+						ring.setStroke((int) (2 * d), Color.parseColor("#F97316"));
+						avRing.setBackground(ring);
+						avRing.setOnClickListener(new View.OnClickListener() {
+							@Override public void onClick(View v) { openProfileOrStory(it[0]); }
+						});
+					} else {
+						avRing.setBackground(null);
+						avRing.setOnClickListener(null);
+					}
+				}
 				holder.itemView.setOnClickListener(new View.OnClickListener() {
 					@Override public void onClick(View v) {
 						peerEmail = it[0];
@@ -535,12 +615,50 @@ public class PrivateChatActivity extends AppCompatActivity {
 				LinearLayout bubbleCol = new LinearLayout(parent.getContext());
 				bubbleCol.setId(android.R.id.content);
 				bubbleCol.setOrientation(LinearLayout.VERTICAL);
-				bubbleCol.setPadding((int) (13 * d), (int) (9 * d), (int) (13 * d), (int) (8 * d));
+				bubbleCol.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+				bubbleCol.setPadding((int) (14 * d), (int) (10 * d), (int) (14 * d), (int) (8 * d));
+
+				FrameLayout shareCard = new FrameLayout(parent.getContext());
+				shareCard.setId(android.R.id.widget_frame);
+				LinearLayout.LayoutParams scLp = new LinearLayout.LayoutParams((int) (185 * d), (int) (235 * d));
+				scLp.bottomMargin = (int) (6 * d);
+				shareCard.setLayoutParams(scLp);
+				GradientDrawable scBg = new GradientDrawable();
+				scBg.setColor(Color.parseColor("#0D111A"));
+				scBg.setCornerRadius(12 * d);
+				shareCard.setBackground(scBg);
+				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) shareCard.setClipToOutline(true);
+
+				ImageView ivShareThumb = new ImageView(parent.getContext());
+				ivShareThumb.setId(android.R.id.icon1);
+				ivShareThumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+				shareCard.addView(ivShareThumb, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+				ImageView ivSharePlay = new ImageView(parent.getContext());
+				ivSharePlay.setId(android.R.id.icon2);
+				ivSharePlay.setImageResource(R.drawable.ic_play);
+				ivSharePlay.setColorFilter(Color.parseColor("#E6FFFFFF"), PorterDuff.Mode.SRC_IN);
+				shareCard.addView(ivSharePlay, new FrameLayout.LayoutParams((int) (42 * d), (int) (42 * d), Gravity.CENTER));
+
+				TextView tvShareBadge = new TextView(parent.getContext());
+				tvShareBadge.setId(android.R.id.summary);
+				tvShareBadge.setTextColor(Color.WHITE);
+				tvShareBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+				tvShareBadge.setPadding((int) (8 * d), (int) (5 * d), (int) (8 * d), (int) (6 * d));
+				tvShareBadge.setBackground(new GradientDrawable(
+					GradientDrawable.Orientation.BOTTOM_TOP,
+					new int[]{Color.parseColor("#CC000000"), Color.TRANSPARENT}
+				));
+				shareCard.addView(tvShareBadge, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+
+				shareCard.setVisibility(View.GONE);
+				bubbleCol.addView(shareCard);
 
 				TextView tvMsg = new TextView(parent.getContext());
 				tvMsg.setId(android.R.id.text1);
 				tvMsg.setTextColor(Color.WHITE);
-				tvMsg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+				tvMsg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+				tvMsg.setLineSpacing(2 * d, 1f);
 				bubbleCol.addView(tvMsg);
 
 				TextView tvTime = new TextView(parent.getContext());
@@ -548,7 +666,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 				tvTime.setTextColor(Color.parseColor("#B3FFFFFF"));
 				tvTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
 				LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-				tLp.topMargin = (int) (3 * d);
+				tLp.topMargin = (int) (4 * d);
 				tLp.gravity = Gravity.END;
 				tvTime.setLayoutParams(tLp);
 				bubbleCol.addView(tvTime);
@@ -565,6 +683,10 @@ public class PrivateChatActivity extends AppCompatActivity {
 
 				ImageView ivAv = row.findViewById(android.R.id.icon);
 				LinearLayout bubbleCol = row.findViewById(android.R.id.content);
+				FrameLayout shareCard = row.findViewById(android.R.id.widget_frame);
+				ImageView ivShareThumb = row.findViewById(android.R.id.icon1);
+				ImageView ivSharePlay = row.findViewById(android.R.id.icon2);
+				TextView tvShareBadge = row.findViewById(android.R.id.summary);
 				TextView tvMsg = row.findViewById(android.R.id.text1);
 				TextView tvTime = row.findViewById(android.R.id.text2);
 
@@ -578,12 +700,51 @@ public class PrivateChatActivity extends AppCompatActivity {
 				}
 
 				GradientDrawable bg = new GradientDrawable();
-				bg.setColor(isMine ? accent : Color.parseColor("#191D28"));
-				bg.setCornerRadius(16 * d);
+				bg.setColor(isMine ? accent : Color.parseColor("#1B2030"));
+				float r = 18 * d;
+				float tail = 4 * d;
+				if (isMine) {
+					bg.setCornerRadii(new float[]{r, r, r, r, tail, tail, r, r});
+					bg.setStroke((int) (1 * d), Color.parseColor("#33FFFFFF"));
+				} else {
+					bg.setCornerRadii(new float[]{r, r, r, r, r, r, tail, tail});
+					bg.setStroke((int) (1 * d), Color.parseColor("#2E374D"));
+				}
 				bubbleCol.setBackground(bg);
 
-				tvMsg.setText(safeStr(m, "message", ""));
-				tvMsg.setMaxWidth((int) (265 * d));
+				String rawMsg = safeStr(m, "message", "");
+				if (rawMsg.startsWith("[FLIIX_SHARE:") && rawMsg.contains("]")) {
+					int endIdx = rawMsg.indexOf("]");
+					String meta = rawMsg.substring("[FLIIX_SHARE:".length(), endIdx);
+					String extraCap = rawMsg.substring(endIdx + 1).trim();
+					String[] parts = meta.split("\\|", -1);
+					final String sPostId = parts.length > 0 ? parts[0] : "";
+					String sType = parts.length > 1 ? parts[1] : "video";
+					String sUrl = parts.length > 2 ? parts[2] : "";
+					String sAuthor = parts.length > 3 ? parts[3] : "Pengguna";
+
+					shareCard.setVisibility(View.VISIBLE);
+					ivSharePlay.setVisibility("video".equals(sType) ? View.VISIBLE : View.GONE);
+					tvShareBadge.setText(("video".equals(sType) ? "Video Fliix • " : "Foto Fliix • ") + sAuthor);
+					if (!sUrl.isEmpty()) {
+						Glide.with(PrivateChatActivity.this).load(sUrl).centerCrop().into(ivShareThumb);
+					}
+					tvMsg.setText(extraCap.isEmpty() ? "Ketuk untuk buka di Fliix" : extraCap);
+					shareCard.setOnClickListener(new View.OnClickListener() {
+						@Override public void onClick(View v) {
+							Intent mi = new Intent(PrivateChatActivity.this, MainActivity.class);
+							mi.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+							mi.putExtra("open_fliix_post_id", sPostId);
+							startActivity(mi);
+						}
+					});
+				} else {
+					shareCard.setVisibility(View.GONE);
+					shareCard.setOnClickListener(null);
+					tvMsg.setText(rawMsg);
+				}
+
+				tvMsg.setMaxWidth((int) (260 * d));
 				tvTime.setText(formatShortTime(safeStr(m, "created_at", "")));
 			}
 

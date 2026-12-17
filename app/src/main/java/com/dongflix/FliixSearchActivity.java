@@ -47,6 +47,7 @@ public class FliixSearchActivity extends AppCompatActivity {
 
 	private final ArrayList<HashMap<String, Object>> allPosts = new ArrayList<>();
 	private final ArrayList<String[]> allUsers = new ArrayList<>();
+	private final java.util.HashSet<String> storyAuthorEmails = new java.util.HashSet<>();
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
@@ -58,6 +59,22 @@ public class FliixSearchActivity extends AppCompatActivity {
 		buildUi();
 		loadPosts();
 		loadUsers();
+		FeedStorageConfig.fetchStoriesFromSupabase(new FeedStorageConfig.SupabaseListCallback() {
+			@Override public void onSuccess(ArrayList<HashMap<String, Object>> stories) {
+				if (isFinishing() || isDestroyed()) return;
+				storyAuthorEmails.clear();
+				if (stories != null) {
+					for (HashMap<String, Object> s : stories) {
+						String em = safeStr(s, "author_email", "").trim().toLowerCase(Locale.US);
+						if (!em.isEmpty()) storyAuthorEmails.add(em);
+					}
+				}
+				if ("user".equals(activeTab) && rvResults != null && rvResults.getAdapter() != null) {
+					rvResults.getAdapter().notifyDataSetChanged();
+				}
+			}
+			@Override public void onError(String message) {}
+		});
 	}
 
 	private void buildUi() {
@@ -353,18 +370,23 @@ public class FliixSearchActivity extends AppCompatActivity {
 					row.setPadding((int) (10 * d), (int) (10 * d), (int) (10 * d), (int) (10 * d));
 					row.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+					FrameLayout avRing = new FrameLayout(parent.getContext());
+					avRing.setId(android.R.id.background);
+					LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams((int) (50 * d), (int) (50 * d));
+					iLp.rightMargin = (int) (12 * d);
+					avRing.setLayoutParams(iLp);
+
 					ImageView iv = new ImageView(parent.getContext());
 					iv.setId(android.R.id.icon);
-					LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams((int) (46 * d), (int) (46 * d));
-					iLp.rightMargin = (int) (12 * d);
-					iv.setLayoutParams(iLp);
+					iv.setLayoutParams(new FrameLayout.LayoutParams((int) (44 * d), (int) (44 * d), Gravity.CENTER));
 					iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
 					GradientDrawable bg = new GradientDrawable();
 					bg.setShape(GradientDrawable.OVAL);
 					bg.setColor(Color.parseColor("#1E293B"));
 					iv.setBackground(bg);
 					if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) iv.setClipToOutline(true);
-					row.addView(iv);
+					avRing.addView(iv);
+					row.addView(avRing);
 
 					LinearLayout col = new LinearLayout(parent.getContext());
 					col.setOrientation(LinearLayout.VERTICAL);
@@ -386,6 +408,7 @@ public class FliixSearchActivity extends AppCompatActivity {
 
 				@Override public void onBindViewHolder(@NonNull RecyclerView.ViewHolder h, int pos) {
 					final String[] u = matched.get(pos);
+					FrameLayout avRing = h.itemView.findViewById(android.R.id.background);
 					ImageView iv = h.itemView.findViewById(android.R.id.icon);
 					TextView t1 = h.itemView.findViewById(android.R.id.text1);
 					TextView t2 = h.itemView.findViewById(android.R.id.text2);
@@ -393,6 +416,26 @@ public class FliixSearchActivity extends AppCompatActivity {
 					t2.setText(u[2].isEmpty() ? u[0] : ("@" + u[2]));
 					if (!u[3].isEmpty()) Glide.with(FliixSearchActivity.this).load(u[3]).circleCrop().into(iv);
 					else iv.setImageResource(R.drawable.ic_profile);
+					if (avRing != null) {
+						if (storyAuthorEmails.contains(u[0])) {
+							GradientDrawable ring = new GradientDrawable();
+							ring.setShape(GradientDrawable.OVAL);
+							ring.setColor(Color.TRANSPARENT);
+							ring.setStroke((int) (2 * d), Color.parseColor("#F97316"));
+							avRing.setBackground(ring);
+							avRing.setOnClickListener(new View.OnClickListener() {
+								@Override public void onClick(View v) {
+									Intent mi = new Intent(FliixSearchActivity.this, MainActivity.class);
+									mi.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+									mi.putExtra("open_story_email", u[0]);
+									startActivity(mi);
+								}
+							});
+						} else {
+							avRing.setBackground(null);
+							avRing.setOnClickListener(null);
+						}
+					}
 					h.itemView.setOnClickListener(new View.OnClickListener() {
 						@Override public void onClick(View v) {
 							Intent pi = new Intent(FliixSearchActivity.this, ProfileActivity.class);
@@ -418,7 +461,9 @@ public class FliixSearchActivity extends AppCompatActivity {
 		final com.google.android.exoplayer2.ExoPlayer[] epRef = new com.google.android.exoplayer2.ExoPlayer[]{null};
 
 		if ("video".equals(mType) && !mUrl.isEmpty()) {
-			com.google.android.exoplayer2.ExoPlayer ep = new com.google.android.exoplayer2.ExoPlayer.Builder(this).build();
+			com.google.android.exoplayer2.ExoPlayer ep = new com.google.android.exoplayer2.ExoPlayer.Builder(this)
+				.setMediaSourceFactory(FeedVideoCache.getMediaSourceFactory(this))
+				.build();
 			ep.setRepeatMode(com.google.android.exoplayer2.Player.REPEAT_MODE_ONE);
 			ep.setMediaItem(com.google.android.exoplayer2.MediaItem.fromUri(mUrl));
 			ep.prepare();

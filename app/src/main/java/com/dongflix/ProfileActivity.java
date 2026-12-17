@@ -339,20 +339,55 @@ public class ProfileActivity extends AppCompatActivity {
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 
-		avatarDecor = new AvatarDecorationView(this, avatarSizeDp, false);
+		final FrameLayout avatarStoryRing = new FrameLayout(this);
 		LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
 		avLp.rightMargin = (int) (14 * d);
-		avatarDecor.setLayoutParams(avLp);
+		avatarStoryRing.setLayoutParams(avLp);
+
+		avatarDecor = new AvatarDecorationView(this, avatarSizeDp, false);
 		avatarDecor.bind(loadedPhotoUrl, loadedName, loadedFrameUrl);
+		final boolean[] hasProfileStory = new boolean[]{false};
+		final String profileEmail = targetUserKey != null ? targetUserKey.replace(",", ".").trim().toLowerCase(Locale.US) : "";
 		avatarDecor.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
-				showPhotoPreviewDialog();
+				if (hasProfileStory[0] && !profileEmail.isEmpty()) {
+					Intent mi = new Intent(ProfileActivity.this, MainActivity.class);
+					mi.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+					mi.putExtra("open_story_email", profileEmail);
+					startActivity(mi);
+				} else {
+					showPhotoPreviewDialog();
+				}
 			}
 		});
-		identityRow.addView(avatarDecor);
+		avatarStoryRing.addView(avatarDecor);
+		identityRow.addView(avatarStoryRing);
+
+		if (!profileEmail.isEmpty()) {
+			final float dp = d;
+			FeedStorageConfig.fetchStoriesFromSupabase(new FeedStorageConfig.SupabaseListCallback() {
+				@Override public void onSuccess(java.util.ArrayList<java.util.HashMap<String, Object>> stories) {
+					if (isFinishing() || isDestroyed() || stories == null) return;
+					for (java.util.HashMap<String, Object> s : stories) {
+						Object em = s.get("author_email");
+						if (em != null && profileEmail.equals(em.toString().trim().toLowerCase(Locale.US))) {
+							hasProfileStory[0] = true;
+							android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
+							ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+							ring.setColor(Color.TRANSPARENT);
+							ring.setStroke((int) (2.5f * dp), Color.parseColor("#F97316"));
+							avatarStoryRing.setPadding((int) (4 * dp), (int) (4 * dp), (int) (4 * dp), (int) (4 * dp));
+							avatarStoryRing.setBackground(ring);
+							break;
+						}
+					}
+				}
+				@Override public void onError(String message) {}
+			});
+		}
 
 		LinearLayout rightIdentityCol = new LinearLayout(this);
 		rightIdentityCol.setOrientation(LinearLayout.VERTICAL);
