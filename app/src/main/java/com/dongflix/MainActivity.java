@@ -5603,7 +5603,7 @@ public class MainActivity extends AppCompatActivity {
 					ivGlobe.setVisibility(View.GONE);
 					tvName.setText("Story kamu");
 					FirebaseUser fu = FirebaseAuth.getInstance().getCurrentUser();
-					String myPhoto = cachedPhotoUrl != null ? cachedPhotoUrl : "";
+					String myPhoto = currentPhotoUrl != null ? currentPhotoUrl : "";
 					if (!myPhoto.isEmpty()) {
 						Glide.with(MainActivity.this).load(myPhoto).circleCrop().into(ivAvatar);
 					} else if (fu != null && fu.getPhotoUrl() != null) {
@@ -5819,9 +5819,9 @@ public class MainActivity extends AppCompatActivity {
 				}
 				final FirebaseUser curUser = FirebaseAuth.getInstance().getCurrentUser();
 				final String email = curUser != null && curUser.getEmail() != null ? curUser.getEmail() : "";
-				final String aName = (cachedUserName != null && !cachedUserName.isEmpty()) ? cachedUserName : "Pengguna";
-				final String aUser = cachedUsername != null ? cachedUsername : "";
-				final String aAvatar = cachedPhotoUrl != null ? cachedPhotoUrl : "";
+				final String aName = (currentDisplayName != null && !currentDisplayName.isEmpty()) ? currentDisplayName : "Pengguna";
+				final String aUser = currentUsername != null ? currentUsername : "";
+				final String aAvatar = currentPhotoUrl != null ? currentPhotoUrl : "";
 
 				btnSubmit.setEnabled(false);
 				btnSubmit.setText("Mengunggah...");
