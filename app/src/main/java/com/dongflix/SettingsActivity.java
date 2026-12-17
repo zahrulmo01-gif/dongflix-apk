@@ -414,7 +414,7 @@ public class SettingsActivity extends AppCompatActivity {
 		// 2. Di bawahnya: Pengaturan Aplikasi -> Tema, Kualitas Default
 		body.addView(buildSectionLabel("Pengaturan aplikasi", d, 18));
 		LinearLayout appPrefsCard = createSectionCard(d);
-		int icTheme = resolveDrawableRes(new String[]{"ic_fill", "ic_settings"}, R.drawable.ic_fill);
+		int icTheme = R.drawable.ic_palette;
 		int icQuality = resolveDrawableRes(new String[]{"ic_server", "ic_sort"}, R.drawable.ic_server);
 
 		tvThemeValue = new TextView(this);
@@ -434,7 +434,7 @@ public class SettingsActivity extends AppCompatActivity {
 
 		appPrefsCard.addView(buildRowDivider(d));
 
-		int icAppIcon = resolveDrawableRes(new String[]{"ic_apps", "ic_grid", "ic_fill"}, R.drawable.ic_fill);
+		int icAppIcon = R.drawable.ic_app_grid;
 		tvAppIconValue = new TextView(this);
 		appPrefsCard.addView(buildValueRowItem(
 			icAppIcon,
