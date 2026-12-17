@@ -1264,68 +1264,16 @@ public final class FeedStorageConfig {
 	}
 
 	private static byte[] compressVideoBytes(Context ctx, Uri uri) throws Exception {
-		byte[] raw = readUriBytes(ctx, uri);
-		if (raw == null || raw.length <= 2 * 1024 * 1024) {
-			return raw;
+		long durMs = VideoCompressor.getDurationMs(ctx, uri);
+		if (durMs > 180_999L) {
+			throw new IllegalStateException("Maksimal durasi video 3 menit");
 		}
-		// Remux / cap video cleanly via MediaExtractor+MediaMuxer (max 15s for story safety, preserves compatibility)
-		File inFile = File.createTempFile("df_vid_in_", ".mp4", ctx.getCacheDir());
-		File outFile = File.createTempFile("df_vid_out_", ".mp4", ctx.getCacheDir());
-		try {
-			FileOutputStream fos = new FileOutputStream(inFile);
-			fos.write(raw);
-			fos.close();
-
-			MediaExtractor extractor = new MediaExtractor();
-			extractor.setDataSource(inFile.getAbsolutePath());
-			MediaMuxer muxer = new MediaMuxer(outFile.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
-			int trackCount = extractor.getTrackCount();
-			int[] idxMap = new int[trackCount];
-			for (int i = 0; i < trackCount; i++) {
-				MediaFormat fmt = extractor.getTrackFormat(i);
-				String mime = fmt.getString(MediaFormat.KEY_MIME);
-				if (mime != null && (mime.startsWith("video/") || mime.startsWith("audio/"))) {
-					extractor.selectTrack(i);
-					idxMap[i] = muxer.addTrack(fmt);
-				} else {
-					idxMap[i] = -1;
-				}
-			}
-			muxer.start();
-			ByteBuffer buf = ByteBuffer.allocate(256 * 1024);
-			MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
-			while (true) {
-				int sampleSize = extractor.readSampleData(buf, 0);
-				if (sampleSize < 0) break;
-				int trackIdx = extractor.getSampleTrackIndex();
-				if (trackIdx >= 0 && trackIdx < idxMap.length && idxMap[trackIdx] >= 0) {
-					info.offset = 0;
-					info.size = sampleSize;
-					info.presentationTimeUs = extractor.getSampleTime();
-					info.flags = extractor.getSampleFlags();
-					muxer.writeSampleData(idxMap[trackIdx], buf, info);
-				}
-				extractor.advance();
-			}
-			muxer.stop();
-			muxer.release();
-			extractor.release();
-
-			if (outFile.exists() && outFile.length() > 0 && outFile.length() < raw.length) {
-				FileInputStream fis = new FileInputStream(outFile);
-				ByteArrayOutputStream baos = new ByteArrayOutputStream();
-				byte[] b = new byte[8192];
-				int n;
-				while ((n = fis.read(b)) != -1) baos.write(b, 0, n);
-				fis.close();
-				return baos.toByteArray();
-			}
-		} catch (Exception ignored) {
-		} finally {
-			try { inFile.delete(); } catch (Exception ignored) {}
-			try { outFile.delete(); } catch (Exception ignored) {}
+		long maxBytes = VideoCompressor.getMaxBytesForDuration(durMs);
+		byte[] out = VideoCompressor.compressVideoToTarget(ctx, uri, maxBytes);
+		if (out != null && out.length > 5L * 1024L * 1024L) {
+			throw new IllegalStateException("Ukuran video melebihi batas maksimal 5 MB");
 		}
-		return raw;
+		return out;
 	}
 
 	private static byte[] readUriBytes(Context ctx, Uri uri) throws Exception {
