@@ -77,9 +77,12 @@ public class MainActivity extends AppCompatActivity {
 	private TextView textHeroTitle, textHeroDesc, textHeroEpsBadge, textHeroStatusBadge, textSeeAll, btnClearSearch, textSearchSectionLabel;
 	private TextView textPopularDongflixSeeAll, textRomanceSeeAll;
 	private TextView textCultivationSeeAll, textCompletedSeeAll, textComedySeeAll, textMysterySeeAll, textMovieSeeAll;
-	private ImageView imgHeroBanner, imgHeroBgBlur, imgPlayIcon, imgHeroFavorite, imgTopNotif, imgTopChat, imgUserAvatar;
+	private ImageView imgHeroBanner, imgHeroBgBlur, imgPlayIcon, imgHeroFavorite, imgTopNotif, imgTopChat, imgHeaderSearch, imgUserAvatar;
 	private LinearLayout btnHeroPlay, indicatorCapsule, searchBarContainer;
-	private FrameLayout btnHeroFavorite, btnTopNotif, btnTopChat, topActionPill, heroCardStage;
+	private FrameLayout btnHeroFavorite, btnTopNotif, btnTopChat, btnHeaderSearch, topActionPill, heroCardStage;
+	private LinearLayout layoutFeed;
+	private RecyclerView recyclerFeedList;
+	private String activeFeedFilter = "Semua";
 	private View topActionPillBlurBg, heroContainer, heroSliderCard, heroCardScrim;
 	private View dot0, dot1, dot2, dot3, dot4;
 	private EditText inputSearch;
@@ -450,6 +453,10 @@ public class MainActivity extends AppCompatActivity {
 			imgTopChat.setImageResource(chatRes);
 			imgTopChat.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
 		}
+		if (imgHeaderSearch != null) {
+			imgHeaderSearch.setImageResource(R.drawable.ic_search);
+			imgHeaderSearch.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+		}
 	}
 
 	private String formatRemainingMinutesText(Map<String, Object> item) {
@@ -473,7 +480,7 @@ public class MainActivity extends AppCompatActivity {
 		if (slot == 0) return 0; // Beranda
 		if (slot == 1) return 1; // Jelajahi
 		if (slot == 2) return 2; // Pustaka
-		if (slot == 3) return 4; // Cari (di sebelah kiri Akun)
+		if (slot == 3) return 4; // Feed (di sebelah kiri Akun)
 		return 3; // Akun
 	}
 
@@ -739,7 +746,7 @@ public class MainActivity extends AppCompatActivity {
 			imgSearch.setVisibility(View.VISIBLE);
 			imgSearch.setAlpha(1f);
 			imgSearch.setImageAlpha(255);
-			imgSearch.setImageResource(sel ? R.drawable.ic_search_bold : R.drawable.ic_search);
+			imgSearch.setImageResource(R.drawable.ic_feed);
 			imgSearch.setColorFilter(sel ? activeColor : inactiveColor, PorterDuff.Mode.SRC_IN);
 		}
 		syncNavbarProfileIcon();
@@ -1491,6 +1498,10 @@ public class MainActivity extends AppCompatActivity {
 		final float d = getResources().getDisplayMetrics().density;
 		LinearLayoutManager lm = new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false);
 		recyclerHeroSlider.setLayoutManager(lm);
+		recyclerHeroSlider.setClipToPadding(false);
+		recyclerHeroSlider.setClipChildren(false);
+		int peekPad = (int) (22 * d);
+		recyclerHeroSlider.setPadding(peekPad, 0, peekPad, 0);
 		if (heroSnapHelper == null) {
 			heroSnapHelper = new PagerSnapHelper();
 			heroSnapHelper.attachToRecyclerView(recyclerHeroSlider);
@@ -1548,7 +1559,7 @@ public class MainActivity extends AppCompatActivity {
 				renderHeroLeaderboardCard();
 				FrameLayout wrap = new FrameLayout(parent.getContext());
 				wrap.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (228 * d)));
-				wrap.setPadding((int) (16 * d), 0, (int) (16 * d), 0);
+				wrap.setPadding((int) (6 * d), 0, (int) (6 * d), 0);
 				if (heroLeaderboardCard.getParent() instanceof ViewGroup) {
 					((ViewGroup) heroLeaderboardCard.getParent()).removeView(heroLeaderboardCard);
 				}
@@ -4607,8 +4618,11 @@ public class MainActivity extends AppCompatActivity {
 		topActionPillBlurBg = findViewById(R.id.top_action_pill_blur_bg);
 		btnTopNotif = findViewById(R.id.btn_top_search);
 		btnTopChat = findViewById(R.id.btn_top_chat);
+		btnHeaderSearch = findViewById(R.id.btn_header_search);
 		imgTopNotif = findViewById(R.id.img_top_search);
 		imgTopChat = findViewById(R.id.img_top_chat);
+		imgHeaderSearch = findViewById(R.id.img_header_search);
+		layoutFeed = findViewById(R.id.layout_feed);
 		navbarExpanded = findViewById(R.id.navbar);
 		btnCompactHome = findViewById(R.id.btn_compact_home);
 		miniPlayerInlineSlot = findViewById(R.id.mini_player_inline_slot);
@@ -4678,6 +4692,12 @@ public class MainActivity extends AppCompatActivity {
 			btnTopChat.setOnClickListener(new View.OnClickListener() {
 				@Override
 				public void onClick(View v) { startActivity(new Intent(MainActivity.this, ChatActivity.class)); }
+			});
+		}
+		if (btnHeaderSearch != null) {
+			btnHeaderSearch.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) { selectNavTabByIndex(5, true); }
 			});
 		}
 		if (gridview1 != null) {
@@ -4917,12 +4937,15 @@ public class MainActivity extends AppCompatActivity {
 
 	private void selectNavTabByIndex(int idx, boolean animatePill) {
 		activeNavTabIndex = idx;
-		snapPillToTab(idx, animatePill);
+		if (idx <= 4) {
+			snapPillToTab(idx, animatePill);
+		}
 		View[] pages = {
 			findViewById(R.id.main_scroll_view),
 			findViewById(R.id.layout_jelajahi),
 			findViewById(R.id.layout_favorite),
 			findViewById(R.id.layout_profile),
+			findViewById(R.id.layout_feed),
 			findViewById(R.id.layout_search)
 		};
 		for (View p : pages) {
@@ -4935,17 +4958,26 @@ public class MainActivity extends AppCompatActivity {
 		}
 		syncNavbarTabIcons(idx);
 
-		if (idx == 4) {
-			if (pages[4] != null) {
-				pages[4].setVisibility(View.VISIBLE);
-				pages[4].setAlpha(0f);
-				pages[4].animate().alpha(1f).setDuration(150).start();
+		if (idx == 5) {
+			if (pages[5] != null) {
+				pages[5].setVisibility(View.VISIBLE);
+				pages[5].setAlpha(0f);
+				pages[5].animate().alpha(1f).setDuration(150).start();
 			}
 			showKeyboardOnSearch();
 			return;
 		}
 
 		hideKeyboard();
+		if (idx == 4) {
+			if (pages[4] != null) {
+				pages[4].setVisibility(View.VISIBLE);
+				pages[4].setAlpha(0f);
+				pages[4].animate().alpha(1f).setDuration(150).start();
+			}
+			renderFeedSection();
+			return;
+		}
 		if (idx == 0) {
 			if (pages[0] != null) {
 				pages[0].setVisibility(View.VISIBLE);
@@ -5193,11 +5225,241 @@ public class MainActivity extends AppCompatActivity {
 			btnCircleSearch.setOnClickListener(new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
-					selectNavTabByIndex(4, true);
+					selectNavTabByIndex(5, true);
 				}
 			});
 		}
 		selectNavTabByIndex(0, false);
+	}
+
+	private void renderFeedSection() {
+		if (layoutFeed == null) return;
+		float d = getResources().getDisplayMetrics().density;
+		if (layoutFeed.getChildCount() == 0) {
+			int statusH = 0;
+			int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
+			if (resId > 0) statusH = getResources().getDimensionPixelSize(resId);
+
+			LinearLayout header = new LinearLayout(this);
+			header.setOrientation(LinearLayout.VERTICAL);
+			header.setPadding((int) (16 * d), statusH + (int) (14 * d), (int) (16 * d), (int) (10 * d));
+
+			TextView tvTitle = new TextView(this);
+			tvTitle.setText("Feed Terbaru");
+			tvTitle.setTextColor(Color.WHITE);
+			tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f);
+			header.addView(tvTitle);
+
+			TextView tvSub = new TextView(this);
+			tvSub.setText("Rekomendasi & episode terbaru yang baru rilis");
+			tvSub.setTextColor(Color.parseColor("#94A3B8"));
+			tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+			LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			subLp.topMargin = (int) (2 * d);
+			tvSub.setLayoutParams(subLp);
+			header.addView(tvSub);
+
+			final LinearLayout chipRow = new LinearLayout(this);
+			chipRow.setOrientation(LinearLayout.HORIZONTAL);
+			LinearLayout.LayoutParams crLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			crLp.topMargin = (int) (12 * d);
+			chipRow.setLayoutParams(crLp);
+
+			final String[] filters = new String[]{"Semua", "Ongoing", "Tamat", "Movie"};
+			final int accent = ThemeAccentHelper.getPrimaryColor(this);
+			for (final String f : filters) {
+				final TextView chip = new TextView(this);
+				chip.setText(f);
+				chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+				chip.setPadding((int) (14 * d), (int) (7 * d), (int) (14 * d), (int) (7 * d));
+				LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+				);
+				cLp.rightMargin = (int) (8 * d);
+				chip.setLayoutParams(cLp);
+				boolean sel = f.equals(activeFeedFilter);
+				GradientDrawable cBg = new GradientDrawable();
+				cBg.setCornerRadius(100 * d);
+				cBg.setColor(sel ? accent : Color.parseColor("#141923"));
+				if (!sel) cBg.setStroke(1, Color.parseColor("#1FFFFFFF"));
+				chip.setBackground(cBg);
+				chip.setTextColor(sel ? Color.WHITE : Color.parseColor("#CBD5E1"));
+				chip.setOnClickListener(new View.OnClickListener() {
+					@Override
+					public void onClick(View v) {
+						activeFeedFilter = f;
+						for (int k = 0; k < chipRow.getChildCount(); k++) {
+							View child = chipRow.getChildAt(k);
+							if (child instanceof TextView) {
+								TextView tv = (TextView) child;
+								boolean s = filters[k].equals(activeFeedFilter);
+								GradientDrawable bg = new GradientDrawable();
+								bg.setCornerRadius(100 * d);
+								bg.setColor(s ? ThemeAccentHelper.getPrimaryColor(MainActivity.this) : Color.parseColor("#141923"));
+								if (!s) bg.setStroke(1, Color.parseColor("#1FFFFFFF"));
+								tv.setBackground(bg);
+								tv.setTextColor(s ? Color.WHITE : Color.parseColor("#CBD5E1"));
+							}
+						}
+						updateFeedAdapterData();
+					}
+				});
+				chipRow.addView(chip);
+			}
+			header.addView(chipRow);
+			layoutFeed.addView(header);
+
+			recyclerFeedList = new RecyclerView(this);
+			recyclerFeedList.setLayoutManager(new LinearLayoutManager(this));
+			recyclerFeedList.setClipToPadding(false);
+			recyclerFeedList.setPadding((int) (16 * d), (int) (4 * d), (int) (16 * d), (int) (165 * d));
+			recyclerFeedList.setOverScrollMode(View.OVER_SCROLL_NEVER);
+			recyclerFeedList.setLayoutParams(new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+			));
+			attachRecyclerScrollListener(recyclerFeedList);
+			layoutFeed.addView(recyclerFeedList);
+		}
+		updateFeedAdapterData();
+	}
+
+	private void updateFeedAdapterData() {
+		if (recyclerFeedList == null) return;
+		final ArrayList<HashMap<String, Object>> filtered = new ArrayList<>();
+		if (listMap != null) {
+			for (HashMap<String, Object> item : listMap) {
+				if (item == null || item.containsKey("is_loading")) continue;
+				String status = safeStr(item, "status", "").toLowerCase(Locale.US);
+				String type = safeStr(item, "type", "").toLowerCase(Locale.US);
+				if ("Semua".equals(activeFeedFilter)) {
+					filtered.add(item);
+				} else if ("Ongoing".equals(activeFeedFilter) && status.contains("ongoing")) {
+					filtered.add(item);
+				} else if ("Tamat".equals(activeFeedFilter) && (status.contains("completed") || status.contains("tamat"))) {
+					filtered.add(item);
+				} else if ("Movie".equals(activeFeedFilter) && (type.contains("movie") || status.contains("movie"))) {
+					filtered.add(item);
+				}
+			}
+		}
+		final float d = getResources().getDisplayMetrics().density;
+		final int accent = ThemeAccentHelper.getPrimaryColor(this);
+		recyclerFeedList.setAdapter(new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+			@NonNull
+			@Override
+			public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+				LinearLayout card = new LinearLayout(parent.getContext());
+				card.setOrientation(LinearLayout.HORIZONTAL);
+				card.setGravity(Gravity.CENTER_VERTICAL);
+				card.setPadding((int) (12 * d), (int) (12 * d), (int) (12 * d), (int) (12 * d));
+				LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+				);
+				lp.bottomMargin = (int) (12 * d);
+				card.setLayoutParams(lp);
+				GradientDrawable bg = new GradientDrawable();
+				bg.setColor(Color.parseColor("#12151C"));
+				bg.setCornerRadius(16 * d);
+				bg.setStroke(1, Color.parseColor("#18FFFFFF"));
+				card.setBackground(bg);
+
+				ImageView ivCover = new ImageView(parent.getContext());
+				ivCover.setId(android.R.id.icon);
+				LinearLayout.LayoutParams ivLp = new LinearLayout.LayoutParams((int) (84 * d), (int) (114 * d));
+				ivLp.rightMargin = (int) (12 * d);
+				ivCover.setLayoutParams(ivLp);
+				ivCover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+				GradientDrawable imgClip = new GradientDrawable();
+				imgClip.setCornerRadius(12 * d);
+				imgClip.setColor(Color.parseColor("#1B1E28"));
+				ivCover.setBackground(imgClip);
+				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+					ivCover.setClipToOutline(true);
+				}
+				card.addView(ivCover);
+
+				LinearLayout col = new LinearLayout(parent.getContext());
+				col.setOrientation(LinearLayout.VERTICAL);
+				col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+				TextView tvTitle = new TextView(parent.getContext());
+				tvTitle.setId(android.R.id.title);
+				tvTitle.setTextColor(Color.WHITE);
+				tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+				tvTitle.setMaxLines(2);
+				tvTitle.setEllipsize(TextUtils.TruncateAt.END);
+				col.addView(tvTitle);
+
+				TextView tvMeta = new TextView(parent.getContext());
+				tvMeta.setId(android.R.id.text1);
+				tvMeta.setTextColor(accent);
+				tvMeta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+				LinearLayout.LayoutParams mLp = new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+				);
+				mLp.topMargin = (int) (4 * d);
+				tvMeta.setLayoutParams(mLp);
+				col.addView(tvMeta);
+
+				TextView tvDesc = new TextView(parent.getContext());
+				tvDesc.setId(android.R.id.text2);
+				tvDesc.setTextColor(Color.parseColor("#94A3B8"));
+				tvDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+				tvDesc.setMaxLines(2);
+				tvDesc.setEllipsize(TextUtils.TruncateAt.END);
+				LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+				);
+				dLp.topMargin = (int) (6 * d);
+				tvDesc.setLayoutParams(dLp);
+				col.addView(tvDesc);
+
+				card.addView(col);
+				return new RecyclerView.ViewHolder(card) {};
+			}
+
+			@Override
+			public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int pos) {
+				final HashMap<String, Object> item = filtered.get(pos);
+				View root = holder.itemView;
+				ImageView ivCover = root.findViewById(android.R.id.icon);
+				TextView tvTitle = root.findViewById(android.R.id.title);
+				TextView tvMeta = root.findViewById(android.R.id.text1);
+				TextView tvDesc = root.findViewById(android.R.id.text2);
+
+				String title = safeStr(item, "title", "Tanpa Judul");
+				String ep = safeStr(item, "episode", "");
+				String status = safeStr(item, "status", "Ongoing");
+				String desc = safeStr(item, "synopsis", safeStr(item, "description", "Tonton episode terbaru di Dongflix."));
+				String poster = safeStr(item, "poster", safeStr(item, "image", ""));
+
+				tvTitle.setText(title);
+				tvMeta.setText((ep.isEmpty() ? "" : ("Ep " + ep + " • ")) + status);
+				tvDesc.setText(desc);
+
+				if (!poster.isEmpty()) {
+					Glide.with(MainActivity.this).load(poster).centerCrop().into(ivCover);
+				} else {
+					ivCover.setImageResource(R.drawable.default_image);
+				}
+
+				root.setOnClickListener(new View.OnClickListener() {
+					@Override
+					public void onClick(View v) {
+						openWatchBySlug(safeStr(item, "slug", ""));
+					}
+				});
+			}
+
+			@Override
+			public int getItemCount() {
+				return filtered.size();
+			}
+		});
 	}
 
 	public void setGridViewHeightBasedOnChildren(final GridView gv, final int columns) {
