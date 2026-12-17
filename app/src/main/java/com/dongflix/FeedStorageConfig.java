@@ -1111,7 +1111,7 @@ public final class FeedStorageConfig {
 		BitmapFactory.Options opts = new BitmapFactory.Options();
 		opts.inJustDecodeBounds = true;
 		BitmapFactory.decodeByteArray(raw, 0, raw.length, opts);
-		int maxDim = 1280;
+		int maxDim = 960;
 		int sample = 1;
 		while ((opts.outWidth / sample) > maxDim * 2 || (opts.outHeight / sample) > maxDim * 2) {
 			sample *= 2;
@@ -1129,7 +1129,7 @@ public final class FeedStorageConfig {
 			bmp = scaled;
 		}
 		ByteArrayOutputStream baos = new ByteArrayOutputStream();
-		bmp.compress(Bitmap.CompressFormat.JPEG, 78, baos);
+		bmp.compress(Bitmap.CompressFormat.JPEG, 65, baos);
 		bmp.recycle();
 		return baos.toByteArray();
 	}
