@@ -8382,9 +8382,7 @@ public class MainActivity extends AppCompatActivity {
 					if (initVs.width > 0 && initVs.height > 0) {
 						aspectFrame.setAspectRatio((float) initVs.width / (float) initVs.height);
 						boolean isPortrait = initVs.height > initVs.width;
-						aspectFrame.setResizeMode(isPortrait
-							? com.google.android.exoplayer2.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-							: com.google.android.exoplayer2.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
+						aspectFrame.setResizeMode(com.google.android.exoplayer2.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
 						afLp.gravity = isPortrait ? (Gravity.TOP | Gravity.CENTER_HORIZONTAL) : Gravity.CENTER;
 						aspectFrame.setLayoutParams(afLp);
 					}
@@ -8399,9 +8397,7 @@ public class MainActivity extends AppCompatActivity {
 							if (vs.width > 0 && vs.height > 0) {
 								aspectFrame.setAspectRatio((float) vs.width / (float) vs.height);
 								boolean isPortrait = vs.height > vs.width;
-								aspectFrame.setResizeMode(isPortrait
-									? com.google.android.exoplayer2.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-									: com.google.android.exoplayer2.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
+								aspectFrame.setResizeMode(com.google.android.exoplayer2.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
 								afLp.gravity = isPortrait ? (Gravity.TOP | Gravity.CENTER_HORIZONTAL) : Gravity.CENTER;
 								aspectFrame.setLayoutParams(afLp);
 							}
