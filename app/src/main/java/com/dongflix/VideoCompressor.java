@@ -31,20 +31,20 @@ import java.nio.FloatBuffer;
 
 /**
  * Hardware-accelerated video compressor using MediaCodec + MediaMuxer + EGL/GLES20.
- * Enforces strict byte-size targets based on video duration:
- * - <= 1 min: <= 1 MB
- * - 1..2 min: <= 3 MB
- * - 2..3 min: <= 5 MB
+ * Enforces clear quality within max 8 MB cap based on video duration:
+ * - <= 1 min: <= 2.5 MB (720p clear)
+ * - 1..2 min: <= 5 MB
+ * - 2..3 min: <= 8 MB
  */
 public class VideoCompressor {
 
 	public static long getMaxBytesForDuration(long durationMs) {
 		if (durationMs <= 60_000L) {
-			return 1L * 1024L * 1024L;
+			return 2_500_000L;
 		} else if (durationMs <= 120_000L) {
-			return 3L * 1024L * 1024L;
-		} else {
 			return 5L * 1024L * 1024L;
+		} else {
+			return 8L * 1024L * 1024L;
 		}
 	}
 
@@ -97,20 +97,20 @@ public class VideoCompressor {
 			}
 
 			double durSec = Math.max(1.0, durMs / 1000.0);
-			int maxDim1 = (maxBytes <= 1_100_000L) ? 480 : (maxBytes <= 3_200_000L ? 640 : 720);
-			long targetTotalBps = (long) ((maxBytes * 0.85 * 8.0) / durSec);
-			// Reserve ~64kbps for audio if audio fits, otherwise ~40kbps
-			long audioBudgetBps = Math.min(64_000L, targetTotalBps / 3L);
-			int videoBitrate1 = (int) Math.max(80_000L, Math.min(1_600_000L, targetTotalBps - audioBudgetBps));
+			int maxDim1 = 720;
+			long targetTotalBps = (long) ((maxBytes * 0.88 * 8.0) / durSec);
+			// Reserve ~64kbps for audio
+			long audioBudgetBps = Math.min(64_000L, targetTotalBps / 4L);
+			int videoBitrate1 = (int) Math.max(350_000L, Math.min(2_200_000L, targetTotalBps - audioBudgetBps));
 
 			boolean ok = transcodeFile(inFile, outFile1, srcW, srcH, rotation, maxDim1, videoBitrate1, maxBytes);
 			if (ok && outFile1.exists() && outFile1.length() > 0 && outFile1.length() <= maxBytes) {
 				return readFileBytes(outFile1);
 			}
 
-			// Second tighter pass if still larger than maxBytes
-			int maxDim2 = 360;
-			int videoBitrate2 = (int) Math.max(60_000L, (long) (videoBitrate1 * 0.55));
+			// Second pass at 540p if still larger than maxBytes (keeps video sharp)
+			int maxDim2 = 540;
+			int videoBitrate2 = (int) Math.max(250_000L, (long) (videoBitrate1 * 0.65));
 			boolean ok2 = transcodeFile(inFile, outFile2, srcW, srcH, rotation, maxDim2, videoBitrate2, maxBytes);
 			if (ok2 && outFile2.exists() && outFile2.length() > 0) {
 				if (!outFile1.exists() || outFile2.length() < outFile1.length()) {

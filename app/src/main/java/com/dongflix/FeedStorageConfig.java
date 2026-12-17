@@ -1270,8 +1270,8 @@ public final class FeedStorageConfig {
 		}
 		long maxBytes = VideoCompressor.getMaxBytesForDuration(durMs);
 		byte[] out = VideoCompressor.compressVideoToTarget(ctx, uri, maxBytes);
-		if (out != null && out.length > 5L * 1024L * 1024L) {
-			throw new IllegalStateException("Ukuran video melebihi batas maksimal 5 MB");
+		if (out != null && out.length > 8L * 1024L * 1024L) {
+			throw new IllegalStateException("Ukuran video melebihi batas maksimal 8 MB");
 		}
 		return out;
 	}

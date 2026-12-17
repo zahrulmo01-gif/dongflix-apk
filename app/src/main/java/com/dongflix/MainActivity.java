@@ -95,8 +95,26 @@ public class MainActivity extends AppCompatActivity {
 	private final ArrayList<android.media.MediaPlayer> activeFeedVideoPlayers = new ArrayList<>();
 	private final ArrayList<com.google.android.exoplayer2.ExoPlayer> activeFeedExoPlayers = new ArrayList<>();
 	private final HashMap<Integer, com.google.android.exoplayer2.ExoPlayer> feedPlayersByPos = new HashMap<>();
+	private final java.util.LinkedHashMap<String, com.google.android.exoplayer2.ExoPlayer> feedExoCache =
+		new java.util.LinkedHashMap<String, com.google.android.exoplayer2.ExoPlayer>(16, 0.75f, true) {
+			@Override
+			protected boolean removeEldestEntry(Map.Entry<String, com.google.android.exoplayer2.ExoPlayer> eldest) {
+				if (size() > 10) {
+					com.google.android.exoplayer2.ExoPlayer old = eldest.getValue();
+					if (old != null) {
+						activeFeedExoPlayers.remove(old);
+						feedPlayerListeners.remove(old);
+						try { old.release(); } catch (Exception ignored) {}
+					}
+					return true;
+				}
+				return false;
+			}
+		};
+	private final HashMap<com.google.android.exoplayer2.ExoPlayer, com.google.android.exoplayer2.Player.Listener> feedPlayerListeners = new HashMap<>();
 	private final java.util.HashSet<String> countedViewPostIds = new java.util.HashSet<>();
 	private int currentFeedSnapPos = 0;
+	private int lastPlayedFeedPos = -1;
 	private boolean isFeedPostsLoading = false;
 	private final ArrayList<ImageView> activeFeedSpeakerIcons = new ArrayList<>();
 	private ImageView ivFeedLogoHeader;
@@ -4492,6 +4510,16 @@ public class MainActivity extends AppCompatActivity {
 		}
 		chatTickerHandler.removeCallbacksAndMessages(null);
 		jelajahiPagingHandler.removeCallbacksAndMessages(null);
+		feedSeekHandler.removeCallbacksAndMessages(null);
+		for (com.google.android.exoplayer2.ExoPlayer ep : feedExoCache.values()) {
+			try { if (ep != null) ep.release(); } catch (Exception ignored) {}
+		}
+		feedExoCache.clear();
+		feedPlayerListeners.clear();
+		for (com.google.android.exoplayer2.ExoPlayer ep : activeFeedExoPlayers) {
+			try { if (ep != null) ep.release(); } catch (Exception ignored) {}
+		}
+		activeFeedExoPlayers.clear();
 		super.onDestroy();
 	}
 
@@ -5432,7 +5460,6 @@ public class MainActivity extends AppCompatActivity {
 			FrameLayout.LayoutParams rflLp = new FrameLayout.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 			);
-			rflLp.topMargin = statusH;
 			recyclerFeedList.setLayoutParams(rflLp);
 			feedFrame.addView(recyclerFeedList);
 
@@ -5686,16 +5713,23 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void playOnlyFeedReelAt(int targetPos) {
+		boolean posChanged = (targetPos != lastPlayedFeedPos);
 		for (Map.Entry<Integer, com.google.android.exoplayer2.ExoPlayer> entry : feedPlayersByPos.entrySet()) {
 			com.google.android.exoplayer2.ExoPlayer p = entry.getValue();
 			if (p == null) continue;
 			try {
 				if (entry.getKey() == targetPos && activeNavTabIndex == 4) {
+					if (posChanged) {
+						p.seekTo(0L);
+					}
 					p.play();
 				} else {
 					p.pause();
 				}
 			} catch (Exception ignored) {}
+		}
+		if (activeNavTabIndex == 4) {
+			lastPlayedFeedPos = targetPos;
 		}
 	}
 
@@ -8173,10 +8207,16 @@ public class MainActivity extends AppCompatActivity {
 		activeFeedVideoPlayers.clear();
 		activeFeedSpeakerIcons.clear();
 		feedPlayersByPos.clear();
-		for (com.google.android.exoplayer2.ExoPlayer p : activeFeedExoPlayers) {
-			try { if (p != null) p.release(); } catch (Exception ignored) {}
+		lastPlayedFeedPos = -1;
+		for (int i = activeFeedExoPlayers.size() - 1; i >= 0; i--) {
+			com.google.android.exoplayer2.ExoPlayer p = activeFeedExoPlayers.get(i);
+			if (p != null && !feedExoCache.containsValue(p)) {
+				try { p.release(); } catch (Exception ignored) {}
+				activeFeedExoPlayers.remove(i);
+			} else if (p != null) {
+				try { p.pause(); } catch (Exception ignored) {}
+			}
 		}
-		activeFeedExoPlayers.clear();
 		feedSeekHandler.removeCallbacksAndMessages(null);
 
 		final float d = getResources().getDisplayMetrics().density;
@@ -8223,12 +8263,22 @@ public class MainActivity extends AppCompatActivity {
 				Object tag = holder.itemView.getTag();
 				if (tag instanceof com.google.android.exoplayer2.ExoPlayer) {
 					com.google.android.exoplayer2.ExoPlayer ep = (com.google.android.exoplayer2.ExoPlayer) tag;
-					activeFeedExoPlayers.remove(ep);
 					int adapterPos = holder.getAdapterPosition();
 					if (adapterPos != RecyclerView.NO_POSITION && feedPlayersByPos.get(adapterPos) == ep) {
 						feedPlayersByPos.remove(adapterPos);
 					}
-					try { ep.release(); } catch (Exception ignored) {}
+					com.google.android.exoplayer2.Player.Listener oldL = feedPlayerListeners.remove(ep);
+					if (oldL != null) {
+						try { ep.removeListener(oldL); } catch (Exception ignored) {}
+					}
+					try {
+						ep.pause();
+						ep.clearVideoSurface();
+					} catch (Exception ignored) {}
+					if (!feedExoCache.containsValue(ep)) {
+						activeFeedExoPlayers.remove(ep);
+						try { ep.release(); } catch (Exception ignored) {}
+					}
 					holder.itemView.setTag(null);
 				}
 			}
@@ -8240,11 +8290,21 @@ public class MainActivity extends AppCompatActivity {
 				Object oldTag = page.getTag();
 				if (oldTag instanceof com.google.android.exoplayer2.ExoPlayer) {
 					com.google.android.exoplayer2.ExoPlayer oldEp = (com.google.android.exoplayer2.ExoPlayer) oldTag;
-					activeFeedExoPlayers.remove(oldEp);
 					if (feedPlayersByPos.get(pos) == oldEp) {
 						feedPlayersByPos.remove(pos);
 					}
-					try { oldEp.release(); } catch (Exception ignored) {}
+					com.google.android.exoplayer2.Player.Listener oldL = feedPlayerListeners.remove(oldEp);
+					if (oldL != null) {
+						try { oldEp.removeListener(oldL); } catch (Exception ignored) {}
+					}
+					try {
+						oldEp.pause();
+						oldEp.clearVideoSurface();
+					} catch (Exception ignored) {}
+					if (!feedExoCache.containsValue(oldEp)) {
+						activeFeedExoPlayers.remove(oldEp);
+						try { oldEp.release(); } catch (Exception ignored) {}
+					}
 					page.setTag(null);
 				}
 				page.removeAllViews();
@@ -8278,39 +8338,95 @@ public class MainActivity extends AppCompatActivity {
 				videoSeekBar.setVisibility(View.GONE);
 
 				if ("video".equals(mediaType) && !mediaUrl.isEmpty()) {
-					com.google.android.exoplayer2.DefaultLoadControl loadControl =
-						new com.google.android.exoplayer2.DefaultLoadControl.Builder()
-							.setBufferDurationsMs(1500, 8000, 400, 800)
-							.build();
-					final com.google.android.exoplayer2.ExoPlayer exoPlayer =
-						new com.google.android.exoplayer2.ExoPlayer.Builder(MainActivity.this)
+					final String cacheKey = !postId.isEmpty() ? postId : mediaUrl;
+					com.google.android.exoplayer2.ExoPlayer cachedEp = feedExoCache.get(cacheKey);
+					if (cachedEp == null) {
+						com.google.android.exoplayer2.DefaultLoadControl loadControl =
+							new com.google.android.exoplayer2.DefaultLoadControl.Builder()
+								.setBufferDurationsMs(1500, 8000, 400, 800)
+								.build();
+						cachedEp = new com.google.android.exoplayer2.ExoPlayer.Builder(MainActivity.this)
 							.setLoadControl(loadControl)
 							.build();
-					exoPlayer.setRepeatMode(com.google.android.exoplayer2.Player.REPEAT_MODE_ONE);
-					exoPlayer.setVolume(1f);
-					exoPlayer.setMediaItem(com.google.android.exoplayer2.MediaItem.fromUri(mediaUrl));
-					exoPlayer.prepare();
-					feedPlayersByPos.put(pos, exoPlayer);
-					if (activeNavTabIndex == 4 && pos == currentFeedSnapPos) {
-						exoPlayer.play();
-						incrementPostViewOnce(pos);
+						cachedEp.setRepeatMode(com.google.android.exoplayer2.Player.REPEAT_MODE_ONE);
+						cachedEp.setVolume(1f);
+						cachedEp.setMediaItem(com.google.android.exoplayer2.MediaItem.fromUri(mediaUrl));
+						cachedEp.prepare();
+						feedExoCache.put(cacheKey, cachedEp);
 					}
-					activeFeedExoPlayers.add(exoPlayer);
+					final com.google.android.exoplayer2.ExoPlayer exoPlayer = cachedEp;
+					if (!activeFeedExoPlayers.contains(exoPlayer)) {
+						activeFeedExoPlayers.add(exoPlayer);
+					}
+					feedPlayersByPos.put(pos, exoPlayer);
 					page.setTag(exoPlayer);
 
-					ImageView ivAmbient = new ImageView(MainActivity.this);
+					final ImageView ivAmbient = new ImageView(MainActivity.this);
 					ivAmbient.setScaleType(ImageView.ScaleType.CENTER_CROP);
-					ivAmbient.setAlpha(0.45f);
+					ivAmbient.setAlpha(0.55f);
 					page.addView(ivAmbient, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 					Glide.with(MainActivity.this).load(mediaUrl).override(24, 24).centerCrop().into(ivAmbient);
 
-					final com.google.android.exoplayer2.ui.StyledPlayerView playerView =
-						new com.google.android.exoplayer2.ui.StyledPlayerView(MainActivity.this);
-					playerView.setUseController(false);
-					playerView.setResizeMode(com.google.android.exoplayer2.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
-					playerView.setShutterBackgroundColor(Color.TRANSPARENT);
-					playerView.setPlayer(exoPlayer);
-					page.addView(playerView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+					final com.google.android.exoplayer2.ui.AspectRatioFrameLayout aspectFrame =
+						new com.google.android.exoplayer2.ui.AspectRatioFrameLayout(MainActivity.this);
+					aspectFrame.setResizeMode(com.google.android.exoplayer2.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
+					final android.view.TextureView videoTex = new android.view.TextureView(MainActivity.this);
+					aspectFrame.addView(videoTex, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+					final FrameLayout.LayoutParams afLp = new FrameLayout.LayoutParams(
+						ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER
+					);
+					page.addView(aspectFrame, afLp);
+					exoPlayer.setVideoTextureView(videoTex);
+
+					com.google.android.exoplayer2.video.VideoSize initVs = exoPlayer.getVideoSize();
+					if (initVs.width > 0 && initVs.height > 0) {
+						aspectFrame.setAspectRatio((float) initVs.width / (float) initVs.height);
+						boolean isPortrait = initVs.height > initVs.width;
+						aspectFrame.setResizeMode(isPortrait
+							? com.google.android.exoplayer2.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+							: com.google.android.exoplayer2.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
+						afLp.gravity = isPortrait ? (Gravity.TOP | Gravity.CENTER_HORIZONTAL) : Gravity.CENTER;
+						aspectFrame.setLayoutParams(afLp);
+					}
+
+					com.google.android.exoplayer2.Player.Listener oldListener = feedPlayerListeners.remove(exoPlayer);
+					if (oldListener != null) {
+						try { exoPlayer.removeListener(oldListener); } catch (Exception ignored) {}
+					}
+					com.google.android.exoplayer2.Player.Listener vidListener = new com.google.android.exoplayer2.Player.Listener() {
+						@Override
+						public void onVideoSizeChanged(com.google.android.exoplayer2.video.VideoSize vs) {
+							if (vs.width > 0 && vs.height > 0) {
+								aspectFrame.setAspectRatio((float) vs.width / (float) vs.height);
+								boolean isPortrait = vs.height > vs.width;
+								aspectFrame.setResizeMode(isPortrait
+									? com.google.android.exoplayer2.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+									: com.google.android.exoplayer2.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
+								afLp.gravity = isPortrait ? (Gravity.TOP | Gravity.CENTER_HORIZONTAL) : Gravity.CENTER;
+								aspectFrame.setLayoutParams(afLp);
+							}
+						}
+
+						@Override
+						public void onIsPlayingChanged(boolean isPlaying) {
+							videoTex.setKeepScreenOn(isPlaying);
+						}
+					};
+					feedPlayerListeners.put(exoPlayer, vidListener);
+					exoPlayer.addListener(vidListener);
+
+					if (activeNavTabIndex == 4 && pos == currentFeedSnapPos) {
+						if (lastPlayedFeedPos != pos) {
+							exoPlayer.seekTo(0L);
+							lastPlayedFeedPos = pos;
+						}
+						exoPlayer.play();
+						videoTex.setKeepScreenOn(true);
+						incrementPostViewOnce(pos);
+					} else {
+						exoPlayer.pause();
+						videoTex.setKeepScreenOn(false);
+					}
 
 					final ImageView ivPauseCenter = new ImageView(MainActivity.this);
 					ivPauseCenter.setImageResource(R.drawable.ic_play);
@@ -8318,7 +8434,7 @@ public class MainActivity extends AppCompatActivity {
 					ivPauseCenter.setVisibility(View.GONE);
 					page.addView(ivPauseCenter, new FrameLayout.LayoutParams((int) (54 * d), (int) (54 * d), Gravity.CENTER));
 
-					playerView.setOnClickListener(new View.OnClickListener() {
+					aspectFrame.setOnClickListener(new View.OnClickListener() {
 						@Override public void onClick(View v) {
 							if (exoPlayer.isPlaying()) {
 								exoPlayer.pause();
@@ -8349,9 +8465,15 @@ public class MainActivity extends AppCompatActivity {
 									videoSeekBar.setMax((int) dur);
 									videoSeekBar.setProgress((int) Math.max(0L, cur));
 								}
+								if (exoPlayer.isPlaying() && videoTex.isAvailable()) {
+									android.graphics.Bitmap frameBmp = videoTex.getBitmap(32, 32);
+									if (frameBmp != null) {
+										ivAmbient.setImageBitmap(frameBmp);
+									}
+								}
 							} catch (Exception ignored) {}
 							if (page.getTag() == exoPlayer) {
-								feedSeekHandler.postDelayed(this, 250);
+								feedSeekHandler.postDelayed(this, 120);
 							}
 						}
 					};
