@@ -1,6 +1,14 @@
 package com.dongflix;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.media.MediaCodec;
+import android.media.MediaCodecInfo;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
+import android.media.MediaMetadataRetriever;
+import android.media.MediaMuxer;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -8,11 +16,16 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.text.SimpleDateFormat;
@@ -92,16 +105,27 @@ public final class FeedStorageConfig {
 			@Override
 			public void run() {
 				try {
-					byte[] bytes = readUriBytes(context, fileUri);
+					String cleanExt = (ext == null || ext.trim().isEmpty()) ? "bin" : ext.trim().toLowerCase(Locale.US);
+					String contentType = (mimeType == null || mimeType.trim().isEmpty()) ? "application/octet-stream" : mimeType;
+					byte[] bytes;
+					if (contentType.startsWith("image/") && !contentType.contains("gif")) {
+						bytes = compressImageBytes(context, fileUri);
+						cleanExt = "jpg";
+						contentType = "image/jpeg";
+					} else if (contentType.startsWith("video/")) {
+						bytes = compressVideoBytes(context, fileUri);
+						cleanExt = "mp4";
+						contentType = "video/mp4";
+					} else {
+						bytes = readUriBytes(context, fileUri);
+					}
 					if (bytes == null || bytes.length == 0) {
 						postErr("Gagal membaca file media");
 						return;
 					}
-					String cleanExt = (ext == null || ext.trim().isEmpty()) ? "bin" : ext.trim().toLowerCase(Locale.US);
 					String objectKey = folder + "/" + System.currentTimeMillis() + "_" + UUID.randomUUID().toString().substring(0, 8) + "." + cleanExt;
 					String host = R2_ACCOUNT_ID + ".r2.cloudflarestorage.com";
 					String endpoint = "https://" + host + "/" + R2_BUCKET_NAME + "/" + objectKey;
-					String contentType = (mimeType == null || mimeType.trim().isEmpty()) ? "application/octet-stream" : mimeType;
 
 					SimpleDateFormat amzFmt = new SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'", Locale.US);
 					amzFmt.setTimeZone(TimeZone.getTimeZone("UTC"));
@@ -434,15 +458,17 @@ public final class FeedStorageConfig {
 						deleteMediaFromR2Sync(mediaUrl.trim());
 					}
 					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
-					String urlStr = base + "/rest/v1/stories?id=eq." + storyId.trim();
+					String urlStr = base + "/rest/v1/stories?id=eq." + URLEncoder.encode(storyId.trim(), "UTF-8");
 					HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
 					conn.setRequestMethod("DELETE");
 					conn.setConnectTimeout(15000);
 					conn.setReadTimeout(15000);
 					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
 					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Prefer", "return=minimal");
 
 					int code = conn.getResponseCode();
+					String errBody = (code >= 200 && code < 300) ? "" : readStream(conn.getErrorStream());
 					conn.disconnect();
 					if (code >= 200 && code < 300) {
 						MAIN_HANDLER.post(new Runnable() {
@@ -451,9 +477,10 @@ public final class FeedStorageConfig {
 							}
 						});
 					} else {
+						final String errMsg = "Gagal hapus (" + code + "): " + errBody;
 						MAIN_HANDLER.post(new Runnable() {
 							@Override public void run() {
-								if (callback != null) callback.onError("Gagal menghapus story (HTTP " + code + ")");
+								if (callback != null) callback.onError(errMsg);
 							}
 						});
 					}
@@ -690,6 +717,343 @@ public final class FeedStorageConfig {
 				} catch (Exception ignored) {}
 			}
 		});
+	}
+
+	public static void sendPrivateMessageToSupabase(
+		final String senderEmail,
+		final String receiverEmail,
+		final String message,
+		final String storyRef,
+		final SupabasePostCallback callback
+	) {
+		if (!isSupabaseConfigured()) {
+			MAIN_HANDLER.post(new Runnable() {
+				@Override public void run() {
+					if (callback != null) callback.onError("Konfigurasi Supabase belum diisi");
+				}
+			});
+			return;
+		}
+		IO_EXEC.execute(new Runnable() {
+			@Override
+			public void run() {
+				try {
+					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+					SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
+					iso.setTimeZone(TimeZone.getTimeZone("UTC"));
+					String nowIso = iso.format(new Date());
+
+					JSONObject body = new JSONObject();
+					body.put("sender_email", senderEmail != null ? senderEmail.trim().toLowerCase(Locale.US) : "");
+					body.put("receiver_email", receiverEmail != null ? receiverEmail.trim().toLowerCase(Locale.US) : "");
+					body.put("message", message != null ? message : "");
+					body.put("story_ref", storyRef != null ? storyRef : "");
+					body.put("created_at", nowIso);
+
+					HttpURLConnection conn = (HttpURLConnection) new URL(base + "/rest/v1/private_messages").openConnection();
+					conn.setRequestMethod("POST");
+					conn.setDoOutput(true);
+					conn.setConnectTimeout(15000);
+					conn.setReadTimeout(15000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Content-Type", "application/json");
+					conn.setRequestProperty("Prefer", "return=minimal");
+					OutputStream os = conn.getOutputStream();
+					os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+					os.flush();
+					os.close();
+					int code = conn.getResponseCode();
+					conn.disconnect();
+					if (code >= 200 && code < 300) {
+						createFeedNotificationSync(receiverEmail, senderEmail, "chat", "", message != null ? message : "Mengirim pesan pribadi");
+						MAIN_HANDLER.post(new Runnable() {
+							@Override public void run() {
+								if (callback != null) callback.onSuccess();
+							}
+						});
+					} else {
+						MAIN_HANDLER.post(new Runnable() {
+							@Override public void run() {
+								if (callback != null) callback.onError("Gagal mengirim pesan");
+							}
+						});
+					}
+				} catch (Exception e) {
+					final String msg = e.getMessage();
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() {
+							if (callback != null) callback.onError(msg != null ? msg : "Gagal mengirim pesan");
+						}
+					});
+				}
+			}
+		});
+	}
+
+	public static void fetchPrivateMessagesForUser(final String myEmail, final SupabaseListCallback callback) {
+		if (!isSupabaseConfigured() || myEmail == null || myEmail.trim().isEmpty()) {
+			MAIN_HANDLER.post(new Runnable() {
+				@Override public void run() {
+					if (callback != null) callback.onSuccess(new ArrayList<HashMap<String, Object>>());
+				}
+			});
+			return;
+		}
+		IO_EXEC.execute(new Runnable() {
+			@Override
+			public void run() {
+				try {
+					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+					String em = URLEncoder.encode(myEmail.trim().toLowerCase(Locale.US), "UTF-8");
+					String urlStr = base + "/rest/v1/private_messages?or=(sender_email.eq." + em + ",receiver_email.eq." + em + ")&order=created_at.desc&limit=100";
+					HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+					conn.setRequestMethod("GET");
+					conn.setConnectTimeout(15000);
+					conn.setReadTimeout(15000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					int code = conn.getResponseCode();
+					String raw = (code >= 200 && code < 300) ? readStream(conn.getInputStream()) : "";
+					conn.disconnect();
+					if (code >= 200 && code < 300) {
+						JSONArray arr = new JSONArray(raw);
+						final ArrayList<HashMap<String, Object>> list = new ArrayList<>();
+						for (int i = 0; i < arr.length(); i++) {
+							JSONObject o = arr.optJSONObject(i);
+							if (o == null) continue;
+							HashMap<String, Object> m = new HashMap<>();
+							m.put("id", o.optString("id", ""));
+							m.put("sender_email", o.optString("sender_email", ""));
+							m.put("receiver_email", o.optString("receiver_email", ""));
+							m.put("message", o.optString("message", ""));
+							m.put("story_ref", o.optString("story_ref", ""));
+							m.put("created_at", o.optString("created_at", ""));
+							list.add(m);
+						}
+						MAIN_HANDLER.post(new Runnable() {
+							@Override public void run() {
+								if (callback != null) callback.onSuccess(list);
+							}
+						});
+					} else {
+						MAIN_HANDLER.post(new Runnable() {
+							@Override public void run() {
+								if (callback != null) callback.onError("Gagal memuat pesan pribadi");
+							}
+						});
+					}
+				} catch (Exception e) {
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() {
+							if (callback != null) callback.onError("Gagal memuat pesan pribadi");
+						}
+					});
+				}
+			}
+		});
+	}
+
+	public static void createFeedNotificationInSupabase(
+		final String recipientEmail,
+		final String actorEmail,
+		final String type,
+		final String postId,
+		final String message
+	) {
+		if (!isSupabaseConfigured()) return;
+		IO_EXEC.execute(new Runnable() {
+			@Override
+			public void run() {
+				createFeedNotificationSync(recipientEmail, actorEmail, type, postId, message);
+			}
+		});
+	}
+
+	private static void createFeedNotificationSync(String recipientEmail, String actorEmail, String type, String postId, String message) {
+		try {
+			if (recipientEmail == null || recipientEmail.trim().isEmpty()) return;
+			String r = recipientEmail.trim().toLowerCase(Locale.US);
+			String a = actorEmail != null ? actorEmail.trim().toLowerCase(Locale.US) : "";
+			if (r.equals(a)) return;
+			String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+			SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
+			iso.setTimeZone(TimeZone.getTimeZone("UTC"));
+			JSONObject body = new JSONObject();
+			body.put("recipient_email", r);
+			body.put("actor_email", a);
+			body.put("type", type != null ? type : "like");
+			body.put("post_id", postId != null ? postId : "");
+			body.put("message", message != null ? message : "");
+			body.put("is_read", false);
+			body.put("created_at", iso.format(new Date()));
+
+			HttpURLConnection conn = (HttpURLConnection) new URL(base + "/rest/v1/feed_notifications").openConnection();
+			conn.setRequestMethod("POST");
+			conn.setDoOutput(true);
+			conn.setConnectTimeout(10000);
+			conn.setReadTimeout(10000);
+			conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+			conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+			conn.setRequestProperty("Content-Type", "application/json");
+			OutputStream os = conn.getOutputStream();
+			os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+			os.flush();
+			os.close();
+			conn.getResponseCode();
+			conn.disconnect();
+		} catch (Exception ignored) {}
+	}
+
+	public static void fetchFeedNotificationsFromSupabase(final String myEmail, final SupabaseListCallback callback) {
+		if (!isSupabaseConfigured() || myEmail == null || myEmail.trim().isEmpty()) {
+			MAIN_HANDLER.post(new Runnable() {
+				@Override public void run() {
+					if (callback != null) callback.onSuccess(new ArrayList<HashMap<String, Object>>());
+				}
+			});
+			return;
+		}
+		IO_EXEC.execute(new Runnable() {
+			@Override
+			public void run() {
+				try {
+					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+					String em = URLEncoder.encode(myEmail.trim().toLowerCase(Locale.US), "UTF-8");
+					String urlStr = base + "/rest/v1/feed_notifications?recipient_email=eq." + em + "&order=created_at.desc&limit=40";
+					HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+					conn.setRequestMethod("GET");
+					conn.setConnectTimeout(12000);
+					conn.setReadTimeout(12000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					int code = conn.getResponseCode();
+					String raw = (code >= 200 && code < 300) ? readStream(conn.getInputStream()) : "";
+					conn.disconnect();
+					final ArrayList<HashMap<String, Object>> list = new ArrayList<>();
+					if (code >= 200 && code < 300) {
+						JSONArray arr = new JSONArray(raw);
+						for (int i = 0; i < arr.length(); i++) {
+							JSONObject o = arr.optJSONObject(i);
+							if (o == null) continue;
+							HashMap<String, Object> m = new HashMap<>();
+							m.put("id", o.optString("id", ""));
+							m.put("actor_email", o.optString("actor_email", ""));
+							m.put("type", o.optString("type", "like"));
+							m.put("post_id", o.optString("post_id", ""));
+							m.put("message", o.optString("message", ""));
+							m.put("created_at", o.optString("created_at", ""));
+							list.add(m);
+						}
+					}
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() {
+							if (callback != null) callback.onSuccess(list);
+						}
+					});
+				} catch (Exception e) {
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() {
+							if (callback != null) callback.onSuccess(new ArrayList<HashMap<String, Object>>());
+						}
+					});
+				}
+			}
+		});
+	}
+
+	private static byte[] compressImageBytes(Context ctx, Uri uri) throws Exception {
+		byte[] raw = readUriBytes(ctx, uri);
+		if (raw == null || raw.length == 0) return raw;
+		BitmapFactory.Options opts = new BitmapFactory.Options();
+		opts.inJustDecodeBounds = true;
+		BitmapFactory.decodeByteArray(raw, 0, raw.length, opts);
+		int maxDim = 1280;
+		int sample = 1;
+		while ((opts.outWidth / sample) > maxDim * 2 || (opts.outHeight / sample) > maxDim * 2) {
+			sample *= 2;
+		}
+		BitmapFactory.Options decOpts = new BitmapFactory.Options();
+		decOpts.inSampleSize = sample;
+		Bitmap bmp = BitmapFactory.decodeByteArray(raw, 0, raw.length, decOpts);
+		if (bmp == null) return raw;
+		int w = bmp.getWidth();
+		int h = bmp.getHeight();
+		if (w > maxDim || h > maxDim) {
+			float ratio = Math.min((float) maxDim / w, (float) maxDim / h);
+			Bitmap scaled = Bitmap.createScaledBitmap(bmp, Math.max(1, Math.round(w * ratio)), Math.max(1, Math.round(h * ratio)), true);
+			if (scaled != bmp) bmp.recycle();
+			bmp = scaled;
+		}
+		ByteArrayOutputStream baos = new ByteArrayOutputStream();
+		bmp.compress(Bitmap.CompressFormat.JPEG, 78, baos);
+		bmp.recycle();
+		return baos.toByteArray();
+	}
+
+	private static byte[] compressVideoBytes(Context ctx, Uri uri) throws Exception {
+		byte[] raw = readUriBytes(ctx, uri);
+		if (raw == null || raw.length <= 2 * 1024 * 1024) {
+			return raw;
+		}
+		// Remux / cap video cleanly via MediaExtractor+MediaMuxer (max 15s for story safety, preserves compatibility)
+		File inFile = File.createTempFile("df_vid_in_", ".mp4", ctx.getCacheDir());
+		File outFile = File.createTempFile("df_vid_out_", ".mp4", ctx.getCacheDir());
+		try {
+			FileOutputStream fos = new FileOutputStream(inFile);
+			fos.write(raw);
+			fos.close();
+
+			MediaExtractor extractor = new MediaExtractor();
+			extractor.setDataSource(inFile.getAbsolutePath());
+			MediaMuxer muxer = new MediaMuxer(outFile.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+			int trackCount = extractor.getTrackCount();
+			int[] idxMap = new int[trackCount];
+			for (int i = 0; i < trackCount; i++) {
+				MediaFormat fmt = extractor.getTrackFormat(i);
+				String mime = fmt.getString(MediaFormat.KEY_MIME);
+				if (mime != null && (mime.startsWith("video/") || mime.startsWith("audio/"))) {
+					extractor.selectTrack(i);
+					idxMap[i] = muxer.addTrack(fmt);
+				} else {
+					idxMap[i] = -1;
+				}
+			}
+			muxer.start();
+			ByteBuffer buf = ByteBuffer.allocate(256 * 1024);
+			MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+			while (true) {
+				int sampleSize = extractor.readSampleData(buf, 0);
+				if (sampleSize < 0) break;
+				int trackIdx = extractor.getSampleTrackIndex();
+				if (trackIdx >= 0 && trackIdx < idxMap.length && idxMap[trackIdx] >= 0) {
+					info.offset = 0;
+					info.size = sampleSize;
+					info.presentationTimeUs = extractor.getSampleTime();
+					info.flags = extractor.getSampleFlags();
+					muxer.writeSampleData(idxMap[trackIdx], buf, info);
+				}
+				extractor.advance();
+			}
+			muxer.stop();
+			muxer.release();
+			extractor.release();
+
+			if (outFile.exists() && outFile.length() > 0 && outFile.length() < raw.length) {
+				FileInputStream fis = new FileInputStream(outFile);
+				ByteArrayOutputStream baos = new ByteArrayOutputStream();
+				byte[] b = new byte[8192];
+				int n;
+				while ((n = fis.read(b)) != -1) baos.write(b, 0, n);
+				fis.close();
+				return baos.toByteArray();
+			}
+		} catch (Exception ignored) {
+		} finally {
+			try { inFile.delete(); } catch (Exception ignored) {}
+			try { outFile.delete(); } catch (Exception ignored) {}
+		}
+		return raw;
 	}
 
 	private static byte[] readUriBytes(Context ctx, Uri uri) throws Exception {

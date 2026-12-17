@@ -530,6 +530,35 @@ public class NotificationActivity extends AppCompatActivity {
 				});
 
 				renderNotifications(items);
+
+				com.google.firebase.auth.FirebaseUser fu = com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
+				String myEmail = (fu != null && fu.getEmail() != null) ? fu.getEmail().trim().toLowerCase(java.util.Locale.US) : "";
+				if (!myEmail.isEmpty()) {
+					final List<HashMap<String, Object>> baseItems = new ArrayList<>(items);
+					FeedStorageConfig.fetchFeedNotificationsFromSupabase(myEmail, new FeedStorageConfig.SupabaseListCallback() {
+						@Override
+						public void onSuccess(ArrayList<HashMap<String, Object>> supaList) {
+							if (isFinishing() || isDestroyed() || supaList == null || supaList.isEmpty()) return;
+							List<HashMap<String, Object>> merged = new ArrayList<>();
+							for (HashMap<String, Object> s : supaList) {
+								HashMap<String, Object> m = new HashMap<>();
+								String actor = s.get("actor_email") != null ? s.get("actor_email").toString() : "Pengguna";
+								String type = s.get("type") != null ? s.get("type").toString() : "like";
+								String msg = s.get("message") != null ? s.get("message").toString() : "";
+								m.put("_id", "supa_" + (s.get("id") != null ? s.get("id").toString() : ""));
+								m.put("title", "chat".equals(type) ? ("Pesan dari " + actor) : (actor + " menyukai postingan"));
+								m.put("message", msg);
+								m.put("timestamp", System.currentTimeMillis());
+								merged.add(m);
+							}
+							merged.addAll(baseItems);
+							renderNotifications(merged);
+						}
+
+						@Override
+						public void onError(String message) {}
+					});
+				}
 			}
 
 			@Override

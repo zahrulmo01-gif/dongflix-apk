@@ -89,6 +89,8 @@ public class MainActivity extends AppCompatActivity {
 	private RecyclerView recyclerFeedStories;
 	private final ArrayList<HashMap<String, Object>> feedStoriesList = new ArrayList<>();
 	private final ArrayList<HashMap<String, Object>> feedPostsList = new ArrayList<>();
+	private final HashMap<String, String[]> firebaseUserProfileCache = new HashMap<>();
+	private final java.util.HashSet<String> firebaseUserProfilePending = new java.util.HashSet<>();
 	private Uri pendingStoryMediaUri;
 	private String pendingStoryMediaType = "";
 	private TextView tvPendingStoryMediaStatus;
@@ -5419,6 +5421,18 @@ public class MainActivity extends AppCompatActivity {
 			});
 			topBar.addView(ivFeedProfile);
 
+			ImageView ivFeedChat = new ImageView(this);
+			LinearLayout.LayoutParams fcLp = new LinearLayout.LayoutParams(actSz, actSz);
+			fcLp.leftMargin = (int) (2 * d);
+			ivFeedChat.setLayoutParams(fcLp);
+			ivFeedChat.setPadding(actPad, actPad, actPad, actPad);
+			ivFeedChat.setImageResource(R.drawable.ic_chat);
+			ivFeedChat.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+			ivFeedChat.setOnClickListener(new View.OnClickListener() {
+				@Override public void onClick(View v) { openPrivateChatInboxDialog(); }
+			});
+			topBar.addView(ivFeedChat);
+
 			ImageView ivFeedAdd = new ImageView(this);
 			LinearLayout.LayoutParams faLp = new LinearLayout.LayoutParams(actSz, actSz);
 			faLp.leftMargin = (int) (2 * d);
@@ -5500,6 +5514,50 @@ public class MainActivity extends AppCompatActivity {
 		});
 	}
 
+	private void resolveFirebaseUserProfile(String email, final Runnable onLoaded) {
+		if (email == null || email.trim().isEmpty()) return;
+		final String key = email.trim().toLowerCase(Locale.US).replace(".", ",");
+		if (firebaseUserProfileCache.containsKey(key) || firebaseUserProfilePending.contains(key)) return;
+		firebaseUserProfilePending.add(key);
+		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("users")
+			.child(key)
+			.addListenerForSingleValueEvent(new ValueEventListener() {
+				@Override
+				public void onDataChange(@NonNull DataSnapshot snap) {
+					firebaseUserProfilePending.remove(key);
+					if (isFinishing() || isDestroyed() || !snap.exists()) return;
+					String n = snap.child("name").getValue() != null ? snap.child("name").getValue().toString().trim() : "";
+					String p = snap.child("photoURL").getValue() != null ? snap.child("photoURL").getValue().toString().trim() : "";
+					String u = snap.child("username").getValue() != null ? snap.child("username").getValue().toString().trim() : "";
+					firebaseUserProfileCache.put(key, new String[]{n, p, u});
+					if (onLoaded != null) onLoaded.run();
+				}
+				@Override
+				public void onCancelled(@NonNull DatabaseError error) {
+					firebaseUserProfilePending.remove(key);
+				}
+			});
+	}
+
+	private String getLiveFirebaseName(String email, String fallback) {
+		if (email != null && !email.trim().isEmpty()) {
+			String key = email.trim().toLowerCase(Locale.US).replace(".", ",");
+			String[] info = firebaseUserProfileCache.get(key);
+			if (info != null && info[0] != null && !info[0].isEmpty()) return info[0];
+		}
+		return (fallback != null && !fallback.isEmpty()) ? fallback : "Pengguna";
+	}
+
+	private String getLiveFirebaseAvatar(String email, String fallback) {
+		if (email != null && !email.trim().isEmpty()) {
+			String key = email.trim().toLowerCase(Locale.US).replace(".", ",");
+			String[] info = firebaseUserProfileCache.get(key);
+			if (info != null && info[1] != null && !info[1].isEmpty()) return info[1];
+		}
+		return fallback != null ? fallback : "";
+	}
+
 	private void renderFeedStoriesAdapter() {
 		if (recyclerFeedStories == null) return;
 		final float d = getResources().getDisplayMetrics().density;
@@ -5508,12 +5566,22 @@ public class MainActivity extends AppCompatActivity {
 		FirebaseUser curFu = FirebaseAuth.getInstance().getCurrentUser();
 		String myEmailRaw = (curFu != null && curFu.getEmail() != null) ? curFu.getEmail() : currentUserEmail;
 		final String myEmail = myEmailRaw != null ? myEmailRaw.trim().toLowerCase(Locale.US) : "";
+		if (!myEmail.isEmpty()) {
+			resolveFirebaseUserProfile(myEmail, new Runnable() {
+				@Override public void run() { renderFeedStoriesAdapter(); }
+			});
+		}
 
 		final ArrayList<HashMap<String, Object>> myStories = new ArrayList<>();
 		final LinkedHashMap<String, ArrayList<HashMap<String, Object>>> groupedMap = new LinkedHashMap<>();
 		for (HashMap<String, Object> st : feedStoriesList) {
 			if (st == null) continue;
 			String ae = safeStr(st, "author_email", "").trim().toLowerCase(Locale.US);
+			if (!ae.isEmpty()) {
+				resolveFirebaseUserProfile(ae, new Runnable() {
+					@Override public void run() { renderFeedStoriesAdapter(); }
+				});
+			}
 			if (!myEmail.isEmpty() && ae.equals(myEmail)) {
 				myStories.add(st);
 			} else {
@@ -5527,6 +5595,12 @@ public class MainActivity extends AppCompatActivity {
 			}
 		}
 		final ArrayList<ArrayList<HashMap<String, Object>>> otherGroups = new ArrayList<>(groupedMap.values());
+		final ArrayList<ArrayList<HashMap<String, Object>>> allGroups = new ArrayList<>();
+		final boolean hasMyStories = !myStories.isEmpty();
+		if (hasMyStories) {
+			allGroups.add(myStories);
+		}
+		allGroups.addAll(otherGroups);
 
 		recyclerFeedStories.setAdapter(new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 			@Override
@@ -5619,7 +5693,7 @@ public class MainActivity extends AppCompatActivity {
 			}
 
 			@Override
-			public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int pos) {
+			public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, final int pos) {
 				View root = holder.itemView;
 				FrameLayout ring = root.findViewById(android.R.id.background);
 				ImageView ivAvatar = root.findViewById(android.R.id.icon);
@@ -5628,7 +5702,6 @@ public class MainActivity extends AppCompatActivity {
 				ImageView ivGlobe = root.findViewById(android.R.id.icon1);
 
 				if (pos == 0) {
-					boolean hasMyStories = !myStories.isEmpty();
 					GradientDrawable selfRing = new GradientDrawable();
 					selfRing.setShape(GradientDrawable.OVAL);
 					selfRing.setColor(Color.TRANSPARENT);
@@ -5638,18 +5711,18 @@ public class MainActivity extends AppCompatActivity {
 					ivGlobe.setVisibility(View.GONE);
 					tvName.setText("Story kamu");
 					FirebaseUser fu = FirebaseAuth.getInstance().getCurrentUser();
-					String myPhoto = currentPhotoUrl != null ? currentPhotoUrl : "";
+					String myPhoto = getLiveFirebaseAvatar(myEmail, currentPhotoUrl != null ? currentPhotoUrl : "");
 					if (!myPhoto.isEmpty()) {
 						Glide.with(MainActivity.this).load(myPhoto).circleCrop().into(ivAvatar);
 					} else if (fu != null && fu.getPhotoUrl() != null) {
 						Glide.with(MainActivity.this).load(fu.getPhotoUrl()).circleCrop().into(ivAvatar);
 					} else {
-						ivAvatar.setImageResource(R.drawable.logo_dongflix);
+						ivAvatar.setImageResource(R.drawable.ic_profile);
 					}
 					root.setOnClickListener(new View.OnClickListener() {
 						@Override public void onClick(View v) {
-							if (!myStories.isEmpty()) {
-								openGroupedStoryViewer(myStories, true);
+							if (hasMyStories) {
+								openConnectedStoryViewer(allGroups, 0, true);
 							} else {
 								showCreateStorySheet();
 							}
@@ -5668,8 +5741,9 @@ public class MainActivity extends AppCompatActivity {
 				badgePlus.setVisibility(View.GONE);
 				ivGlobe.setVisibility(View.VISIBLE);
 
-				String authorName = safeStr(firstStory, "author_name", "Pengguna");
-				String authorAvatar = safeStr(firstStory, "author_avatar", "");
+				String ae = safeStr(firstStory, "author_email", "");
+				String authorName = getLiveFirebaseName(ae, safeStr(firstStory, "author_name", "Pengguna"));
+				String authorAvatar = getLiveFirebaseAvatar(ae, safeStr(firstStory, "author_avatar", ""));
 				tvName.setText(authorName);
 				if (!authorAvatar.isEmpty()) {
 					Glide.with(MainActivity.this).load(authorAvatar).circleCrop().into(ivAvatar);
@@ -5677,7 +5751,10 @@ public class MainActivity extends AppCompatActivity {
 					ivAvatar.setImageResource(R.drawable.ic_profile);
 				}
 				root.setOnClickListener(new View.OnClickListener() {
-					@Override public void onClick(View v) { openGroupedStoryViewer(group, false); }
+					@Override public void onClick(View v) {
+						int groupIdx = hasMyStories ? pos : (pos - 1);
+						openConnectedStoryViewer(allGroups, groupIdx, hasMyStories);
+					}
 				});
 			}
 		});
@@ -6173,10 +6250,19 @@ public class MainActivity extends AppCompatActivity {
 		return btn;
 	}
 
-	private void openGroupedStoryViewer(final ArrayList<HashMap<String, Object>> stories, final boolean isOwnStory) {
-		if (stories == null || stories.isEmpty()) return;
+	private void openConnectedStoryViewer(
+		final ArrayList<ArrayList<HashMap<String, Object>>> allGroups,
+		int startGroupIdx,
+		final boolean firstGroupIsOwn
+	) {
+		if (allGroups == null || allGroups.isEmpty()) return;
+		if (startGroupIdx < 0 || startGroupIdx >= allGroups.size()) startGroupIdx = 0;
+
 		final float d = getResources().getDisplayMetrics().density;
 		final Dialog dlg = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+		if (dlg.getWindow() != null) {
+			dlg.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+		}
 		final FrameLayout root = new FrameLayout(this);
 		root.setBackgroundColor(Color.parseColor("#07090E"));
 
@@ -6185,7 +6271,6 @@ public class MainActivity extends AppCompatActivity {
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));
 
-		// Top overlay: Progress segments + Author header
 		LinearLayout topContainer = new LinearLayout(this);
 		topContainer.setOrientation(LinearLayout.VERTICAL);
 		topContainer.setPadding((int) (12 * d), (int) (14 * d), (int) (12 * d), (int) (10 * d));
@@ -6199,13 +6284,6 @@ public class MainActivity extends AppCompatActivity {
 		progressRow.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, (int) (3 * d)
 		));
-		for (int i = 0; i < stories.size(); i++) {
-			View seg = new View(this);
-			LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
-			if (i > 0) sLp.leftMargin = (int) (4 * d);
-			seg.setLayoutParams(sLp);
-			progressRow.addView(seg);
-		}
 		topContainer.addView(progressRow);
 
 		LinearLayout topBar = new LinearLayout(this);
@@ -6237,9 +6315,7 @@ public class MainActivity extends AppCompatActivity {
 		avClip.setShape(GradientDrawable.OVAL);
 		avClip.setColor(Color.parseColor("#1E293B"));
 		ivAv.setBackground(avClip);
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-			ivAv.setClipToOutline(true);
-		}
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) ivAv.setClipToOutline(true);
 		topBar.addView(ivAv);
 
 		LinearLayout nameCol = new LinearLayout(this);
@@ -6273,8 +6349,7 @@ public class MainActivity extends AppCompatActivity {
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP
 		));
 
-		// Bottom bar (WA / IG style)
-		LinearLayout bottomBar = new LinearLayout(this);
+		final LinearLayout bottomBar = new LinearLayout(this);
 		bottomBar.setOrientation(LinearLayout.VERTICAL);
 		bottomBar.setPadding((int) (16 * d), (int) (12 * d), (int) (16 * d), (int) (18 * d));
 		bottomBar.setBackground(new GradientDrawable(
@@ -6291,128 +6366,122 @@ public class MainActivity extends AppCompatActivity {
 		tvBottomCaption.setLayoutParams(bcLp);
 		bottomBar.addView(tvBottomCaption);
 
-		final int[] currentIdx = new int[]{0};
-		final Runnable[] renderStep = new Runnable[1];
-
-		if (isOwnStory) {
-			LinearLayout ownRow = new LinearLayout(this);
-			ownRow.setOrientation(LinearLayout.HORIZONTAL);
-			ownRow.setGravity(Gravity.CENTER_VERTICAL);
-
-			TextView tvInfo = new TextView(this);
-			tvInfo.setText("Aktif 24 jam");
-			tvInfo.setTextColor(Color.parseColor("#CBD5E1"));
-			tvInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-			tvInfo.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-			ownRow.addView(tvInfo);
-
-			TextView btnAddStory = new TextView(this);
-			btnAddStory.setText("+ Story");
-			btnAddStory.setTextColor(Color.parseColor("#0F172A"));
-			btnAddStory.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-			btnAddStory.setPadding((int) (16 * d), (int) (8 * d), (int) (16 * d), (int) (8 * d));
-			GradientDrawable asBg = new GradientDrawable();
-			asBg.setColor(Color.WHITE);
-			asBg.setCornerRadius(100 * d);
-			btnAddStory.setBackground(asBg);
-			btnAddStory.setOnClickListener(new View.OnClickListener() {
-				@Override public void onClick(View v) {
-					dlg.dismiss();
-					showCreateStorySheet();
-				}
-			});
-			ownRow.addView(btnAddStory);
-
-			TextView btnDel = new TextView(this);
-			btnDel.setText("Hapus");
-			btnDel.setTextColor(Color.parseColor("#F87171"));
-			btnDel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-			btnDel.setPadding((int) (12 * d), (int) (8 * d), (int) (8 * d), (int) (8 * d));
-			btnDel.setOnClickListener(new View.OnClickListener() {
-				@Override public void onClick(View v) {
-					final HashMap<String, Object> cur = stories.get(currentIdx[0]);
-					String sid = safeStr(cur, "id", "");
-					String mUrl = safeStr(cur, "media_url", "");
-					FeedStorageConfig.deleteStoryFromSupabase(sid, mUrl, new FeedStorageConfig.SupabasePostCallback() {
-						@Override public void onSuccess() {
-							DongflixToast.show(MainActivity.this, "Story dihapus");
-							dlg.dismiss();
-							loadFeedStories();
-						}
-						@Override public void onError(String message) {
-							DongflixToast.show(MainActivity.this, message);
-						}
-					});
-				}
-			});
-			ownRow.addView(btnDel);
-			bottomBar.addView(ownRow);
-		} else {
-			LinearLayout replyRow = new LinearLayout(this);
-			replyRow.setOrientation(LinearLayout.HORIZONTAL);
-			replyRow.setGravity(Gravity.CENTER_VERTICAL);
-
-			final EditText etReply = new EditText(this);
-			etReply.setHint("Balas...");
-			etReply.setHintTextColor(Color.parseColor("#CBD5E1"));
-			etReply.setTextColor(Color.WHITE);
-			etReply.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-			etReply.setSingleLine(true);
-			etReply.setPadding((int) (16 * d), (int) (10 * d), (int) (16 * d), (int) (10 * d));
-			GradientDrawable rpBg = new GradientDrawable();
-			rpBg.setColor(Color.parseColor("#26FFFFFF"));
-			rpBg.setCornerRadius(100 * d);
-			rpBg.setStroke(1, Color.parseColor("#44FFFFFF"));
-			etReply.setBackground(rpBg);
-			etReply.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-			replyRow.addView(etReply);
-
-			final ImageView ivHeart = new ImageView(this);
-			LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams((int) (38 * d), (int) (38 * d));
-			hLp.leftMargin = (int) (10 * d);
-			ivHeart.setLayoutParams(hLp);
-			ivHeart.setPadding((int) (8 * d), (int) (8 * d), (int) (8 * d), (int) (8 * d));
-			GradientDrawable hBg = new GradientDrawable();
-			hBg.setShape(GradientDrawable.OVAL);
-			hBg.setColor(Color.parseColor("#26FFFFFF"));
-			hBg.setStroke(1, Color.parseColor("#44FFFFFF"));
-			ivHeart.setBackground(hBg);
-			ivHeart.setImageResource(R.drawable.ic_favorite);
-			ivHeart.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
-			final boolean[] liked = new boolean[]{false};
-			ivHeart.setOnClickListener(new View.OnClickListener() {
-				@Override public void onClick(View v) {
-					liked[0] = !liked[0];
-					ivHeart.setColorFilter(liked[0] ? Color.parseColor("#FB7185") : Color.WHITE, PorterDuff.Mode.SRC_IN);
-				}
-			});
-			replyRow.addView(ivHeart);
-			bottomBar.addView(replyRow);
-		}
+		final LinearLayout bottomActionHolder = new LinearLayout(this);
+		bottomActionHolder.setOrientation(LinearLayout.HORIZONTAL);
+		bottomActionHolder.setGravity(Gravity.CENTER_VERTICAL);
+		bottomBar.addView(bottomActionHolder);
 
 		root.addView(bottomBar, new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM
 		));
 
+		final int[] gIdx = new int[]{startGroupIdx};
+		final int[] sIdx = new int[]{0};
+		final android.animation.ValueAnimator[] activeAnim = new android.animation.ValueAnimator[1];
+		final Runnable[] renderStep = new Runnable[1];
+
+		final Runnable goNext = new Runnable() {
+			@Override public void run() {
+				ArrayList<HashMap<String, Object>> curGroup = allGroups.get(gIdx[0]);
+				if (sIdx[0] < curGroup.size() - 1) {
+					sIdx[0]++;
+					renderStep[0].run();
+				} else if (gIdx[0] < allGroups.size() - 1) {
+					gIdx[0]++;
+					sIdx[0] = 0;
+					renderStep[0].run();
+				} else {
+					dlg.dismiss();
+				}
+			}
+		};
+
+		final Runnable goPrev = new Runnable() {
+			@Override public void run() {
+				if (sIdx[0] > 0) {
+					sIdx[0]--;
+					renderStep[0].run();
+				} else if (gIdx[0] > 0) {
+					gIdx[0]--;
+					sIdx[0] = allGroups.get(gIdx[0]).size() - 1;
+					renderStep[0].run();
+				}
+			}
+		};
+
+		final android.view.GestureDetector swipeDetector = new android.view.GestureDetector(this,
+			new android.view.GestureDetector.SimpleOnGestureListener() {
+				@Override
+				public boolean onFling(MotionEvent e1, MotionEvent e2, float velocityX, float velocityY) {
+					if (e1 == null || e2 == null) return false;
+					float dx = e2.getX() - e1.getX();
+					if (Math.abs(dx) > 100 && Math.abs(velocityX) > 200) {
+						if (dx < 0) {
+							if (gIdx[0] < allGroups.size() - 1) {
+								gIdx[0]++;
+								sIdx[0] = 0;
+								renderStep[0].run();
+							} else {
+								dlg.dismiss();
+							}
+						} else {
+							if (gIdx[0] > 0) {
+								gIdx[0]--;
+								sIdx[0] = 0;
+								renderStep[0].run();
+							}
+						}
+						return true;
+					}
+					return false;
+				}
+			});
+
 		renderStep[0] = new Runnable() {
 			@Override
 			public void run() {
-				int idx = currentIdx[0];
-				for (int i = 0; i < progressRow.getChildCount(); i++) {
-					View seg = progressRow.getChildAt(i);
-					GradientDrawable sg = new GradientDrawable();
-					sg.setCornerRadius(4 * d);
-					sg.setColor(i <= idx ? Color.WHITE : Color.parseColor("#4DFFFFFF"));
-					seg.setBackground(sg);
+				if (activeAnim[0] != null) {
+					activeAnim[0].cancel();
+					activeAnim[0] = null;
+				}
+				final ArrayList<HashMap<String, Object>> stories = allGroups.get(gIdx[0]);
+				final boolean isOwnStory = firstGroupIsOwn && gIdx[0] == 0;
+				final int idx = Math.max(0, Math.min(sIdx[0], stories.size() - 1));
+				sIdx[0] = idx;
+
+				// Build progress segments for current group
+				progressRow.removeAllViews();
+				final ArrayList<View> fillViews = new ArrayList<>();
+				for (int i = 0; i < stories.size(); i++) {
+					FrameLayout track = new FrameLayout(MainActivity.this);
+					LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+					if (i > 0) tLp.leftMargin = (int) (4 * d);
+					track.setLayoutParams(tLp);
+					GradientDrawable tBg = new GradientDrawable();
+					tBg.setCornerRadius(4 * d);
+					tBg.setColor(Color.parseColor("#4DFFFFFF"));
+					track.setBackground(tBg);
+
+					View fill = new View(MainActivity.this);
+					GradientDrawable fBg = new GradientDrawable();
+					fBg.setCornerRadius(4 * d);
+					fBg.setColor(Color.WHITE);
+					fill.setBackground(fBg);
+					fill.setPivotX(0f);
+					fill.setScaleX(i < idx ? 1f : 0f);
+					track.addView(fill, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+					fillViews.add(fill);
+					progressRow.addView(track);
 				}
 
-				HashMap<String, Object> st = stories.get(idx);
+				final HashMap<String, Object> st = stories.get(idx);
+				final String authorEmail = safeStr(st, "author_email", "").trim().toLowerCase(Locale.US);
 				String mediaType = safeStr(st, "media_type", "text");
 				String mediaUrl = safeStr(st, "media_url", "");
 				String caption = safeStr(st, "caption", "");
 				String bgColor = safeStr(st, "bg_color", "#4F18D8");
-				String authorName = isOwnStory ? "Story kamu" : safeStr(st, "author_name", "Pengguna");
-				String authorAvatar = safeStr(st, "author_avatar", "");
+				String authorName = isOwnStory ? "Story kamu" : getLiveFirebaseName(authorEmail, safeStr(st, "author_name", "Pengguna"));
+				String authorAvatar = getLiveFirebaseAvatar(authorEmail, safeStr(st, "author_avatar", ""));
 				String createdAt = safeStr(st, "created_at", "");
 
 				tvAuthor.setText(authorName);
@@ -6421,15 +6490,124 @@ public class MainActivity extends AppCompatActivity {
 					timeTxt = "Hari ini " + createdAt.substring(11, 16).replace(':', '.');
 				}
 				tvTime.setText(timeTxt);
-
 				if (!authorAvatar.isEmpty()) {
 					Glide.with(MainActivity.this).load(authorAvatar).circleCrop().into(ivAv);
 				} else {
-					ivAv.setImageResource(R.drawable.logo_dongflix);
+					ivAv.setImageResource(R.drawable.ic_profile);
 				}
 
+				// Rebuild bottom action bar based on own vs other
+				bottomActionHolder.removeAllViews();
+				if (isOwnStory) {
+					TextView tvInfo = new TextView(MainActivity.this);
+					tvInfo.setText("Aktif 24 jam");
+					tvInfo.setTextColor(Color.parseColor("#CBD5E1"));
+					tvInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+					tvInfo.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+					bottomActionHolder.addView(tvInfo);
+
+					TextView btnAddStory = new TextView(MainActivity.this);
+					btnAddStory.setText("+ Story");
+					btnAddStory.setTextColor(Color.parseColor("#0F172A"));
+					btnAddStory.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+					btnAddStory.setPadding((int) (16 * d), (int) (8 * d), (int) (16 * d), (int) (8 * d));
+					GradientDrawable asBg = new GradientDrawable();
+					asBg.setColor(Color.WHITE);
+					asBg.setCornerRadius(100 * d);
+					btnAddStory.setBackground(asBg);
+					btnAddStory.setOnClickListener(new View.OnClickListener() {
+						@Override public void onClick(View v) {
+							dlg.dismiss();
+							showCreateStorySheet();
+						}
+					});
+					bottomActionHolder.addView(btnAddStory);
+
+					TextView btnDel = new TextView(MainActivity.this);
+					btnDel.setText("Hapus");
+					btnDel.setTextColor(Color.parseColor("#F87171"));
+					btnDel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+					btnDel.setPadding((int) (12 * d), (int) (8 * d), (int) (8 * d), (int) (8 * d));
+					btnDel.setOnClickListener(new View.OnClickListener() {
+						@Override public void onClick(View v) {
+							if (activeAnim[0] != null) activeAnim[0].cancel();
+							String sid = safeStr(st, "id", "");
+							String mUrl = safeStr(st, "media_url", "");
+							FeedStorageConfig.deleteStoryFromSupabase(sid, mUrl, new FeedStorageConfig.SupabasePostCallback() {
+								@Override public void onSuccess() {
+									DongflixToast.show(MainActivity.this, "Story dihapus");
+									dlg.dismiss();
+									loadFeedStories();
+								}
+								@Override public void onError(String message) {
+									DongflixToast.show(MainActivity.this, message);
+								}
+							});
+						}
+					});
+					bottomActionHolder.addView(btnDel);
+				} else {
+					final EditText etReply = new EditText(MainActivity.this);
+					etReply.setHint("Balas...");
+					etReply.setHintTextColor(Color.parseColor("#CBD5E1"));
+					etReply.setTextColor(Color.WHITE);
+					etReply.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+					etReply.setSingleLine(true);
+					etReply.setPadding((int) (16 * d), (int) (10 * d), (int) (16 * d), (int) (10 * d));
+					GradientDrawable rpBg = new GradientDrawable();
+					rpBg.setColor(Color.parseColor("#26FFFFFF"));
+					rpBg.setCornerRadius(100 * d);
+					rpBg.setStroke(1, Color.parseColor("#44FFFFFF"));
+					etReply.setBackground(rpBg);
+					etReply.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+					bottomActionHolder.addView(etReply);
+
+					ImageView ivSendReply = new ImageView(MainActivity.this);
+					LinearLayout.LayoutParams srLp = new LinearLayout.LayoutParams((int) (38 * d), (int) (38 * d));
+					srLp.leftMargin = (int) (8 * d);
+					ivSendReply.setLayoutParams(srLp);
+					ivSendReply.setPadding((int) (9 * d), (int) (9 * d), (int) (9 * d), (int) (9 * d));
+					GradientDrawable srBg = new GradientDrawable();
+					srBg.setShape(GradientDrawable.OVAL);
+					srBg.setColor(Color.WHITE);
+					ivSendReply.setBackground(srBg);
+					ivSendReply.setImageResource(R.drawable.ic_send);
+					ivSendReply.setColorFilter(Color.parseColor("#0F172A"), PorterDuff.Mode.SRC_IN);
+					ivSendReply.setOnClickListener(new View.OnClickListener() {
+						@Override public void onClick(View v) {
+							String replyTxt = etReply.getText() != null ? etReply.getText().toString().trim() : "";
+							if (replyTxt.isEmpty()) {
+								dlg.dismiss();
+								openPrivateChatThreadDialog(authorEmail);
+								return;
+							}
+							FirebaseUser fu = FirebaseAuth.getInstance().getCurrentUser();
+							String myEm = (fu != null && fu.getEmail() != null) ? fu.getEmail() : currentUserEmail;
+							FeedStorageConfig.sendPrivateMessageToSupabase(myEm, authorEmail, replyTxt, safeStr(st, "id", ""),
+								new FeedStorageConfig.SupabasePostCallback() {
+									@Override public void onSuccess() {
+										dlg.dismiss();
+										openPrivateChatThreadDialog(authorEmail);
+									}
+									@Override public void onError(String message) {
+										DongflixToast.show(MainActivity.this, message);
+									}
+								});
+						}
+					});
+					bottomActionHolder.addView(ivSendReply);
+				}
+
+				// Render story stage
 				mediaStage.removeAllViews();
 				root.setBackgroundColor(Color.parseColor("#07090E"));
+				final View activeFill = fillViews.get(idx);
+				final Runnable startTimer = new Runnable() {
+					@Override public void run() {
+						startStoryProgressAnimator(activeFill, 5500L, activeAnim, goNext);
+					}
+				};
+
 				if ("text".equals(mediaType)) {
 					try { root.setBackgroundColor(Color.parseColor(bgColor)); } catch (Exception ignored) {}
 					TextView tvText = new TextView(MainActivity.this);
@@ -6440,6 +6618,7 @@ public class MainActivity extends AppCompatActivity {
 					tvText.setPadding((int) (28 * d), (int) (60 * d), (int) (28 * d), (int) (60 * d));
 					mediaStage.addView(tvText, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 					tvBottomCaption.setVisibility(View.GONE);
+					startTimer.run();
 				} else if ("image".equals(mediaType)) {
 					ImageView iv = new ImageView(MainActivity.this);
 					iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -6447,6 +6626,7 @@ public class MainActivity extends AppCompatActivity {
 					if (!mediaUrl.isEmpty()) Glide.with(MainActivity.this).load(mediaUrl).into(iv);
 					tvBottomCaption.setVisibility(caption.isEmpty() ? View.GONE : View.VISIBLE);
 					tvBottomCaption.setText(caption);
+					startTimer.run();
 				} else {
 					final android.widget.VideoView vv = new android.widget.VideoView(MainActivity.this);
 					mediaStage.addView(vv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
@@ -6454,47 +6634,339 @@ public class MainActivity extends AppCompatActivity {
 						vv.setVideoURI(Uri.parse(mediaUrl));
 						vv.setOnPreparedListener(new android.media.MediaPlayer.OnPreparedListener() {
 							@Override public void onPrepared(android.media.MediaPlayer mp) {
-								mp.setLooping(true);
+								mp.setLooping(false);
+								long vDur = Math.min(15000L, Math.max(3000L, mp.getDuration()));
 								vv.start();
+								startStoryProgressAnimator(activeFill, vDur, activeAnim, goNext);
 							}
 						});
+					} else {
+						startTimer.run();
 					}
 					tvBottomCaption.setVisibility(caption.isEmpty() ? View.GONE : View.VISIBLE);
 					tvBottomCaption.setText(caption);
 				}
 
-				// Tap left/right navigation zones inside mediaStage
 				LinearLayout tapZones = new LinearLayout(MainActivity.this);
 				tapZones.setOrientation(LinearLayout.HORIZONTAL);
 				View leftZone = new View(MainActivity.this);
 				leftZone.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.35f));
 				leftZone.setOnClickListener(new View.OnClickListener() {
-					@Override public void onClick(View v) {
-						if (currentIdx[0] > 0) {
-							currentIdx[0]--;
-							renderStep[0].run();
-						}
-					}
+					@Override public void onClick(View v) { goPrev.run(); }
 				});
 				View rightZone = new View(MainActivity.this);
 				rightZone.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.65f));
 				rightZone.setOnClickListener(new View.OnClickListener() {
-					@Override public void onClick(View v) {
-						if (currentIdx[0] < stories.size() - 1) {
-							currentIdx[0]++;
-							renderStep[0].run();
-						} else {
-							dlg.dismiss();
-						}
-					}
+					@Override public void onClick(View v) { goNext.run(); }
 				});
+				View.OnTouchListener swipeTouch = new View.OnTouchListener() {
+					@Override public boolean onTouch(View v, MotionEvent event) {
+						return swipeDetector.onTouchEvent(event);
+					}
+				};
+				leftZone.setOnTouchListener(swipeTouch);
+				rightZone.setOnTouchListener(swipeTouch);
 				tapZones.addView(leftZone);
 				tapZones.addView(rightZone);
 				mediaStage.addView(tapZones, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 			}
 		};
 
+		dlg.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
+			@Override public void onDismiss(android.content.DialogInterface dialog) {
+				if (activeAnim[0] != null) activeAnim[0].cancel();
+			}
+		});
 		renderStep[0].run();
+		dlg.setContentView(root);
+		dlg.show();
+	}
+
+	private void startStoryProgressAnimator(
+		final View fillView,
+		long durationMs,
+		final android.animation.ValueAnimator[] holder,
+		final Runnable onComplete
+	) {
+		if (fillView == null) return;
+		final android.animation.ValueAnimator anim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+		anim.setDuration(durationMs);
+		anim.setInterpolator(new android.view.animation.LinearInterpolator());
+		anim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+			@Override public void onAnimationUpdate(android.animation.ValueAnimator animation) {
+				fillView.setScaleX((float) animation.getAnimatedValue());
+			}
+		});
+		anim.addListener(new android.animation.AnimatorListenerAdapter() {
+			private boolean cancelled = false;
+			@Override public void onAnimationCancel(android.animation.Animator animation) { cancelled = true; }
+			@Override public void onAnimationEnd(android.animation.Animator animation) {
+				if (!cancelled && onComplete != null) onComplete.run();
+			}
+		});
+		holder[0] = anim;
+		anim.start();
+	}
+
+	private void openPrivateChatInboxDialog() {
+		FirebaseUser fu = FirebaseAuth.getInstance().getCurrentUser();
+		if (fu == null) {
+			DongflixToast.show(this, "Silakan login terlebih dahulu");
+			selectNavTabByIndex(3, true);
+			return;
+		}
+		final String myEmail = fu.getEmail() != null ? fu.getEmail().trim().toLowerCase(Locale.US) : "";
+		final float d = getResources().getDisplayMetrics().density;
+		final Dialog dlg = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+		LinearLayout root = new LinearLayout(this);
+		root.setOrientation(LinearLayout.VERTICAL);
+		root.setBackgroundColor(Color.parseColor("#0B0C10"));
+
+		LinearLayout topBar = new LinearLayout(this);
+		topBar.setOrientation(LinearLayout.HORIZONTAL);
+		topBar.setGravity(Gravity.CENTER_VERTICAL);
+		topBar.setPadding((int) (16 * d), (int) (16 * d), (int) (16 * d), (int) (12 * d));
+		ImageView ivBack = new ImageView(this);
+		LinearLayout.LayoutParams bkLp = new LinearLayout.LayoutParams((int) (28 * d), (int) (28 * d));
+		bkLp.rightMargin = (int) (10 * d);
+		ivBack.setLayoutParams(bkLp);
+		ivBack.setPadding((int) (4 * d), (int) (4 * d), (int) (4 * d), (int) (4 * d));
+		ivBack.setImageResource(R.drawable.ic_back_arrow);
+		ivBack.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+		ivBack.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { dlg.dismiss(); }
+		});
+		topBar.addView(ivBack);
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText("Chat Pribadi");
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f);
+		topBar.addView(tvTitle);
+		root.addView(topBar);
+
+		final RecyclerView rv = new RecyclerView(this);
+		rv.setLayoutManager(new LinearLayoutManager(this));
+		rv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+		root.addView(rv);
+
+		FeedStorageConfig.fetchPrivateMessagesForUser(myEmail, new FeedStorageConfig.SupabaseListCallback() {
+			@Override
+			public void onSuccess(ArrayList<HashMap<String, Object>> msgs) {
+				final LinkedHashMap<String, HashMap<String, Object>> peers = new LinkedHashMap<>();
+				for (HashMap<String, Object> m : msgs) {
+					String s = safeStr(m, "sender_email", "").trim().toLowerCase(Locale.US);
+					String r = safeStr(m, "receiver_email", "").trim().toLowerCase(Locale.US);
+					String peer = s.equals(myEmail) ? r : s;
+					if (!peer.isEmpty() && !peers.containsKey(peer)) {
+						peers.put(peer, m);
+						resolveFirebaseUserProfile(peer, new Runnable() {
+							@Override public void run() { if (rv.getAdapter() != null) rv.getAdapter().notifyDataSetChanged(); }
+						});
+					}
+				}
+				final ArrayList<String> peerList = new ArrayList<>(peers.keySet());
+				rv.setAdapter(new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+					@NonNull @Override
+					public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+						LinearLayout row = new LinearLayout(parent.getContext());
+						row.setOrientation(LinearLayout.HORIZONTAL);
+						row.setGravity(Gravity.CENTER_VERTICAL);
+						row.setPadding((int) (16 * d), (int) (12 * d), (int) (16 * d), (int) (12 * d));
+						ImageView iv = new ImageView(parent.getContext());
+						iv.setId(android.R.id.icon);
+						LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams((int) (44 * d), (int) (44 * d));
+						iLp.rightMargin = (int) (12 * d);
+						iv.setLayoutParams(iLp);
+						iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+						GradientDrawable c = new GradientDrawable();
+						c.setShape(GradientDrawable.OVAL);
+						c.setColor(Color.parseColor("#1B1E28"));
+						iv.setBackground(c);
+						if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) iv.setClipToOutline(true);
+						row.addView(iv);
+
+						LinearLayout col = new LinearLayout(parent.getContext());
+						col.setOrientation(LinearLayout.VERTICAL);
+						col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+						TextView t1 = new TextView(parent.getContext());
+						t1.setId(android.R.id.text1);
+						t1.setTextColor(Color.WHITE);
+						t1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+						col.addView(t1);
+						TextView t2 = new TextView(parent.getContext());
+						t2.setId(android.R.id.text2);
+						t2.setTextColor(Color.parseColor("#94A3B8"));
+						t2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+						t2.setMaxLines(1);
+						t2.setEllipsize(TextUtils.TruncateAt.END);
+						col.addView(t2);
+						row.addView(col);
+						return new RecyclerView.ViewHolder(row) {};
+					}
+					@Override public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int pos) {
+						final String peer = peerList.get(pos);
+						HashMap<String, Object> last = peers.get(peer);
+						ImageView iv = holder.itemView.findViewById(android.R.id.icon);
+						TextView t1 = holder.itemView.findViewById(android.R.id.text1);
+						TextView t2 = holder.itemView.findViewById(android.R.id.text2);
+						t1.setText(getLiveFirebaseName(peer, peer));
+						t2.setText(safeStr(last, "message", ""));
+						String av = getLiveFirebaseAvatar(peer, "");
+						if (!av.isEmpty()) Glide.with(MainActivity.this).load(av).circleCrop().into(iv);
+						else iv.setImageResource(R.drawable.ic_profile);
+						holder.itemView.setOnClickListener(new View.OnClickListener() {
+							@Override public void onClick(View v) { openPrivateChatThreadDialog(peer); }
+						});
+					}
+					@Override public int getItemCount() { return peerList.size(); }
+				});
+			}
+			@Override public void onError(String message) { DongflixToast.show(MainActivity.this, message); }
+		});
+
+		dlg.setContentView(root);
+		dlg.show();
+	}
+
+	private void openPrivateChatThreadDialog(final String peerEmail) {
+		FirebaseUser fu = FirebaseAuth.getInstance().getCurrentUser();
+		if (fu == null || peerEmail == null || peerEmail.trim().isEmpty()) return;
+		final String myEmail = fu.getEmail() != null ? fu.getEmail().trim().toLowerCase(Locale.US) : "";
+		final String peer = peerEmail.trim().toLowerCase(Locale.US);
+		final float d = getResources().getDisplayMetrics().density;
+		final Dialog dlg = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+		if (dlg.getWindow() != null) {
+			dlg.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+		}
+		LinearLayout root = new LinearLayout(this);
+		root.setOrientation(LinearLayout.VERTICAL);
+		root.setBackgroundColor(Color.parseColor("#0B0C10"));
+
+		LinearLayout topBar = new LinearLayout(this);
+		topBar.setOrientation(LinearLayout.HORIZONTAL);
+		topBar.setGravity(Gravity.CENTER_VERTICAL);
+		topBar.setPadding((int) (16 * d), (int) (16 * d), (int) (16 * d), (int) (12 * d));
+		ImageView ivBack = new ImageView(this);
+		LinearLayout.LayoutParams bkLp = new LinearLayout.LayoutParams((int) (28 * d), (int) (28 * d));
+		bkLp.rightMargin = (int) (10 * d);
+		ivBack.setLayoutParams(bkLp);
+		ivBack.setPadding((int) (4 * d), (int) (4 * d), (int) (4 * d), (int) (4 * d));
+		ivBack.setImageResource(R.drawable.ic_back_arrow);
+		ivBack.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+		ivBack.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { dlg.dismiss(); }
+		});
+		topBar.addView(ivBack);
+
+		final TextView tvPeer = new TextView(this);
+		tvPeer.setText(getLiveFirebaseName(peer, peer));
+		tvPeer.setTextColor(Color.WHITE);
+		tvPeer.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
+		topBar.addView(tvPeer);
+		root.addView(topBar);
+		resolveFirebaseUserProfile(peer, new Runnable() {
+			@Override public void run() { tvPeer.setText(getLiveFirebaseName(peer, peer)); }
+		});
+
+		final RecyclerView rv = new RecyclerView(this);
+		LinearLayoutManager lm = new LinearLayoutManager(this);
+		lm.setStackFromEnd(true);
+		rv.setLayoutManager(lm);
+		rv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+		root.addView(rv);
+
+		final Runnable reloadThread = new Runnable() {
+			@Override public void run() {
+				FeedStorageConfig.fetchPrivateMessagesForUser(myEmail, new FeedStorageConfig.SupabaseListCallback() {
+					@Override public void onSuccess(ArrayList<HashMap<String, Object>> msgs) {
+						final ArrayList<HashMap<String, Object>> thread = new ArrayList<>();
+						for (int i = msgs.size() - 1; i >= 0; i--) {
+							HashMap<String, Object> m = msgs.get(i);
+							String s = safeStr(m, "sender_email", "").trim().toLowerCase(Locale.US);
+							String r = safeStr(m, "receiver_email", "").trim().toLowerCase(Locale.US);
+							if ((s.equals(myEmail) && r.equals(peer)) || (s.equals(peer) && r.equals(myEmail))) {
+								thread.add(m);
+							}
+						}
+						final int accent = ThemeAccentHelper.getPrimaryColor(MainActivity.this);
+						rv.setAdapter(new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+							@NonNull @Override
+							public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+								LinearLayout wrap = new LinearLayout(parent.getContext());
+								wrap.setOrientation(LinearLayout.VERTICAL);
+								wrap.setPadding((int) (14 * d), (int) (4 * d), (int) (14 * d), (int) (4 * d));
+								wrap.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+								TextView bubble = new TextView(parent.getContext());
+								bubble.setId(android.R.id.text1);
+								bubble.setTextColor(Color.WHITE);
+								bubble.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+								bubble.setPadding((int) (14 * d), (int) (9 * d), (int) (14 * d), (int) (9 * d));
+								wrap.addView(bubble);
+								return new RecyclerView.ViewHolder(wrap) {};
+							}
+							@Override public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int pos) {
+								HashMap<String, Object> m = thread.get(pos);
+								boolean isMine = safeStr(m, "sender_email", "").trim().toLowerCase(Locale.US).equals(myEmail);
+								LinearLayout wrap = (LinearLayout) holder.itemView;
+								wrap.setGravity(isMine ? Gravity.END : Gravity.START);
+								TextView bubble = wrap.findViewById(android.R.id.text1);
+								bubble.setText(safeStr(m, "message", ""));
+								GradientDrawable bg = new GradientDrawable();
+								bg.setCornerRadius(14 * d);
+								bg.setColor(isMine ? accent : Color.parseColor("#181C26"));
+								bubble.setBackground(bg);
+							}
+							@Override public int getItemCount() { return thread.size(); }
+						});
+					}
+					@Override public void onError(String message) {}
+				});
+			}
+		};
+		reloadThread.run();
+
+		LinearLayout inputRow = new LinearLayout(this);
+		inputRow.setOrientation(LinearLayout.HORIZONTAL);
+		inputRow.setGravity(Gravity.CENTER_VERTICAL);
+		inputRow.setPadding((int) (12 * d), (int) (8 * d), (int) (12 * d), (int) (12 * d));
+		final EditText etMsg = new EditText(this);
+		etMsg.setHint("Tulis pesan...");
+		etMsg.setHintTextColor(Color.parseColor("#64748B"));
+		etMsg.setTextColor(Color.WHITE);
+		etMsg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		etMsg.setPadding((int) (14 * d), (int) (10 * d), (int) (14 * d), (int) (10 * d));
+		GradientDrawable eBg = new GradientDrawable();
+		eBg.setColor(Color.parseColor("#141923"));
+		eBg.setCornerRadius(100 * d);
+		etMsg.setBackground(eBg);
+		etMsg.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		inputRow.addView(etMsg);
+
+		ImageView ivSend = new ImageView(this);
+		LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams((int) (40 * d), (int) (40 * d));
+		sLp.leftMargin = (int) (8 * d);
+		ivSend.setLayoutParams(sLp);
+		ivSend.setPadding((int) (9 * d), (int) (9 * d), (int) (9 * d), (int) (9 * d));
+		GradientDrawable sBg = new GradientDrawable();
+		sBg.setShape(GradientDrawable.OVAL);
+		sBg.setColor(ThemeAccentHelper.getPrimaryColor(this));
+		ivSend.setBackground(sBg);
+		ivSend.setImageResource(R.drawable.ic_send);
+		ivSend.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+		ivSend.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				String txt = etMsg.getText() != null ? etMsg.getText().toString().trim() : "";
+				if (txt.isEmpty()) return;
+				etMsg.setText("");
+				FeedStorageConfig.sendPrivateMessageToSupabase(myEmail, peer, txt, "", new FeedStorageConfig.SupabasePostCallback() {
+					@Override public void onSuccess() { reloadThread.run(); }
+					@Override public void onError(String message) { DongflixToast.show(MainActivity.this, message); }
+				});
+			}
+		});
+		inputRow.addView(ivSend);
+		root.addView(inputRow);
+
 		dlg.setContentView(root);
 		dlg.show();
 	}
@@ -6882,9 +7354,16 @@ public class MainActivity extends AppCompatActivity {
 				TextView tvCap = root.findViewById(android.R.id.text2);
 
 				final String postId = safeStr(post, "id", "");
-				String authorEmail = safeStr(post, "author_email", "").trim().toLowerCase(Locale.US);
-				String authorName = safeStr(post, "author_name", "Pengguna");
-				String authorAvatar = safeStr(post, "author_avatar", "");
+				final String authorEmail = safeStr(post, "author_email", "").trim().toLowerCase(Locale.US);
+				resolveFirebaseUserProfile(authorEmail, new Runnable() {
+					@Override public void run() {
+						if (recyclerFeedList != null && recyclerFeedList.getAdapter() != null) {
+							recyclerFeedList.getAdapter().notifyDataSetChanged();
+						}
+					}
+				});
+				final String authorName = getLiveFirebaseName(authorEmail, safeStr(post, "author_name", "Pengguna"));
+				String authorAvatar = getLiveFirebaseAvatar(authorEmail, safeStr(post, "author_avatar", ""));
 				String mediaType = safeStr(post, "media_type", "text");
 				final String mediaUrl = safeStr(post, "media_url", "");
 				String caption = safeStr(post, "caption", "");
@@ -6954,6 +7433,9 @@ public class MainActivity extends AppCompatActivity {
 						ivLike.setColorFilter(isLiked[0] ? Color.parseColor("#FB7185") : Color.WHITE, PorterDuff.Mode.SRC_IN);
 						tvLikes.setText(likes[0] + " suka");
 						FeedStorageConfig.updatePostLikesInSupabase(postId, likes[0]);
+						if (isLiked[0] && !authorEmail.isEmpty()) {
+							FeedStorageConfig.createFeedNotificationInSupabase(authorEmail, myEmail, "like", postId, "menyukai postingan Anda");
+						}
 					}
 				});
 
