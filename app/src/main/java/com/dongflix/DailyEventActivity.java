@@ -21,7 +21,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.res.ResourcesCompat;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.database.DataSnapshot;
@@ -70,9 +69,20 @@ public class DailyEventActivity extends AppCompatActivity {
 			}
 		}
 
-		try {
-			outfitFont = ResourcesCompat.getFont(this, R.font.outfit);
-		} catch (Exception ignored) {}
+		String[] fontCandidates = {
+			"fonts/GoogleSans-Regular.ttf",
+			"fonts/outfit_regular.ttf",
+			"fonts/outfit_medium.ttf",
+			"fonts/outfit.ttf",
+			"fonts/Outfit-Regular.ttf",
+			"fonts/productsans_reg.ttf"
+		};
+		for (String path : fontCandidates) {
+			try {
+				outfitFont = Typeface.createFromAsset(getAssets(), path);
+				if (outfitFont != null) break;
+			} catch (Exception ignored) {}
+		}
 		if (outfitFont == null) outfitFont = Typeface.DEFAULT;
 
 		buildUi();
