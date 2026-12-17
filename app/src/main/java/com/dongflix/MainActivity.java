@@ -7473,7 +7473,7 @@ public class MainActivity extends AppCompatActivity {
 		stepPreview.addView(previewMediaHolder, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
 		ImageView ivPreviewBack = new ImageView(this);
-		ivPreviewBack.setImageResource(R.drawable.ic_back);
+		ivPreviewBack.setImageResource(R.drawable.ic_back_arrow);
 		ivPreviewBack.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
 		ivPreviewBack.setPadding((int) (10 * d), (int) (10 * d), (int) (10 * d), (int) (10 * d));
 		FrameLayout.LayoutParams pbLp = new FrameLayout.LayoutParams((int) (44 * d), (int) (44 * d), Gravity.TOP | Gravity.START);
@@ -7511,7 +7511,7 @@ public class MainActivity extends AppCompatActivity {
 		composeTop.setPadding((int) (14 * d), (int) (14 * d), (int) (16 * d), (int) (10 * d));
 
 		ImageView ivComposeBack = new ImageView(this);
-		ivComposeBack.setImageResource(R.drawable.ic_back);
+		ivComposeBack.setImageResource(R.drawable.ic_back_arrow);
 		ivComposeBack.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
 		ivComposeBack.setPadding((int) (6 * d), (int) (6 * d), (int) (6 * d), (int) (6 * d));
 		composeTop.addView(ivComposeBack, new LinearLayout.LayoutParams((int) (36 * d), (int) (36 * d)));
