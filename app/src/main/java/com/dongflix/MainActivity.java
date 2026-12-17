@@ -7978,7 +7978,13 @@ public class MainActivity extends AppCompatActivity {
 
 	private void openStoryViewersSheet(final ArrayList<HashMap<String, Object>> viewers, final Runnable onDismiss) {
 		final float d = getResources().getDisplayMetrics().density;
-		final com.google.android.material.bottomsheet.BottomSheetDialog dlg = new com.google.android.material.bottomsheet.BottomSheetDialog(this, R.style.BottomSheetDialogTheme);
+		final com.google.android.material.bottomsheet.BottomSheetDialog dlg = new com.google.android.material.bottomsheet.BottomSheetDialog(this);
+		dlg.setOnShowListener(new android.content.DialogInterface.OnShowListener() {
+			@Override public void onShow(android.content.DialogInterface dialog) {
+				android.view.View sheet = dlg.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+				if (sheet != null) sheet.setBackgroundColor(Color.TRANSPARENT);
+			}
+		});
 		LinearLayout root = new LinearLayout(this);
 		root.setOrientation(LinearLayout.VERTICAL);
 		root.setPadding((int) (18 * d), (int) (14 * d), (int) (18 * d), (int) (24 * d));
