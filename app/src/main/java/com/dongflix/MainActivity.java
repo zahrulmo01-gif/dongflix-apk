@@ -5517,7 +5517,10 @@ public class MainActivity extends AppCompatActivity {
 			ivFeedSearch.setImageResource(R.drawable.ic_search);
 			ivFeedSearch.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
 			ivFeedSearch.setOnClickListener(new View.OnClickListener() {
-				@Override public void onClick(View v) { selectNavTabByIndex(5, true); }
+				@Override public void onClick(View v) {
+					pauseAllFeedReelsVideos();
+					startActivity(new Intent(MainActivity.this, FliixSearchActivity.class));
+				}
 			});
 			topBar.addView(ivFeedSearch);
 
@@ -5550,7 +5553,10 @@ public class MainActivity extends AppCompatActivity {
 			ivFeedChat.setImageResource(R.drawable.ic_chat);
 			ivFeedChat.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
 			ivFeedChat.setOnClickListener(new View.OnClickListener() {
-				@Override public void onClick(View v) { openPrivateChatInboxDialog(); }
+				@Override public void onClick(View v) {
+					pauseAllFeedReelsVideos();
+					startActivity(new Intent(MainActivity.this, PrivateChatActivity.class));
+				}
 			});
 			topBar.addView(ivFeedChat);
 
@@ -5607,11 +5613,13 @@ public class MainActivity extends AppCompatActivity {
 					}
 				}
 			});
+			renderFeedStoriesAdapter();
+			loadFeedStories();
+			updateFeedAdapterData();
+			if (feedPostsList.isEmpty() && !isFeedPostsLoading) {
+				loadFeedPosts();
+			}
 		}
-		renderFeedStoriesAdapter();
-		loadFeedStories();
-		updateFeedAdapterData();
-		loadFeedPosts();
 	}
 
 	private void setFeedStoriesExpanded(boolean expanded) {
@@ -7153,6 +7161,8 @@ public class MainActivity extends AppCompatActivity {
 
 	private void openPrivateChatInboxDialog() {
 		pauseAllFeedReelsVideos();
+		startActivity(new Intent(this, PrivateChatActivity.class));
+		if (true) return;
 		FirebaseUser fu = FirebaseAuth.getInstance().getCurrentUser();
 		if (fu == null) {
 			DongflixToast.show(this, "Silakan login terlebih dahulu");
@@ -7273,6 +7283,13 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void openPrivateChatThreadDialog(final String peerEmail) {
+		pauseAllFeedReelsVideos();
+		if (peerEmail != null && !peerEmail.trim().isEmpty()) {
+			Intent pi = new Intent(this, PrivateChatActivity.class);
+			pi.putExtra("peer_email", peerEmail.trim().toLowerCase(Locale.US));
+			startActivity(pi);
+			return;
+		}
 		FirebaseUser fu = FirebaseAuth.getInstance().getCurrentUser();
 		if (fu == null || peerEmail == null || peerEmail.trim().isEmpty()) return;
 		final String myEmail = fu.getEmail() != null ? fu.getEmail().trim().toLowerCase(Locale.US) : "";
@@ -9150,20 +9167,46 @@ public class MainActivity extends AppCompatActivity {
 
 					videoSeekBar.setVisibility(View.VISIBLE);
 					videoSeekBar.getProgressDrawable().setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
-					videoSeekBar.getThumb().setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+					final GradientDrawable sbThumb = new GradientDrawable();
+					sbThumb.setShape(GradientDrawable.OVAL);
+					sbThumb.setColor(Color.WHITE);
+					sbThumb.setSize((int) (12 * d), (int) (12 * d));
+					sbThumb.setAlpha(0);
+					videoSeekBar.setThumb(sbThumb);
+					if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+						videoSeekBar.setSplitTrack(false);
+					}
+					final boolean[] isSeeking = new boolean[]{false};
+					videoSeekBar.setOnTouchListener(new View.OnTouchListener() {
+						@Override public boolean onTouch(View v, android.view.MotionEvent ev) {
+							if (v.getParent() != null) {
+								v.getParent().requestDisallowInterceptTouchEvent(true);
+							}
+							return false;
+						}
+					});
 					videoSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
 						@Override public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
 							if (fromUser) exoPlayer.seekTo(progress);
 						}
-						@Override public void onStartTrackingTouch(SeekBar sb) {}
-						@Override public void onStopTrackingTouch(SeekBar sb) {}
+						@Override public void onStartTrackingTouch(SeekBar sb) {
+							isSeeking[0] = true;
+							sbThumb.setAlpha(255);
+							videoSeekBar.invalidate();
+						}
+						@Override public void onStopTrackingTouch(SeekBar sb) {
+							isSeeking[0] = false;
+							sbThumb.setAlpha(0);
+							exoPlayer.seekTo(sb.getProgress());
+							videoSeekBar.invalidate();
+						}
 					});
 					final Runnable seekTick = new Runnable() {
 						@Override public void run() {
 							try {
 								long dur = exoPlayer.getDuration();
 								long cur = exoPlayer.getCurrentPosition();
-								if (dur > 0) {
+								if (dur > 0 && !isSeeking[0]) {
 									videoSeekBar.setMax((int) dur);
 									videoSeekBar.setProgress((int) Math.max(0L, cur));
 								}
@@ -9367,10 +9410,10 @@ public class MainActivity extends AppCompatActivity {
 				}
 
 				if (videoSeekBar.getVisibility() == View.VISIBLE) {
-					LinearLayout.LayoutParams vsLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (20 * d));
-					vsLp.topMargin = (int) (10 * d);
+					LinearLayout.LayoutParams vsLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (30 * d));
+					vsLp.topMargin = (int) (6 * d);
 					videoSeekBar.setLayoutParams(vsLp);
-					videoSeekBar.setPadding(0, 0, 0, 0);
+					videoSeekBar.setPadding(0, (int) (8 * d), 0, (int) (8 * d));
 					bottomLeft.addView(videoSeekBar);
 				}
 				page.addView(bottomLeft, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START));
