@@ -30,15 +30,15 @@ import javax.crypto.spec.SecretKeySpec;
 public final class FeedStorageConfig {
 
 	// Isi kredensial Cloudflare R2 di sini agar upload foto & video story aktif
-	public static final String R2_ACCOUNT_ID = "";
-	public static final String R2_BUCKET_NAME = "";
-	public static final String R2_ACCESS_KEY_ID = "";
-	public static final String R2_SECRET_ACCESS_KEY = "";
-	public static final String R2_PUBLIC_BASE_URL = ""; // Contoh: https://pub-xxxx.r2.dev
+	public static final String R2_ACCOUNT_ID = "52c5c6f57b0c83009b943321eb407602";
+	public static final String R2_BUCKET_NAME = "dongflix";
+	public static final String R2_ACCESS_KEY_ID = "eb308f2c0c07a068b4749dfbc66e1842";
+	public static final String R2_SECRET_ACCESS_KEY = "15dcc63f4edfb5eecf917b3cc83e77ee751c967efc1c88ef3ce51551f9d5882c";
+	public static final String R2_PUBLIC_BASE_URL = "https://pub-a881e014314a40c29dbb62a2ea697977.r2.dev";
 
 	// Isi kredensial Supabase di sini agar database story & feed tersimpan di Supabase
-	public static final String SUPABASE_URL = ""; // Contoh: https://xxxx.supabase.co
-	public static final String SUPABASE_ANON_KEY = "";
+	public static final String SUPABASE_URL = "https://tqlytpbtpksnvygifwmp.supabase.co";
+	public static final String SUPABASE_ANON_KEY = "sb_publishable_rtqa8wrf0jU4t_3iqghN0w_4Zz8YqcU";
 
 	private static final ExecutorService IO_EXEC = Executors.newCachedThreadPool();
 	private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
