@@ -548,6 +548,7 @@ public final class FeedStorageConfig {
 							m.put("media_url", o.optString("media_url", ""));
 							m.put("caption", o.optString("caption", ""));
 							m.put("likes_count", o.optInt("likes_count", 0));
+							m.put("views_count", o.optInt("views_count", 0));
 							m.put("created_at", o.optString("created_at", ""));
 							list.add(m);
 						}
@@ -964,6 +965,134 @@ public final class FeedStorageConfig {
 							m.put("post_id", o.optString("post_id", ""));
 							m.put("message", o.optString("message", ""));
 							m.put("created_at", o.optString("created_at", ""));
+							list.add(m);
+						}
+					}
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() {
+							if (callback != null) callback.onSuccess(list);
+						}
+					});
+				} catch (Exception e) {
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() {
+							if (callback != null) callback.onSuccess(new ArrayList<HashMap<String, Object>>());
+						}
+					});
+				}
+			}
+		});
+	}
+
+	public static void updatePostViewsInSupabase(final String postId, final int newViewsCount) {
+		if (!isSupabaseConfigured() || postId == null || postId.trim().isEmpty()) return;
+		IO_EXEC.execute(new Runnable() {
+			@Override
+			public void run() {
+				try {
+					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+					JSONObject body = new JSONObject();
+					body.put("views_count", Math.max(0, newViewsCount));
+					HttpURLConnection conn = (HttpURLConnection) new URL(base + "/rest/v1/posts?id=eq." + URLEncoder.encode(postId.trim(), "UTF-8")).openConnection();
+					conn.setRequestMethod("PATCH");
+					conn.setDoOutput(true);
+					conn.setConnectTimeout(10000);
+					conn.setReadTimeout(10000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Content-Type", "application/json");
+					OutputStream os = conn.getOutputStream();
+					os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+					os.flush();
+					os.close();
+					conn.getResponseCode();
+					conn.disconnect();
+				} catch (Exception ignored) {}
+			}
+		});
+	}
+
+	public static void recordStoryViewInSupabase(final String storyId, final String viewerEmail) {
+		if (!isSupabaseConfigured() || storyId == null || storyId.trim().isEmpty() || viewerEmail == null || viewerEmail.trim().isEmpty()) return;
+		IO_EXEC.execute(new Runnable() {
+			@Override
+			public void run() {
+				try {
+					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+					String em = viewerEmail.trim().toLowerCase(Locale.US);
+					String checkUrl = base + "/rest/v1/story_views?select=id&story_id=eq." + URLEncoder.encode(storyId.trim(), "UTF-8")
+						+ "&viewer_email=eq." + URLEncoder.encode(em, "UTF-8") + "&limit=1";
+					HttpURLConnection cConn = (HttpURLConnection) new URL(checkUrl).openConnection();
+					cConn.setRequestMethod("GET");
+					cConn.setConnectTimeout(10000);
+					cConn.setReadTimeout(10000);
+					cConn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					cConn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					int cCode = cConn.getResponseCode();
+					String raw = (cCode >= 200 && cCode < 300) ? readStream(cConn.getInputStream()) : "[]";
+					cConn.disconnect();
+					if (new JSONArray(raw).length() > 0) return;
+
+					SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
+					iso.setTimeZone(TimeZone.getTimeZone("UTC"));
+					JSONObject body = new JSONObject();
+					body.put("story_id", storyId.trim());
+					body.put("viewer_email", em);
+					body.put("viewed_at", iso.format(new Date()));
+
+					HttpURLConnection conn = (HttpURLConnection) new URL(base + "/rest/v1/story_views").openConnection();
+					conn.setRequestMethod("POST");
+					conn.setDoOutput(true);
+					conn.setConnectTimeout(10000);
+					conn.setReadTimeout(10000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Content-Type", "application/json");
+					OutputStream os = conn.getOutputStream();
+					os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+					os.flush();
+					os.close();
+					conn.getResponseCode();
+					conn.disconnect();
+				} catch (Exception ignored) {}
+			}
+		});
+	}
+
+	public static void fetchStoryViewersFromSupabase(final String storyId, final SupabaseListCallback callback) {
+		if (!isSupabaseConfigured() || storyId == null || storyId.trim().isEmpty()) {
+			MAIN_HANDLER.post(new Runnable() {
+				@Override public void run() {
+					if (callback != null) callback.onSuccess(new ArrayList<HashMap<String, Object>>());
+				}
+			});
+			return;
+		}
+		IO_EXEC.execute(new Runnable() {
+			@Override
+			public void run() {
+				try {
+					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+					String urlStr = base + "/rest/v1/story_views?story_id=eq." + URLEncoder.encode(storyId.trim(), "UTF-8") + "&order=viewed_at.desc&limit=100";
+					HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+					conn.setRequestMethod("GET");
+					conn.setConnectTimeout(12000);
+					conn.setReadTimeout(12000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					int code = conn.getResponseCode();
+					String raw = (code >= 200 && code < 300) ? readStream(conn.getInputStream()) : "[]";
+					conn.disconnect();
+					final ArrayList<HashMap<String, Object>> list = new ArrayList<>();
+					if (code >= 200 && code < 300) {
+						JSONArray arr = new JSONArray(raw);
+						for (int i = 0; i < arr.length(); i++) {
+							JSONObject o = arr.optJSONObject(i);
+							if (o == null) continue;
+							HashMap<String, Object> m = new HashMap<>();
+							m.put("id", o.optString("id", ""));
+							m.put("viewer_email", o.optString("viewer_email", ""));
+							m.put("viewed_at", o.optString("viewed_at", ""));
 							list.add(m);
 						}
 					}
