@@ -8231,7 +8231,7 @@ public class MainActivity extends AppCompatActivity {
 							String msg = "[FLIIX] Membagikan postingan dari " + authorName
 								+ (caption.isEmpty() ? "" : (": " + caption))
 								+ (mediaUrl.isEmpty() ? "" : ("\n" + mediaUrl));
-							FeedStorageConfig.sendPrivateMessageInSupabase(myEmail, uEmail, msg, new FeedStorageConfig.SupabasePostCallback() {
+							FeedStorageConfig.sendPrivateMessageToSupabase(myEmail, uEmail, msg, "", new FeedStorageConfig.SupabasePostCallback() {
 								@Override public void onSuccess() {
 									int curShares = (int) parseLongSafe(post.get("shares_count"));
 									int nextShares = curShares + 1;
