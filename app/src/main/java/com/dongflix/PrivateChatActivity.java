@@ -57,6 +57,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 	private RecyclerView rvInbox;
 	private RecyclerView rvThread;
 	private EditText etSearchInbox;
+	private EditText etMsgInput;
 	private LinearLayout replyBar;
 	private TextView tvReplyPreview;
 	private String activeReplyQuote = "";
