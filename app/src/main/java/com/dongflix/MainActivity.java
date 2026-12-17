@@ -6889,7 +6889,7 @@ public class MainActivity extends AppCompatActivity {
 				final String mediaUrl = safeStr(post, "media_url", "");
 				String caption = safeStr(post, "caption", "");
 				String createdAt = safeStr(post, "created_at", "");
-				final int[] likes = new int[]{parseIntSafe(post.get("likes_count"))};
+				final int[] likes = new int[]{(int) parseLongSafe(post.get("likes_count"))};
 
 				tvAuthor.setText(authorName);
 				String timeTxt = "Baru saja";
