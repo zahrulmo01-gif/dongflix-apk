@@ -549,6 +549,8 @@ public final class FeedStorageConfig {
 							m.put("caption", o.optString("caption", ""));
 							m.put("likes_count", o.optInt("likes_count", 0));
 							m.put("views_count", o.optInt("views_count", 0));
+							m.put("comments_count", o.optInt("comments_count", 0));
+							m.put("shares_count", o.optInt("shares_count", 0));
 							m.put("created_at", o.optString("created_at", ""));
 							list.add(m);
 						}
@@ -985,6 +987,18 @@ public final class FeedStorageConfig {
 	}
 
 	public static void updatePostViewsInSupabase(final String postId, final int newViewsCount) {
+		patchPostCountInSupabase(postId, "views_count", newViewsCount);
+	}
+
+	public static void updatePostCommentsCountInSupabase(final String postId, final int newCommentsCount) {
+		patchPostCountInSupabase(postId, "comments_count", newCommentsCount);
+	}
+
+	public static void updatePostSharesInSupabase(final String postId, final int newSharesCount) {
+		patchPostCountInSupabase(postId, "shares_count", newSharesCount);
+	}
+
+	private static void patchPostCountInSupabase(final String postId, final String fieldName, final int newCount) {
 		if (!isSupabaseConfigured() || postId == null || postId.trim().isEmpty()) return;
 		IO_EXEC.execute(new Runnable() {
 			@Override
@@ -992,7 +1006,7 @@ public final class FeedStorageConfig {
 				try {
 					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
 					JSONObject body = new JSONObject();
-					body.put("views_count", Math.max(0, newViewsCount));
+					body.put(fieldName, Math.max(0, newCount));
 					HttpURLConnection conn = (HttpURLConnection) new URL(base + "/rest/v1/posts?id=eq." + URLEncoder.encode(postId.trim(), "UTF-8")).openConnection();
 					conn.setRequestMethod("PATCH");
 					conn.setDoOutput(true);
