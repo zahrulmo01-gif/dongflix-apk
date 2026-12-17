@@ -88,6 +88,8 @@ public class StoryViewerActivity extends AppCompatActivity {
 	private final long[] storyElapsedMs = new long[]{0L};
 	private final long[] storyTotalMs = new long[]{5000L};
 	private com.google.android.exoplayer2.ExoPlayer activeVideoPlayer;
+	private com.google.android.exoplayer2.ExoPlayer activeSoundPlayer;
+	private String currentAuthorEmail = "";
 
 	private final HashMap<String, String[]> userCache = new HashMap<>();
 	private final HashSet<String> pendingUsers = new HashSet<>();
@@ -120,6 +122,9 @@ public class StoryViewerActivity extends AppCompatActivity {
 		if (activeVideoPlayer != null) {
 			try { activeVideoPlayer.pause(); } catch (Exception ignored) {}
 		}
+		if (activeSoundPlayer != null) {
+			try { activeSoundPlayer.pause(); } catch (Exception ignored) {}
+		}
 	}
 
 	@Override
@@ -128,6 +133,9 @@ public class StoryViewerActivity extends AppCompatActivity {
 		isPaused = false;
 		if (activeVideoPlayer != null) {
 			try { activeVideoPlayer.play(); } catch (Exception ignored) {}
+		}
+		if (activeSoundPlayer != null) {
+			try { activeSoundPlayer.play(); } catch (Exception ignored) {}
 		}
 	}
 
@@ -143,6 +151,10 @@ public class StoryViewerActivity extends AppCompatActivity {
 			try { activeVideoPlayer.stop(); activeVideoPlayer.release(); } catch (Exception ignored) {}
 			activeVideoPlayer = null;
 		}
+		if (activeSoundPlayer != null) {
+			try { activeSoundPlayer.stop(); activeSoundPlayer.release(); } catch (Exception ignored) {}
+			activeSoundPlayer = null;
+		}
 	}
 
 	private void buildUi() {
@@ -152,6 +164,34 @@ public class StoryViewerActivity extends AppCompatActivity {
 
 		mediaStage = new FrameLayout(this);
 		root.addView(mediaStage, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+		// Touch overlay for tap left/right & swipe left/right (placed UNDER topWrap & bottomBar so header/profile clicks work!)
+		View touchOverlay = new View(this);
+		final float[] downX = new float[]{0f};
+		final float[] downY = new float[]{0f};
+		touchOverlay.setOnTouchListener(new View.OnTouchListener() {
+			@Override public boolean onTouch(View v, MotionEvent ev) {
+				if (ev.getAction() == MotionEvent.ACTION_DOWN) {
+					downX[0] = ev.getX();
+					downY[0] = ev.getY();
+					isPaused = true;
+					return true;
+				} else if (ev.getAction() == MotionEvent.ACTION_UP || ev.getAction() == MotionEvent.ACTION_CANCEL) {
+					isPaused = false;
+					float dx = ev.getX() - downX[0];
+					if (Math.abs(dx) > 90 * d) {
+						if (dx < 0) goNextGroup();
+						else goPrevGroup();
+					} else {
+						if (ev.getX() < v.getWidth() * 0.35f) goPrevStory();
+						else goNextStory();
+					}
+					return true;
+				}
+				return false;
+			}
+		});
+		root.addView(touchOverlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
 		// Top bar: Progress + Avatar + Name + Close
 		LinearLayout topWrap = new LinearLayout(this);
@@ -209,36 +249,20 @@ public class StoryViewerActivity extends AppCompatActivity {
 		nameCol.addView(tvTime);
 		header.addView(nameCol);
 
+		View.OnClickListener openAuthorProfile = new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				if (!currentAuthorEmail.isEmpty()) {
+					Intent pi = new Intent(StoryViewerActivity.this, ProfileActivity.class);
+					pi.putExtra("email", currentAuthorEmail);
+					startActivity(pi);
+				}
+			}
+		};
+		ivAv.setOnClickListener(openAuthorProfile);
+		nameCol.setOnClickListener(openAuthorProfile);
+
 		topWrap.addView(header);
 		root.addView(topWrap, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
-
-		// Touch overlay for tap left/right & swipe left/right
-		View touchOverlay = new View(this);
-		final float[] downX = new float[]{0f};
-		final float[] downY = new float[]{0f};
-		touchOverlay.setOnTouchListener(new View.OnTouchListener() {
-			@Override public boolean onTouch(View v, MotionEvent ev) {
-				if (ev.getAction() == MotionEvent.ACTION_DOWN) {
-					downX[0] = ev.getX();
-					downY[0] = ev.getY();
-					isPaused = true;
-					return true;
-				} else if (ev.getAction() == MotionEvent.ACTION_UP || ev.getAction() == MotionEvent.ACTION_CANCEL) {
-					isPaused = false;
-					float dx = ev.getX() - downX[0];
-					if (Math.abs(dx) > 90 * d) {
-						if (dx < 0) goNextGroup();
-						else goPrevGroup();
-					} else {
-						if (ev.getX() < v.getWidth() * 0.35f) goPrevStory();
-						else goNextStory();
-					}
-					return true;
-				}
-				return false;
-			}
-		});
-		root.addView(touchOverlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
 		// Bottom area
 		LinearLayout bottomBar = new LinearLayout(this);
@@ -381,9 +405,20 @@ public class StoryViewerActivity extends AppCompatActivity {
 		final HashMap<String, Object> story = curGroup.get(sIdx);
 		final String storyId = safeStr(story, "id", "");
 		final String aEmail = safeStr(story, "author_email", "").trim().toLowerCase(Locale.US);
+		currentAuthorEmail = aEmail;
 		String mType = safeStr(story, "media_type", "text");
 		String mUrl = safeStr(story, "media_url", "");
-		String txt = safeStr(story, "text_content", "");
+		String rawTxt = safeStr(story, "text_content", "");
+		String storySoundUrl = "";
+		int si = rawTxt.indexOf("[SOUND:");
+		if (si >= 0) {
+			int ei = rawTxt.indexOf("]", si);
+			if (ei > si) {
+				String[] pts = rawTxt.substring(si + 7, ei).split("\\|", -1);
+				if (pts.length > 0) storySoundUrl = pts[0].trim();
+			}
+		}
+		String txt = rawTxt.replaceAll("\\s*\\[SOUND:[^\\]]*\\]", "").trim();
 		String bgHex = safeStr(story, "bg_color", "#4F18D8");
 		String createdAt = safeStr(story, "created_at", "");
 
@@ -449,6 +484,7 @@ public class StoryViewerActivity extends AppCompatActivity {
 			com.google.android.exoplayer2.ExoPlayer ep = new com.google.android.exoplayer2.ExoPlayer.Builder(this)
 				.setMediaSourceFactory(FeedVideoCache.getMediaSourceFactory(this))
 				.build();
+			if (!storySoundUrl.isEmpty()) ep.setVolume(0f);
 			ep.setMediaItem(com.google.android.exoplayer2.MediaItem.fromUri(mUrl));
 			ep.prepare();
 			ep.play();
@@ -492,6 +528,17 @@ public class StoryViewerActivity extends AppCompatActivity {
 			tvBody.setGravity(Gravity.CENTER);
 			txtBox.addView(tvBody);
 			mediaStage.addView(txtBox, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		}
+
+		if (!storySoundUrl.isEmpty()) {
+			com.google.android.exoplayer2.ExoPlayer sep = new com.google.android.exoplayer2.ExoPlayer.Builder(this)
+				.setMediaSourceFactory(FeedVideoCache.getMediaSourceFactory(this))
+				.build();
+			sep.setRepeatMode(com.google.android.exoplayer2.Player.REPEAT_MODE_ONE);
+			sep.setMediaItem(com.google.android.exoplayer2.MediaItem.fromUri(storySoundUrl));
+			sep.prepare();
+			sep.play();
+			activeSoundPlayer = sep;
 		}
 
 		// Bottom area: own vs viewer

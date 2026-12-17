@@ -373,6 +373,10 @@ public class MainActivity extends AppCompatActivity {
 		if (activeNavTabIndex == 2 && activePustakaTab == 2) {
 			renderActivePustakaTab();
 		}
+		if (StoryUploadActivity.needsStoryRefresh) {
+			StoryUploadActivity.needsStoryRefresh = false;
+			loadFeedStories();
+		}
 		if (activeNavTabIndex == 4) {
 			playOnlyFeedReelAt(currentFeedSnapPos);
 		}
@@ -6251,6 +6255,8 @@ public class MainActivity extends AppCompatActivity {
 
 	private void showCreateStorySheet() {
 		pauseAllFeedReelsVideos();
+		startActivity(new Intent(this, StoryUploadActivity.class));
+		if (true) return;
 		FirebaseUser fu = FirebaseAuth.getInstance().getCurrentUser();
 		if (fu == null) {
 			DongflixToast.show(this, "Silakan login terlebih dahulu untuk membuat story");
@@ -7583,6 +7589,21 @@ public class MainActivity extends AppCompatActivity {
 		pbLp.leftMargin = (int) (12 * d);
 		stepPreview.addView(ivPreviewBack, pbLp);
 
+		TextView btnPickPostMusic = new TextView(this);
+		btnPickPostMusic.setText("♪ Pilih Musik");
+		btnPickPostMusic.setTextColor(Color.WHITE);
+		btnPickPostMusic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		btnPickPostMusic.setTypeface(null, Typeface.BOLD);
+		btnPickPostMusic.setPadding((int) (12 * d), (int) (7 * d), (int) (12 * d), (int) (7 * d));
+		GradientDrawable pmBg = new GradientDrawable();
+		pmBg.setColor(Color.parseColor("#80000000"));
+		pmBg.setCornerRadius(100 * d);
+		btnPickPostMusic.setBackground(pmBg);
+		FrameLayout.LayoutParams pmLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
+		pmLp.topMargin = (int) (18 * d);
+		pmLp.rightMargin = (int) (14 * d);
+		stepPreview.addView(btnPickPostMusic, pmLp);
+
 		LinearLayout previewBottomBar = new LinearLayout(this);
 		previewBottomBar.setOrientation(LinearLayout.HORIZONTAL);
 		previewBottomBar.setGravity(Gravity.CENTER);
@@ -7860,6 +7881,89 @@ public class MainActivity extends AppCompatActivity {
 				releasePreviewPlayer.run();
 				stepPreview.setVisibility(View.GONE);
 				stepGallery.setVisibility(View.VISIBLE);
+			}
+		});
+		btnPickPostMusic.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				final com.google.android.material.bottomsheet.BottomSheetDialog mdlg = new com.google.android.material.bottomsheet.BottomSheetDialog(MainActivity.this);
+				mdlg.setOnShowListener(new android.content.DialogInterface.OnShowListener() {
+					@Override public void onShow(android.content.DialogInterface dialog) {
+						View s = mdlg.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+						if (s != null) s.setBackgroundColor(Color.TRANSPARENT);
+					}
+				});
+				LinearLayout mRoot = new LinearLayout(MainActivity.this);
+				mRoot.setOrientation(LinearLayout.VERTICAL);
+				mRoot.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (20 * d));
+				GradientDrawable mBg = new GradientDrawable();
+				mBg.setColor(Color.parseColor("#111622"));
+				mBg.setCornerRadii(new float[]{22 * d, 22 * d, 22 * d, 22 * d, 0, 0, 0, 0});
+				mRoot.setBackground(mBg);
+				TextView mTitle = new TextView(MainActivity.this);
+				mTitle.setText("Pilih Musik dari Video Fliix");
+				mTitle.setTextColor(Color.WHITE);
+				mTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+				mTitle.setTypeface(null, Typeface.BOLD);
+				mTitle.setPadding(0, 0, 0, (int) (10 * d));
+				mRoot.addView(mTitle);
+
+				final ArrayList<String[]> sounds = new ArrayList<>();
+				for (HashMap<String, Object> p : feedPostsList) {
+					if (!"video".equals(safeStr(p, "media_type", ""))) continue;
+					String mu = safeStr(p, "media_url", "");
+					String an = safeStr(p, "author_name", "Pengguna");
+					String aa = safeStr(p, "author_avatar", "");
+					String[] ps = parsePostSound(safeStr(p, "caption", ""));
+					String st = (ps != null && !ps[1].isEmpty()) ? ps[1] : ("Suara asli - " + an);
+					if (!mu.isEmpty()) sounds.add(new String[]{mu, st, aa});
+				}
+				RecyclerView mRv = new RecyclerView(MainActivity.this);
+				mRv.setLayoutManager(new LinearLayoutManager(MainActivity.this));
+				mRv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (300 * d)));
+				mRv.setAdapter(new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+					@NonNull @Override
+					public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+						LinearLayout row = new LinearLayout(parent.getContext());
+						row.setOrientation(LinearLayout.HORIZONTAL);
+						row.setGravity(Gravity.CENTER_VERTICAL);
+						row.setPadding(0, (int) (9 * d), 0, (int) (9 * d));
+						ImageView iv = new ImageView(parent.getContext());
+						iv.setId(android.R.id.icon);
+						LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams((int) (42 * d), (int) (42 * d));
+						lp.rightMargin = (int) (12 * d);
+						iv.setLayoutParams(lp);
+						iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+						row.addView(iv);
+						TextView tv = new TextView(parent.getContext());
+						tv.setId(android.R.id.text1);
+						tv.setTextColor(Color.WHITE);
+						tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+						tv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+						row.addView(tv);
+						return new RecyclerView.ViewHolder(row) {};
+					}
+					@Override public void onBindViewHolder(@NonNull RecyclerView.ViewHolder h, int pos) {
+						final String[] s = sounds.get(pos);
+						ImageView iv = h.itemView.findViewById(android.R.id.icon);
+						TextView tv = h.itemView.findViewById(android.R.id.text1);
+						tv.setText("♪  " + s[1]);
+						if (!s[2].isEmpty()) Glide.with(MainActivity.this).load(s[2]).circleCrop().into(iv);
+						else iv.setImageResource(R.drawable.ic_profile);
+						h.itemView.setOnClickListener(new View.OnClickListener() {
+							@Override public void onClick(View v2) {
+								pendingUploadSoundUrl = s[0];
+								pendingUploadSoundTitle = s[1];
+								pendingUploadSoundAvatar = s[2];
+								mdlg.dismiss();
+								openStep2Preview.run();
+							}
+						});
+					}
+					@Override public int getItemCount() { return sounds.size(); }
+				});
+				mRoot.addView(mRv);
+				mdlg.setContentView(mRoot);
+				mdlg.show();
 			}
 		});
 		btnPreviewNext.setOnClickListener(new View.OnClickListener() {
@@ -9196,7 +9300,7 @@ public class MainActivity extends AppCompatActivity {
 		return rawCap.replaceAll("\\s*\\[SOUND:[^\\]]*\\]", "").trim();
 	}
 
-	private void openSoundDetailsSheet(final String soundUrl, final String soundTitle, final String soundAvatar) {
+	private void openSoundDetailsSheet(final String soundUrl, final String soundTitle, final String soundAvatar, final HashMap<String, Object> sourcePost) {
 		if (soundUrl == null || soundUrl.isEmpty()) {
 			DongflixToast.show(this, "Suara tidak tersedia untuk postingan ini");
 			return;
@@ -9261,7 +9365,7 @@ public class MainActivity extends AppCompatActivity {
 		LinearLayout infoCol = new LinearLayout(this);
 		infoCol.setOrientation(LinearLayout.VERTICAL);
 		infoCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-		TextView tvSTitle = new TextView(this);
+		final TextView tvSTitle = new TextView(this);
 		tvSTitle.setText(soundTitle != null && !soundTitle.isEmpty() ? soundTitle : "Suara asli");
 		tvSTitle.setTextColor(Color.WHITE);
 		tvSTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
@@ -9276,6 +9380,53 @@ public class MainActivity extends AppCompatActivity {
 		tvCount.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
 		tvCount.setPadding(0, (int) (4 * d), 0, 0);
 		infoCol.addView(tvCount);
+
+		FirebaseUser fuS = FirebaseAuth.getInstance().getCurrentUser();
+		String myEmS = (fuS != null && fuS.getEmail() != null) ? fuS.getEmail().trim().toLowerCase(Locale.US) : "";
+		String srcAuthor = sourcePost != null ? safeStr(sourcePost, "author_email", "").trim().toLowerCase(Locale.US) : "";
+		boolean canRenameSound = sourcePost != null && ("Admin".equalsIgnoreCase(currentUserRole) || (!myEmS.isEmpty() && myEmS.equals(srcAuthor)));
+		if (canRenameSound) {
+			TextView tvRename = new TextView(this);
+			tvRename.setText("✎ Ubah nama sound");
+			tvRename.setTextColor(Color.parseColor("#60A5FA"));
+			tvRename.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+			tvRename.setTypeface(null, Typeface.BOLD);
+			tvRename.setPadding(0, (int) (6 * d), 0, 0);
+			tvRename.setOnClickListener(new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					final EditText etName = new EditText(MainActivity.this);
+					etName.setText(tvSTitle.getText().toString());
+					etName.setTextColor(Color.WHITE);
+					etName.setPadding((int) (16 * d), (int) (12 * d), (int) (16 * d), (int) (12 * d));
+					new android.app.AlertDialog.Builder(MainActivity.this)
+						.setTitle("Ubah Nama Sound")
+						.setView(etName)
+						.setPositiveButton("Simpan", new android.content.DialogInterface.OnClickListener() {
+							@Override public void onClick(android.content.DialogInterface d2, int w) {
+								final String nt = etName.getText() != null ? etName.getText().toString().trim() : "";
+								if (nt.isEmpty()) return;
+								String pid = safeStr(sourcePost, "id", "");
+								String cleanCap = stripSoundTag(safeStr(sourcePost, "caption", ""));
+								final String newCap = (cleanCap + "\n[SOUND:" + soundUrl + "|" + nt.replace("|", " ").replace("]", "") + "|" + (soundAvatar != null ? soundAvatar : "") + "]").trim();
+								FeedStorageConfig.updatePostCaptionInSupabase(pid, newCap, new FeedStorageConfig.SupabasePostCallback() {
+									@Override public void onSuccess() {
+										sourcePost.put("caption", newCap);
+										tvSTitle.setText(nt);
+										DongflixToast.show(MainActivity.this, "Nama sound diperbarui");
+										if (recyclerFeedList != null && recyclerFeedList.getAdapter() != null) {
+											recyclerFeedList.getAdapter().notifyDataSetChanged();
+										}
+									}
+									@Override public void onError(String message) { DongflixToast.show(MainActivity.this, message); }
+								});
+							}
+						})
+						.setNegativeButton("Batal", null)
+						.show();
+				}
+			});
+			infoCol.addView(tvRename);
+		}
 		headRow.addView(infoCol);
 		root.addView(headRow);
 
@@ -9869,7 +10020,8 @@ public class MainActivity extends AppCompatActivity {
 
 				View.OnClickListener profileOrStoryClick = new View.OnClickListener() {
 					@Override public void onClick(View v) {
-						if (sgIdx >= 0) {
+						boolean hasUnviewed = (sgIdx >= 0 && !isStoryGroupAllViewed(latestAllStoryGroups.get(sgIdx), viewedIds));
+						if (hasUnviewed) {
 							openConnectedStoryViewer(latestAllStoryGroups, sgIdx, latestHasMyStories);
 						} else if (!authorEmail.isEmpty()) {
 							Intent pi = new Intent(MainActivity.this, ProfileActivity.class);
@@ -10128,7 +10280,7 @@ public class MainActivity extends AppCompatActivity {
 
 					discWrap.setOnClickListener(new View.OnClickListener() {
 						@Override public void onClick(View v) {
-							openSoundDetailsSheet(effSoundUrl, effSoundTitle, effSoundAvatar);
+							openSoundDetailsSheet(effSoundUrl, effSoundTitle, effSoundAvatar, post);
 						}
 					});
 					rightActions.addView(discWrap);

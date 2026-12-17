@@ -118,6 +118,12 @@ public class ProfileActivity extends AppCompatActivity {
 		targetUserKey = getIntent().getStringExtra("target_user_key");
 		if (targetUserKey == null) targetUserKey = "";
 		targetUserKey = targetUserKey.trim();
+		if (targetUserKey.isEmpty()) {
+			String emExtra = getIntent().getStringExtra("email");
+			if (emExtra != null && !emExtra.trim().isEmpty()) {
+				targetUserKey = emExtra.trim().toLowerCase(Locale.US).replace(".", ",");
+			}
+		}
 		if (targetUserKey.isEmpty()) targetUserKey = myUserKey;
 
 		isOwnProfile = !myUserKey.isEmpty() && myUserKey.equalsIgnoreCase(targetUserKey);

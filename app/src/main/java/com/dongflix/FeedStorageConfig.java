@@ -990,6 +990,45 @@ public final class FeedStorageConfig {
 		patchPostCountInSupabase(postId, "views_count", newViewsCount);
 	}
 
+	public static void updatePostCaptionInSupabase(final String postId, final String newCaption, final SupabasePostCallback callback) {
+		if (!isSupabaseConfigured() || postId == null || postId.trim().isEmpty()) return;
+		IO_EXEC.execute(new Runnable() {
+			@Override public void run() {
+				try {
+					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+					JSONObject body = new JSONObject();
+					body.put("caption", newCaption != null ? newCaption : "");
+					HttpURLConnection conn = (HttpURLConnection) new URL(base + "/rest/v1/posts?id=eq." + URLEncoder.encode(postId.trim(), "UTF-8")).openConnection();
+					conn.setRequestMethod("PATCH");
+					conn.setDoOutput(true);
+					conn.setConnectTimeout(10000);
+					conn.setReadTimeout(10000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Content-Type", "application/json");
+					OutputStream os = conn.getOutputStream();
+					os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+					os.flush();
+					os.close();
+					final int code = conn.getResponseCode();
+					conn.disconnect();
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() {
+							if (callback != null) {
+								if (code >= 200 && code < 300) callback.onSuccess();
+								else callback.onError("Gagal memperbarui nama suara");
+							}
+						}
+					});
+				} catch (Exception e) {
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() { if (callback != null) callback.onError("Gagal memperbarui nama suara"); }
+					});
+				}
+			}
+		});
+	}
+
 	public static void editPrivateMessageInSupabase(final String msgId, final String newMessage, final SupabasePostCallback callback) {
 		if (!isSupabaseConfigured() || msgId == null || msgId.trim().isEmpty()) return;
 		IO_EXEC.execute(new Runnable() {
