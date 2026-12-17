@@ -455,7 +455,18 @@ public final class FeedStorageConfig {
 			public void run() {
 				try {
 					if (mediaUrl != null && !mediaUrl.trim().isEmpty()) {
-						deleteMediaFromR2Sync(mediaUrl.trim());
+						String trimmed = mediaUrl.trim();
+						if (trimmed.startsWith("[")) {
+							try {
+								JSONArray arr = new JSONArray(trimmed);
+								for (int i = 0; i < arr.length(); i++) {
+									String u = arr.optString(i, "");
+									if (!u.isEmpty()) deleteMediaFromR2Sync(u);
+								}
+							} catch (Exception ignored) {}
+						} else {
+							deleteMediaFromR2Sync(trimmed);
+						}
 					}
 					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
 					String urlStr = base + "/rest/v1/stories?id=eq." + URLEncoder.encode(storyId.trim(), "UTF-8");
@@ -655,7 +666,18 @@ public final class FeedStorageConfig {
 			public void run() {
 				try {
 					if (mediaUrl != null && !mediaUrl.trim().isEmpty()) {
-						deleteMediaFromR2Sync(mediaUrl.trim());
+						String trimmed = mediaUrl.trim();
+						if (trimmed.startsWith("[")) {
+							try {
+								JSONArray arr = new JSONArray(trimmed);
+								for (int i = 0; i < arr.length(); i++) {
+									String u = arr.optString(i, "");
+									if (!u.isEmpty()) deleteMediaFromR2Sync(u);
+								}
+							} catch (Exception ignored) {}
+						} else {
+							deleteMediaFromR2Sync(trimmed);
+						}
 					}
 					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
 					HttpURLConnection conn = (HttpURLConnection) new URL(base + "/rest/v1/posts?id=eq." + postId.trim()).openConnection();
@@ -766,7 +788,6 @@ public final class FeedStorageConfig {
 					int code = conn.getResponseCode();
 					conn.disconnect();
 					if (code >= 200 && code < 300) {
-						createFeedNotificationSync(receiverEmail, senderEmail, "chat", "", message != null ? message : "Mengirim pesan pribadi");
 						MAIN_HANDLER.post(new Runnable() {
 							@Override public void run() {
 								if (callback != null) callback.onSuccess();
@@ -955,6 +976,128 @@ public final class FeedStorageConfig {
 					MAIN_HANDLER.post(new Runnable() {
 						@Override public void run() {
 							if (callback != null) callback.onSuccess(new ArrayList<HashMap<String, Object>>());
+						}
+					});
+				}
+			}
+		});
+	}
+
+	public static void fetchPostCommentsFromSupabase(final String postId, final SupabaseListCallback callback) {
+		if (!isSupabaseConfigured() || postId == null || postId.trim().isEmpty()) {
+			MAIN_HANDLER.post(new Runnable() {
+				@Override public void run() {
+					if (callback != null) callback.onSuccess(new ArrayList<HashMap<String, Object>>());
+				}
+			});
+			return;
+		}
+		IO_EXEC.execute(new Runnable() {
+			@Override
+			public void run() {
+				try {
+					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+					String pid = URLEncoder.encode(postId.trim(), "UTF-8");
+					String urlStr = base + "/rest/v1/post_comments?post_id=eq." + pid + "&order=created_at.asc&limit=100";
+					HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+					conn.setRequestMethod("GET");
+					conn.setConnectTimeout(12000);
+					conn.setReadTimeout(12000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					int code = conn.getResponseCode();
+					String raw = (code >= 200 && code < 300) ? readStream(conn.getInputStream()) : "";
+					conn.disconnect();
+					final ArrayList<HashMap<String, Object>> list = new ArrayList<>();
+					if (code >= 200 && code < 300) {
+						JSONArray arr = new JSONArray(raw);
+						for (int i = 0; i < arr.length(); i++) {
+							JSONObject o = arr.optJSONObject(i);
+							if (o == null) continue;
+							HashMap<String, Object> m = new HashMap<>();
+							m.put("id", o.optString("id", ""));
+							m.put("post_id", o.optString("post_id", ""));
+							m.put("author_email", o.optString("author_email", ""));
+							m.put("message", o.optString("message", ""));
+							m.put("created_at", o.optString("created_at", ""));
+							list.add(m);
+						}
+					}
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() {
+							if (callback != null) callback.onSuccess(list);
+						}
+					});
+				} catch (Exception e) {
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() {
+							if (callback != null) callback.onSuccess(new ArrayList<HashMap<String, Object>>());
+						}
+					});
+				}
+			}
+		});
+	}
+
+	public static void createPostCommentInSupabase(
+		final String postId,
+		final String authorEmail,
+		final String message,
+		final SupabasePostCallback callback
+	) {
+		if (!isSupabaseConfigured()) {
+			MAIN_HANDLER.post(new Runnable() {
+				@Override public void run() {
+					if (callback != null) callback.onError("Konfigurasi Supabase belum diisi");
+				}
+			});
+			return;
+		}
+		IO_EXEC.execute(new Runnable() {
+			@Override
+			public void run() {
+				try {
+					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+					SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
+					iso.setTimeZone(TimeZone.getTimeZone("UTC"));
+					JSONObject body = new JSONObject();
+					body.put("post_id", postId != null ? postId : "");
+					body.put("author_email", authorEmail != null ? authorEmail.trim().toLowerCase(Locale.US) : "");
+					body.put("message", message != null ? message : "");
+					body.put("created_at", iso.format(new Date()));
+
+					HttpURLConnection conn = (HttpURLConnection) new URL(base + "/rest/v1/post_comments").openConnection();
+					conn.setRequestMethod("POST");
+					conn.setDoOutput(true);
+					conn.setConnectTimeout(12000);
+					conn.setReadTimeout(12000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Content-Type", "application/json");
+					conn.setRequestProperty("Prefer", "return=minimal");
+					OutputStream os = conn.getOutputStream();
+					os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+					os.flush();
+					os.close();
+					int code = conn.getResponseCode();
+					conn.disconnect();
+					if (code >= 200 && code < 300) {
+						MAIN_HANDLER.post(new Runnable() {
+							@Override public void run() {
+								if (callback != null) callback.onSuccess();
+							}
+						});
+					} else {
+						MAIN_HANDLER.post(new Runnable() {
+							@Override public void run() {
+								if (callback != null) callback.onError("Gagal mengirim komentar");
+							}
+						});
+					}
+				} catch (Exception e) {
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() {
+							if (callback != null) callback.onError("Gagal mengirim komentar");
 						}
 					});
 				}
