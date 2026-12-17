@@ -990,6 +990,107 @@ public final class FeedStorageConfig {
 		patchPostCountInSupabase(postId, "views_count", newViewsCount);
 	}
 
+	public static void editPrivateMessageInSupabase(final String msgId, final String newMessage, final SupabasePostCallback callback) {
+		if (!isSupabaseConfigured() || msgId == null || msgId.trim().isEmpty()) return;
+		IO_EXEC.execute(new Runnable() {
+			@Override public void run() {
+				try {
+					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+					JSONObject body = new JSONObject();
+					body.put("message", newMessage != null ? newMessage : "");
+					HttpURLConnection conn = (HttpURLConnection) new URL(base + "/rest/v1/private_messages?id=eq." + URLEncoder.encode(msgId.trim(), "UTF-8")).openConnection();
+					conn.setRequestMethod("PATCH");
+					conn.setDoOutput(true);
+					conn.setConnectTimeout(10000);
+					conn.setReadTimeout(10000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Content-Type", "application/json");
+					OutputStream os = conn.getOutputStream();
+					os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+					os.flush();
+					os.close();
+					final int code = conn.getResponseCode();
+					conn.disconnect();
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() {
+							if (callback != null) {
+								if (code >= 200 && code < 300) callback.onSuccess();
+								else callback.onError("Gagal mengedit pesan");
+							}
+						}
+					});
+				} catch (Exception e) {
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() { if (callback != null) callback.onError("Gagal mengedit pesan"); }
+					});
+				}
+			}
+		});
+	}
+
+	public static void deletePrivateMessageInSupabase(final String msgId, final SupabasePostCallback callback) {
+		if (!isSupabaseConfigured() || msgId == null || msgId.trim().isEmpty()) return;
+		IO_EXEC.execute(new Runnable() {
+			@Override public void run() {
+				try {
+					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+					HttpURLConnection conn = (HttpURLConnection) new URL(base + "/rest/v1/private_messages?id=eq." + URLEncoder.encode(msgId.trim(), "UTF-8")).openConnection();
+					conn.setRequestMethod("DELETE");
+					conn.setConnectTimeout(10000);
+					conn.setReadTimeout(10000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					final int code = conn.getResponseCode();
+					conn.disconnect();
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() {
+							if (callback != null) {
+								if (code >= 200 && code < 300) callback.onSuccess();
+								else callback.onError("Gagal menghapus pesan");
+							}
+						}
+					});
+				} catch (Exception e) {
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() { if (callback != null) callback.onError("Gagal menghapus pesan"); }
+					});
+				}
+			}
+		});
+	}
+
+	public static void deletePostCommentInSupabase(final String commentId, final SupabasePostCallback callback) {
+		if (!isSupabaseConfigured() || commentId == null || commentId.trim().isEmpty()) return;
+		IO_EXEC.execute(new Runnable() {
+			@Override public void run() {
+				try {
+					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+					HttpURLConnection conn = (HttpURLConnection) new URL(base + "/rest/v1/post_comments?id=eq." + URLEncoder.encode(commentId.trim(), "UTF-8")).openConnection();
+					conn.setRequestMethod("DELETE");
+					conn.setConnectTimeout(10000);
+					conn.setReadTimeout(10000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					final int code = conn.getResponseCode();
+					conn.disconnect();
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() {
+							if (callback != null) {
+								if (code >= 200 && code < 300) callback.onSuccess();
+								else callback.onError("Gagal menghapus komentar");
+							}
+						}
+					});
+				} catch (Exception e) {
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() { if (callback != null) callback.onError("Gagal menghapus komentar"); }
+					});
+				}
+			}
+		});
+	}
+
 	public static void updatePostCommentsCountInSupabase(final String postId, final int newCommentsCount) {
 		patchPostCountInSupabase(postId, "comments_count", newCommentsCount);
 	}

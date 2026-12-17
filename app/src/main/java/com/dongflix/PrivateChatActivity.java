@@ -57,7 +57,9 @@ public class PrivateChatActivity extends AppCompatActivity {
 	private RecyclerView rvInbox;
 	private RecyclerView rvThread;
 	private EditText etSearchInbox;
-	private EditText etMsgInput;
+	private LinearLayout replyBar;
+	private TextView tvReplyPreview;
+	private String activeReplyQuote = "";
 	private TextView tvThreadName;
 	private TextView tvThreadSub;
 	private ImageView ivThreadAvatar;
@@ -297,6 +299,33 @@ public class PrivateChatActivity extends AppCompatActivity {
 		rvThread.setClipToPadding(false);
 		threadContainer.addView(rvThread, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
+		replyBar = new LinearLayout(this);
+		replyBar.setOrientation(LinearLayout.HORIZONTAL);
+		replyBar.setGravity(Gravity.CENTER_VERTICAL);
+		replyBar.setBackgroundColor(Color.parseColor("#181C26"));
+		replyBar.setPadding((int) (14 * d), (int) (8 * d), (int) (14 * d), (int) (8 * d));
+		replyBar.setVisibility(View.GONE);
+		tvReplyPreview = new TextView(this);
+		tvReplyPreview.setTextColor(Color.parseColor("#CBD5E1"));
+		tvReplyPreview.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tvReplyPreview.setMaxLines(1);
+		tvReplyPreview.setEllipsize(TextUtils.TruncateAt.END);
+		tvReplyPreview.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		replyBar.addView(tvReplyPreview);
+		TextView tvReplyClose = new TextView(this);
+		tvReplyClose.setText("✕");
+		tvReplyClose.setTextColor(Color.parseColor("#94A3B8"));
+		tvReplyClose.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+		tvReplyClose.setPadding((int) (10 * d), (int) (2 * d), (int) (4 * d), (int) (2 * d));
+		tvReplyClose.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				activeReplyQuote = "";
+				replyBar.setVisibility(View.GONE);
+			}
+		});
+		replyBar.addView(tvReplyClose);
+		threadContainer.addView(replyBar);
+
 		LinearLayout inputBar = new LinearLayout(this);
 		inputBar.setOrientation(LinearLayout.HORIZONTAL);
 		inputBar.setGravity(Gravity.CENTER_VERTICAL);
@@ -383,9 +412,12 @@ public class PrivateChatActivity extends AppCompatActivity {
 
 	private void sendMessage() {
 		if (peerEmail.isEmpty()) return;
-		final String txt = etMsgInput.getText() != null ? etMsgInput.getText().toString().trim() : "";
-		if (txt.isEmpty()) return;
+		final String raw = etMsgInput.getText() != null ? etMsgInput.getText().toString().trim() : "";
+		if (raw.isEmpty()) return;
 		etMsgInput.setText("");
+		final String txt = activeReplyQuote.isEmpty() ? raw : ("↪ " + activeReplyQuote + "\n" + raw);
+		activeReplyQuote = "";
+		if (replyBar != null) replyBar.setVisibility(View.GONE);
 
 		HashMap<String, Object> optMsg = new HashMap<>();
 		optMsg.put("sender_email", myEmail);
@@ -426,6 +458,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 				JSONObject o = arr.optJSONObject(i);
 				if (o == null) continue;
 				HashMap<String, Object> m = new HashMap<>();
+				m.put("id", o.optString("id", ""));
 				m.put("sender_email", o.optString("sender_email", ""));
 				m.put("receiver_email", o.optString("receiver_email", ""));
 				m.put("message", o.optString("message", ""));
@@ -444,6 +477,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 			for (int i = 0; i < cap; i++) {
 				HashMap<String, Object> m = allMessages.get(i);
 				JSONObject o = new JSONObject();
+				o.put("id", safeStr(m, "id", ""));
 				o.put("sender_email", safeStr(m, "sender_email", ""));
 				o.put("receiver_email", safeStr(m, "receiver_email", ""));
 				o.put("message", safeStr(m, "message", ""));
@@ -656,6 +690,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 
 				TextView tvMsg = new TextView(parent.getContext());
 				tvMsg.setId(android.R.id.text1);
+				tvMsg.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 				tvMsg.setTextColor(Color.WHITE);
 				tvMsg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
 				tvMsg.setLineSpacing(2 * d, 1f);
@@ -746,6 +781,16 @@ public class PrivateChatActivity extends AppCompatActivity {
 
 				tvMsg.setMaxWidth((int) (260 * d));
 				tvTime.setText(formatShortTime(safeStr(m, "created_at", "")));
+
+				final String msgId = safeStr(m, "id", "");
+				final String copyableTxt = rawMsg;
+				final boolean mineFlag = isMine;
+				bubbleCol.setOnLongClickListener(new View.OnLongClickListener() {
+					@Override public boolean onLongClick(View v) {
+						showChatMessageActionsSheet(msgId, copyableTxt, mineFlag);
+						return true;
+					}
+				});
 			}
 
 			@Override public int getItemCount() { return threadMessages.size(); }
@@ -753,6 +798,79 @@ public class PrivateChatActivity extends AppCompatActivity {
 		if (!threadMessages.isEmpty()) {
 			rvThread.scrollToPosition(threadMessages.size() - 1);
 		}
+	}
+
+	private void showChatMessageActionsSheet(final String msgId, final String msgText, final boolean isMine) {
+		final float d = getResources().getDisplayMetrics().density;
+		final com.google.android.material.bottomsheet.BottomSheetDialog dlg = new com.google.android.material.bottomsheet.BottomSheetDialog(this);
+		dlg.setOnShowListener(new android.content.DialogInterface.OnShowListener() {
+			@Override public void onShow(android.content.DialogInterface dialog) {
+				View s = dlg.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+				if (s != null) s.setBackgroundColor(Color.TRANSPARENT);
+			}
+		});
+		LinearLayout box = new LinearLayout(this);
+		box.setOrientation(LinearLayout.VERTICAL);
+		box.setPadding((int) (18 * d), (int) (14 * d), (int) (18 * d), (int) (22 * d));
+		GradientDrawable bg = new GradientDrawable();
+		bg.setColor(Color.parseColor("#131722"));
+		bg.setCornerRadii(new float[]{20 * d, 20 * d, 20 * d, 20 * d, 0, 0, 0, 0});
+		box.setBackground(bg);
+
+		String[] actions = (isMine && !msgId.isEmpty())
+			? new String[]{"Balas", "Salin", "Edit", "Hapus"}
+			: new String[]{"Balas", "Salin"};
+		for (final String act : actions) {
+			TextView tv = new TextView(this);
+			tv.setText(act);
+			tv.setTextColor("Hapus".equals(act) ? Color.parseColor("#FB7185") : Color.WHITE);
+			tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+			tv.setPadding((int) (8 * d), (int) (13 * d), (int) (8 * d), (int) (13 * d));
+			tv.setOnClickListener(new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					dlg.dismiss();
+					if ("Balas".equals(act)) {
+						activeReplyQuote = msgText.length() > 60 ? msgText.substring(0, 60) + "..." : msgText;
+						tvReplyPreview.setText("Membalas: " + activeReplyQuote);
+						replyBar.setVisibility(View.VISIBLE);
+						etMsgInput.requestFocus();
+					} else if ("Salin".equals(act)) {
+						android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+						if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("pesan", msgText));
+						DongflixToast.show(PrivateChatActivity.this, "Pesan disalin");
+					} else if ("Edit".equals(act)) {
+						final EditText etEdit = new EditText(PrivateChatActivity.this);
+						etEdit.setText(msgText);
+						etEdit.setTextColor(Color.WHITE);
+						etEdit.setPadding((int) (16 * d), (int) (12 * d), (int) (16 * d), (int) (12 * d));
+						new android.app.AlertDialog.Builder(PrivateChatActivity.this)
+							.setTitle("Edit Pesan")
+							.setView(etEdit)
+							.setPositiveButton("Simpan", new android.content.DialogInterface.OnClickListener() {
+								@Override public void onClick(android.content.DialogInterface d2, int w) {
+									String nt = etEdit.getText() != null ? etEdit.getText().toString().trim() : "";
+									if (!nt.isEmpty()) {
+										FeedStorageConfig.editPrivateMessageInSupabase(msgId, nt, new FeedStorageConfig.SupabasePostCallback() {
+											@Override public void onSuccess() { fetchMessagesFromNetwork(false); }
+											@Override public void onError(String message) { DongflixToast.show(PrivateChatActivity.this, message); }
+										});
+									}
+								}
+							})
+							.setNegativeButton("Batal", null)
+							.show();
+					} else if ("Hapus".equals(act)) {
+						FeedStorageConfig.deletePrivateMessageInSupabase(msgId, new FeedStorageConfig.SupabasePostCallback() {
+							@Override public void onSuccess() { fetchMessagesFromNetwork(false); }
+							@Override public void onError(String message) { DongflixToast.show(PrivateChatActivity.this, message); }
+						});
+					}
+				}
+			});
+			box.addView(tv);
+		}
+		dlg.setContentView(box);
+		dlg.show();
 	}
 
 	private void loadFirebaseUsersList() {
