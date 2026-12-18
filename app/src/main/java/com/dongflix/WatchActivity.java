@@ -7876,7 +7876,10 @@ public class WatchActivity extends AppCompatActivity {
 		WindowCompat.setDecorFitsSystemWindows(window, false);
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
 			window.setStatusBarColor(Color.TRANSPARENT);
-			window.setNavigationBarColor(fullscreen ? Color.TRANSPARENT : Color.parseColor("#0B0C10"));
+			window.setNavigationBarColor(Color.TRANSPARENT);
+		}
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+			window.setNavigationBarContrastEnforced(false);
 		}
 		View decorView = window.getDecorView();
 		if (fullscreen) {
@@ -7917,6 +7920,7 @@ public class WatchActivity extends AppCompatActivity {
 			} else {
 				decorView.setSystemUiVisibility(
 					View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+					| View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
 					| View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
 				);
 			}

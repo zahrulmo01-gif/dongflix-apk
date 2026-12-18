@@ -109,6 +109,12 @@ public class PrivateChatActivity extends AppCompatActivity {
 		pollHandler.postDelayed(pollRunnable, 3500);
 	}
 
+	@Override
+	protected void onResume() {
+		super.onResume();
+		DongflixPlayerManager.getInstance().removeMiniPlayerFromActivity(this);
+	}
+
 	private void loadActiveStoryAuthors() {
 		FeedStorageConfig.fetchStoriesFromSupabase(new FeedStorageConfig.SupabaseListCallback() {
 			@Override public void onSuccess(ArrayList<HashMap<String, Object>> stories) {
