@@ -8361,7 +8361,7 @@ public class WatchActivity extends AppCompatActivity {
 				lp.width = (int) (52 * density);
 				lp.height = (int) (52 * density);
 				btnPlay.setLayoutParams(lp);
-				int padPlay = (int) (15 * density);
+				int padPlay = (int) (9 * density);
 				btnPlay.setPadding(padPlay, padPlay, padPlay, padPlay);
 			}
 
@@ -8504,7 +8504,7 @@ public class WatchActivity extends AppCompatActivity {
 				lp.width = (int) (48 * density);
 				lp.height = (int) (48 * density);
 				btnPlay.setLayoutParams(lp);
-				int padPlay = (int) (14 * density);
+				int padPlay = (int) (9 * density);
 				btnPlay.setPadding(padPlay, padPlay, padPlay, padPlay);
 			}
 
@@ -8583,10 +8583,7 @@ public class WatchActivity extends AppCompatActivity {
 			}
 		};
 
-		GradientDrawable playCircle = new GradientDrawable();
-		playCircle.setShape(GradientDrawable.OVAL);
-		playCircle.setColor(0xFFFFFFFF);
-		if (btnPlay != null) btnPlay.setBackground(playCircle);
+		if (btnPlay != null) btnPlay.setBackgroundColor(Color.TRANSPARENT);
 
 		final float density = getResources().getDisplayMetrics().density;
 		final int barHeight = (int) (4 * density);
