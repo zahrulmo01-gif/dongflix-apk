@@ -47,6 +47,9 @@ public class FliixSearchActivity extends AppCompatActivity {
 
 	private final ArrayList<HashMap<String, Object>> allPosts = new ArrayList<>();
 	private final ArrayList<String[]> allUsers = new ArrayList<>();
+	private static final ArrayList<String[]> sUsersCache = new ArrayList<>();
+	private static long sUsersCachedAtMs = 0L;
+	private static final long USERS_CACHE_TTL_MS = 5L * 60L * 1000L;
 	private final java.util.HashSet<String> storyAuthorEmails = new java.util.HashSet<>();
 	private com.google.android.exoplayer2.ExoPlayer activeDialogPlayer;
 
@@ -210,9 +213,16 @@ public class FliixSearchActivity extends AppCompatActivity {
 	}
 
 	private void loadUsers() {
+		if (!sUsersCache.isEmpty() && (System.currentTimeMillis() - sUsersCachedAtMs) < USERS_CACHE_TTL_MS) {
+			allUsers.clear();
+			allUsers.addAll(sUsersCache);
+			if ("user".equals(activeTab)) renderResults();
+			return;
+		}
 		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
 			.getReference("users")
-			.limitToFirst(250)
+			.orderByChild("exp")
+			.limitToLast(150)
 			.addListenerForSingleValueEvent(new ValueEventListener() {
 				@Override public void onDataChange(@NonNull DataSnapshot snap) {
 					if (isFinishing() || isDestroyed()) return;
@@ -227,6 +237,9 @@ public class FliixSearchActivity extends AppCompatActivity {
 						if (name.isEmpty()) name = !uname.isEmpty() ? uname : (email.contains("@") ? email.substring(0, email.indexOf("@")) : email);
 						allUsers.add(new String[]{email, name, uname, av});
 					}
+					sUsersCache.clear();
+					sUsersCache.addAll(allUsers);
+					sUsersCachedAtMs = System.currentTimeMillis();
 					if ("user".equals(activeTab)) renderResults();
 				}
 				@Override public void onCancelled(@NonNull DatabaseError error) {}

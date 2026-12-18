@@ -12,9 +12,10 @@ public class DongflixApp extends Application {
 		super.onCreate();
 		FeedVideoCache.clearCache(this);
 		try {
-			com.google.firebase.database.FirebaseDatabase
-				.getInstance("https://donghu-91808-default-rtdb.asia-southeast1.firebasedatabase.app")
-				.setPersistenceEnabled(true);
+			com.google.firebase.database.FirebaseDatabase db = com.google.firebase.database.FirebaseDatabase
+				.getInstance("https://donghu-91808-default-rtdb.asia-southeast1.firebasedatabase.app");
+			db.setPersistenceEnabled(true);
+			db.setPersistenceCacheSizeBytes(60L * 1024L * 1024L);
 		} catch (Throwable ignored) {}
 		MaterialRippleHelper.install(this);
 		installGlobalCrashHandler();

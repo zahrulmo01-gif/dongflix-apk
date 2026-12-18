@@ -1219,7 +1219,21 @@ public class MainActivity extends AppCompatActivity {
 		if (imgPullRefreshIcon != null) imgPullRefreshIcon.setVisibility(View.VISIBLE);
 	}
 
+	private static final ArrayList<HeroLeaderEntry> sHeroLbCache = new ArrayList<>();
+	private static long sHeroLbCachedAtMs = 0L;
+	private static final ArrayList<String[]> sMentionUsersCache = new ArrayList<>();
+	private static long sMentionUsersCachedAtMs = 0L;
+	private static final long FIREBASE_LIST_CACHE_TTL_MS = 5L * 60L * 1000L;
+
 	private void loadHeroLeaderboardData() {
+		if (!sHeroLbCache.isEmpty() && (System.currentTimeMillis() - sHeroLbCachedAtMs) < FIREBASE_LIST_CACHE_TTL_MS) {
+			heroLbEntries.clear();
+			heroLbEntries.addAll(sHeroLbCache);
+			if (heroCurrentIndex == 0 && heroLeaderboardCard != null) {
+				renderHeroLeaderboardCard();
+			}
+			return;
+		}
 		try {
 			FirebaseDatabase.getInstance(FIREBASE_DB_URL)
 				.getReference("users")
@@ -1252,6 +1266,9 @@ public class MainActivity extends AppCompatActivity {
 							e.watchMs = Math.max(wMs, accW);
 							heroLbEntries.add(e);
 						}
+						sHeroLbCache.clear();
+						sHeroLbCache.addAll(heroLbEntries);
+						sHeroLbCachedAtMs = System.currentTimeMillis();
 						if (heroCurrentIndex == 0 && heroLeaderboardCard != null) {
 							renderHeroLeaderboardCard();
 						}
@@ -3941,7 +3958,7 @@ public class MainActivity extends AppCompatActivity {
 		if (user == null || user.getEmail() == null) return;
 		currentUserKey = user.getEmail().trim().toLowerCase().replace(".", ",");
 		DatabaseReference userNode = FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users").child(currentUserKey);
-		userNode.child("history").addValueEventListener(new ValueEventListener() {
+		userNode.child("history").orderByChild("updatedAt").limitToLast(40).addValueEventListener(new ValueEventListener() {
 			@Override
 			public void onDataChange(@NonNull DataSnapshot snap) {
 				if (isFinishing() || isDestroyed()) return;
@@ -5058,7 +5075,9 @@ public class MainActivity extends AppCompatActivity {
 		if (btnHeaderSearch != null) {
 			btnHeaderSearch.setOnClickListener(new View.OnClickListener() {
 				@Override
-				public void onClick(View v) { selectNavTabByIndex(5, true); }
+				public void onClick(View v) {
+					startActivity(new Intent(MainActivity.this, DonghuaSearchActivity.class));
+				}
 			});
 		}
 		if (gridview1 != null) {
@@ -5591,7 +5610,7 @@ public class MainActivity extends AppCompatActivity {
 			btnCircleSearch.setOnClickListener(new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
-					selectNavTabByIndex(5, true);
+					startActivity(new Intent(MainActivity.this, DonghuaSearchActivity.class));
 				}
 			});
 		}
@@ -5909,9 +5928,9 @@ public class MainActivity extends AppCompatActivity {
 					}
 				}
 				@Override public void updateDrawState(@NonNull android.text.TextPaint ds) {
-					ds.setColor(Color.parseColor(isHash ? "#38BDF8" : "#F472B6"));
+					ds.setColor(Color.parseColor(isHash ? "#94A3B8" : "#FFFFFF"));
 					ds.setUnderlineText(false);
-					ds.setFakeBoldText(true);
+					ds.setFakeBoldText(!isHash);
 				}
 			}, start, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 		}
@@ -8062,8 +8081,14 @@ public class MainActivity extends AppCompatActivity {
 			@Override public void run() {
 				if (mentionUsersLoaded[0]) return;
 				mentionUsersLoaded[0] = true;
+				if (!sMentionUsersCache.isEmpty() && (System.currentTimeMillis() - sMentionUsersCachedAtMs) < FIREBASE_LIST_CACHE_TTL_MS) {
+					cachedMentionUsers.clear();
+					cachedMentionUsers.addAll(sMentionUsersCache);
+					return;
+				}
 				FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users")
-					.limitToFirst(120)
+					.orderByChild("exp")
+					.limitToLast(120)
 					.addListenerForSingleValueEvent(new ValueEventListener() {
 						@Override public void onDataChange(@NonNull DataSnapshot snapshot) {
 							cachedMentionUsers.clear();
@@ -8074,6 +8099,9 @@ public class MainActivity extends AppCompatActivity {
 								String dname = nObj != null ? nObj.toString().trim() : uname;
 								if (!uname.isEmpty()) cachedMentionUsers.add(new String[]{uname, dname});
 							}
+							sMentionUsersCache.clear();
+							sMentionUsersCache.addAll(cachedMentionUsers);
+							sMentionUsersCachedAtMs = System.currentTimeMillis();
 						}
 						@Override public void onCancelled(@NonNull DatabaseError error) {}
 					});
