@@ -7,6 +7,7 @@ import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.media.ExifInterface;
 import android.media.MediaCodec;
+import android.media.MediaCodecInfo;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
 import android.media.MediaMetadataRetriever;
@@ -14,6 +15,7 @@ import android.media.MediaMuxer;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Surface;
 import android.view.View;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -329,7 +331,7 @@ public final class MediaEditHelper {
 			return;
 		}
 
-		IO.execute(new Runnable() {
+		EXEC.execute(new Runnable() {
 			@Override public void run() {
 				MediaExtractor videoExtractor = new MediaExtractor();
 				MediaExtractor audioExtractor = new MediaExtractor();

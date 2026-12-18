@@ -794,7 +794,7 @@ public class ProfileActivity extends AppCompatActivity {
 			ivTabKoleksi = iv;
 		} else if (tabIndex == 1) {
 			iv.setImageResource(R.drawable.ic_play);
-			iv.setColorFilter(Color.parseColor("#64748B"), PorterDuff.Mode.SRC_IN);
+			iv.setColorFilter(Color.parseColor("#64748B"), android.graphics.PorterDuff.Mode.SRC_IN);
 			ivTabFliix = iv;
 		} else {
 			iv.setImageDrawable(createHistoryTabIcon(d, Color.parseColor("#64748B")));
@@ -837,7 +837,7 @@ public class ProfileActivity extends AppCompatActivity {
 			ivTabKoleksi.setImageDrawable(createGridTabIcon(d, activeTab == 0 ? Color.WHITE : Color.parseColor("#64748B")));
 		}
 		if (ivTabFliix != null) {
-			ivTabFliix.setColorFilter(activeTab == 1 ? Color.WHITE : Color.parseColor("#64748B"), PorterDuff.Mode.SRC_IN);
+			ivTabFliix.setColorFilter(activeTab == 1 ? Color.WHITE : Color.parseColor("#64748B"), android.graphics.PorterDuff.Mode.SRC_IN);
 		}
 		if (ivTabRiwayat != null) {
 			ivTabRiwayat.setImageDrawable(createHistoryTabIcon(d, activeTab == 2 ? Color.WHITE : Color.parseColor("#64748B")));
@@ -1445,7 +1445,7 @@ public class ProfileActivity extends AppCompatActivity {
 			ImageView ivPlay = new ImageView(this);
 			ivPlay.setLayoutParams(new LinearLayout.LayoutParams((int) (12 * d), (int) (12 * d)));
 			ivPlay.setImageResource(R.drawable.ic_play);
-			ivPlay.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+			ivPlay.setColorFilter(Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN);
 			viewsBadge.addView(ivPlay);
 
 			TextView tvViews = new TextView(this);
