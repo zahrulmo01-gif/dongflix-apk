@@ -48,6 +48,7 @@ public class FliixSearchActivity extends AppCompatActivity {
 	private final ArrayList<HashMap<String, Object>> allPosts = new ArrayList<>();
 	private final ArrayList<String[]> allUsers = new ArrayList<>();
 	private final java.util.HashSet<String> storyAuthorEmails = new java.util.HashSet<>();
+	private com.google.android.exoplayer2.ExoPlayer activeDialogPlayer;
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
@@ -57,6 +58,11 @@ public class FliixSearchActivity extends AppCompatActivity {
 			getWindow().setNavigationBarColor(Color.parseColor("#0B0C10"));
 		}
 		buildUi();
+		String initQuery = getIntent() != null ? getIntent().getStringExtra("query") : null;
+		if (initQuery != null && !initQuery.trim().isEmpty() && etQuery != null) {
+			etQuery.setText(initQuery.trim());
+			etQuery.setSelection(etQuery.getText().length());
+		}
 		loadPosts();
 		loadUsers();
 		FeedStorageConfig.fetchStoriesFromSupabase(new FeedStorageConfig.SupabaseListCallback() {
@@ -469,6 +475,7 @@ public class FliixSearchActivity extends AppCompatActivity {
 			ep.prepare();
 			ep.play();
 			epRef[0] = ep;
+			activeDialogPlayer = ep;
 
 			final com.google.android.exoplayer2.ui.AspectRatioFrameLayout af =
 				new com.google.android.exoplayer2.ui.AspectRatioFrameLayout(this);
@@ -519,6 +526,7 @@ public class FliixSearchActivity extends AppCompatActivity {
 
 		dlg.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
 			@Override public void onDismiss(android.content.DialogInterface dialog) {
+				if (activeDialogPlayer == epRef[0]) activeDialogPlayer = null;
 				if (epRef[0] != null) {
 					try { epRef[0].stop(); epRef[0].release(); } catch (Exception ignored) {}
 				}
@@ -526,6 +534,37 @@ public class FliixSearchActivity extends AppCompatActivity {
 		});
 		dlg.setContentView(root);
 		dlg.show();
+	}
+
+	@Override
+	protected void onPause() {
+		super.onPause();
+		if (activeDialogPlayer != null) {
+			try {
+				activeDialogPlayer.setPlayWhenReady(false);
+				activeDialogPlayer.pause();
+			} catch (Exception ignored) {}
+		}
+	}
+
+	@Override
+	protected void onStop() {
+		super.onStop();
+		if (activeDialogPlayer != null) {
+			try {
+				activeDialogPlayer.setPlayWhenReady(false);
+				activeDialogPlayer.pause();
+			} catch (Exception ignored) {}
+		}
+	}
+
+	@Override
+	protected void onDestroy() {
+		if (activeDialogPlayer != null) {
+			try { activeDialogPlayer.stop(); activeDialogPlayer.release(); } catch (Exception ignored) {}
+			activeDialogPlayer = null;
+		}
+		super.onDestroy();
 	}
 
 	private String safeStr(HashMap<String, Object> m, String key, String fb) {

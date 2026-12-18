@@ -1111,12 +1111,15 @@ public final class FeedStorageConfig {
 					conn.setReadTimeout(10000);
 					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
 					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Prefer", "return=representation");
 					final int code = conn.getResponseCode();
+					String resp = (code >= 200 && code < 300) ? readStream(conn.getInputStream()) : "";
 					conn.disconnect();
+					final boolean deletedOk = (code >= 200 && code < 300) && !resp.trim().equals("[]");
 					MAIN_HANDLER.post(new Runnable() {
 						@Override public void run() {
 							if (callback != null) {
-								if (code >= 200 && code < 300) callback.onSuccess();
+								if (deletedOk) callback.onSuccess();
 								else callback.onError("Gagal menghapus komentar");
 							}
 						}
