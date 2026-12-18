@@ -61,7 +61,9 @@ public class ProfileActivity extends AppCompatActivity {
 	private String myUid = "";
 	private boolean isOwnProfile = false;
 	private boolean isFollowing = false;
-	private int activeTab = 0; // 0 = Koleksi, 1 = Riwayat
+	private int activeTab = 0; // 0 = Koleksi, 1 = Fliix, 2 = Riwayat
+	private final ArrayList<HashMap<String, Object>> cachedProfileFliixPosts = new ArrayList<>();
+	private boolean fliixPostsLoadedOnce = false;
 
 	private String loadedName = "Pengguna";
 	private String loadedUsername = "";
@@ -88,8 +90,8 @@ public class ProfileActivity extends AppCompatActivity {
 	private View bannerFallbackGlow, bannerGradientOverlay;
 	private FrameLayout btnHeaderEdit;
 	private LinearLayout headerMiniProfile, topSection;
-	private View tabLineKoleksi, tabLineRiwayat, headerStroke;
-	private ImageView ivTabKoleksi, ivTabRiwayat;
+	private View tabLineKoleksi, tabLineFliix, tabLineRiwayat, headerStroke;
+	private ImageView ivTabKoleksi, ivTabFliix, ivTabRiwayat;
 	private LinearLayout contentContainer;
 	private DatabaseReference targetUserRef;
 	private ValueEventListener targetUserListener;
@@ -494,9 +496,11 @@ public class ProfileActivity extends AppCompatActivity {
 		tabsRow.setOrientation(LinearLayout.HORIZONTAL);
 		tabsRow.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (48 * d)));
 
-		FrameLayout tabKoleksi = buildTabButton(true, d);
-		FrameLayout tabRiwayat = buildTabButton(false, d);
+		FrameLayout tabKoleksi = buildTabButton(0, d);
+		FrameLayout tabFliix = buildTabButton(1, d);
+		FrameLayout tabRiwayat = buildTabButton(2, d);
 		tabsRow.addView(tabKoleksi);
+		tabsRow.addView(tabFliix);
 		tabsRow.addView(tabRiwayat);
 		body.addView(tabsRow);
 
@@ -779,15 +783,19 @@ public class ProfileActivity extends AppCompatActivity {
 		return new BitmapDrawable(getResources(), bmp);
 	}
 
-	private FrameLayout buildTabButton(final boolean isKoleksi, float d) {
+	private FrameLayout buildTabButton(final int tabIndex, float d) {
 		FrameLayout box = new FrameLayout(this);
 		box.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
 
 		ImageView iv = new ImageView(this);
 		iv.setLayoutParams(new FrameLayout.LayoutParams((int) (22 * d), (int) (22 * d), Gravity.CENTER));
-		if (isKoleksi) {
+		if (tabIndex == 0) {
 			iv.setImageDrawable(createGridTabIcon(d, Color.WHITE));
 			ivTabKoleksi = iv;
+		} else if (tabIndex == 1) {
+			iv.setImageResource(R.drawable.ic_play);
+			iv.setColorFilter(Color.parseColor("#64748B"), PorterDuff.Mode.SRC_IN);
+			ivTabFliix = iv;
 		} else {
 			iv.setImageDrawable(createHistoryTabIcon(d, Color.parseColor("#64748B")));
 			ivTabRiwayat = iv;
@@ -796,21 +804,23 @@ public class ProfileActivity extends AppCompatActivity {
 
 		View line = new View(this);
 		FrameLayout.LayoutParams lLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (2.5f * d), Gravity.BOTTOM);
-		lLp.leftMargin = (int) (36 * d);
-		lLp.rightMargin = (int) (36 * d);
+		lLp.leftMargin = (int) (24 * d);
+		lLp.rightMargin = (int) (24 * d);
 		line.setLayoutParams(lLp);
 		GradientDrawable lineBg = new GradientDrawable();
 		lineBg.setColor(Color.WHITE);
 		lineBg.setCornerRadius(99f);
 		line.setBackground(lineBg);
-		if (isKoleksi) tabLineKoleksi = line;
+		line.setVisibility(tabIndex == 0 ? View.VISIBLE : View.INVISIBLE);
+		if (tabIndex == 0) tabLineKoleksi = line;
+		else if (tabIndex == 1) tabLineFliix = line;
 		else tabLineRiwayat = line;
 		box.addView(line);
 
 		box.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
-				activeTab = isKoleksi ? 0 : 1;
+				activeTab = tabIndex;
 				updateTabIndicators();
 				renderActiveTabContent();
 			}
@@ -821,12 +831,16 @@ public class ProfileActivity extends AppCompatActivity {
 	private void updateTabIndicators() {
 		float d = getResources().getDisplayMetrics().density;
 		if (tabLineKoleksi != null) tabLineKoleksi.setVisibility(activeTab == 0 ? View.VISIBLE : View.INVISIBLE);
-		if (tabLineRiwayat != null) tabLineRiwayat.setVisibility(activeTab == 1 ? View.VISIBLE : View.INVISIBLE);
+		if (tabLineFliix != null) tabLineFliix.setVisibility(activeTab == 1 ? View.VISIBLE : View.INVISIBLE);
+		if (tabLineRiwayat != null) tabLineRiwayat.setVisibility(activeTab == 2 ? View.VISIBLE : View.INVISIBLE);
 		if (ivTabKoleksi != null) {
 			ivTabKoleksi.setImageDrawable(createGridTabIcon(d, activeTab == 0 ? Color.WHITE : Color.parseColor("#64748B")));
 		}
+		if (ivTabFliix != null) {
+			ivTabFliix.setColorFilter(activeTab == 1 ? Color.WHITE : Color.parseColor("#64748B"), PorterDuff.Mode.SRC_IN);
+		}
 		if (ivTabRiwayat != null) {
-			ivTabRiwayat.setImageDrawable(createHistoryTabIcon(d, activeTab == 1 ? Color.WHITE : Color.parseColor("#64748B")));
+			ivTabRiwayat.setImageDrawable(createHistoryTabIcon(d, activeTab == 2 ? Color.WHITE : Color.parseColor("#64748B")));
 		}
 	}
 
@@ -1307,8 +1321,148 @@ public class ProfileActivity extends AppCompatActivity {
 
 		if (activeTab == 0) {
 			renderKoleksiTab(d);
+		} else if (activeTab == 1) {
+			renderFliixTab(d);
 		} else {
 			renderRiwayatTab(d);
+		}
+	}
+
+	private void renderFliixTab(final float d) {
+		if (!fliixPostsLoadedOnce) {
+			TextView tvLoading = new TextView(this);
+			tvLoading.setText("Memuat Fliix...");
+			tvLoading.setTextColor(Color.parseColor("#94A3B8"));
+			tvLoading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+			tvLoading.setGravity(Gravity.CENTER);
+			tvLoading.setPadding(0, (int) (36 * d), 0, (int) (36 * d));
+			contentContainer.addView(tvLoading);
+
+			final String targetEmailLower = targetUserKey.replace(",", ".").trim().toLowerCase(Locale.US);
+			FeedStorageConfig.fetchPostsFromSupabase(new FeedStorageConfig.SupabaseListCallback() {
+				@Override public void onSuccess(ArrayList<HashMap<String, Object>> items) {
+					if (isFinishing() || isDestroyed()) return;
+					cachedProfileFliixPosts.clear();
+					for (HashMap<String, Object> item : items) {
+						String ae = item.get("author_email") != null ? item.get("author_email").toString().trim().toLowerCase(Locale.US) : "";
+						String mt = item.get("media_type") != null ? item.get("media_type").toString().trim() : "";
+						if (ae.equals(targetEmailLower) && ("video".equals(mt) || "image".equals(mt))) {
+							cachedProfileFliixPosts.add(item);
+						}
+					}
+					fliixPostsLoadedOnce = true;
+					if (activeTab == 1) {
+						contentContainer.removeAllViews();
+						renderFliixGrid(d);
+					}
+				}
+				@Override public void onError(String message) {
+					if (isFinishing() || isDestroyed()) return;
+					fliixPostsLoadedOnce = true;
+					if (activeTab == 1) {
+						contentContainer.removeAllViews();
+						addEmptyState("Belum ada video atau foto Fliix.", d);
+					}
+				}
+			});
+			return;
+		}
+		renderFliixGrid(d);
+	}
+
+	private void renderFliixGrid(float d) {
+		if (cachedProfileFliixPosts.isEmpty()) {
+			addEmptyState("Belum ada Fliix yang diunggah.", d);
+			return;
+		}
+		int screenW = getResources().getDisplayMetrics().widthPixels;
+		int gap = (int) (6 * d);
+		int cellW = (screenW - (int) (32 * d) - gap * 2) / 3;
+		int cellH = Math.round(cellW * 1.38f);
+
+		LinearLayout currentRow = null;
+		for (int i = 0; i < cachedProfileFliixPosts.size(); i++) {
+			if (i % 3 == 0) {
+				currentRow = new LinearLayout(this);
+				currentRow.setOrientation(LinearLayout.HORIZONTAL);
+				LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+				rLp.bottomMargin = gap;
+				currentRow.setLayoutParams(rLp);
+				contentContainer.addView(currentRow);
+			}
+			final HashMap<String, Object> post = cachedProfileFliixPosts.get(i);
+			String mediaUrl = post.get("media_url") != null ? post.get("media_url").toString().trim() : "";
+			String thumbUrl = mediaUrl;
+			if (mediaUrl.startsWith("[")) {
+				try {
+					org.json.JSONArray arr = new org.json.JSONArray(mediaUrl);
+					if (arr.length() > 0) thumbUrl = arr.optString(0, "");
+				} catch (Exception ignored) {}
+			}
+			long views = 0L;
+			try {
+				Object vo = post.get("views_count");
+				if (vo instanceof Number) views = ((Number) vo).longValue();
+				else if (vo != null) views = Long.parseLong(vo.toString().trim());
+			} catch (Exception ignored) {}
+
+			FrameLayout card = new FrameLayout(this);
+			LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(cellW, cellH);
+			if (i % 3 < 2) cLp.rightMargin = gap;
+			card.setLayoutParams(cLp);
+			GradientDrawable cBg = new GradientDrawable();
+			cBg.setColor(Color.parseColor("#141720"));
+			cBg.setCornerRadius(10 * d);
+			card.setBackground(cBg);
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+				card.setClipToOutline(true);
+			}
+
+			ImageView iv = new ImageView(this);
+			iv.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+			iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+			if (!thumbUrl.isEmpty()) {
+				Glide.with(this).load(thumbUrl).centerCrop().into(iv);
+			}
+			card.addView(iv);
+
+			View bottomScrim = new View(this);
+			bottomScrim.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (36 * d), Gravity.BOTTOM));
+			bottomScrim.setBackground(new GradientDrawable(
+				GradientDrawable.Orientation.TOP_BOTTOM,
+				new int[]{Color.TRANSPARENT, Color.parseColor("#B3000000")}
+			));
+			card.addView(bottomScrim);
+
+			LinearLayout viewsBadge = new LinearLayout(this);
+			viewsBadge.setOrientation(LinearLayout.HORIZONTAL);
+			viewsBadge.setGravity(Gravity.CENTER_VERTICAL);
+			FrameLayout.LayoutParams vbLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START);
+			vbLp.leftMargin = (int) (6 * d);
+			vbLp.bottomMargin = (int) (5 * d);
+			viewsBadge.setLayoutParams(vbLp);
+
+			ImageView ivPlay = new ImageView(this);
+			ivPlay.setLayoutParams(new LinearLayout.LayoutParams((int) (12 * d), (int) (12 * d)));
+			ivPlay.setImageResource(R.drawable.ic_play);
+			ivPlay.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+			viewsBadge.addView(ivPlay);
+
+			TextView tvViews = new TextView(this);
+			tvViews.setText(String.valueOf(views));
+			tvViews.setTextColor(Color.WHITE);
+			tvViews.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+			tvViews.setTypeface(FontHelper.getBold(this));
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+				tvViews.setFontFeatureSettings("tnum");
+			}
+			LinearLayout.LayoutParams tvLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			tvLp.leftMargin = (int) (4 * d);
+			tvViews.setLayoutParams(tvLp);
+			viewsBadge.addView(tvViews);
+
+			card.addView(viewsBadge);
+			currentRow.addView(card);
 		}
 	}
 

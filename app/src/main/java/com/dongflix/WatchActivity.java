@@ -5566,7 +5566,7 @@ public class WatchActivity extends AppCompatActivity {
 		}
 		if (btnActionLike != null) applyShapeRipple(btnActionLike, 100f, Color.TRANSPARENT, 0);
 		if (btnActionDislike != null) applyShapeRipple(btnActionDislike, 100f, Color.TRANSPARENT, 0);
-		if (btnFill != null) applyShapeRipple(btnFill, 100f, Color.parseColor("#12141A"), Color.parseColor("#24FFFFFF"));
+		if (btnFill != null) applyShapeRipple(btnFill, 100f, Color.TRANSPARENT, 0);
 		if (btnOpenDetail != null) applyShapeRipple(btnOpenDetail, 12f, Color.TRANSPARENT, 0);
 
 		if (imageActionReportView != null) {
@@ -7270,7 +7270,9 @@ public class WatchActivity extends AppCompatActivity {
 	public void resetControlsTimer() {
 		if (playerHandler != null && hideControlsRunnable != null) {
 			playerHandler.removeCallbacks(hideControlsRunnable);
-			playerHandler.postDelayed(hideControlsRunnable, 3500);
+			if (mediaPlayer == null || mediaPlayer.isPlaying()) {
+				playerHandler.postDelayed(hideControlsRunnable, 3500);
+			}
 		}
 	}
 
@@ -8519,6 +8521,9 @@ public class WatchActivity extends AppCompatActivity {
 		hideControlsRunnable = new Runnable() {
 			@Override
 			public void run() {
+				if (mediaPlayer != null && !mediaPlayer.isPlaying()) {
+					return;
+				}
 				hideControls();
 			}
 		};

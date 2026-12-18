@@ -945,9 +945,7 @@ public class DongflixPlayerManager {
 		boolean navVisible = navCard != null && navCard.getVisibility() == View.VISIBLE;
 
 		boolean isMainScreen = activity instanceof MainActivity;
-		if (!isMainScreen) {
-			isScrolledDownCompact = false;
-		}
+		boolean useCompact = isMainScreen && isScrolledDownCompact;
 		int sideMarginPx = isMainScreen && bottomNav != null && bottomNav.getPaddingLeft() > 0
 			? bottomNav.getPaddingLeft()
 			: (isMainScreen ? (int) (26 * d) : (int) (18 * d));
@@ -974,11 +972,11 @@ public class DongflixPlayerManager {
 			(int) (64 * d)
 		);
 		rootLp.gravity = Gravity.BOTTOM;
-		int rightMarginPx = (isMainScreen && isScrolledDownCompact && !navVisible)
+		int rightMarginPx = (useCompact && !navVisible)
 			? (sideMarginPx + (int) (74 * d))
 			: sideMarginPx;
 		rootLp.setMargins(sideMarginPx, 0, rightMarginPx, bottomMarginPx);
-		if (isMainScreen && isScrolledDownCompact && !navVisible) {
+		if (useCompact && !navVisible) {
 			floatingPill.setTranslationY(82f * d);
 		}
 		contentRoot.addView(floatingPill, rootLp);

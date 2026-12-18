@@ -387,6 +387,7 @@ public class MainActivity extends AppCompatActivity {
 				DongflixPlayerManager.getInstance().setMiniPlayerTabHidden(this, true);
 			} else {
 				DongflixPlayerManager.getInstance().openMiniPlayerImmediately(this);
+				DongflixPlayerManager.getInstance().setCompactScrollMode(this, isNavbarCompact);
 			}
 		} else {
 			resetNavbarToExpanded();
@@ -8753,24 +8754,51 @@ public class MainActivity extends AppCompatActivity {
 						}
 					}
 				};
-				if ("video".equals(pendingPostMediaType) && pendingPostMediaUri != null
+				final boolean needsTrim = "video".equals(pendingPostMediaType) && pendingPostMediaUri != null
 					&& videoTotalDurMs[0] > 0
-					&& (trimStartMs[0] > 250L || trimEndMs[0] < videoTotalDurMs[0] - 400L)) {
+					&& (trimStartMs[0] > 250L || trimEndMs[0] < videoTotalDurMs[0] - 400L);
+				final boolean needsBakeVideo = "video".equals(pendingPostMediaType) && pendingPostMediaUri != null
+					&& overlayStage.getChildCount() > 0;
+				final Runnable maybeBakeVideoThenGo = new Runnable() {
+					@Override public void run() {
+						if (!needsBakeVideo) {
+							btnPreviewNext.setEnabled(true);
+							btnPreviewNext.setText("Berikutnya");
+							goToCompose.run();
+							return;
+						}
+						btnPreviewNext.setEnabled(false);
+						btnPreviewNext.setText("Memproses...");
+						MediaEditHelper.burnOverlaysIntoVideo(MainActivity.this, pendingPostMediaUri, overlayStage, new MediaEditHelper.TrimCallback() {
+							@Override public void onSuccess(Uri burnedUri) {
+								btnPreviewNext.setEnabled(true);
+								btnPreviewNext.setText("Berikutnya");
+								pendingPostMediaUri = burnedUri;
+								cachedVideoOverlayTag[0] = "";
+								goToCompose.run();
+							}
+							@Override public void onError(String message) {
+								btnPreviewNext.setEnabled(true);
+								btnPreviewNext.setText("Berikutnya");
+								goToCompose.run();
+							}
+						});
+					}
+				};
+				if (needsTrim) {
 					btnPreviewNext.setEnabled(false);
 					btnPreviewNext.setText("Memotong...");
 					MediaEditHelper.trimVideo(MainActivity.this, pendingPostMediaUri, trimStartMs[0], trimEndMs[0], new MediaEditHelper.TrimCallback() {
 						@Override public void onSuccess(Uri trimmedUri) {
-							btnPreviewNext.setEnabled(true);
-							btnPreviewNext.setText("Berikutnya");
 							pendingPostMediaUri = trimmedUri;
-							goToCompose.run();
+							maybeBakeVideoThenGo.run();
 						}
 						@Override public void onError(String message) {
-							btnPreviewNext.setEnabled(true);
-							btnPreviewNext.setText("Berikutnya");
-							goToCompose.run();
+							maybeBakeVideoThenGo.run();
 						}
 					});
+				} else if (needsBakeVideo) {
+					maybeBakeVideoThenGo.run();
 				} else if ("image".equals(pendingPostMediaType) && !pendingPostImageUris.isEmpty() && overlayStage.getChildCount() > 0) {
 					int idx = Math.max(0, Math.min(currentImagePage[0], pendingPostImageUris.size() - 1));
 					Uri edited = MediaEditHelper.compositeOverlaysOnImage(MainActivity.this, pendingPostImageUris.get(idx), overlayStage);
@@ -10972,6 +11000,45 @@ public class MainActivity extends AppCompatActivity {
 						aspectFrame.setLayoutParams(afLp);
 					}
 
+					final android.animation.ObjectAnimator[] seekPulseAnim = new android.animation.ObjectAnimator[]{null};
+					final Runnable updateBufferingPulse = new Runnable() {
+						@Override public void run() {
+							boolean buffering = exoPlayer.getPlaybackState() == com.google.android.exoplayer2.Player.STATE_BUFFERING;
+							if (buffering) {
+								if (seekPulseAnim[0] == null) {
+									seekPulseAnim[0] = android.animation.ObjectAnimator.ofFloat(videoSeekBar, "alpha", 1f, 0.25f, 1f);
+									seekPulseAnim[0].setDuration(550L);
+									seekPulseAnim[0].setRepeatCount(android.animation.ValueAnimator.INFINITE);
+									seekPulseAnim[0].start();
+								}
+							} else {
+								if (seekPulseAnim[0] != null) {
+									seekPulseAnim[0].cancel();
+									seekPulseAnim[0] = null;
+								}
+								videoSeekBar.setAlpha(1f);
+							}
+						}
+					};
+
+					final ImageView ivPauseCenter = new ImageView(MainActivity.this);
+					ivPauseCenter.setImageResource(R.drawable.ic_play);
+					ivPauseCenter.setColorFilter(Color.parseColor("#CCFFFFFF"), PorterDuff.Mode.SRC_IN);
+					ivPauseCenter.setVisibility(View.GONE);
+					page.addView(ivPauseCenter, new FrameLayout.LayoutParams((int) (54 * d), (int) (54 * d), Gravity.CENTER));
+					ivPauseCenter.bringToFront();
+
+					final Runnable syncPauseIcon = new Runnable() {
+						@Override public void run() {
+							int st = exoPlayer.getPlaybackState();
+							boolean shouldShowPause = !exoPlayer.isPlaying()
+								&& !exoPlayer.getPlayWhenReady()
+								&& st != com.google.android.exoplayer2.Player.STATE_BUFFERING;
+							ivPauseCenter.setVisibility(shouldShowPause ? View.VISIBLE : View.GONE);
+							if (shouldShowPause) ivPauseCenter.bringToFront();
+						}
+					};
+
 					com.google.android.exoplayer2.Player.Listener oldListener = feedPlayerListeners.remove(exoPlayer);
 					if (oldListener != null) {
 						try { exoPlayer.removeListener(oldListener); } catch (Exception ignored) {}
@@ -10991,6 +11058,14 @@ public class MainActivity extends AppCompatActivity {
 						@Override
 						public void onIsPlayingChanged(boolean isPlaying) {
 							videoTex.setKeepScreenOn(isPlaying);
+							syncPauseIcon.run();
+							updateBufferingPulse.run();
+						}
+
+						@Override
+						public void onPlaybackStateChanged(int playbackState) {
+							syncPauseIcon.run();
+							updateBufferingPulse.run();
 						}
 					};
 					feedPlayerListeners.put(exoPlayer, vidListener);
@@ -11008,12 +11083,8 @@ public class MainActivity extends AppCompatActivity {
 						exoPlayer.pause();
 						videoTex.setKeepScreenOn(false);
 					}
-
-					final ImageView ivPauseCenter = new ImageView(MainActivity.this);
-					ivPauseCenter.setImageResource(R.drawable.ic_play);
-					ivPauseCenter.setColorFilter(Color.parseColor("#CCFFFFFF"), PorterDuff.Mode.SRC_IN);
-					ivPauseCenter.setVisibility(View.GONE);
-					page.addView(ivPauseCenter, new FrameLayout.LayoutParams((int) (54 * d), (int) (54 * d), Gravity.CENTER));
+					syncPauseIcon.run();
+					updateBufferingPulse.run();
 
 					final android.view.GestureDetector gd = new android.view.GestureDetector(MainActivity.this,
 						new android.view.GestureDetector.SimpleOnGestureListener() {
@@ -11283,7 +11354,9 @@ public class MainActivity extends AppCompatActivity {
 					cLp.topMargin = (int) (8 * d);
 					tvCap.setLayoutParams(cLp);
 
-					tvCap.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
+					tvCap.setMovementMethod(null);
+					tvCap.setVerticalScrollBarEnabled(false);
+					tvCap.setHorizontalScrollBarEnabled(false);
 					tvCap.setHighlightColor(Color.TRANSPARENT);
 
 					final boolean needsToggle = caption.length() > 70 || caption.contains("\n");
@@ -11314,6 +11387,30 @@ public class MainActivity extends AppCompatActivity {
 					};
 					renderCapRef[0] = renderCapText;
 					renderCapText.run();
+					tvCap.setOnTouchListener(new View.OnTouchListener() {
+						@Override public boolean onTouch(View v, android.view.MotionEvent event) {
+							if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
+								CharSequence cs = tvCap.getText();
+								if (cs instanceof android.text.Spanned && tvCap.getLayout() != null) {
+									int x = (int) event.getX() - tvCap.getTotalPaddingLeft() + tvCap.getScrollX();
+									int y = (int) event.getY() - tvCap.getTotalPaddingTop() + tvCap.getScrollY();
+									int line = tvCap.getLayout().getLineForVertical(y);
+									int off = tvCap.getLayout().getOffsetForHorizontal(line, x);
+									android.text.style.ClickableSpan[] spans = ((android.text.Spanned) cs).getSpans(off, off, android.text.style.ClickableSpan.class);
+									if (spans != null && spans.length > 0) {
+										spans[0].onClick(tvCap);
+										return true;
+									}
+								}
+								if (needsToggle) {
+									isCapExpanded[0] = !isCapExpanded[0];
+									renderCapText.run();
+									return true;
+								}
+							}
+							return event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN;
+						}
+					});
 					bottomLeft.addView(tvCap);
 				}
 
