@@ -1252,7 +1252,7 @@ public class ProfileActivity extends AppCompatActivity {
 	}
 
 	private void addOptionRow(LinearLayout parent, String label, int iconRes, int tint, float d, View.OnClickListener onClick) {
-		addOptionRow(parent, label, ContextCompat.getDrawable(this, iconRes), tint, d, onClick);
+		addOptionRow(parent, label, androidx.core.content.ContextCompat.getDrawable(this, iconRes), tint, d, onClick);
 	}
 
 	private void addOptionRow(LinearLayout parent, String label, android.graphics.drawable.Drawable iconDrawable, int tint, float d, View.OnClickListener onClick) {
