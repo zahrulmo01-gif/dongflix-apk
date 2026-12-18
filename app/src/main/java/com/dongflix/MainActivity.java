@@ -5921,17 +5921,6 @@ public class MainActivity extends AppCompatActivity {
 	private void openUserProfileByUsername(final String username) {
 		if (username == null || username.trim().isEmpty()) return;
 		final String target = username.trim().toLowerCase(Locale.US);
-		for (java.util.Map.Entry<String, HashMap<String, Object>> en : firebaseUserProfileCache.entrySet()) {
-			HashMap<String, Object> prof = en.getValue();
-			String u = safeStr(prof, "username", "").trim().replaceFirst("^@", "").toLowerCase(Locale.US);
-			if (target.equals(u)) {
-				String em = en.getKey().replace(",", ".");
-				Intent pi = new Intent(MainActivity.this, ProfileActivity.class);
-				pi.putExtra("email", em);
-				startActivity(pi);
-				return;
-			}
-		}
 		FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users")
 			.orderByChild("username").equalTo(target).limitToFirst(1)
 			.addListenerForSingleValueEvent(new ValueEventListener() {
