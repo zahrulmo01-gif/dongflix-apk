@@ -1173,7 +1173,7 @@ public class ProfileActivity extends AppCompatActivity {
 		final String handleSlug = !loadedUsername.isEmpty() ? loadedUsername : targetUserKey;
 		final String profileUrl = "https://dongflix.my.id/profil/" + Uri.encode(handleSlug);
 
-		addOptionRow(root, "Salin Link Profil", android.R.drawable.ic_menu_edit, Color.parseColor("#38BDF8"), d, new View.OnClickListener() {
+		addOptionRow(root, "Salin Link Profil", R.drawable.ic_share, Color.parseColor("#38BDF8"), d, new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
 				sheet.dismiss();

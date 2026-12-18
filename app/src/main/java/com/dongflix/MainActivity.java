@@ -388,6 +388,19 @@ public class MainActivity extends AppCompatActivity {
 				DongflixPlayerManager.getInstance().setMiniPlayerTabHidden(this, true);
 			} else {
 				DongflixPlayerManager.getInstance().openMiniPlayerImmediately(this);
+				if (isNavbarCompact) {
+					if (navbarExpanded != null) navbarExpanded.setVisibility(View.GONE);
+					if (miniPlayerInlineSlot != null) miniPlayerInlineSlot.setVisibility(View.INVISIBLE);
+					if (btnCircleSearch != null) {
+						btnCircleSearch.setAlpha(1f);
+						btnCircleSearch.setTranslationY(0f);
+						btnCircleSearch.setVisibility(View.VISIBLE);
+					}
+				} else {
+					if (btnCircleSearch != null) btnCircleSearch.setVisibility(View.GONE);
+					if (miniPlayerInlineSlot != null) miniPlayerInlineSlot.setVisibility(View.GONE);
+					if (navbarExpanded != null) navbarExpanded.setVisibility(View.VISIBLE);
+				}
 				DongflixPlayerManager.getInstance().setCompactScrollMode(this, isNavbarCompact);
 			}
 		} else {
@@ -10119,14 +10132,95 @@ public class MainActivity extends AppCompatActivity {
 								});
 								holder.itemView.setOnLongClickListener(new View.OnLongClickListener() {
 									@Override public boolean onLongClick(View v) {
-										boolean canDel = isAdminUser || (!myCurEm.isEmpty() && myCurEm.equals(ae));
-										final String[] opts = (canDel && !cid.isEmpty())
-											? new String[]{"Balas", "Salin komentar", "Laporkan komentar", "Hapus komentar"}
-											: new String[]{"Balas", "Salin komentar", "Laporkan komentar"};
-										new android.app.AlertDialog.Builder(MainActivity.this)
-											.setItems(opts, new android.content.DialogInterface.OnClickListener() {
-												@Override public void onClick(android.content.DialogInterface d2, int which) {
-													String op = opts[which];
+										final boolean canDel = isAdminUser || (!myCurEm.isEmpty() && myCurEm.equals(ae));
+										final com.google.android.material.bottomsheet.BottomSheetDialog cSheet =
+											new com.google.android.material.bottomsheet.BottomSheetDialog(MainActivity.this);
+										cSheet.setOnShowListener(new android.content.DialogInterface.OnShowListener() {
+											@Override public void onShow(android.content.DialogInterface dialog) {
+												View bs = cSheet.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+												if (bs != null) bs.setBackgroundColor(Color.TRANSPARENT);
+											}
+										});
+
+										LinearLayout sRoot = new LinearLayout(MainActivity.this);
+										sRoot.setOrientation(LinearLayout.VERTICAL);
+										sRoot.setPadding((int) (14 * d), (int) (10 * d), (int) (14 * d), (int) (18 * d));
+										GradientDrawable sBg = new GradientDrawable();
+										sBg.setColor(Color.parseColor("#111318"));
+										sBg.setCornerRadii(new float[]{22 * d, 22 * d, 22 * d, 22 * d, 0f, 0f, 0f, 0f});
+										sRoot.setBackground(sBg);
+
+										View handle = new View(MainActivity.this);
+										LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams((int) (36 * d), (int) (4 * d));
+										hLp.gravity = Gravity.CENTER_HORIZONTAL;
+										hLp.bottomMargin = (int) (14 * d);
+										handle.setLayoutParams(hLp);
+										GradientDrawable hBg = new GradientDrawable();
+										hBg.setColor(Color.parseColor("#1E222B"));
+										hBg.setCornerRadius(100f);
+										handle.setBackground(hBg);
+										sRoot.addView(handle);
+
+										LinearLayout mainCard = new LinearLayout(MainActivity.this);
+										mainCard.setOrientation(LinearLayout.VERTICAL);
+										GradientDrawable mcBg = new GradientDrawable();
+										mcBg.setColor(Color.parseColor("#12141A"));
+										mcBg.setCornerRadius(16 * d);
+										mainCard.setBackground(mcBg);
+
+										final String[] rowTitles = !canDel
+											? new String[]{"Balas", "Salin komentar", "Laporkan komentar"}
+											: new String[]{"Balas", "Salin komentar"};
+										final int[] rowIconBg = !canDel
+											? new int[]{Color.parseColor("#1C2538"), Color.parseColor("#1C2538"), Color.parseColor("#2B2314")}
+											: new int[]{Color.parseColor("#1C2538"), Color.parseColor("#1C2538")};
+										final int[] rowIconTint = !canDel
+											? new int[]{Color.parseColor("#60A5FA"), Color.parseColor("#60A5FA"), Color.parseColor("#FACC15")}
+											: new int[]{Color.parseColor("#60A5FA"), Color.parseColor("#60A5FA")};
+										final int[] rowIcons = !canDel
+											? new int[]{R.drawable.ic_chat, R.drawable.ic_bookmark, R.drawable.ic_flag}
+											: new int[]{R.drawable.ic_chat, R.drawable.ic_bookmark};
+
+										for (int rIdx = 0; rIdx < rowTitles.length; rIdx++) {
+											if (rIdx > 0) {
+												View div = new View(MainActivity.this);
+												LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) (1 * d)));
+												dLp.setMargins((int) (16 * d), 0, (int) (16 * d), 0);
+												div.setLayoutParams(dLp);
+												div.setBackgroundColor(Color.parseColor("#1A1E28"));
+												mainCard.addView(div);
+											}
+											final String op = rowTitles[rIdx];
+											LinearLayout rRow = new LinearLayout(MainActivity.this);
+											rRow.setOrientation(LinearLayout.HORIZONTAL);
+											rRow.setGravity(Gravity.CENTER_VERTICAL);
+											rRow.setPadding((int) (16 * d), (int) (13 * d), (int) (16 * d), (int) (13 * d));
+
+											FrameLayout icWrap = new FrameLayout(MainActivity.this);
+											LinearLayout.LayoutParams iwLp = new LinearLayout.LayoutParams((int) (34 * d), (int) (34 * d));
+											iwLp.rightMargin = (int) (12 * d);
+											icWrap.setLayoutParams(iwLp);
+											GradientDrawable iwBg = new GradientDrawable();
+											iwBg.setShape(GradientDrawable.OVAL);
+											iwBg.setColor(rowIconBg[rIdx]);
+											icWrap.setBackground(iwBg);
+											ImageView ivIc = new ImageView(MainActivity.this);
+											ivIc.setLayoutParams(new FrameLayout.LayoutParams((int) (16 * d), (int) (16 * d), Gravity.CENTER));
+											ivIc.setImageResource(rowIcons[rIdx]);
+											ivIc.setColorFilter(rowIconTint[rIdx], PorterDuff.Mode.SRC_IN);
+											icWrap.addView(ivIc);
+											rRow.addView(icWrap);
+
+											TextView tvOp = new TextView(MainActivity.this);
+											tvOp.setText(op);
+											tvOp.setTextColor(Color.WHITE);
+											tvOp.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+											tvOp.setTypeface(FontHelper.getMedium(MainActivity.this));
+											rRow.addView(tvOp);
+
+											rRow.setOnClickListener(new View.OnClickListener() {
+												@Override public void onClick(View v2) {
+													cSheet.dismiss();
 													if ("Balas".equals(op)) {
 														tReply.performClick();
 													} else if ("Salin komentar".equals(op)) {
@@ -10135,17 +10229,65 @@ public class MainActivity extends AppCompatActivity {
 														DongflixToast.show(MainActivity.this, "Komentar disalin");
 													} else if ("Laporkan komentar".equals(op)) {
 														DongflixToast.show(MainActivity.this, "Laporan komentar dikirim");
-													} else if ("Hapus komentar".equals(op)) {
-														FeedStorageConfig.deletePostCommentInSupabase(cid, new FeedStorageConfig.SupabasePostCallback() {
-															@Override public void onSuccess() {
-																DongflixToast.show(MainActivity.this, "Komentar dihapus");
-																if (reloadRef[0] != null) reloadRef[0].run();
-															}
-															@Override public void onError(String message) { DongflixToast.show(MainActivity.this, message); }
-														});
 													}
 												}
-											}).show();
+											});
+											mainCard.addView(rRow);
+										}
+										sRoot.addView(mainCard);
+
+										if (canDel && !cid.isEmpty()) {
+											LinearLayout delCard = new LinearLayout(MainActivity.this);
+											delCard.setOrientation(LinearLayout.HORIZONTAL);
+											delCard.setGravity(Gravity.CENTER_VERTICAL);
+											delCard.setPadding((int) (16 * d), (int) (13 * d), (int) (16 * d), (int) (13 * d));
+											LinearLayout.LayoutParams dcLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+											dcLp.topMargin = (int) (10 * d);
+											delCard.setLayoutParams(dcLp);
+											GradientDrawable dcBg = new GradientDrawable();
+											dcBg.setColor(Color.parseColor("#241216"));
+											dcBg.setCornerRadius(16 * d);
+											delCard.setBackground(dcBg);
+
+											FrameLayout delIcWrap = new FrameLayout(MainActivity.this);
+											LinearLayout.LayoutParams diwLp = new LinearLayout.LayoutParams((int) (34 * d), (int) (34 * d));
+											diwLp.rightMargin = (int) (12 * d);
+											delIcWrap.setLayoutParams(diwLp);
+											GradientDrawable diwBg = new GradientDrawable();
+											diwBg.setShape(GradientDrawable.OVAL);
+											diwBg.setColor(Color.parseColor("#3B191E"));
+											delIcWrap.setBackground(diwBg);
+											ImageView ivDel = new ImageView(MainActivity.this);
+											ivDel.setLayoutParams(new FrameLayout.LayoutParams((int) (16 * d), (int) (16 * d), Gravity.CENTER));
+											ivDel.setImageResource(R.drawable.ic_delete);
+											ivDel.setColorFilter(Color.parseColor("#F87171"), PorterDuff.Mode.SRC_IN);
+											delIcWrap.addView(ivDel);
+											delCard.addView(delIcWrap);
+
+											TextView tvDel = new TextView(MainActivity.this);
+											tvDel.setText("Hapus");
+											tvDel.setTextColor(Color.parseColor("#F87171"));
+											tvDel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+											tvDel.setTypeface(FontHelper.getMedium(MainActivity.this));
+											delCard.addView(tvDel);
+
+											delCard.setOnClickListener(new View.OnClickListener() {
+												@Override public void onClick(View v2) {
+													cSheet.dismiss();
+													FeedStorageConfig.deletePostCommentInSupabase(cid, new FeedStorageConfig.SupabasePostCallback() {
+														@Override public void onSuccess() {
+															DongflixToast.show(MainActivity.this, "Komentar dihapus");
+															if (reloadRef[0] != null) reloadRef[0].run();
+														}
+														@Override public void onError(String message) { DongflixToast.show(MainActivity.this, message); }
+													});
+												}
+											});
+											sRoot.addView(delCard);
+										}
+
+										cSheet.setContentView(sRoot);
+										cSheet.show();
 										return true;
 									}
 								});

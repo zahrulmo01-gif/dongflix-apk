@@ -6829,9 +6829,12 @@ public class WatchActivity extends AppCompatActivity {
 		if (mediaPlayer != null && !currentPlayingUrl.isEmpty()) {
 			mgr.sharedMediaPlayer = mediaPlayer;
 			try {
+				if (!mediaPlayer.isPlaying()) {
+					mediaPlayer.start();
+				}
 				mgr.anchorPlaybackPosMs = mediaPlayer.getCurrentPosition();
 				mgr.anchorElapsedMs = android.os.SystemClock.elapsedRealtime();
-				mgr.userPausedMiniPlayer = !mediaPlayer.isPlaying();
+				mgr.userPausedMiniPlayer = false;
 			} catch (Exception ignored) {
 				mgr.userPausedMiniPlayer = false;
 			}
@@ -7974,120 +7977,221 @@ public class WatchActivity extends AppCompatActivity {
 		}
 		wasPlaying = playing;
 
-		float d = getResources().getDisplayMetrics().density;
+		final float d = getResources().getDisplayMetrics().density;
+		if (playerControlsOverlay != null) {
+			playerControlsOverlay.setVisibility(View.VISIBLE);
+			areControlsVisible = true;
+		}
+		if (playerHandler != null && hideControlsRunnable != null) {
+			playerHandler.removeCallbacks(hideControlsRunnable);
+		}
+
+		final ArrayList<View> targetViews = new ArrayList<>();
+		final ArrayList<String> targetTitles = new ArrayList<>();
+		final ArrayList<String> targetDescs = new ArrayList<>();
+
+		Object[][] candidates = new Object[][]{
+			{btnLock, "Kunci Layar", "Kunci sentuhan layar agar tidak tersentuh tanpa sengaja saat menonton."},
+			{btnFullscreenEpisodes, "Daftar Episode", "Pilih atau ganti episode lain dengan cepat tanpa keluar layar penuh."},
+			{btnSettings, "Pengaturan Pemutar", "Atur kecepatan putar dan preferensi pemutar lainnya."},
+			{btnQuality, "Kualitas Video", "Pilih resolusi video yang sesuai dengan kecepatan internetmu."},
+			{btnFill, "Mode Layar (Fill)", "Sesuaikan rasio tampilan video agar pas atau penuh di layar."},
+			{btnPlay, "Putar / Jeda", "Ketuk untuk menjeda atau melanjutkan video. Tahan layar untuk kecepatan 2x."},
+			{playerSeekBar, "Garis Waktu", "Geser untuk melompat ke bagian video yang diinginkan."}
+		};
+		for (Object[] c : candidates) {
+			View tv = (View) c[0];
+			if (tv != null && tv.getVisibility() == View.VISIBLE) {
+				targetViews.add(tv);
+				targetTitles.add((String) c[1]);
+				targetDescs.add((String) c[2]);
+			}
+		}
+		if (targetViews.isEmpty()) {
+			if (wasPlaying && mediaPlayer != null) {
+				try { mediaPlayer.start(); } catch (Exception ignored) {}
+			}
+			return;
+		}
+
+		final int[] stepIdx = new int[]{0};
+		final android.graphics.RectF holeRect = new android.graphics.RectF();
+
 		final FrameLayout overlay = new FrameLayout(this);
 		overlay.setTag("FULLSCREEN_TUTORIAL_OVERLAY");
-		overlay.setBackgroundColor(Color.parseColor("#B3000000"));
 		overlay.setClickable(true);
 		overlay.setFocusable(true);
 
-		LinearLayout card = new LinearLayout(this);
+		final View spotlightCanvas = new View(this) {
+			private final android.graphics.Paint scrimPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+			private final android.graphics.Paint clearPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+			private final android.graphics.Paint ringPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+			{
+				setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+				scrimPaint.setColor(Color.parseColor("#CC05070B"));
+				clearPaint.setXfermode(new android.graphics.PorterDuffXfermode(PorterDuff.Mode.CLEAR));
+				ringPaint.setStyle(android.graphics.Paint.Style.STROKE);
+				ringPaint.setStrokeWidth(2.2f * d);
+				ringPaint.setColor(Color.parseColor("#38BDF8"));
+			}
+			@Override protected void onDraw(android.graphics.Canvas canvas) {
+				super.onDraw(canvas);
+				canvas.drawRect(0, 0, getWidth(), getHeight(), scrimPaint);
+				if (!holeRect.isEmpty()) {
+					float rad = Math.min(holeRect.height() / 2f, 16f * d);
+					canvas.drawRoundRect(holeRect, rad, rad, clearPaint);
+					canvas.drawRoundRect(holeRect, rad, rad, ringPaint);
+				}
+			}
+		};
+		overlay.addView(spotlightCanvas, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+		final LinearLayout card = new LinearLayout(this);
 		card.setOrientation(LinearLayout.VERTICAL);
-		card.setPadding((int) (20 * d), (int) (16 * d), (int) (20 * d), (int) (16 * d));
+		card.setPadding((int) (18 * d), (int) (14 * d), (int) (18 * d), (int) (14 * d));
 		GradientDrawable cardBg = new GradientDrawable();
-		cardBg.setColor(Color.parseColor("#F2121620"));
-		cardBg.setCornerRadius(18 * d);
+		cardBg.setColor(Color.parseColor("#F5141822"));
+		cardBg.setCornerRadius(16 * d);
 		cardBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#2AFFFFFF"));
 		card.setBackground(cardBg);
 
-		TextView tvTitle = new TextView(this);
-		tvTitle.setText("Panduan Layar Penuh");
+		LinearLayout topRow = new LinearLayout(this);
+		topRow.setOrientation(LinearLayout.HORIZONTAL);
+		topRow.setGravity(Gravity.CENTER_VERTICAL);
+		final TextView tvStepBadge = new TextView(this);
+		tvStepBadge.setTextColor(Color.parseColor("#38BDF8"));
+		tvStepBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+		tvStepBadge.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		tvStepBadge.setPadding((int) (8 * d), (int) (3 * d), (int) (8 * d), (int) (3 * d));
+		GradientDrawable sbBg = new GradientDrawable();
+		sbBg.setColor(Color.parseColor("#1E293B"));
+		sbBg.setCornerRadius(99 * d);
+		tvStepBadge.setBackground(sbBg);
+		topRow.addView(tvStepBadge);
+
+		View spTop = new View(this);
+		spTop.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
+		topRow.addView(spTop);
+
+		TextView btnSkip = new TextView(this);
+		btnSkip.setText("Lewati");
+		btnSkip.setTextColor(Color.parseColor("#94A3B8"));
+		btnSkip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		btnSkip.setTypeface(FontHelper.getMedium(this));
+		btnSkip.setPadding((int) (8 * d), (int) (4 * d), (int) (4 * d), (int) (4 * d));
+		topRow.addView(btnSkip);
+		card.addView(topRow);
+
+		final TextView tvTitle = new TextView(this);
 		tvTitle.setTextColor(Color.WHITE);
-		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
-		tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
+		tvTitle.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		LinearLayout.LayoutParams ttLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		ttLp.topMargin = (int) (8 * d);
+		tvTitle.setLayoutParams(ttLp);
 		card.addView(tvTitle);
 
-		TextView tvSub = new TextView(this);
-		tvSub.setText("Kenali kontrol & gestur pemutar fullscreen:");
-		tvSub.setTextColor(Color.parseColor("#94A3B8"));
-		tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-		tvSub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-		);
-		subLp.topMargin = (int) (2 * d);
-		subLp.bottomMargin = (int) (10 * d);
-		tvSub.setLayoutParams(subLp);
-		card.addView(tvSub);
+		final TextView tvDesc = new TextView(this);
+		tvDesc.setTextColor(Color.parseColor("#CBD5E1"));
+		tvDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tvDesc.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		LinearLayout.LayoutParams tdLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		tdLp.topMargin = (int) (4 * d);
+		tdLp.bottomMargin = (int) (12 * d);
+		tvDesc.setLayoutParams(tdLp);
+		card.addView(tvDesc);
 
-		ScrollView scroll = new ScrollView(this);
-		scroll.setVerticalScrollBarEnabled(false);
-		LinearLayout list = new LinearLayout(this);
-		list.setOrientation(LinearLayout.VERTICAL);
-
-		String[][] items = new String[][]{
-			{"Geser Kiri (Atas/Bawah)", "Mengatur kecerahan layar"},
-			{"Geser Kanan (Atas/Bawah)", "Mengatur volume suara"},
-			{"Ketuk 2x Kiri / Kanan", "Mundur atau maju 10 detik"},
-			{"Tahan Layar (Long Press)", "Mempercepat video 2x sementara"},
-			{"Ikon Kunci", "Mengunci sentuhan layar agar tidak tersentuh"},
-			{"Episode, Kualitas & Fill", "Ganti episode, pilih resolusi, dan sesuaikan rasio layar"}
-		};
-		for (String[] item : items) {
-			LinearLayout row = new LinearLayout(this);
-			row.setOrientation(LinearLayout.HORIZONTAL);
-			row.setGravity(Gravity.CENTER_VERTICAL);
-			LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-			);
-			rLp.bottomMargin = (int) (6 * d);
-			row.setLayoutParams(rLp);
-
-			View dot = new View(this);
-			LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams((int) (6 * d), (int) (6 * d));
-			dLp.rightMargin = (int) (8 * d);
-			dot.setLayoutParams(dLp);
-			GradientDrawable dotBg = new GradientDrawable();
-			dotBg.setShape(GradientDrawable.OVAL);
-			dotBg.setColor(Color.parseColor("#38BDF8"));
-			dot.setBackground(dotBg);
-			row.addView(dot);
-
-			TextView tvLine = new TextView(this);
-			tvLine.setText(item[0] + " — " + item[1]);
-			tvLine.setTextColor(Color.parseColor("#E2E8F0"));
-			tvLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-			tvLine.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-			row.addView(tvLine);
-			list.addView(row);
-		}
-		scroll.addView(list);
-		LinearLayout.LayoutParams scLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-		);
-		scLp.bottomMargin = (int) (12 * d);
-		card.addView(scroll, scLp);
-
-		TextView btnOk = new TextView(this);
-		btnOk.setText("Mengerti");
-		btnOk.setTextColor(Color.WHITE);
-		btnOk.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-		btnOk.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		btnOk.setGravity(Gravity.CENTER);
-		btnOk.setPadding(0, (int) (10 * d), 0, (int) (10 * d));
+		final TextView btnNext = new TextView(this);
+		btnNext.setText("Lanjut");
+		btnNext.setTextColor(Color.WHITE);
+		btnNext.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		btnNext.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		btnNext.setGravity(Gravity.CENTER);
+		btnNext.setPadding((int) (16 * d), (int) (9 * d), (int) (16 * d), (int) (9 * d));
 		GradientDrawable okBg = new GradientDrawable();
 		okBg.setColor(ThemeAccentHelper.getPrimaryColor(this));
 		okBg.setCornerRadius(999f);
-		btnOk.setBackground(okBg);
-		btnOk.setOnClickListener(new View.OnClickListener() {
-			@Override
-			public void onClick(View v) {
+		btnNext.setBackground(okBg);
+		card.addView(btnNext);
+
+		final FrameLayout.LayoutParams cardLp = new FrameLayout.LayoutParams((int) (300 * d), ViewGroup.LayoutParams.WRAP_CONTENT);
+		overlay.addView(card, cardLp);
+
+		final Runnable finishTour = new Runnable() {
+			@Override public void run() {
 				if (layoutPlayer != null) layoutPlayer.removeView(overlay);
 				if (wasPlaying && mediaPlayer != null) {
 					try { mediaPlayer.start(); } catch (Exception ignored) {}
 				}
+				resetControlsTimer();
+			}
+		};
+
+		final Runnable renderStep = new Runnable() {
+			@Override public void run() {
+				int idx = stepIdx[0];
+				if (idx < 0 || idx >= targetViews.size()) {
+					finishTour.run();
+					return;
+				}
+				View target = targetViews.get(idx);
+				tvStepBadge.setText((idx + 1) + " / " + targetViews.size());
+				tvTitle.setText(targetTitles.get(idx));
+				tvDesc.setText(targetDescs.get(idx));
+				btnNext.setText(idx == targetViews.size() - 1 ? "Selesai" : "Lanjut");
+
+				int[] ovLoc = new int[2];
+				int[] tgLoc = new int[2];
+				overlay.getLocationOnScreen(ovLoc);
+				target.getLocationOnScreen(tgLoc);
+				float pad = 8f * d;
+				float left = (tgLoc[0] - ovLoc[0]) - pad;
+				float top = (tgLoc[1] - ovLoc[1]) - pad;
+				float right = left + target.getWidth() + pad * 2f;
+				float bottom = top + target.getHeight() + pad * 2f;
+				holeRect.set(left, top, right, bottom);
+				spotlightCanvas.invalidate();
+
+				int ovW = Math.max(1, overlay.getWidth());
+				int ovH = Math.max(1, overlay.getHeight());
+				int cardW = (int) (300 * d);
+				int marginSide = (int) (16 * d);
+				int targetCenterX = Math.round((left + right) / 2f);
+				int cLeft = Math.max(marginSide, Math.min(ovW - cardW - marginSide, targetCenterX - cardW / 2));
+				boolean showBelow = top < ovH * 0.48f;
+				cardLp.leftMargin = cLeft;
+				if (showBelow) {
+					cardLp.gravity = Gravity.TOP | Gravity.START;
+					cardLp.topMargin = Math.min(ovH - (int) (175 * d), Math.round(bottom + 12f * d));
+					cardLp.bottomMargin = 0;
+				} else {
+					cardLp.gravity = Gravity.BOTTOM | Gravity.START;
+					cardLp.bottomMargin = Math.min(ovH - (int) (175 * d), Math.round((ovH - top) + 12f * d));
+					cardLp.topMargin = 0;
+				}
+				card.setLayoutParams(cardLp);
+			}
+		};
+
+		btnSkip.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { finishTour.run(); }
+		});
+		btnNext.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				stepIdx[0]++;
+				if (stepIdx[0] >= targetViews.size()) {
+					finishTour.run();
+				} else {
+					renderStep.run();
+				}
 			}
 		});
-		card.addView(btnOk);
 
-		FrameLayout.LayoutParams cardLp = new FrameLayout.LayoutParams(
-			(int) (420 * d), (int) (260 * d), Gravity.CENTER
-		);
-		overlay.addView(card, cardLp);
 		layoutPlayer.addView(overlay, new ViewGroup.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));
 		overlay.bringToFront();
+		overlay.post(renderStep);
 	}
 
 	public void toggleFullscreen() {

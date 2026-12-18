@@ -1184,6 +1184,33 @@ public class SettingsActivity extends AppCompatActivity {
 		return tv;
 	}
 
+	private FrameLayout buildIconBadge(int iconRes, int tintColor, float d) {
+		FrameLayout badge = new FrameLayout(this);
+		int sz = (int) (36 * d);
+		LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(sz, sz);
+		bLp.rightMargin = (int) (14 * d);
+		badge.setLayoutParams(bLp);
+		GradientDrawable bg = new GradientDrawable();
+		bg.setColor(Color.parseColor("#1D2230"));
+		bg.setCornerRadius(11 * d);
+		badge.setBackground(bg);
+		ImageView icon = new ImageView(this);
+		int icSz = (int) (18 * d);
+		icon.setLayoutParams(new FrameLayout.LayoutParams(icSz, icSz, Gravity.CENTER));
+		icon.setImageResource(iconRes);
+		icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+		icon.setColorFilter(tintColor, PorterDuff.Mode.SRC_IN);
+		badge.addView(icon);
+		return badge;
+	}
+
+	private void applyRowRipple(View row) {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			ColorStateList ripple = ColorStateList.valueOf(Color.parseColor("#1EFFFFFF"));
+			row.setBackground(new android.graphics.drawable.RippleDrawable(ripple, null, new ColorDrawable(Color.WHITE)));
+		}
+	}
+
 	private LinearLayout createSectionCard(float d) {
 		LinearLayout card = new LinearLayout(this);
 		card.setOrientation(LinearLayout.VERTICAL);
@@ -1191,10 +1218,12 @@ public class SettingsActivity extends AppCompatActivity {
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 		GradientDrawable bg = new GradientDrawable();
-		bg.setColor(Color.parseColor("#12141A"));
-		bg.setCornerRadius(16 * d);
-		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
+		bg.setColor(Color.parseColor("#141720"));
+		bg.setCornerRadius(20 * d);
 		card.setBackground(bg);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			card.setClipToOutline(true);
+		}
 		return card;
 	}
 
@@ -1203,10 +1232,10 @@ public class SettingsActivity extends AppCompatActivity {
 		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) (1 * d))
 		);
-		lp.leftMargin = (int) (16 * d);
+		lp.leftMargin = (int) (66 * d);
 		lp.rightMargin = (int) (16 * d);
 		div.setLayoutParams(lp);
-		div.setBackgroundColor(Color.parseColor("#1AFFFFFF"));
+		div.setBackgroundColor(Color.parseColor("#0DFFFFFF"));
 		return div;
 	}
 
@@ -1230,19 +1259,13 @@ public class SettingsActivity extends AppCompatActivity {
 		LinearLayout row = new LinearLayout(this);
 		row.setOrientation(LinearLayout.HORIZONTAL);
 		row.setGravity(Gravity.CENTER_VERTICAL);
-		row.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (14 * d));
+		row.setPadding((int) (16 * d), (int) (13 * d), (int) (16 * d), (int) (13 * d));
 		row.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
+		applyRowRipple(row);
 
-		ImageView icon = new ImageView(this);
-		int icSz = (int) (20 * d);
-		LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(icSz, icSz);
-		icLp.rightMargin = (int) (12 * d);
-		icon.setLayoutParams(icLp);
-		icon.setImageResource(iconRes);
-		icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-		icon.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+		FrameLayout iconBadge = buildIconBadge(iconRes, Color.WHITE, d);
 
 		LinearLayout col = new LinearLayout(this);
 		col.setOrientation(LinearLayout.VERTICAL);
@@ -1288,7 +1311,7 @@ public class SettingsActivity extends AppCompatActivity {
 			}
 		});
 
-		row.addView(icon);
+		row.addView(iconBadge);
 		row.addView(col);
 		row.addView(sw);
 		return row;
@@ -1305,20 +1328,14 @@ public class SettingsActivity extends AppCompatActivity {
 		LinearLayout row = new LinearLayout(this);
 		row.setOrientation(LinearLayout.HORIZONTAL);
 		row.setGravity(Gravity.CENTER_VERTICAL);
-		row.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (14 * d));
+		row.setPadding((int) (16 * d), (int) (13 * d), (int) (16 * d), (int) (13 * d));
 		row.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
+		applyRowRipple(row);
 		row.setOnClickListener(listener);
 
-		ImageView icon = new ImageView(this);
-		int icSz = (int) (20 * d);
-		LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(icSz, icSz);
-		icLp.rightMargin = (int) (12 * d);
-		icon.setLayoutParams(icLp);
-		icon.setImageResource(iconRes);
-		icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-		icon.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+		FrameLayout iconBadge = buildIconBadge(iconRes, Color.WHITE, d);
 
 		LinearLayout col = new LinearLayout(this);
 		col.setOrientation(LinearLayout.VERTICAL);
@@ -1347,21 +1364,25 @@ public class SettingsActivity extends AppCompatActivity {
 		col.addView(tvSub);
 
 		valueView.setTextColor(Color.parseColor("#38BDF8"));
-		valueView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		valueView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 		valueView.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		valueView.setPadding((int) (10 * d), (int) (4 * d), (int) (10 * d), (int) (4 * d));
+		GradientDrawable valBg = new GradientDrawable();
+		valBg.setColor(Color.parseColor("#1D2332"));
+		valBg.setCornerRadius(99 * d);
+		valueView.setBackground(valBg);
 		LinearLayout.LayoutParams vLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
-		vLp.rightMargin = (int) (6 * d);
+		vLp.rightMargin = (int) (8 * d);
 		valueView.setLayoutParams(vLp);
 
-		TextView chev = new TextView(this);
-		chev.setText("›");
-		chev.setTextColor(Color.parseColor("#64748B"));
-		chev.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
-		chev.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		ImageView chev = new ImageView(this);
+		chev.setLayoutParams(new LinearLayout.LayoutParams((int) (15 * d), (int) (15 * d)));
+		chev.setImageResource(R.drawable.ic_chevron_right);
+		chev.setColorFilter(Color.parseColor("#64748B"), PorterDuff.Mode.SRC_IN);
 
-		row.addView(icon);
+		row.addView(iconBadge);
 		row.addView(col);
 		row.addView(valueView);
 		row.addView(chev);
@@ -1381,20 +1402,14 @@ public class SettingsActivity extends AppCompatActivity {
 		LinearLayout row = new LinearLayout(this);
 		row.setOrientation(LinearLayout.HORIZONTAL);
 		row.setGravity(Gravity.CENTER_VERTICAL);
-		row.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (14 * d));
+		row.setPadding((int) (16 * d), (int) (13 * d), (int) (16 * d), (int) (13 * d));
 		row.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
+		applyRowRipple(row);
 		row.setOnClickListener(listener);
 
-		ImageView icon = new ImageView(this);
-		int icSz = (int) (20 * d);
-		LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(icSz, icSz);
-		icLp.rightMargin = (int) (12 * d);
-		icon.setLayoutParams(icLp);
-		icon.setImageResource(iconRes);
-		icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-		icon.setColorFilter(accentColor, PorterDuff.Mode.SRC_IN);
+		FrameLayout iconBadge = buildIconBadge(iconRes, accentColor, d);
 
 		LinearLayout col = new LinearLayout(this);
 		col.setOrientation(LinearLayout.VERTICAL);
@@ -1422,28 +1437,26 @@ public class SettingsActivity extends AppCompatActivity {
 		col.addView(tvTitle);
 		col.addView(tvSub);
 
-		row.addView(icon);
+		row.addView(iconBadge);
 		row.addView(col);
 
 		if (!TextUtils.isEmpty(pillLabel)) {
 			TextView pill = new TextView(this);
 			pill.setText(pillLabel);
 			pill.setTextColor(pillTextColor);
-			pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+			pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
 			pill.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-			pill.setPadding((int) (10 * d), (int) (4 * d), (int) (10 * d), (int) (4 * d));
+			pill.setPadding((int) (11 * d), (int) (5 * d), (int) (11 * d), (int) (5 * d));
 			GradientDrawable pillBg = new GradientDrawable();
-			pillBg.setColor(Color.parseColor("#181C26"));
+			pillBg.setColor(Color.parseColor("#1D2332"));
 			pillBg.setCornerRadius(100f);
-			pillBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 			pill.setBackground(pillBg);
 			row.addView(pill);
 		} else {
-			TextView chev = new TextView(this);
-			chev.setText("›");
-			chev.setTextColor(Color.parseColor("#64748B"));
-			chev.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
-			chev.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			ImageView chev = new ImageView(this);
+			chev.setLayoutParams(new LinearLayout.LayoutParams((int) (15 * d), (int) (15 * d)));
+			chev.setImageResource(R.drawable.ic_chevron_right);
+			chev.setColorFilter(Color.parseColor("#64748B"), PorterDuff.Mode.SRC_IN);
 			row.addView(chev);
 		}
 
@@ -1460,19 +1473,12 @@ public class SettingsActivity extends AppCompatActivity {
 		LinearLayout row = new LinearLayout(this);
 		row.setOrientation(LinearLayout.HORIZONTAL);
 		row.setGravity(Gravity.CENTER_VERTICAL);
-		row.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (14 * d));
+		row.setPadding((int) (16 * d), (int) (13 * d), (int) (16 * d), (int) (13 * d));
 		row.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 
-		ImageView icon = new ImageView(this);
-		int icSz = (int) (20 * d);
-		LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(icSz, icSz);
-		icLp.rightMargin = (int) (12 * d);
-		icon.setLayoutParams(icLp);
-		icon.setImageResource(iconRes);
-		icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-		icon.setColorFilter(accentColor, PorterDuff.Mode.SRC_IN);
+		FrameLayout iconBadge = buildIconBadge(iconRes, accentColor, d);
 
 		TextView tvTitle = new TextView(this);
 		tvTitle.setText(title);
@@ -1487,7 +1493,7 @@ public class SettingsActivity extends AppCompatActivity {
 		tvVal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 		tvVal.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 
-		row.addView(icon);
+		row.addView(iconBadge);
 		row.addView(tvTitle);
 		row.addView(tvVal);
 		return row;
