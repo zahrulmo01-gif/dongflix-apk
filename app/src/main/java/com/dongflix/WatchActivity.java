@@ -1019,7 +1019,7 @@ public class WatchActivity extends AppCompatActivity {
 		if (btnPlay != null) {
 			btnPlay.setEnabled(true);
 			btnPlay.setAlpha(1.0f);
-			btnPlay.setImageResource(R.drawable.ic_play1);
+			btnPlay.setImageResource(R.drawable.ic_player_play);
 		}
 		DongflixToast.show(WatchActivity.this, "Mencoba memuat ulang stream...");
 	}
@@ -5513,7 +5513,7 @@ public class WatchActivity extends AppCompatActivity {
 				if (btnPlay != null) {
 					btnPlay.setEnabled(true);
 					btnPlay.setAlpha(1.0f);
-					btnPlay.setImageResource(mediaPlayer.isPlaying() ? R.drawable.ic_pause : R.drawable.ic_play1);
+					btnPlay.setImageResource(mediaPlayer.isPlaying() ? R.drawable.ic_player_pause : R.drawable.ic_player_play);
 				}
 				int vw = mediaPlayer.getVideoWidth();
 				int vh = mediaPlayer.getVideoHeight();
@@ -6907,7 +6907,7 @@ public class WatchActivity extends AppCompatActivity {
 					if (btnPlay != null) {
 						btnPlay.setEnabled(true);
 						btnPlay.setAlpha(1.0f);
-						btnPlay.setImageResource(mediaPlayer.isPlaying() ? R.drawable.ic_pause : R.drawable.ic_play1);
+						btnPlay.setImageResource(mediaPlayer.isPlaying() ? R.drawable.ic_player_pause : R.drawable.ic_player_play);
 					}
 					int dur = mediaPlayer.getDuration();
 					if (playerSeekBar != null && dur > 0) playerSeekBar.setMax(dur);
@@ -7036,7 +7036,7 @@ public class WatchActivity extends AppCompatActivity {
 					}
 				} catch (Exception ignored) {}
 				if (btnPlay != null) {
-					btnPlay.setImageResource(R.drawable.ic_play1);
+					btnPlay.setImageResource(R.drawable.ic_player_play);
 				}
 			}
 		}
@@ -7055,7 +7055,7 @@ public class WatchActivity extends AppCompatActivity {
 				}
 			} catch (Exception ignored) {}
 			if (btnPlay != null) {
-				btnPlay.setImageResource(R.drawable.ic_play1);
+				btnPlay.setImageResource(R.drawable.ic_player_play);
 			}
 		}
 	}
@@ -7085,7 +7085,7 @@ public class WatchActivity extends AppCompatActivity {
 			if (mediaPlayer.isPlaying() && !DongflixPlayerManager.getInstance().isMiniPlayerActive) {
 				mediaPlayer.pause();
 				if (btnPlay != null) {
-					btnPlay.setImageResource(R.drawable.ic_play1);
+					btnPlay.setImageResource(R.drawable.ic_player_play);
 				}
 			}
 		}
@@ -7796,7 +7796,7 @@ public class WatchActivity extends AppCompatActivity {
 							if (btnPlay != null) {
 								btnPlay.setEnabled(true);
 								btnPlay.setAlpha(1.0f);
-								btnPlay.setImageResource(R.drawable.ic_pause);
+								btnPlay.setImageResource(R.drawable.ic_player_pause);
 							}
 
 							if (playerTextureView != null && playerTextureView.isAvailable() && playerSurface == null) {
@@ -8886,7 +8886,7 @@ public class WatchActivity extends AppCompatActivity {
 							if (isResumingFromMiniPlayer && !mgr.userPausedMiniPlayer
 									&& !mediaPlayer.isPlaying()) {
 								mediaPlayer.start();
-								if (btnPlay != null) btnPlay.setImageResource(R.drawable.ic_pause);
+								if (btnPlay != null) btnPlay.setImageResource(R.drawable.ic_player_pause);
 							}
 						} catch (Exception ignored) {}
 					}
@@ -9009,12 +9009,12 @@ public class WatchActivity extends AppCompatActivity {
 		if (mediaPlayer != null) {
 						if (mediaPlayer.isPlaying()) {
 							mediaPlayer.pause();
-							btnPlay.setImageResource(R.drawable.ic_play1);
+							btnPlay.setImageResource(R.drawable.ic_player_play);
 							getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 							saveWatchHistoryToFirebase(mediaPlayer.getCurrentPosition(), mediaPlayer.getDuration(), true);
 						} else {
 							mediaPlayer.start();
-							btnPlay.setImageResource(R.drawable.ic_pause);
+							btnPlay.setImageResource(R.drawable.ic_player_pause);
 							getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 							resetControlsTimer();
 						}
