@@ -287,6 +287,9 @@ public class WatchActivity extends AppCompatActivity {
 
 	private TikTokCommentAdapter activeCommentSheetAdapter;
 	private TextView activeCommentSheetHeader;
+	private TextView inlineCommentHeaderTitle;
+	private LinearLayout floatingCommentBar;
+	private boolean sortCommentsNewestFirst = true;
 	private Typeface outfitFont;
 
 	private interface OnStickerPickedListener {
@@ -3009,51 +3012,137 @@ public class WatchActivity extends AppCompatActivity {
 		refreshDownloadButtonForCurrentEpisode();
 	}
 
-	private void setupCommentSection() {
-		if (btnCommentSection == null) return;
+	private void applyShapeRipple(View v, float cornerRadiusDp, int fillColor, int strokeColor) {
+		if (v == null) return;
 		float d = getResources().getDisplayMetrics().density;
-
-		GradientDrawable pillBg = new GradientDrawable();
-		pillBg.setShape(GradientDrawable.RECTANGLE);
-		pillBg.setColor(Color.parseColor("#181C26"));
-		pillBg.setCornerRadius(1000f);
-		pillBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#26FFFFFF"));
-		btnCommentSection.setBackground(pillBg);
-
-		if (iconCommentChevron != null) {
-			iconCommentChevron.setColorFilter(Color.parseColor("#94A3B8"), PorterDuff.Mode.SRC_IN);
+		GradientDrawable content = new GradientDrawable();
+		if (cornerRadiusDp < 0f) {
+			content.setShape(GradientDrawable.OVAL);
+		} else {
+			content.setShape(GradientDrawable.RECTANGLE);
+			content.setCornerRadius(cornerRadiusDp * d);
 		}
-
-		btnCommentSection.setOnClickListener(new View.OnClickListener() {
-			@Override
-			public void onClick(View v) {
-				LinearLayout inlineBox = findViewById(R.id.inlineCommentsContainer);
-				if (inlineBox != null && inlineBox.getChildCount() > 0) {
-					View et = inlineBox.findViewWithTag("inline_comment_input");
-					if (et != null) {
-						et.requestFocus();
-						InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-						if (imm != null) imm.showSoftInput(et, InputMethodManager.SHOW_IMPLICIT);
-					}
-				}
+		content.setColor(fillColor);
+		if (strokeColor != 0) {
+			content.setStroke(Math.max(1, (int) (1 * d)), strokeColor);
+		}
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			GradientDrawable mask = new GradientDrawable();
+			if (cornerRadiusDp < 0f) {
+				mask.setShape(GradientDrawable.OVAL);
+			} else {
+				mask.setShape(GradientDrawable.RECTANGLE);
+				mask.setCornerRadius(cornerRadiusDp * d);
 			}
-		});
+			mask.setColor(Color.WHITE);
+			android.content.res.ColorStateList rippleColor = android.content.res.ColorStateList.valueOf(Color.parseColor("#33FFFFFF"));
+			v.setBackground(new android.graphics.drawable.RippleDrawable(rippleColor, content, mask));
+		} else {
+			v.setBackground(content);
+		}
+	}
 
+	private void clearCommentInputFocus() {
+		View focused = getCurrentFocus();
+		if (focused != null) focused.clearFocus();
+		if (rootWatchView != null) rootWatchView.requestFocus();
+		if (floatingCommentBar != null) {
+			View et = floatingCommentBar.findViewWithTag("inline_comment_input");
+			if (et != null) et.clearFocus();
+		}
+		try {
+			InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+			if (imm != null && getWindow() != null && getWindow().getDecorView() != null) {
+				imm.hideSoftInputFromWindow(getWindow().getDecorView().getWindowToken(), 0);
+			}
+		} catch (Exception ignored) {}
+	}
+
+	private void setupCommentSection() {
 		setupInlineCommentsSection();
 		attachCommentsListener();
 	}
 
 	private void setupInlineCommentsSection() {
 		LinearLayout inlineBox = findViewById(R.id.inlineCommentsContainer);
+		floatingCommentBar = findViewById(R.id.floatingCommentBar);
 		if (inlineBox == null) return;
 		inlineBox.removeAllViews();
+		if (floatingCommentBar != null) floatingCommentBar.removeAllViews();
 		final float d = getResources().getDisplayMetrics().density;
+
+		// Header row: "Komentar (15)" on left + "Terbaru v" dropdown pill on right
+		LinearLayout headerRow = new LinearLayout(this);
+		headerRow.setOrientation(LinearLayout.HORIZONTAL);
+		headerRow.setGravity(Gravity.CENTER_VERTICAL);
+		LinearLayout.LayoutParams hrLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		hrLp.topMargin = (int) (14 * d);
+		hrLp.bottomMargin = (int) (6 * d);
+		headerRow.setLayoutParams(hrLp);
+
+		inlineCommentHeaderTitle = new TextView(this);
+		inlineCommentHeaderTitle.setText("Komentar (0)");
+		inlineCommentHeaderTitle.setTextColor(Color.WHITE);
+		inlineCommentHeaderTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+		inlineCommentHeaderTitle.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			inlineCommentHeaderTitle.setFontFeatureSettings("tnum");
+		}
+		inlineCommentHeaderTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		headerRow.addView(inlineCommentHeaderTitle);
+
+		final LinearLayout sortPill = new LinearLayout(this);
+		sortPill.setOrientation(LinearLayout.HORIZONTAL);
+		sortPill.setGravity(Gravity.CENTER_VERTICAL);
+		sortPill.setPadding((int) (12 * d), (int) (6 * d), (int) (10 * d), (int) (6 * d));
+		applyShapeRipple(sortPill, 100f, Color.parseColor("#181C26"), Color.parseColor("#26FFFFFF"));
+
+		final TextView tvSortLabel = new TextView(this);
+		tvSortLabel.setText(sortCommentsNewestFirst ? "Terbaru" : "Terlama");
+		tvSortLabel.setTextColor(Color.parseColor("#E2E8F0"));
+		tvSortLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		tvSortLabel.setTypeface(FontHelper.getMedium(this));
+		sortPill.addView(tvSortLabel);
+
+		ImageView ivSortChevron = new ImageView(this);
+		LinearLayout.LayoutParams scLp = new LinearLayout.LayoutParams((int) (13 * d), (int) (13 * d));
+		scLp.leftMargin = (int) (5 * d);
+		ivSortChevron.setLayoutParams(scLp);
+		ivSortChevron.setImageResource(R.drawable.ic_chevron_down);
+		ivSortChevron.setColorFilter(Color.parseColor("#CBD5E1"), PorterDuff.Mode.SRC_IN);
+		sortPill.addView(ivSortChevron);
+
+		sortPill.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				android.widget.PopupMenu popup = new android.widget.PopupMenu(WatchActivity.this, sortPill);
+				popup.getMenu().add(0, 1, 0, "Terbaru");
+				popup.getMenu().add(0, 2, 1, "Terlama");
+				popup.setOnMenuItemClickListener(new android.widget.PopupMenu.OnMenuItemClickListener() {
+					@Override public boolean onMenuItemClick(android.view.MenuItem item) {
+						sortCommentsNewestFirst = (item.getItemId() == 1);
+						tvSortLabel.setText(sortCommentsNewestFirst ? "Terbaru" : "Terlama");
+						Collections.sort(mainCommentList, new Comparator<HashMap<String, Object>>() {
+							@Override public int compare(HashMap<String, Object> a, HashMap<String, Object> b) {
+								long tA = parseLongSafe(a.get("timestamp"), 0L);
+								long tB = parseLongSafe(b.get("timestamp"), 0L);
+								return sortCommentsNewestFirst ? Long.compare(tB, tA) : Long.compare(tA, tB);
+							}
+						});
+						if (activeCommentSheetAdapter != null) activeCommentSheetAdapter.notifyDataSetChanged();
+						return true;
+					}
+				});
+				popup.show();
+			}
+		});
+		headerRow.addView(sortPill);
+		inlineBox.addView(headerRow);
 
 		final RecyclerView rvComments = new RecyclerView(this);
 		rvComments.setLayoutManager(new LinearLayoutManager(this));
 		rvComments.setNestedScrollingEnabled(false);
 		rvComments.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-		rvComments.setPadding(0, (int) (8 * d), 0, (int) (16 * d));
+		rvComments.setPadding(0, (int) (4 * d), 0, (int) (18 * d));
 
 		final String[] selectedStickerUrl = {""};
 		final String[] activeReplyParentId = {""};
@@ -3063,8 +3152,10 @@ public class WatchActivity extends AppCompatActivity {
 		final ImageView ivStickerPreview = new ImageView(this);
 		final FrameLayout stickerPreviewBox = new FrameLayout(this);
 		stickerPreviewBox.setVisibility(View.GONE);
-		LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams((int) (64 * d), (int) (64 * d));
-		spLp.bottomMargin = (int) (6 * d);
+		LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams((int) (60 * d), (int) (60 * d));
+		spLp.leftMargin = (int) (14 * d);
+		spLp.topMargin = (int) (6 * d);
+		spLp.bottomMargin = (int) (2 * d);
 		stickerPreviewBox.setLayoutParams(spLp);
 		ivStickerPreview.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 		ivStickerPreview.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -3074,7 +3165,7 @@ public class WatchActivity extends AppCompatActivity {
 		btnRemoveSticker.setTextColor(Color.WHITE);
 		btnRemoveSticker.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
 		btnRemoveSticker.setGravity(Gravity.CENTER);
-		btnRemoveSticker.setBackgroundColor(Color.parseColor("#EF4444"));
+		applyShapeRipple(btnRemoveSticker, -1f, Color.parseColor("#EF4444"), 0);
 		btnRemoveSticker.setLayoutParams(new FrameLayout.LayoutParams((int) (18 * d), (int) (18 * d), Gravity.TOP | Gravity.END));
 		stickerPreviewBox.addView(ivStickerPreview);
 		stickerPreviewBox.addView(btnRemoveSticker);
@@ -3084,6 +3175,11 @@ public class WatchActivity extends AppCompatActivity {
 		replyBanner.setGravity(Gravity.CENTER_VERTICAL);
 		replyBanner.setVisibility(View.GONE);
 		replyBanner.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
+		LinearLayout.LayoutParams rbLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		rbLp.leftMargin = (int) (12 * d);
+		rbLp.rightMargin = (int) (12 * d);
+		rbLp.topMargin = (int) (6 * d);
+		replyBanner.setLayoutParams(rbLp);
 		GradientDrawable rbBg = new GradientDrawable();
 		rbBg.setColor(Color.parseColor("#141822"));
 		rbBg.setCornerRadius(10 * d);
@@ -3096,50 +3192,70 @@ public class WatchActivity extends AppCompatActivity {
 		TextView btnCancelReply = new TextView(this);
 		btnCancelReply.setText("✕");
 		btnCancelReply.setTextColor(Color.parseColor("#94A3B8"));
-		btnCancelReply.setPadding((int) (8 * d), 0, 0, 0);
+		btnCancelReply.setPadding((int) (8 * d), (int) (2 * d), (int) (4 * d), (int) (2 * d));
+		applyShapeRipple(btnCancelReply, -1f, Color.TRANSPARENT, 0);
 		replyBanner.addView(tvReplyBanner);
 		replyBanner.addView(btnCancelReply);
 
 		final EditText etInput = new EditText(this);
 		etInput.setTag("inline_comment_input");
-		etInput.setHint("Tambahkan komentar...");
+		etInput.setHint("Tulis komentar...");
 		etInput.setHintTextColor(Color.parseColor("#8E8E93"));
 		etInput.setTextColor(Color.WHITE);
 		etInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
 		etInput.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		etInput.setMaxLines(3);
 		etInput.setBackgroundColor(Color.TRANSPARENT);
-		etInput.setPadding((int) (12 * d), (int) (8 * d), (int) (8 * d), (int) (8 * d));
+		etInput.setPadding((int) (14 * d), (int) (9 * d), (int) (8 * d), (int) (9 * d));
 		etInput.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
 		final ImageView btnSticker = new ImageView(this);
-		btnSticker.setLayoutParams(new LinearLayout.LayoutParams((int) (32 * d), (int) (32 * d)));
-		btnSticker.setPadding((int) (6 * d), (int) (6 * d), (int) (6 * d), (int) (6 * d));
+		LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams((int) (34 * d), (int) (34 * d));
+		stLp.rightMargin = (int) (4 * d);
+		btnSticker.setLayoutParams(stLp);
+		btnSticker.setPadding((int) (7 * d), (int) (7 * d), (int) (7 * d), (int) (7 * d));
 		btnSticker.setImageResource(R.drawable.ic_sticker);
 		btnSticker.setColorFilter(Color.parseColor("#94A3B8"), PorterDuff.Mode.SRC_IN);
+		applyShapeRipple(btnSticker, -1f, Color.TRANSPARENT, 0);
 
 		final ImageView btnSendIcon = new ImageView(this);
-		LinearLayout.LayoutParams sndLp = new LinearLayout.LayoutParams((int) (36 * d), (int) (36 * d));
+		LinearLayout.LayoutParams sndLp = new LinearLayout.LayoutParams((int) (38 * d), (int) (38 * d));
 		sndLp.leftMargin = (int) (8 * d);
 		btnSendIcon.setLayoutParams(sndLp);
-		btnSendIcon.setPadding((int) (8 * d), (int) (8 * d), (int) (8 * d), (int) (8 * d));
+		btnSendIcon.setPadding((int) (9 * d), (int) (9 * d), (int) (9 * d), (int) (9 * d));
 		btnSendIcon.setImageResource(R.drawable.ic_send);
 		btnSendIcon.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
-		GradientDrawable sndBg = new GradientDrawable();
-		sndBg.setShape(GradientDrawable.OVAL);
-		sndBg.setColor(Color.parseColor("#2563EB"));
-		btnSendIcon.setBackground(sndBg);
+		applyShapeRipple(btnSendIcon, -1f, Color.parseColor("#2563EB"), 0);
+		btnSendIcon.setVisibility(View.GONE);
+
+		final Runnable updateSendVisibility = new Runnable() {
+			@Override public void run() {
+				boolean hasText = etInput.getText() != null && etInput.getText().toString().trim().length() > 0;
+				boolean hasSticker = selectedStickerUrl[0] != null && !selectedStickerUrl[0].isEmpty();
+				btnSendIcon.setVisibility((hasText || hasSticker) ? View.VISIBLE : View.GONE);
+			}
+		};
+
+		etInput.addTextChangedListener(new android.text.TextWatcher() {
+			@Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+			@Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+				updateSendVisibility.run();
+			}
+			@Override public void afterTextChanged(android.text.Editable s) {}
+		});
 
 		LinearLayout inputRow = new LinearLayout(this);
 		inputRow.setOrientation(LinearLayout.HORIZONTAL);
 		inputRow.setGravity(Gravity.CENTER_VERTICAL);
+		inputRow.setPadding((int) (12 * d), (int) (8 * d), (int) (12 * d), (int) (10 * d));
 		LinearLayout inputPill = new LinearLayout(this);
 		inputPill.setOrientation(LinearLayout.HORIZONTAL);
 		inputPill.setGravity(Gravity.CENTER_VERTICAL);
 		inputPill.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 		GradientDrawable ipBg = new GradientDrawable();
-		ipBg.setColor(Color.parseColor("#13161F"));
+		ipBg.setColor(Color.parseColor("#181C26"));
 		ipBg.setCornerRadius(100f);
+		ipBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#22FFFFFF"));
 		inputPill.setBackground(ipBg);
 		inputPill.addView(etInput);
 		inputPill.addView(btnSticker);
@@ -3150,6 +3266,7 @@ public class WatchActivity extends AppCompatActivity {
 			@Override public void onClick(View v) {
 				selectedStickerUrl[0] = "";
 				stickerPreviewBox.setVisibility(View.GONE);
+				updateSendVisibility.run();
 			}
 		});
 		btnCancelReply.setOnClickListener(new View.OnClickListener() {
@@ -3157,6 +3274,7 @@ public class WatchActivity extends AppCompatActivity {
 				activeReplyParentId[0] = "";
 				activeReplyTargetUserKey[0] = "";
 				activeEditCommentId[0] = "";
+				btnSticker.setVisibility(View.VISIBLE);
 				replyBanner.setVisibility(View.GONE);
 			}
 		});
@@ -3167,6 +3285,7 @@ public class WatchActivity extends AppCompatActivity {
 						selectedStickerUrl[0] = url;
 						stickerPreviewBox.setVisibility(View.VISIBLE);
 						Glide.with(WatchActivity.this).load(url).into(ivStickerPreview);
+						updateSendVisibility.run();
 					}
 				});
 			}
@@ -3269,10 +3388,20 @@ public class WatchActivity extends AppCompatActivity {
 			}
 		});
 
-		inlineBox.addView(replyBanner);
-		inlineBox.addView(stickerPreviewBox);
-		inlineBox.addView(inputRow);
 		inlineBox.addView(rvComments);
+		if (floatingCommentBar != null) {
+			View topHairline = new View(this);
+			topHairline.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) (1 * d))));
+			topHairline.setBackgroundColor(Color.parseColor("#1AFFFFFF"));
+			floatingCommentBar.addView(topHairline);
+			floatingCommentBar.addView(replyBanner);
+			floatingCommentBar.addView(stickerPreviewBox);
+			floatingCommentBar.addView(inputRow);
+		} else {
+			inlineBox.addView(replyBanner);
+			inlineBox.addView(stickerPreviewBox);
+			inlineBox.addView(inputRow);
+		}
 	}
 
 	private void attachCommentsListener() {
@@ -3327,7 +3456,7 @@ public class WatchActivity extends AppCompatActivity {
 					public int compare(HashMap<String, Object> a, HashMap<String, Object> b) {
 						long tA = parseLongSafe(a.get("timestamp"), 0L);
 						long tB = parseLongSafe(b.get("timestamp"), 0L);
-						return Long.compare(tB, tA);
+						return sortCommentsNewestFirst ? Long.compare(tB, tA) : Long.compare(tA, tB);
 					}
 				});
 
@@ -3344,6 +3473,7 @@ public class WatchActivity extends AppCompatActivity {
 
 				int total = allItems.size();
 				if (textCommentCount != null) textCommentCount.setText(String.valueOf(total));
+				if (inlineCommentHeaderTitle != null) inlineCommentHeaderTitle.setText("Komentar (" + total + ")");
 				if (activeCommentSheetHeader != null) activeCommentSheetHeader.setText("Komentar " + total);
 				if (activeCommentSheetAdapter != null) activeCommentSheetAdapter.notifyDataSetChanged();
 			}
@@ -4703,10 +4833,10 @@ public class WatchActivity extends AppCompatActivity {
 		iconActionFavorite = findViewById(R.id.iconActionFavorite);
 		textActionFavorite = findViewById(R.id.textActionFavorite);
 
-		btnCommentSection = findViewById(R.id.btnCommentSection);
-		textCommentPreviewLabel = findViewById(R.id.textCommentPreviewLabel);
-		textCommentCount = findViewById(R.id.textCommentCount);
-		iconCommentChevron = findViewById(R.id.iconCommentChevron);
+		btnCommentSection = null;
+		textCommentPreviewLabel = null;
+		textCommentCount = null;
+		iconCommentChevron = null;
 
 		btnFill = findViewById(R.id.btnFill);
 		btnOpenDetail = findViewById(R.id.btnOpenDetail);
@@ -5341,17 +5471,21 @@ public class WatchActivity extends AppCompatActivity {
 			btnSortEpisodes.setBackground(sortBg);
 		}
 
+		if (btnSortEpisodes != null) {
+			applyShapeRipple(btnSortEpisodes, 100f, Color.parseColor("#12141A"), Color.parseColor("#24FFFFFF"));
+		}
+
 		float d = getResources().getDisplayMetrics().density;
 		View[] actionPills = {pillLikeDislike, btnActionFavorite, btnActionServer, btnActionDownload, btnActionShare, btnActionReport};
 		for (View btn : actionPills) {
 			if (btn != null) {
-				GradientDrawable btnBg = new GradientDrawable();
-				btnBg.setCornerRadius(100f);
-				btnBg.setColor(Color.parseColor("#12141A"));
-				btnBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
-				btn.setBackground(btnBg);
+				applyShapeRipple(btn, 100f, Color.parseColor("#12141A"), Color.parseColor("#24FFFFFF"));
 			}
 		}
+		if (btnActionLike != null) applyShapeRipple(btnActionLike, 100f, Color.TRANSPARENT, 0);
+		if (btnActionDislike != null) applyShapeRipple(btnActionDislike, 100f, Color.TRANSPARENT, 0);
+		if (btnFill != null) applyShapeRipple(btnFill, 100f, Color.parseColor("#12141A"), Color.parseColor("#24FFFFFF"));
+		if (btnOpenDetail != null) applyShapeRipple(btnOpenDetail, 12f, Color.TRANSPARENT, 0);
 
 		if (imageActionReportView != null) {
 			imageActionReportView.setColorFilter(Color.parseColor("#F87171"), PorterDuff.Mode.SRC_IN);
@@ -6545,6 +6679,7 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	private void minimizeToMiniPlayer() {
+		clearCommentInputFocus();
 		if (!getSharedPreferences("dongflix_prefs", MODE_PRIVATE).getBoolean("mini_player_enabled", true)) {
 			DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
 		mgr.cachedDetailSlug = currentSlug;
@@ -6850,8 +6985,15 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	@Override
+	public void finish() {
+		super.finish();
+		overridePendingTransition(0, R.anim.slide_down_exit);
+	}
+
+	@Override
 	public void onResume() {
 		super.onResume();
+		clearCommentInputFocus();
 		isMinimizedToMiniPlayer = false;
 		lastVideoFrameRenderMs = System.currentTimeMillis() + 3000L;
 		if (downloadProgressReceiver != null) {
@@ -7885,6 +8027,7 @@ public class WatchActivity extends AppCompatActivity {
 			applyFullscreenSystemUi(true);
 
 			if (scrollContent != null) scrollContent.setVisibility(View.GONE);
+			if (floatingCommentBar != null) floatingCommentBar.setVisibility(View.GONE);
 			updateCinemaGradientDrawables(ambientPrimaryColor, ambientSecondaryColor);
 
 			if (layoutPlayer != null) {
@@ -8001,6 +8144,7 @@ public class WatchActivity extends AppCompatActivity {
 			}
 
 			if (scrollContent != null) scrollContent.setVisibility(View.VISIBLE);
+			if (floatingCommentBar != null) floatingCommentBar.setVisibility(View.VISIBLE);
 			if (textPlayerTitle != null) textPlayerTitle.setVisibility(View.GONE);
 			if (btnLock != null) btnLock.setVisibility(View.GONE);
 			if (btnFullscreenEpisodes != null) btnFullscreenEpisodes.setVisibility(View.GONE);

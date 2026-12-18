@@ -382,7 +382,12 @@ public class MainActivity extends AppCompatActivity {
 		loadLocalDownloads();
 		refreshAccountUi();
 		if (DongflixPlayerManager.getInstance().isMiniPlayerActive && DongflixPlayerManager.getInstance().sharedMediaPlayer != null) {
-			DongflixPlayerManager.getInstance().openMiniPlayerImmediately(this);
+			if (activeNavTabIndex == 4) {
+				resetNavbarToExpanded();
+				DongflixPlayerManager.getInstance().setMiniPlayerTabHidden(this, true);
+			} else {
+				DongflixPlayerManager.getInstance().openMiniPlayerImmediately(this);
+			}
 		} else {
 			resetNavbarToExpanded();
 		}
@@ -5350,6 +5355,8 @@ public class MainActivity extends AppCompatActivity {
 
 		hideKeyboard();
 		if (idx == 4) {
+			resetNavbarToExpanded();
+			DongflixPlayerManager.getInstance().setMiniPlayerTabHidden(MainActivity.this, true);
 			if (pages[4] != null) {
 				pages[4].setVisibility(View.VISIBLE);
 				pages[4].setAlpha(0f);
@@ -5360,6 +5367,7 @@ public class MainActivity extends AppCompatActivity {
 			incrementPostViewOnce(currentFeedSnapPos);
 			return;
 		}
+		DongflixPlayerManager.getInstance().setMiniPlayerTabHidden(MainActivity.this, false);
 		if (idx == 0) {
 			if (pages[0] != null) {
 				pages[0].setVisibility(View.VISIBLE);
@@ -8722,8 +8730,12 @@ public class MainActivity extends AppCompatActivity {
 				mdlg.show();
 			}
 		});
+		final String[] cachedVideoOverlayTag = new String[]{""};
 		btnPreviewNext.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
+				if ("video".equals(pendingPostMediaType)) {
+					cachedVideoOverlayTag[0] = encodeOverlaysTag(overlayStage);
+				}
 				if (previewPlayer[0] != null) {
 					try { previewPlayer[0].setPlayWhenReady(false); previewPlayer[0].pause(); } catch (Exception ignored) {}
 				}
@@ -9184,7 +9196,9 @@ public class MainActivity extends AppCompatActivity {
 			@Override public void onClick(View v) {
 				final String mode = pendingPostMediaType;
 				final String rawCap = etCaption.getText() != null ? etCaption.getText().toString().trim() : "";
-				final String overlayTag = "video".equals(mode) ? encodeOverlaysTag(overlayStage) : "";
+				final String overlayTag = "video".equals(mode)
+					? (!cachedVideoOverlayTag[0].isEmpty() ? cachedVideoOverlayTag[0] : encodeOverlaysTag(overlayStage))
+					: "";
 				String capBuilder = rawCap;
 				if (!pendingUploadSoundUrl.isEmpty()) {
 					capBuilder = (capBuilder + "\n[SOUND:" + pendingUploadSoundUrl + "|" + pendingUploadSoundTitle.replace("|", " ").replace("]", "") + "|" + pendingUploadSoundAvatar + "]").trim();
@@ -9303,8 +9317,26 @@ public class MainActivity extends AppCompatActivity {
 		final float[] downRaw = new float[2];
 		final float[] startPos = new float[2];
 		final boolean[] moved = new boolean[]{false};
+		final boolean[] scaling = new boolean[]{false};
+		final android.view.ScaleGestureDetector scaleDetector = new android.view.ScaleGestureDetector(
+			this,
+			new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+				@Override public boolean onScaleBegin(android.view.ScaleGestureDetector detector) {
+					scaling[0] = true;
+					moved[0] = true;
+					return true;
+				}
+				@Override public boolean onScale(android.view.ScaleGestureDetector detector) {
+					float next = Math.max(0.4f, Math.min(3.5f, v.getScaleX() * detector.getScaleFactor()));
+					v.setScaleX(next);
+					v.setScaleY(next);
+					return true;
+				}
+			}
+		);
 		v.setOnTouchListener(new View.OnTouchListener() {
 			@Override public boolean onTouch(View view, MotionEvent event) {
+				scaleDetector.onTouchEvent(event);
 				switch (event.getActionMasked()) {
 					case MotionEvent.ACTION_DOWN:
 						downRaw[0] = event.getRawX();
@@ -9312,8 +9344,13 @@ public class MainActivity extends AppCompatActivity {
 						startPos[0] = view.getX();
 						startPos[1] = view.getY();
 						moved[0] = false;
+						scaling[0] = false;
 						return true;
 					case MotionEvent.ACTION_MOVE:
+						if (event.getPointerCount() > 1 || scaling[0]) {
+							moved[0] = true;
+							return true;
+						}
 						float dx = event.getRawX() - downRaw[0];
 						float dy = event.getRawY() - downRaw[1];
 						if (Math.abs(dx) > 8f || Math.abs(dy) > 8f) moved[0] = true;
@@ -9321,7 +9358,11 @@ public class MainActivity extends AppCompatActivity {
 						view.setY(startPos[1] + dy);
 						return true;
 					case MotionEvent.ACTION_UP:
-						if (!moved[0] && onTap != null) onTap.run();
+						if (!moved[0] && !scaling[0] && onTap != null) onTap.run();
+						scaling[0] = false;
+						return true;
+					case MotionEvent.ACTION_CANCEL:
+						scaling[0] = false;
 						return true;
 				}
 				return false;
@@ -9337,6 +9378,8 @@ public class MainActivity extends AppCompatActivity {
 		};
 		final int[] selColor = new int[]{existingView != null ? existingView.getCurrentTextColor() : Color.WHITE};
 		final boolean[] useBg = new boolean[]{existingView != null && existingView.getBackground() != null};
+		final float initSp = existingView != null ? Math.max(14f, Math.min(48f, existingView.getTextSize() / d)) : 22f;
+		final float[] selFontSize = new float[]{initSp};
 
 		LinearLayout root = new LinearLayout(this);
 		root.setOrientation(LinearLayout.VERTICAL);
@@ -9347,10 +9390,31 @@ public class MainActivity extends AppCompatActivity {
 		et.setHint("Tulis teks...");
 		et.setHintTextColor(Color.parseColor("#64748B"));
 		et.setTextColor(selColor[0]);
-		et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+		et.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.min(30f, selFontSize[0]));
 		et.setTypeface(null, Typeface.BOLD);
 		if (existingView != null) et.setText(existingView.getText());
 		root.addView(et);
+
+		final TextView tvSizeLabel = new TextView(this);
+		tvSizeLabel.setText("Ukuran Font: " + Math.round(selFontSize[0]) + "sp");
+		tvSizeLabel.setTextColor(Color.parseColor("#CBD5E1"));
+		tvSizeLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		tvSizeLabel.setPadding(0, (int) (10 * d), 0, (int) (4 * d));
+		root.addView(tvSizeLabel);
+
+		SeekBar sbFontSize = new SeekBar(this);
+		sbFontSize.setMax(34);
+		sbFontSize.setProgress(Math.max(0, Math.min(34, Math.round(selFontSize[0]) - 14)));
+		sbFontSize.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+			@Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+				selFontSize[0] = 14f + progress;
+				tvSizeLabel.setText("Ukuran Font: " + Math.round(selFontSize[0]) + "sp");
+				et.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.min(32f, selFontSize[0]));
+			}
+			@Override public void onStartTrackingTouch(SeekBar seekBar) {}
+			@Override public void onStopTrackingTouch(SeekBar seekBar) {}
+		});
+		root.addView(sbFontSize);
 
 		LinearLayout colorRow = new LinearLayout(this);
 		colorRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -9401,7 +9465,7 @@ public class MainActivity extends AppCompatActivity {
 					final TextView tv = existingView != null ? existingView : new TextView(MainActivity.this);
 					tv.setText(txt);
 					tv.setTextColor(selColor[0]);
-					tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f);
+					tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, selFontSize[0]);
 					tv.setTypeface(null, Typeface.BOLD);
 					tv.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
 					if (useBg[0]) {
@@ -9488,14 +9552,38 @@ public class MainActivity extends AppCompatActivity {
 						Glide.with(MainActivity.this).load(url).into(ivSt);
 						makeOverlayDraggable(ivSt, new Runnable() {
 							@Override public void run() {
+								LinearLayout stBox = new LinearLayout(MainActivity.this);
+								stBox.setOrientation(LinearLayout.VERTICAL);
+								stBox.setPadding((int) (18 * d), (int) (14 * d), (int) (18 * d), (int) (10 * d));
+								final TextView tvStSz = new TextView(MainActivity.this);
+								final int curPct = Math.round(ivSt.getScaleX() * 100f);
+								tvStSz.setText("Ukuran Stiker: " + curPct + "%");
+								tvStSz.setTextColor(Color.WHITE);
+								tvStSz.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+								stBox.addView(tvStSz);
+								SeekBar sbSt = new SeekBar(MainActivity.this);
+								sbSt.setMax(200);
+								sbSt.setProgress(Math.max(0, Math.min(200, curPct - 50)));
+								sbSt.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+									@Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+										float sc = (50 + progress) / 100f;
+										ivSt.setScaleX(sc);
+										ivSt.setScaleY(sc);
+										tvStSz.setText("Ukuran Stiker: " + (50 + progress) + "%");
+									}
+									@Override public void onStartTrackingTouch(SeekBar seekBar) {}
+									@Override public void onStopTrackingTouch(SeekBar seekBar) {}
+								});
+								stBox.addView(sbSt);
 								new android.app.AlertDialog.Builder(MainActivity.this)
-									.setMessage("Hapus stiker ini?")
-									.setPositiveButton("Hapus", new android.content.DialogInterface.OnClickListener() {
+									.setTitle("Atur Stiker")
+									.setView(stBox)
+									.setPositiveButton("Selesai", null)
+									.setNegativeButton("Hapus", new android.content.DialogInterface.OnClickListener() {
 										@Override public void onClick(android.content.DialogInterface dialog, int which) {
 											overlayStage.removeView(ivSt);
 										}
 									})
-									.setNegativeButton("Batal", null)
 									.show();
 							}
 						});
@@ -9536,6 +9624,7 @@ public class MainActivity extends AppCompatActivity {
 		if (overlayStage == null || overlayStage.getChildCount() == 0) return "";
 		int w = Math.max(1, overlayStage.getWidth());
 		int h = Math.max(1, overlayStage.getHeight());
+		float d = getResources().getDisplayMetrics().density;
 		try {
 			org.json.JSONArray arr = new org.json.JSONArray();
 			for (int i = 0; i < overlayStage.getChildCount(); i++) {
@@ -9545,12 +9634,14 @@ public class MainActivity extends AppCompatActivity {
 				float yf = (ch.getY() + ch.getHeight() / 2f) / (float) h;
 				o.put("x", Math.round(xf * 1000f) / 1000.0);
 				o.put("y", Math.round(yf * 1000f) / 1000.0);
+				o.put("sc", Math.round(ch.getScaleX() * 100f) / 100.0);
 				if (ch instanceof TextView) {
 					TextView tv = (TextView) ch;
 					o.put("type", "text");
 					o.put("txt", tv.getText().toString());
 					o.put("col", tv.getCurrentTextColor());
 					o.put("bg", tv.getBackground() != null);
+					o.put("sp", Math.round((tv.getTextSize() / d) * 10f) / 10.0);
 					arr.put(o);
 				} else if (ch instanceof ImageView && ch.getTag() != null && ch.getTag().toString().startsWith("overlay_sticker:")) {
 					o.put("type", "sticker");
@@ -9590,7 +9681,9 @@ public class MainActivity extends AppCompatActivity {
 							TextView tv = new TextView(MainActivity.this);
 							tv.setText(o.optString("txt", ""));
 							tv.setTextColor(o.optInt("col", Color.WHITE));
-							tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
+							float sp = (float) o.optDouble("sp", 22.0);
+							float sc = (float) o.optDouble("sc", 1.0);
+							tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
 							tv.setTypeface(FontHelper.getBold(MainActivity.this), Typeface.BOLD);
 							tv.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
 							if (o.optBoolean("bg", false)) {
@@ -9605,17 +9698,24 @@ public class MainActivity extends AppCompatActivity {
 							FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 							lp.leftMargin = Math.max(0, Math.round(xf * pw - tv.getMeasuredWidth() / 2f));
 							lp.topMargin = Math.max(0, Math.round(yf * ph - tv.getMeasuredHeight() / 2f));
+							tv.setScaleX(sc);
+							tv.setScaleY(sc);
 							page.addView(tv, lp);
+							tv.bringToFront();
 						} else if ("sticker".equals(type)) {
 							String url = o.optString("url", "");
 							if (!url.isEmpty()) {
 								ImageView iv = new ImageView(MainActivity.this);
 								int stSz = (int) (84 * d);
+								float sc = (float) o.optDouble("sc", 1.0);
 								FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(stSz, stSz);
 								lp.leftMargin = Math.max(0, Math.round(xf * pw - stSz / 2f));
 								lp.topMargin = Math.max(0, Math.round(yf * ph - stSz / 2f));
 								iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+								iv.setScaleX(sc);
+								iv.setScaleY(sc);
 								page.addView(iv, lp);
+								iv.bringToFront();
 								Glide.with(MainActivity.this).load(url).into(iv);
 							}
 						}

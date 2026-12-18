@@ -983,4 +983,33 @@ public class DongflixPlayerManager {
 		}
 		contentRoot.addView(floatingPill, rootLp);
 	}
+
+	public void setMiniPlayerTabHidden(Activity activity, boolean hidden) {
+		if (activity == null) return;
+		ViewGroup contentRoot = activity.findViewById(android.R.id.content);
+		View miniView = contentRoot != null ? contentRoot.findViewWithTag("DONGFLIX_MINI_PLAYER") : null;
+		if (hidden) {
+			if (miniView != null) {
+				miniView.setVisibility(View.GONE);
+			}
+			if (sharedMediaPlayer != null) {
+				try {
+					if (sharedMediaPlayer.isPlaying()) {
+						sharedMediaPlayer.pause();
+						userPausedMiniPlayer = true;
+						updateMiniPlayIcon();
+						updatePlaybackNotification(activity);
+					}
+				} catch (Exception ignored) {}
+			}
+		} else {
+			if (isMiniPlayerActive && sharedMediaPlayer != null) {
+				if (miniView != null) {
+					miniView.setVisibility(View.VISIBLE);
+				} else {
+					attachMiniPlayerToActivity(activity);
+				}
+			}
+		}
+	}
 }
