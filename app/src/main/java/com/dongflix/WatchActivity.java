@@ -152,7 +152,7 @@ public class WatchActivity extends AppCompatActivity {
 	private View rootWatchView, scrollContentView, playerControlsOverlay, gradientTop, gradientBottom, topBar, bottomControls, dividerLineView, cinemaTopGlow, cinemaPlayerGlow;
 	private ImageView btnBack, btnCast, btnLock, btnSettings, btnPrevEpisode, btnRewind, btnPlay, btnForward, btnNextEpisode, btnFullscreen, imagePoster, iconCommentChevron, iconExpandDetail, imageActionReportView;
 	private ImageView iconMetaDuration, iconMetaViews, iconActionLike, iconActionDislike, iconActionFavorite;
-	private TextView textPlayerTitle, textTime, btnFullscreenEpisodes, btnQuality, textJudul, textRating, textYear, textGenre, textActionServer, textSortEpisodes, textCommentPreviewLabel, textCommentCount;
+	private TextView textPlayerTitle, textPlayerClock, textTime, btnFullscreenEpisodes, btnQuality, textJudul, textRating, textYear, textGenre, textActionServer, textSortEpisodes, textCommentPreviewLabel, textCommentCount;
 	private TextView textDurationMeta, textViewsMeta, textLikeCount, textDislikeCount, textActionFavorite, textActionReportView;
 	private LinearLayout animSeekLeft, animSeekRight, btnUnlockScreen, pillSpeedHold, btnFill, btnOpenDetail, btnSortEpisodes, btnActionServer, btnActionDownload, btnActionShare, btnActionReport, btnCommentSection;
 	private LinearLayout pillLikeDislike, btnActionLike, btnActionDislike, btnActionFavorite;
@@ -4914,6 +4914,8 @@ public class WatchActivity extends AppCompatActivity {
 		textActionReportView = findViewById(R.id.textActionReport);
 
 		textPlayerTitle = findViewById(R.id.textPlayerTitle);
+		textPlayerClock = findViewById(R.id.textPlayerClock);
+		updatePlayerClock();
 		textTime = findViewById(R.id.textTime);
 		btnFullscreenEpisodes = findViewById(R.id.btnFullscreenEpisodes);
 		btnQuality = findViewById(R.id.btnQuality);
@@ -7315,6 +7317,7 @@ public class WatchActivity extends AppCompatActivity {
 		}
 		areControlsVisible = true;
 		updateBottomDividerState();
+		updatePlayerClock();
 		resetControlsTimer();
 	}
 
@@ -8270,8 +8273,49 @@ public class WatchActivity extends AppCompatActivity {
 				textPlayerTitle.setVisibility(View.VISIBLE);
 			}
 
+			if (textPlayerClock != null) {
+				updatePlayerClock();
+				textPlayerClock.setTextSize(14f);
+				textPlayerClock.setVisibility(View.VISIBLE);
+			}
+
+			int topGapFull = (int) (20 * density);
+			if (btnFill != null) {
+				LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) btnFill.getLayoutParams();
+				lp.rightMargin = topGapFull;
+				btnFill.setLayoutParams(lp);
+			}
+			ImageView ivFillIcon = findViewById(R.id.imageview4);
+			if (ivFillIcon != null) {
+				ViewGroup.LayoutParams lp = ivFillIcon.getLayoutParams();
+				lp.width = (int) (22 * density);
+				lp.height = (int) (22 * density);
+				ivFillIcon.setLayoutParams(lp);
+			}
+			TextView tvFillLabel = findViewById(R.id.textview4);
+			if (tvFillLabel != null) {
+				tvFillLabel.setTextSize(14f);
+			}
+			if (btnCast != null) {
+				LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) btnCast.getLayoutParams();
+				lp.width = (int) (26 * density);
+				lp.height = (int) (26 * density);
+				lp.rightMargin = topGapFull;
+				btnCast.setLayoutParams(lp);
+			}
 			if (btnLock != null) {
+				LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) btnLock.getLayoutParams();
+				lp.width = (int) (26 * density);
+				lp.height = (int) (26 * density);
+				lp.rightMargin = topGapFull;
+				btnLock.setLayoutParams(lp);
 				btnLock.setVisibility(View.VISIBLE);
+			}
+			if (btnSettings != null) {
+				LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) btnSettings.getLayoutParams();
+				lp.width = (int) (26 * density);
+				lp.height = (int) (26 * density);
+				btnSettings.setLayoutParams(lp);
 			}
 
 			if (btnFullscreenEpisodes != null) {
@@ -8282,16 +8326,16 @@ public class WatchActivity extends AppCompatActivity {
 			int sideMarginFull = (int) (28 * density);
 			if (btnPrevEpisode != null) {
 				RelativeLayout.LayoutParams lp = (RelativeLayout.LayoutParams) btnPrevEpisode.getLayoutParams();
-				lp.width = (int) (38 * density);
-				lp.height = (int) (38 * density);
+				lp.width = (int) (32 * density);
+				lp.height = (int) (32 * density);
 				lp.setMargins(sideMarginFull, 0, 0, 0);
 				btnPrevEpisode.setLayoutParams(lp);
 			}
 
 			if (btnNextEpisode != null) {
 				RelativeLayout.LayoutParams lp = (RelativeLayout.LayoutParams) btnNextEpisode.getLayoutParams();
-				lp.width = (int) (38 * density);
-				lp.height = (int) (38 * density);
+				lp.width = (int) (32 * density);
+				lp.height = (int) (32 * density);
 				lp.setMargins(0, 0, sideMarginFull, 0);
 				btnNextEpisode.setLayoutParams(lp);
 			}
@@ -8306,16 +8350,16 @@ public class WatchActivity extends AppCompatActivity {
 
 			if (playContainer != null) {
 				LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) playContainer.getLayoutParams();
-				lp.width = (int) (74 * density);
-				lp.height = (int) (74 * density);
+				lp.width = (int) (70 * density);
+				lp.height = (int) (70 * density);
 				lp.setMargins(gapCenterFull, 0, gapCenterFull, 0);
 				playContainer.setLayoutParams(lp);
 			}
 
 			if (btnPlay != null) {
 				ViewGroup.LayoutParams lp = btnPlay.getLayoutParams();
-				lp.width = (int) (60 * density);
-				lp.height = (int) (60 * density);
+				lp.width = (int) (52 * density);
+				lp.height = (int) (52 * density);
 				btnPlay.setLayoutParams(lp);
 				int padPlay = (int) (15 * density);
 				btnPlay.setPadding(padPlay, padPlay, padPlay, padPlay);
@@ -8381,22 +8425,60 @@ public class WatchActivity extends AppCompatActivity {
 			if (scrollContent != null) scrollContent.setVisibility(View.VISIBLE);
 			if (floatingCommentBar != null) floatingCommentBar.setVisibility(View.VISIBLE);
 			if (textPlayerTitle != null) textPlayerTitle.setVisibility(View.GONE);
-			if (btnLock != null) btnLock.setVisibility(View.GONE);
+			if (textPlayerClock != null) textPlayerClock.setVisibility(View.GONE);
+			int topGapNormal = (int) (14 * density);
+			if (btnFill != null) {
+				LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) btnFill.getLayoutParams();
+				lp.rightMargin = topGapNormal;
+				btnFill.setLayoutParams(lp);
+			}
+			ImageView ivFillIconNormal = findViewById(R.id.imageview4);
+			if (ivFillIconNormal != null) {
+				ViewGroup.LayoutParams lp = ivFillIconNormal.getLayoutParams();
+				lp.width = (int) (18 * density);
+				lp.height = (int) (18 * density);
+				ivFillIconNormal.setLayoutParams(lp);
+			}
+			TextView tvFillLabelNormal = findViewById(R.id.textview4);
+			if (tvFillLabelNormal != null) {
+				tvFillLabelNormal.setTextSize(13f);
+			}
+			if (btnCast != null) {
+				LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) btnCast.getLayoutParams();
+				lp.width = (int) (22 * density);
+				lp.height = (int) (22 * density);
+				lp.rightMargin = topGapNormal;
+				btnCast.setLayoutParams(lp);
+			}
+			if (btnLock != null) {
+				LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) btnLock.getLayoutParams();
+				lp.width = (int) (22 * density);
+				lp.height = (int) (22 * density);
+				lp.rightMargin = topGapNormal;
+				btnLock.setLayoutParams(lp);
+				btnLock.setVisibility(View.GONE);
+			}
+			if (btnSettings != null) {
+				LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) btnSettings.getLayoutParams();
+				lp.width = (int) (22 * density);
+				lp.height = (int) (22 * density);
+				btnSettings.setLayoutParams(lp);
+			}
 			if (btnFullscreenEpisodes != null) btnFullscreenEpisodes.setVisibility(View.GONE);
 
 			int sideMarginNormal = (int) (12 * density);
 			if (btnPrevEpisode != null) {
 				RelativeLayout.LayoutParams lp = (RelativeLayout.LayoutParams) btnPrevEpisode.getLayoutParams();
-				lp.width = (int) (32 * density);
-				lp.height = (int) (32 * density);
+				lp.width = (int) (28 * density);
+				lp.height = (int) (28 * density);
 				lp.setMargins(sideMarginNormal, 0, 0, 0);
 				btnPrevEpisode.setLayoutParams(lp);
 			}
 
 			if (btnNextEpisode != null) {
 				RelativeLayout.LayoutParams lp = (RelativeLayout.LayoutParams) btnNextEpisode.getLayoutParams();
-				lp.width = (int) (32 * density);
-				lp.height = (int) (32 * density);
+				lp.width = (int) (28 * density);
+				lp.height = (int) (28 * density);
 				lp.setMargins(0, 0, sideMarginNormal, 0);
 				btnNextEpisode.setLayoutParams(lp);
 			}
@@ -8411,16 +8493,16 @@ public class WatchActivity extends AppCompatActivity {
 
 			if (playContainer != null) {
 				LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) playContainer.getLayoutParams();
-				lp.width = (int) (64 * density);
-				lp.height = (int) (64 * density);
+				lp.width = (int) (60 * density);
+				lp.height = (int) (60 * density);
 				lp.setMargins(gapCenterNormal, 0, gapCenterNormal, 0);
 				playContainer.setLayoutParams(lp);
 			}
 
 			if (btnPlay != null) {
 				ViewGroup.LayoutParams lp = btnPlay.getLayoutParams();
-				lp.width = (int) (54 * density);
-				lp.height = (int) (54 * density);
+				lp.width = (int) (48 * density);
+				lp.height = (int) (48 * density);
 				btnPlay.setLayoutParams(lp);
 				int padPlay = (int) (14 * density);
 				btnPlay.setPadding(padPlay, padPlay, padPlay, padPlay);
@@ -8472,6 +8554,13 @@ public class WatchActivity extends AppCompatActivity {
 			}, 250L);
 		}
 		resetControlsTimer();
+	}
+
+	private void updatePlayerClock() {
+		if (textPlayerClock == null) return;
+		try {
+			textPlayerClock.setText(new java.text.SimpleDateFormat("HH.mm", Locale.getDefault()).format(new java.util.Date()));
+		} catch (Exception ignored) {}
 	}
 
 	public void _initPlayerViews() {
