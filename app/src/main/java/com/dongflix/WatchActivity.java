@@ -2421,21 +2421,7 @@ public class WatchActivity extends AppCompatActivity {
 
 	private Typeface getOutfitTypeface() {
 		if (outfitFont != null) return outfitFont;
-		String[] candidates = {
-			"fonts/GoogleSans-Regular.ttf",
-			"fonts/outfit_regular.ttf",
-			"fonts/outfit_medium.ttf",
-			"fonts/outfit.ttf",
-			"fonts/Outfit-Regular.ttf",
-			"fonts/productsans_reg.ttf"
-		};
-		for (String path : candidates) {
-			try {
-				outfitFont = Typeface.createFromAsset(getAssets(), path);
-				if (outfitFont != null) return outfitFont;
-			} catch (Exception ignored) {}
-		}
-		outfitFont = Typeface.DEFAULT;
+		outfitFont = FontHelper.getRegular(this);
 		return outfitFont;
 	}
 
@@ -5837,7 +5823,7 @@ public class WatchActivity extends AppCompatActivity {
 		root.setPadding((int)(18 * d), (int)(12 * d), (int)(18 * d), (int)(20 * d));
 
 		GradientDrawable sheetBg = new GradientDrawable();
-		sheetBg.setColor(Color.parseColor("#181A26"));
+		sheetBg.setColor(Color.parseColor("#111318"));
 		sheetBg.setCornerRadii(new float[]{22 * d, 22 * d, 22 * d, 22 * d, 0, 0, 0, 0});
 		root.setBackground(sheetBg);
 
@@ -5847,7 +5833,7 @@ public class WatchActivity extends AppCompatActivity {
 		handleLp.bottomMargin = (int)(14 * d);
 		handle.setLayoutParams(handleLp);
 		GradientDrawable handleBg = new GradientDrawable();
-		handleBg.setColor(Color.parseColor("#475569"));
+		handleBg.setColor(Color.parseColor("#1E222B"));
 		handleBg.setCornerRadius(100f);
 		handle.setBackground(handleBg);
 		root.addView(handle);
@@ -5898,7 +5884,7 @@ public class WatchActivity extends AppCompatActivity {
 		btnClose.setLayoutParams(new LinearLayout.LayoutParams((int)(32 * d), (int)(32 * d)));
 		GradientDrawable closeBg = new GradientDrawable();
 		closeBg.setShape(GradientDrawable.OVAL);
-		closeBg.setColor(Color.parseColor("#2A2D3D"));
+		closeBg.setColor(Color.parseColor("#1D212B"));
 		btnClose.setBackground(closeBg);
 		btnClose.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
@@ -5959,7 +5945,7 @@ public class WatchActivity extends AppCompatActivity {
 						);
 					} else {
 						pBg = new GradientDrawable();
-						pBg.setColor(Color.parseColor("#252738"));
+						pBg.setColor(Color.parseColor("#1B1F2A"));
 					}
 					pBg.setCornerRadius(100f);
 					pill.setBackground(pBg);
@@ -6018,6 +6004,9 @@ public class WatchActivity extends AppCompatActivity {
 							cellBtn.setText(epLabel);
 							cellBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
 							cellBtn.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+							if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+								cellBtn.setFontFeatureSettings("tnum");
+							}
 							cellBtn.setTextColor(isActive ? Color.parseColor("#0B0C10") : Color.WHITE);
 
 							GradientDrawable cellBg;
@@ -6028,8 +6017,8 @@ public class WatchActivity extends AppCompatActivity {
 								);
 							} else {
 								cellBg = new GradientDrawable();
-								cellBg.setColor(Color.parseColor("#222434"));
-								cellBg.setStroke(Math.max(1, (int)(1 * d)), Color.parseColor("#1AFFFFFF"));
+								cellBg.setColor(Color.parseColor("#1B1F2A"));
+								cellBg.setStroke(Math.max(1, (int)(1 * d)), Color.parseColor("#1FFFFFFF"));
 							}
 							cellBg.setCornerRadius(12 * d);
 							cellBtn.setBackground(cellBg);
@@ -8728,35 +8717,44 @@ public class WatchActivity extends AppCompatActivity {
 			final View itemView = _holder.itemView;
 			final float density = itemView.getContext().getResources().getDisplayMetrics().density;
 
-			int boxPx = (int) (46 * density);
+			int boxPx = (int) (50 * density);
 			int marginEndPx = (int) (8 * density);
 
 			RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(boxPx, boxPx);
 			params.setMarginEnd(marginEndPx);
 			itemView.setLayoutParams(params);
 
-			GradientDrawable itemBg = new GradientDrawable();
-			itemBg.setCornerRadius(10 * density);
-
 			TextView tvEpisode = itemView.findViewById(R.id.textview1);
 			final boolean isActive = (pos == currentEpisodeIndex);
 
+			GradientDrawable itemBg;
 			if (isActive) {
-				itemBg.setColor(0xFF3B82F6);
+				itemBg = new GradientDrawable(
+					GradientDrawable.Orientation.TL_BR,
+					new int[]{Color.parseColor("#60A5FA"), Color.parseColor("#E0F2FE")}
+				);
 				if (tvEpisode != null) {
-					tvEpisode.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-					tvEpisode.setTextColor(0xFFFFFFFF);
+					tvEpisode.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+					tvEpisode.setTextColor(Color.parseColor("#0B0C10"));
 					tvEpisode.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+					if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+						tvEpisode.setFontFeatureSettings("tnum");
+					}
 				}
 			} else {
+				itemBg = new GradientDrawable();
 				itemBg.setColor(Color.parseColor("#12141A"));
 				itemBg.setStroke(Math.max(1, (int) (1 * density)), Color.parseColor("#24FFFFFF"));
 				if (tvEpisode != null) {
-					tvEpisode.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+					tvEpisode.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
 					tvEpisode.setTextColor(0xFFCBD5E1);
 					tvEpisode.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+					if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+						tvEpisode.setFontFeatureSettings("tnum");
+					}
 				}
 			}
+			itemBg.setCornerRadius(12 * density);
 			itemView.setBackground(itemBg);
 
 			if (tvEpisode != null && _data.get(pos) != null) {

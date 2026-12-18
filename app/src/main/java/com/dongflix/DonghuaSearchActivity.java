@@ -96,21 +96,7 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 	}
 
 	private void loadOutfitFont() {
-		String[] fontCandidates = {
-			"fonts/GoogleSans-Regular.ttf",
-			"fonts/outfit_regular.ttf",
-			"fonts/outfit_medium.ttf",
-			"fonts/outfit.ttf",
-			"fonts/Outfit-Regular.ttf",
-			"fonts/productsans_reg.ttf"
-		};
-		for (String path : fontCandidates) {
-			try {
-				outfitFont = Typeface.createFromAsset(getAssets(), path);
-				if (outfitFont != null) break;
-			} catch (Exception ignored) {}
-		}
-		if (outfitFont == null) outfitFont = Typeface.DEFAULT;
+		outfitFont = FontHelper.getRegular(this);
 	}
 
 	private void buildUi() {

@@ -1176,9 +1176,9 @@ public class LoginActivity extends AppCompatActivity {
 
 	private void applyFonts() {
 		try {
-			final Typeface fontReg = Typeface.createFromAsset(getAssets(), "fonts/GoogleSans-Regular.ttf");
-			final Typeface fontMed = Typeface.createFromAsset(getAssets(), "fonts/GoogleSans-Regular.ttf");
-			final Typeface fontBold = Typeface.createFromAsset(getAssets(), "fonts/GoogleSans-Regular.ttf");
+			final Typeface fontReg = FontHelper.getRegular(this);
+			final Typeface fontMed = FontHelper.getMedium(this);
+			final Typeface fontBold = FontHelper.getBold(this);
 
 			Queue<View> queue = new LinkedList<>();
 			queue.add(getWindow().getDecorView().findViewById(android.R.id.content));

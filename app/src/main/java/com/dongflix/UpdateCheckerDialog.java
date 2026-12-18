@@ -280,21 +280,7 @@ public class UpdateCheckerDialog {
 	}
 
 	private static Typeface resolveFont(Context ctx) {
-		String[] candidates = {
-			"fonts/GoogleSans-Regular.ttf",
-			"fonts/outfit_regular.ttf",
-			"fonts/outfit_medium.ttf",
-			"fonts/outfit.ttf",
-			"fonts/Outfit-Regular.ttf",
-			"fonts/productsans_reg.ttf"
-		};
-		for (String path : candidates) {
-			try {
-				Typeface tf = Typeface.createFromAsset(ctx.getAssets(), path);
-				if (tf != null) return tf;
-			} catch (Exception ignored) {}
-		}
-		return Typeface.DEFAULT;
+		return FontHelper.getRegular(ctx);
 	}
 
 	private static Drawable createRocketDrawable() {

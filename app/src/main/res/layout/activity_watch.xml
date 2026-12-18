@@ -369,6 +369,7 @@
 							android:layout_height="wrap_content"
 							android:text="00:00 / 00:00"
 							android:textSize="13sp"
+							android:fontFeatureSettings="tnum"
 							android:textColor="#FFFFFF"
 							android:layout_alignParentLeft="true"
 							android:layout_centerVertical="true" />
@@ -557,6 +558,7 @@
 								android:layout_marginLeft="5dp"
 								android:text="0 ditonton"
 								android:textSize="12.5sp"
+								android:fontFeatureSettings="tnum"
 								android:textColor="#9CA3AF" />
 
 							<TextView
@@ -629,6 +631,7 @@
 									android:layout_marginLeft="7dp"
 									android:text="0"
 									android:textSize="14sp"
+									android:fontFeatureSettings="tnum"
 									android:textColor="#E5E7EB" />
 							</LinearLayout>
 
@@ -660,6 +663,7 @@
 									android:layout_marginLeft="7dp"
 									android:text="0"
 									android:textSize="14sp"
+									android:fontFeatureSettings="tnum"
 									android:textColor="#E5E7EB" />
 							</LinearLayout>
 						</LinearLayout>
@@ -920,6 +924,7 @@
 						android:layout_marginRight="8dp"
 						android:text="0"
 						android:textSize="13sp"
+						android:fontFeatureSettings="tnum"
 						android:textColor="#94A3B8" />
 
 					<ImageView

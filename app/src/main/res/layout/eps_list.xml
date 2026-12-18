@@ -14,6 +14,7 @@
 		android:padding="8dp"
 		android:text="1"
 		android:textSize="16sp"
+		android:fontFeatureSettings="tnum"
 		android:textColor="#FFFFFF"
 		android:focusable="false" />
 </LinearLayout>

@@ -385,21 +385,7 @@ public class CatalogActivity extends AppCompatActivity {
 
 	private Typeface getOutfitTypeface() {
 		if (outfitFont != null) return outfitFont;
-		String[] candidates = {
-			"fonts/GoogleSans-Regular.ttf",
-			"fonts/outfit_regular.ttf",
-			"fonts/outfit_medium.ttf",
-			"fonts/outfit.ttf",
-			"fonts/Outfit-Regular.ttf",
-			"fonts/productsans_reg.ttf"
-		};
-		for (String path : candidates) {
-			try {
-				outfitFont = Typeface.createFromAsset(getAssets(), path);
-				if (outfitFont != null) return outfitFont;
-			} catch (Exception ignored) {}
-		}
-		outfitFont = Typeface.DEFAULT;
+		outfitFont = FontHelper.getRegular(this);
 		return outfitFont;
 	}
 

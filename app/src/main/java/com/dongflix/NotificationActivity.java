@@ -98,21 +98,7 @@ public class NotificationActivity extends AppCompatActivity {
 
 	private Typeface getAppFont() {
 		if (appFont != null) return appFont;
-		String[] candidates = {
-			"fonts/GoogleSans-Regular.ttf",
-			"fonts/outfit_regular.ttf",
-			"fonts/outfit_medium.ttf",
-			"fonts/outfit.ttf",
-			"fonts/Outfit-Regular.ttf",
-			"fonts/productsans_reg.ttf"
-		};
-		for (String path : candidates) {
-			try {
-				appFont = Typeface.createFromAsset(getAssets(), path);
-				if (appFont != null) return appFont;
-			} catch (Exception ignored) {}
-		}
-		appFont = Typeface.DEFAULT;
+		appFont = FontHelper.getRegular(this);
 		return appFont;
 	}
 
