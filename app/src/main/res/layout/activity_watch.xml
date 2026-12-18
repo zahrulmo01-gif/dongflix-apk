@@ -244,8 +244,8 @@
 
 							<ImageView
 								android:id="@+id/imageview4"
-								android:layout_width="20dp"
-								android:layout_height="20dp"
+								android:layout_width="18dp"
+								android:layout_height="18dp"
 								android:src="@drawable/ic_fill"
 								android:scaleType="fitCenter" />
 
@@ -261,16 +261,16 @@
 
 						<ImageView
 							android:id="@+id/btnCast"
-							android:layout_width="24dp"
-							android:layout_height="24dp"
+							android:layout_width="22dp"
+							android:layout_height="22dp"
 							android:layout_marginRight="14dp"
 							android:src="@drawable/ic_cast"
 							android:scaleType="fitCenter" />
 
 						<ImageView
 							android:id="@+id/btnLock"
-							android:layout_width="24dp"
-							android:layout_height="24dp"
+							android:layout_width="22dp"
+							android:layout_height="22dp"
 							android:layout_marginRight="14dp"
 							android:src="@drawable/ic_lock"
 							android:scaleType="fitCenter"
@@ -278,8 +278,8 @@
 
 						<ImageView
 							android:id="@+id/btnSettings"
-							android:layout_width="24dp"
-							android:layout_height="24dp"
+							android:layout_width="22dp"
+							android:layout_height="22dp"
 							android:src="@drawable/ic_settings"
 							android:scaleType="fitCenter" />
 					</LinearLayout>
@@ -287,10 +287,10 @@
 
 				<ImageView
 					android:id="@+id/btnPrevEpisode"
-					android:layout_width="32dp"
-					android:layout_height="32dp"
+					android:layout_width="30dp"
+					android:layout_height="30dp"
 					android:layout_marginLeft="12dp"
-					android:padding="4dp"
+					android:padding="5dp"
 					android:src="@drawable/ic_prev"
 					android:scaleType="fitCenter"
 					android:layout_alignParentLeft="true"
@@ -323,7 +323,7 @@
 							android:id="@+id/btnPlay"
 							android:layout_width="54dp"
 							android:layout_height="54dp"
-							android:padding="14dp"
+							android:padding="13dp"
 							android:src="@drawable/ic_play1"
 							android:scaleType="fitCenter"
 							android:layout_gravity="center" />
@@ -340,10 +340,10 @@
 
 				<ImageView
 					android:id="@+id/btnNextEpisode"
-					android:layout_width="32dp"
-					android:layout_height="32dp"
+					android:layout_width="30dp"
+					android:layout_height="30dp"
 					android:layout_marginRight="12dp"
-					android:padding="4dp"
+					android:padding="5dp"
 					android:src="@drawable/ic_next"
 					android:scaleType="fitCenter"
 					android:layout_alignParentRight="true"
@@ -407,8 +407,8 @@
 
 							<ImageView
 								android:id="@+id/btnFullscreen"
-								android:layout_width="24dp"
-								android:layout_height="24dp"
+								android:layout_width="22dp"
+								android:layout_height="22dp"
 								android:layout_marginLeft="10dp"
 								android:padding="2dp"
 								android:src="@drawable/ic_fullscreen"
