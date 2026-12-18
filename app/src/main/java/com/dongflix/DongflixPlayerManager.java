@@ -69,6 +69,14 @@ public class DongflixPlayerManager {
 	public ArrayList<HashMap<String, Object>> activeEpisodeList = new ArrayList<>();
 
 	public String cachedAllCatalogJson = "";
+	public String cachedDetailSlug = "";
+	public String cachedDetailTitle = "";
+	public String cachedDetailCover = "";
+	public String cachedDetailSynopsis = "";
+	public String cachedDetailGenres = "";
+	public String cachedDetailStatus = "";
+	public String cachedDetailYear = "";
+	public ArrayList<HashMap<String, Object>> cachedEpisodeList = new ArrayList<>();
 	public String cachedEpisodesJson = "";
 	public String activeServerName = "";
 	public int activeSelectedServerIndex = 0;
@@ -416,6 +424,14 @@ public class DongflixPlayerManager {
 
 	public void clearCache() {
 		cachedAllCatalogJson = "";
+		cachedDetailSlug = "";
+		cachedDetailTitle = "";
+		cachedDetailCover = "";
+		cachedDetailSynopsis = "";
+		cachedDetailGenres = "";
+		cachedDetailStatus = "";
+		cachedDetailYear = "";
+		cachedEpisodeList.clear();
 		cachedEpisodesJson = "";
 		activeSlug = "";
 		activeTitle = "";

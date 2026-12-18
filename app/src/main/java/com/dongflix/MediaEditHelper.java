@@ -36,6 +36,43 @@ public final class MediaEditHelper {
 		void onError(String message);
 	}
 
+	public interface ThumbnailsCallback {
+		void onThumbnailsReady(java.util.ArrayList<Bitmap> frames);
+	}
+
+	public static void extractVideoThumbnails(final Context ctx, final Uri uri, final int count, final ThumbnailsCallback cb) {
+		EXEC.execute(new Runnable() {
+			@Override public void run() {
+				final java.util.ArrayList<Bitmap> frames = new java.util.ArrayList<>();
+				MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+				try {
+					mmr.setDataSource(ctx, uri);
+					String durStr = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+					long durMs = durStr != null ? Long.parseLong(durStr) : 0L;
+					if (durMs > 0 && count > 0) {
+						for (int i = 0; i < count; i++) {
+							long timeUs = (durMs * 1000L * i) / Math.max(1, count - 1);
+							Bitmap bmp = mmr.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+							if (bmp != null) {
+								Bitmap scaled = Bitmap.createScaledBitmap(bmp, 108, 144, true);
+								if (scaled != bmp) bmp.recycle();
+								frames.add(scaled);
+							}
+						}
+					}
+				} catch (Exception ignored) {
+				} finally {
+					try { mmr.release(); } catch (Exception ignored) {}
+				}
+				MAIN.post(new Runnable() {
+					@Override public void run() {
+						if (cb != null) cb.onThumbnailsReady(frames);
+					}
+				});
+			}
+		});
+	}
+
 	private MediaEditHelper() {
 	}
 

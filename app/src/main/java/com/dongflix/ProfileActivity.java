@@ -345,20 +345,13 @@ public class ProfileActivity extends AppCompatActivity {
 		avatarDecor.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
-				if (hasProfileStory[0] && !profileEmail.isEmpty()) {
-					Intent mi = new Intent(ProfileActivity.this, MainActivity.class);
-					mi.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-					mi.putExtra("open_story_email", profileEmail);
-					startActivity(mi);
-				} else {
-					showPhotoPreviewDialog();
-				}
+				showPhotoPreviewDialog();
 			}
 		});
 		avatarStoryRing.addView(avatarDecor);
 		identityRow.addView(avatarStoryRing);
 
-		if (!profileEmail.isEmpty()) {
+		if (false && !profileEmail.isEmpty()) {
 			final float dp = d;
 			FeedStorageConfig.fetchStoriesFromSupabase(new FeedStorageConfig.SupabaseListCallback() {
 				@Override public void onSuccess(java.util.ArrayList<java.util.HashMap<String, Object>> stories) {

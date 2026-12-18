@@ -950,7 +950,18 @@ public class WatchActivity extends AppCompatActivity {
 			StreamExtractorHelper.invalidateCache(srvUrl);
 
 			int resumeMs = 0;
-			if (mediaPlayer != null) {
+			DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
+		mgr.cachedDetailSlug = currentSlug;
+		mgr.cachedDetailTitle = detailTitle;
+		mgr.cachedDetailCover = detailCover;
+		mgr.cachedDetailSynopsis = detailSynopsis;
+		mgr.cachedDetailGenres = detailAllGenres;
+		mgr.cachedDetailStatus = detailStatus;
+		mgr.cachedDetailYear = detailYear;
+		if (episodeList != null && !episodeList.isEmpty()) {
+			mgr.cachedEpisodeList = new ArrayList<>(episodeList);
+		}
+		if (mediaPlayer != null) {
 				try { resumeMs = mediaPlayer.getCurrentPosition(); } catch (Exception ignored) {}
 			}
 			if (resumeMs <= 0) resumeMs = Math.max(savedSeekPosition, lastKnownPositionMs);
@@ -3016,11 +3027,252 @@ public class WatchActivity extends AppCompatActivity {
 		btnCommentSection.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
-				openTikTokCommentSheet();
+				LinearLayout inlineBox = findViewById(R.id.inlineCommentsContainer);
+				if (inlineBox != null && inlineBox.getChildCount() > 0) {
+					View et = inlineBox.findViewWithTag("inline_comment_input");
+					if (et != null) {
+						et.requestFocus();
+						InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+						if (imm != null) imm.showSoftInput(et, InputMethodManager.SHOW_IMPLICIT);
+					}
+				}
 			}
 		});
 
+		setupInlineCommentsSection();
 		attachCommentsListener();
+	}
+
+	private void setupInlineCommentsSection() {
+		LinearLayout inlineBox = findViewById(R.id.inlineCommentsContainer);
+		if (inlineBox == null) return;
+		inlineBox.removeAllViews();
+		final float d = getResources().getDisplayMetrics().density;
+
+		final RecyclerView rvComments = new RecyclerView(this);
+		rvComments.setLayoutManager(new LinearLayoutManager(this));
+		rvComments.setNestedScrollingEnabled(false);
+		rvComments.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+		rvComments.setPadding(0, (int) (8 * d), 0, (int) (16 * d));
+
+		final String[] selectedStickerUrl = {""};
+		final String[] activeReplyParentId = {""};
+		final String[] activeReplyTargetUserKey = {""};
+		final String[] activeEditCommentId = {""};
+
+		final ImageView ivStickerPreview = new ImageView(this);
+		final FrameLayout stickerPreviewBox = new FrameLayout(this);
+		stickerPreviewBox.setVisibility(View.GONE);
+		LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams((int) (64 * d), (int) (64 * d));
+		spLp.bottomMargin = (int) (6 * d);
+		stickerPreviewBox.setLayoutParams(spLp);
+		ivStickerPreview.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		ivStickerPreview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+
+		TextView btnRemoveSticker = new TextView(this);
+		btnRemoveSticker.setText("✕");
+		btnRemoveSticker.setTextColor(Color.WHITE);
+		btnRemoveSticker.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+		btnRemoveSticker.setGravity(Gravity.CENTER);
+		btnRemoveSticker.setBackgroundColor(Color.parseColor("#EF4444"));
+		btnRemoveSticker.setLayoutParams(new FrameLayout.LayoutParams((int) (18 * d), (int) (18 * d), Gravity.TOP | Gravity.END));
+		stickerPreviewBox.addView(ivStickerPreview);
+		stickerPreviewBox.addView(btnRemoveSticker);
+
+		final LinearLayout replyBanner = new LinearLayout(this);
+		replyBanner.setOrientation(LinearLayout.HORIZONTAL);
+		replyBanner.setGravity(Gravity.CENTER_VERTICAL);
+		replyBanner.setVisibility(View.GONE);
+		replyBanner.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
+		GradientDrawable rbBg = new GradientDrawable();
+		rbBg.setColor(Color.parseColor("#141822"));
+		rbBg.setCornerRadius(10 * d);
+		replyBanner.setBackground(rbBg);
+
+		final TextView tvReplyBanner = new TextView(this);
+		tvReplyBanner.setTextColor(Color.parseColor("#38BDF8"));
+		tvReplyBanner.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+		tvReplyBanner.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		TextView btnCancelReply = new TextView(this);
+		btnCancelReply.setText("✕");
+		btnCancelReply.setTextColor(Color.parseColor("#94A3B8"));
+		btnCancelReply.setPadding((int) (8 * d), 0, 0, 0);
+		replyBanner.addView(tvReplyBanner);
+		replyBanner.addView(btnCancelReply);
+
+		final EditText etInput = new EditText(this);
+		etInput.setTag("inline_comment_input");
+		etInput.setHint("Tambahkan komentar...");
+		etInput.setHintTextColor(Color.parseColor("#8E8E93"));
+		etInput.setTextColor(Color.WHITE);
+		etInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		etInput.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		etInput.setMaxLines(3);
+		etInput.setBackgroundColor(Color.TRANSPARENT);
+		etInput.setPadding((int) (12 * d), (int) (8 * d), (int) (8 * d), (int) (8 * d));
+		etInput.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+		final ImageView btnSticker = new ImageView(this);
+		btnSticker.setLayoutParams(new LinearLayout.LayoutParams((int) (32 * d), (int) (32 * d)));
+		btnSticker.setPadding((int) (6 * d), (int) (6 * d), (int) (6 * d), (int) (6 * d));
+		btnSticker.setImageResource(R.drawable.ic_sticker);
+		btnSticker.setColorFilter(Color.parseColor("#94A3B8"), PorterDuff.Mode.SRC_IN);
+
+		final ImageView btnSendIcon = new ImageView(this);
+		LinearLayout.LayoutParams sndLp = new LinearLayout.LayoutParams((int) (36 * d), (int) (36 * d));
+		sndLp.leftMargin = (int) (8 * d);
+		btnSendIcon.setLayoutParams(sndLp);
+		btnSendIcon.setPadding((int) (8 * d), (int) (8 * d), (int) (8 * d), (int) (8 * d));
+		btnSendIcon.setImageResource(R.drawable.ic_send);
+		btnSendIcon.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+		GradientDrawable sndBg = new GradientDrawable();
+		sndBg.setShape(GradientDrawable.OVAL);
+		sndBg.setColor(Color.parseColor("#2563EB"));
+		btnSendIcon.setBackground(sndBg);
+
+		LinearLayout inputRow = new LinearLayout(this);
+		inputRow.setOrientation(LinearLayout.HORIZONTAL);
+		inputRow.setGravity(Gravity.CENTER_VERTICAL);
+		LinearLayout inputPill = new LinearLayout(this);
+		inputPill.setOrientation(LinearLayout.HORIZONTAL);
+		inputPill.setGravity(Gravity.CENTER_VERTICAL);
+		inputPill.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		GradientDrawable ipBg = new GradientDrawable();
+		ipBg.setColor(Color.parseColor("#13161F"));
+		ipBg.setCornerRadius(100f);
+		inputPill.setBackground(ipBg);
+		inputPill.addView(etInput);
+		inputPill.addView(btnSticker);
+		inputRow.addView(inputPill);
+		inputRow.addView(btnSendIcon);
+
+		btnRemoveSticker.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				selectedStickerUrl[0] = "";
+				stickerPreviewBox.setVisibility(View.GONE);
+			}
+		});
+		btnCancelReply.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				activeReplyParentId[0] = "";
+				activeReplyTargetUserKey[0] = "";
+				activeEditCommentId[0] = "";
+				replyBanner.setVisibility(View.GONE);
+			}
+		});
+		btnSticker.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				openStickerPickerDialog(new OnStickerPickedListener() {
+					@Override public void onStickerPicked(String url) {
+						selectedStickerUrl[0] = url;
+						stickerPreviewBox.setVisibility(View.VISIBLE);
+						Glide.with(WatchActivity.this).load(url).into(ivStickerPreview);
+					}
+				});
+			}
+		});
+
+		activeCommentSheetAdapter = new CommentListAdapter(
+			mainCommentList,
+			repliesByParentMap,
+			new OnCommentActionListener() {
+				@Override public void onReplyRequested(String threadParentId, String targetUserKey, String mentionTag) {
+					activeEditCommentId[0] = "";
+					btnSticker.setVisibility(View.VISIBLE);
+					activeReplyParentId[0] = threadParentId;
+					activeReplyTargetUserKey[0] = targetUserKey != null ? targetUserKey : "";
+					replyBanner.setVisibility(View.VISIBLE);
+					tvReplyBanner.setText("Balas @" + mentionTag);
+					String prefix = "@" + mentionTag + " ";
+					etInput.setText(prefix);
+					etInput.setSelection(prefix.length());
+					etInput.requestFocus();
+				}
+				@Override public void onEditRequested(String commentId, String oldText) {
+					activeReplyParentId[0] = "";
+					activeReplyTargetUserKey[0] = "";
+					selectedStickerUrl[0] = "";
+					stickerPreviewBox.setVisibility(View.GONE);
+					btnSticker.setVisibility(View.GONE);
+					activeEditCommentId[0] = commentId;
+					replyBanner.setVisibility(View.VISIBLE);
+					tvReplyBanner.setText("Edit komentar");
+					etInput.setText(oldText != null ? oldText : "");
+					etInput.setSelection(etInput.getText().length());
+					etInput.requestFocus();
+				}
+			}
+		);
+		rvComments.setAdapter(activeCommentSheetAdapter);
+
+		btnSendIcon.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				final String text = etInput.getText().toString().trim();
+				final String stUrl = selectedStickerUrl[0];
+				final String pId = activeReplyParentId[0];
+				final String replyTargetKey = activeReplyTargetUserKey[0];
+				final String editId = activeEditCommentId[0];
+				if (currentSlug.isEmpty()) return;
+				FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
+				if (u == null) {
+					DongflixToast.show(WatchActivity.this, "Silakan login untuk berkomentar");
+					return;
+				}
+				String cleanSlugKey = getSanitizedSlugKey();
+				if (!editId.isEmpty()) {
+					if (text.isEmpty()) return;
+					Map<String, Object> upd = new HashMap<>();
+					upd.put("text", text);
+					upd.put("edited", true);
+					FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("comments")
+						.child(cleanSlugKey).child(editId).updateChildren(upd);
+					etInput.setText("");
+					activeEditCommentId[0] = "";
+					btnSticker.setVisibility(View.VISIBLE);
+					replyBanner.setVisibility(View.GONE);
+					DongflixToast.show(WatchActivity.this, "Komentar diperbarui");
+					return;
+				}
+				if (text.isEmpty() && stUrl.isEmpty()) return;
+				final HashMap<String, String> p = resolveUserProfile(u.getEmail(), u.getUid());
+				final String senderEmail = u.getEmail() != null ? u.getEmail().trim() : "";
+				final String senderName = p.get("name") != null ? p.get("name") : "User";
+				final String senderUsername = p.get("username") != null ? p.get("username") : senderName;
+				final long senderExp = parseLongSafe(p.get("exp"), 0L);
+				final boolean isAdm = isUserAdmin(p, senderEmail);
+				final long nowTs = System.currentTimeMillis();
+				Map<String, Object> payload = new HashMap<>();
+				payload.put("uid", u.getUid());
+				payload.put("email", senderEmail);
+				payload.put("text", text);
+				payload.put("stickerUrl", stUrl);
+				payload.put("timestamp", nowTs);
+				payload.put("isAdmin", isAdm);
+				if (!pId.isEmpty()) payload.put("parentId", pId);
+				FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("comments")
+					.child(cleanSlugKey).child(String.valueOf(nowTs)).setValue(payload)
+					.addOnCompleteListener(new OnCompleteListener<Void>() {
+						@Override public void onComplete(@NonNull Task<Void> task) {
+							if (task.isSuccessful()) {
+								dispatchCommentNotifications(text, stUrl, replyTargetKey, senderName, senderUsername, senderEmail, senderExp, isAdm, nowTs);
+							}
+						}
+					});
+				addExpToCurrentUser(500L + new java.util.Random().nextInt(100));
+				DailyEventHelper.recordDonghuaComment();
+				etInput.setText("");
+				selectedStickerUrl[0] = "";
+				activeReplyParentId[0] = "";
+				activeReplyTargetUserKey[0] = "";
+				stickerPreviewBox.setVisibility(View.GONE);
+				replyBanner.setVisibility(View.GONE);
+			}
+		});
+
+		inlineBox.addView(replyBanner);
+		inlineBox.addView(stickerPreviewBox);
+		inlineBox.addView(inputRow);
+		inlineBox.addView(rvComments);
 	}
 
 	private void attachCommentsListener() {
@@ -4639,7 +4891,7 @@ public class WatchActivity extends AppCompatActivity {
 				if (allList != null) {
 					allList.removeAll(Collections.singleton(null));
 				}
-				if (allList != null && recyclerRekomendasi != null) {
+				if (false && allList != null && recyclerRekomendasi != null) {
 					ArrayList<HashMap<String, Object>> smartRekomList = getSmartRecommendations(allList, targetSlug, 6);
 					recyclerRekomendasi.setAdapter(new RecyclerRekomendasiAdapter(smartRekomList));
 				}
@@ -4770,7 +5022,7 @@ public class WatchActivity extends AppCompatActivity {
 			recyclerEpisode.setAdapter(new ShimmerEpisodeAdapter(6));
 		}
 
-		if (recyclerRekomendasi != null) {
+		if (false && recyclerRekomendasi != null) {
 			recyclerRekomendasi.setAdapter(new ShimmerRekomendasiAdapter(6));
 		}
 	}
@@ -4912,6 +5164,17 @@ public class WatchActivity extends AppCompatActivity {
 				textActionServer.setText(formatServerDisplayName(mgr.activeServerName));
 			}
 
+			if (textJudul != null && !mgr.cachedDetailTitle.isEmpty() && currentSlug.equals(mgr.cachedDetailSlug)) {
+				detailTitle = mgr.cachedDetailTitle;
+				detailCover = mgr.cachedDetailCover;
+				detailSynopsis = mgr.cachedDetailSynopsis;
+				detailAllGenres = mgr.cachedDetailGenres;
+				detailStatus = mgr.cachedDetailStatus;
+				detailYear = mgr.cachedDetailYear;
+				textJudul.setAllCaps(false);
+				textJudul.setText(detailTitle);
+				if (textGenre != null) textGenre.setText(detailAllGenres);
+			}
 			final String cachedCatalogSnap = mgr.cachedAllCatalogJson;
 			final String cachedEpisodesSnap = mgr.cachedEpisodesJson;
 			View postTarget = playerTextureView != null ? playerTextureView : rootWatchView;
@@ -5375,10 +5638,13 @@ public class WatchActivity extends AppCompatActivity {
 						getWindow().getDecorView().getWindowVisibleDisplayFrame(visibleFrame);
 
 						int playerBottom = 0;
-						if (layoutPlayer != null) {
+						View anchorView = (bottomDivider != null && bottomDivider.getVisibility() == View.VISIBLE)
+							? bottomDivider
+							: layoutPlayer;
+						if (anchorView != null) {
 							int[] loc = new int[2];
-							layoutPlayer.getLocationOnScreen(loc);
-							playerBottom = loc[1] + layoutPlayer.getHeight();
+							anchorView.getLocationOnScreen(loc);
+							playerBottom = loc[1] + anchorView.getHeight();
 						}
 
 						int targetSheetHeight = visibleFrame.bottom - playerBottom;
@@ -5512,7 +5778,7 @@ public class WatchActivity extends AppCompatActivity {
 			row.addView(tvLeft);
 
 			final TextView tvRight = new TextView(this);
-			tvRight.setText(menuValues[i] + (idx < 3 ? "  >" : ""));
+			tvRight.setText(menuValues[i]);
 			int rightColor = Color.parseColor("#D1D5DB");
 			if (idx == 3 && isLightDimModeActive) rightColor = Color.parseColor("#FBBF24");
 			else if (idx == 4 && isAmbientCinemaActive) rightColor = Color.parseColor("#38BDF8");
@@ -5520,6 +5786,16 @@ public class WatchActivity extends AppCompatActivity {
 			tvRight.setTextSize(14f);
 			tvRight.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 			row.addView(tvRight);
+
+			if (idx < 3) {
+				ImageView ivChev = new ImageView(this);
+				LinearLayout.LayoutParams chLp = new LinearLayout.LayoutParams((int) (14 * d), (int) (14 * d));
+				chLp.leftMargin = (int) (6 * d);
+				ivChev.setLayoutParams(chLp);
+				ivChev.setImageResource(R.drawable.ic_chevron_right);
+				ivChev.setColorFilter(Color.parseColor("#9CA3AF"), PorterDuff.Mode.SRC_IN);
+				row.addView(ivChev);
+			}
 
 			row.setOnClickListener(new View.OnClickListener() {
 				@Override
@@ -5680,9 +5956,7 @@ public class WatchActivity extends AppCompatActivity {
 		ImageView ivMini = new ImageView(this);
 		ivMini.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 		ivMini.setScaleType(ImageView.ScaleType.CENTER_CROP);
-		if (!detailCover.isEmpty()) {
-			Glide.with(getApplicationContext()).load(Uri.parse(detailCover)).into(ivMini);
-		}
+		ivMini.setImageResource(R.drawable.logo_dongflix);
 		miniThumb.addView(ivMini);
 		studioRow.addView(miniThumb);
 
@@ -5918,7 +6192,7 @@ public class WatchActivity extends AppCompatActivity {
 		gridContainer.setOrientation(LinearLayout.VERTICAL);
 		scrollView.addView(gridContainer);
 
-		final int columns = isLandscapeOrFullscreen() ? 8 : 6;
+		final int columns = isLandscapeOrFullscreen() ? 4 : 6;
 		final View[] activeRowRef = new View[1];
 
 		final Runnable[] renderRangeGridRef = new Runnable[]{null};
@@ -6001,8 +6275,11 @@ public class WatchActivity extends AppCompatActivity {
 							TextView cellBtn = new TextView(WatchActivity.this);
 							cellBtn.setLayoutParams(cellLp);
 							cellBtn.setGravity(Gravity.CENTER);
+							cellBtn.setSingleLine(true);
+							cellBtn.setMaxLines(1);
+							cellBtn.setEllipsize(TextUtils.TruncateAt.END);
 							cellBtn.setText(epLabel);
-							cellBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+							cellBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, isLandscapeOrFullscreen() ? 13f : 14f);
 							cellBtn.setTypeface(getOutfitTypeface(), Typeface.BOLD);
 							if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
 								cellBtn.setFontFeatureSettings("tnum");
@@ -6091,7 +6368,18 @@ public class WatchActivity extends AppCompatActivity {
 					}
 					updateDividerProgressBarVisibility();
 					int curPos = 0;
-					if (mediaPlayer != null) {
+					DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
+		mgr.cachedDetailSlug = currentSlug;
+		mgr.cachedDetailTitle = detailTitle;
+		mgr.cachedDetailCover = detailCover;
+		mgr.cachedDetailSynopsis = detailSynopsis;
+		mgr.cachedDetailGenres = detailAllGenres;
+		mgr.cachedDetailStatus = detailStatus;
+		mgr.cachedDetailYear = detailYear;
+		if (episodeList != null && !episodeList.isEmpty()) {
+			mgr.cachedEpisodeList = new ArrayList<>(episodeList);
+		}
+		if (mediaPlayer != null) {
 						try { curPos = mediaPlayer.getCurrentPosition(); } catch (Exception ignored) {}
 					}
 					if (curPos <= 0) curPos = Math.max(savedSeekPosition, lastKnownPositionMs);
@@ -6173,7 +6461,18 @@ public class WatchActivity extends AppCompatActivity {
 					if (which < 0 || which >= targetUrls.size()) return;
 
 					int currentPos = 0;
-					if (mediaPlayer != null) {
+					DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
+		mgr.cachedDetailSlug = currentSlug;
+		mgr.cachedDetailTitle = detailTitle;
+		mgr.cachedDetailCover = detailCover;
+		mgr.cachedDetailSynopsis = detailSynopsis;
+		mgr.cachedDetailGenres = detailAllGenres;
+		mgr.cachedDetailStatus = detailStatus;
+		mgr.cachedDetailYear = detailYear;
+		if (episodeList != null && !episodeList.isEmpty()) {
+			mgr.cachedEpisodeList = new ArrayList<>(episodeList);
+		}
+		if (mediaPlayer != null) {
 						try {
 							currentPos = mediaPlayer.getCurrentPosition();
 						} catch (Exception ignored) {}
@@ -6246,7 +6545,18 @@ public class WatchActivity extends AppCompatActivity {
 
 	private void minimizeToMiniPlayer() {
 		if (!getSharedPreferences("dongflix_prefs", MODE_PRIVATE).getBoolean("mini_player_enabled", true)) {
-			if (mediaPlayer != null) {
+			DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
+		mgr.cachedDetailSlug = currentSlug;
+		mgr.cachedDetailTitle = detailTitle;
+		mgr.cachedDetailCover = detailCover;
+		mgr.cachedDetailSynopsis = detailSynopsis;
+		mgr.cachedDetailGenres = detailAllGenres;
+		mgr.cachedDetailStatus = detailStatus;
+		mgr.cachedDetailYear = detailYear;
+		if (episodeList != null && !episodeList.isEmpty()) {
+			mgr.cachedEpisodeList = new ArrayList<>(episodeList);
+		}
+		if (mediaPlayer != null) {
 				try {
 					saveWatchHistoryToFirebase(mediaPlayer.getCurrentPosition(), mediaPlayer.getDuration(), true);
 				} catch (Exception ignored) {}
@@ -6255,6 +6565,17 @@ public class WatchActivity extends AppCompatActivity {
 			finish();
 			overridePendingTransition(R.anim.no_anim, R.anim.slide_down_exit);
 			return;
+		}
+		DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
+		mgr.cachedDetailSlug = currentSlug;
+		mgr.cachedDetailTitle = detailTitle;
+		mgr.cachedDetailCover = detailCover;
+		mgr.cachedDetailSynopsis = detailSynopsis;
+		mgr.cachedDetailGenres = detailAllGenres;
+		mgr.cachedDetailStatus = detailStatus;
+		mgr.cachedDetailYear = detailYear;
+		if (episodeList != null && !episodeList.isEmpty()) {
+			mgr.cachedEpisodeList = new ArrayList<>(episodeList);
 		}
 		if (mediaPlayer != null) {
 			try {
@@ -6455,7 +6776,18 @@ public class WatchActivity extends AppCompatActivity {
 			btnUnlockScreen.setVisibility(View.GONE);
 		}
 		if (exitedPip && getLifecycle().getCurrentState() != androidx.lifecycle.Lifecycle.State.RESUMED) {
-			if (mediaPlayer != null) {
+			DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
+		mgr.cachedDetailSlug = currentSlug;
+		mgr.cachedDetailTitle = detailTitle;
+		mgr.cachedDetailCover = detailCover;
+		mgr.cachedDetailSynopsis = detailSynopsis;
+		mgr.cachedDetailGenres = detailAllGenres;
+		mgr.cachedDetailStatus = detailStatus;
+		mgr.cachedDetailYear = detailYear;
+		if (episodeList != null && !episodeList.isEmpty()) {
+			mgr.cachedEpisodeList = new ArrayList<>(episodeList);
+		}
+		if (mediaPlayer != null) {
 				try {
 					if (mediaPlayer.isPlaying()) {
 						mediaPlayer.pause();
@@ -6493,6 +6825,17 @@ public class WatchActivity extends AppCompatActivity {
 			return;
 		}
 		stopHold2xSpeed();
+		DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
+		mgr.cachedDetailSlug = currentSlug;
+		mgr.cachedDetailTitle = detailTitle;
+		mgr.cachedDetailCover = detailCover;
+		mgr.cachedDetailSynopsis = detailSynopsis;
+		mgr.cachedDetailGenres = detailAllGenres;
+		mgr.cachedDetailStatus = detailStatus;
+		mgr.cachedDetailYear = detailYear;
+		if (episodeList != null && !episodeList.isEmpty()) {
+			mgr.cachedEpisodeList = new ArrayList<>(episodeList);
+		}
 		if (mediaPlayer != null) {
 			try {
 				saveWatchHistoryToFirebase(mediaPlayer.getCurrentPosition(), mediaPlayer.getDuration(), true);
@@ -6652,7 +6995,18 @@ public class WatchActivity extends AppCompatActivity {
 			lastDowngradeAtMs = nowMs;
 			selectedQualityIndex = lowerIdx;
 			int currentPos = 0;
-			if (mediaPlayer != null) {
+			DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
+		mgr.cachedDetailSlug = currentSlug;
+		mgr.cachedDetailTitle = detailTitle;
+		mgr.cachedDetailCover = detailCover;
+		mgr.cachedDetailSynopsis = detailSynopsis;
+		mgr.cachedDetailGenres = detailAllGenres;
+		mgr.cachedDetailStatus = detailStatus;
+		mgr.cachedDetailYear = detailYear;
+		if (episodeList != null && !episodeList.isEmpty()) {
+			mgr.cachedEpisodeList = new ArrayList<>(episodeList);
+		}
+		if (mediaPlayer != null) {
 				try {
 					currentPos = mediaPlayer.getCurrentPosition();
 				} catch (Exception ignored) {}
@@ -7373,6 +7727,17 @@ public class WatchActivity extends AppCompatActivity {
 
 		final boolean wasPlaying;
 		boolean playing = false;
+		DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
+		mgr.cachedDetailSlug = currentSlug;
+		mgr.cachedDetailTitle = detailTitle;
+		mgr.cachedDetailCover = detailCover;
+		mgr.cachedDetailSynopsis = detailSynopsis;
+		mgr.cachedDetailGenres = detailAllGenres;
+		mgr.cachedDetailStatus = detailStatus;
+		mgr.cachedDetailYear = detailYear;
+		if (episodeList != null && !episodeList.isEmpty()) {
+			mgr.cachedEpisodeList = new ArrayList<>(episodeList);
+		}
 		if (mediaPlayer != null) {
 			try {
 				if (mediaPlayer.isPlaying()) {
@@ -7899,7 +8264,18 @@ public class WatchActivity extends AppCompatActivity {
 
 				@Override
 				public void onStopTrackingTouch(SeekBar seekBar) {
-					if (mediaPlayer != null) {
+					DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
+		mgr.cachedDetailSlug = currentSlug;
+		mgr.cachedDetailTitle = detailTitle;
+		mgr.cachedDetailCover = detailCover;
+		mgr.cachedDetailSynopsis = detailSynopsis;
+		mgr.cachedDetailGenres = detailAllGenres;
+		mgr.cachedDetailStatus = detailStatus;
+		mgr.cachedDetailYear = detailYear;
+		if (episodeList != null && !episodeList.isEmpty()) {
+			mgr.cachedEpisodeList = new ArrayList<>(episodeList);
+		}
+		if (mediaPlayer != null) {
 						mediaPlayer.seekTo(seekBar.getProgress());
 						lastKnownPositionMs = seekBar.getProgress();
 						saveWatchHistoryToFirebase(seekBar.getProgress(), mediaPlayer.getDuration(), true);
@@ -8103,7 +8479,18 @@ public class WatchActivity extends AppCompatActivity {
 				public void onSurfaceTextureAvailable(SurfaceTexture surfaceTexture, int width, int height) {
 					lastVideoFrameRenderMs = System.currentTimeMillis() + 3000L;
 					playerSurface = new Surface(surfaceTexture);
-					if (mediaPlayer != null) {
+					DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
+		mgr.cachedDetailSlug = currentSlug;
+		mgr.cachedDetailTitle = detailTitle;
+		mgr.cachedDetailCover = detailCover;
+		mgr.cachedDetailSynopsis = detailSynopsis;
+		mgr.cachedDetailGenres = detailAllGenres;
+		mgr.cachedDetailStatus = detailStatus;
+		mgr.cachedDetailYear = detailYear;
+		if (episodeList != null && !episodeList.isEmpty()) {
+			mgr.cachedEpisodeList = new ArrayList<>(episodeList);
+		}
+		if (mediaPlayer != null) {
 						try {
 							mediaPlayer.setSurface(playerSurface);
 							DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
@@ -8227,7 +8614,18 @@ public class WatchActivity extends AppCompatActivity {
 				@Override
 				public void onClick(View v) {
 					resetControlsTimer();
-					if (mediaPlayer != null) {
+					DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
+		mgr.cachedDetailSlug = currentSlug;
+		mgr.cachedDetailTitle = detailTitle;
+		mgr.cachedDetailCover = detailCover;
+		mgr.cachedDetailSynopsis = detailSynopsis;
+		mgr.cachedDetailGenres = detailAllGenres;
+		mgr.cachedDetailStatus = detailStatus;
+		mgr.cachedDetailYear = detailYear;
+		if (episodeList != null && !episodeList.isEmpty()) {
+			mgr.cachedEpisodeList = new ArrayList<>(episodeList);
+		}
+		if (mediaPlayer != null) {
 						if (mediaPlayer.isPlaying()) {
 							mediaPlayer.pause();
 							btnPlay.setImageResource(R.drawable.ic_play1);
@@ -8248,7 +8646,18 @@ public class WatchActivity extends AppCompatActivity {
 				@Override
 				public void onClick(View v) {
 					resetControlsTimer();
-					if (mediaPlayer != null) {
+					DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
+		mgr.cachedDetailSlug = currentSlug;
+		mgr.cachedDetailTitle = detailTitle;
+		mgr.cachedDetailCover = detailCover;
+		mgr.cachedDetailSynopsis = detailSynopsis;
+		mgr.cachedDetailGenres = detailAllGenres;
+		mgr.cachedDetailStatus = detailStatus;
+		mgr.cachedDetailYear = detailYear;
+		if (episodeList != null && !episodeList.isEmpty()) {
+			mgr.cachedEpisodeList = new ArrayList<>(episodeList);
+		}
+		if (mediaPlayer != null) {
 						int targetPos = Math.max(0, mediaPlayer.getCurrentPosition() - 10000);
 						mediaPlayer.seekTo(targetPos);
 						lastKnownPositionMs = targetPos;
@@ -8267,7 +8676,18 @@ public class WatchActivity extends AppCompatActivity {
 				@Override
 				public void onClick(View v) {
 					resetControlsTimer();
-					if (mediaPlayer != null) {
+					DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
+		mgr.cachedDetailSlug = currentSlug;
+		mgr.cachedDetailTitle = detailTitle;
+		mgr.cachedDetailCover = detailCover;
+		mgr.cachedDetailSynopsis = detailSynopsis;
+		mgr.cachedDetailGenres = detailAllGenres;
+		mgr.cachedDetailStatus = detailStatus;
+		mgr.cachedDetailYear = detailYear;
+		if (episodeList != null && !episodeList.isEmpty()) {
+			mgr.cachedEpisodeList = new ArrayList<>(episodeList);
+		}
+		if (mediaPlayer != null) {
 						int targetPos = Math.min(mediaPlayer.getDuration(), mediaPlayer.getCurrentPosition() + 10000);
 						mediaPlayer.seekTo(targetPos);
 						lastKnownPositionMs = targetPos;
