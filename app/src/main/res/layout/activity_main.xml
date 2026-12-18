@@ -14,7 +14,7 @@
 		android:layout_height="match_parent"
 		android:fillViewport="true"
 		android:clipToPadding="false"
-		android:paddingBottom="105dp">
+		android:paddingBottom="130dp">
 
 		<LinearLayout
 			android:id="@+id/linear81"
@@ -148,6 +148,7 @@
 								android:layout_height="18dp"
 								android:layout_marginLeft="2dp"
 								android:layout_marginRight="2dp"
+								android:visibility="gone"
 								android:background="#26FFFFFF" />
 
 							<FrameLayout
@@ -171,6 +172,7 @@
 								android:layout_height="18dp"
 								android:layout_marginLeft="2dp"
 								android:layout_marginRight="2dp"
+								android:visibility="gone"
 								android:background="#26FFFFFF" />
 
 							<FrameLayout
@@ -203,6 +205,9 @@
 							android:id="@+id/recycler_hero_slider"
 							android:layout_width="match_parent"
 							android:layout_height="228dp"
+							android:clipToPadding="false"
+							android:paddingLeft="12dp"
+							android:paddingRight="12dp"
 							android:overScrollMode="never" />
 
 						<androidx.cardview.widget.CardView

@@ -1879,11 +1879,11 @@ public class MainActivity extends AppCompatActivity {
 			if (scrim != null) {
 				scrim.setBackground(new GradientDrawable(
 					GradientDrawable.Orientation.TOP_BOTTOM,
-					new int[]{Color.TRANSPARENT, Color.parseColor("#8C0B0C10"), Color.parseColor("#EC0B0C10")}
+					new int[]{Color.TRANSPARENT, Color.parseColor("#8C0B0C10"), Color.parseColor("#F20B0C10")}
 				));
 			}
 			if (tvTitle != null) {
-				tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+				tvTitle.setTypeface(FontHelper.getBold(MainActivity.this), Typeface.BOLD);
 				tvTitle.setText(cleanText(safeStr(item, "title", "")));
 			}
 			if (tvDesc != null) {
@@ -1892,11 +1892,11 @@ public class MainActivity extends AppCompatActivity {
 			}
 			if (tvEps != null) {
 				GradientDrawable epsBg = new GradientDrawable();
-				epsBg.setColor(Color.parseColor("#80111318"));
+				epsBg.setColor(Color.parseColor("#8A111318"));
 				epsBg.setCornerRadius(999f);
-				epsBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#33FFFFFF"));
 				tvEps.setBackground(epsBg);
-				tvEps.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+				tvEps.setTypeface(FontHelper.getSemiBold(MainActivity.this), Typeface.NORMAL);
+				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) tvEps.setFontFeatureSettings("tnum");
 				String epRaw = cleanText(safeStr(item, "episode", "")).trim();
 				if (epRaw.isEmpty()) tvEps.setText("Donghua");
 				else if (epRaw.toLowerCase(Locale.US).startsWith("ep")) tvEps.setText(epRaw);
@@ -1904,11 +1904,11 @@ public class MainActivity extends AppCompatActivity {
 			}
 			if (tvSt != null) {
 				GradientDrawable stBg = new GradientDrawable();
-				stBg.setColor(ThemeAccentHelper.getPrimaryColorAlpha(MainActivity.this, 0xB3));
+				stBg.setColor(ThemeAccentHelper.getPrimaryColorAlpha(MainActivity.this, 0xCC));
 				stBg.setCornerRadius(100f);
 				tvSt.setBackground(stBg);
 				tvSt.setTextColor(Color.WHITE);
-				tvSt.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+				tvSt.setTypeface(FontHelper.getSemiBold(MainActivity.this), Typeface.NORMAL);
 				String stRaw = cleanText(safeStr(item, "status", "")).trim();
 				if (stRaw.isEmpty()) stRaw = "Ongoing";
 				tvSt.setText(stRaw);
@@ -2206,16 +2206,19 @@ public class MainActivity extends AppCompatActivity {
 		tvTitle.setText("Jelajahi");
 		tvTitle.setTextColor(Color.WHITE);
 		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-		tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvTitle.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
 		tvTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 		textJelajahiCountBadge = new TextView(this);
 		textJelajahiCountBadge.setText("0 judul");
 		textJelajahiCountBadge.setTextColor(Color.parseColor("#94A3B8"));
 		textJelajahiCountBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-		textJelajahiCountBadge.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		textJelajahiCountBadge.setPadding((int) (10 * d), (int) (4 * d), (int) (10 * d), (int) (4 * d));
+		textJelajahiCountBadge.setTypeface(FontHelper.getMedium(this), Typeface.NORMAL);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			textJelajahiCountBadge.setFontFeatureSettings("tnum");
+		}
+		textJelajahiCountBadge.setPadding((int) (10 * d), (int) (5 * d), (int) (10 * d), (int) (5 * d));
 		GradientDrawable badgeBg = new GradientDrawable();
-		badgeBg.setColor(Color.parseColor("#111318"));
+		badgeBg.setColor(Color.parseColor("#141720"));
 		badgeBg.setCornerRadius(100f);
 		textJelajahiCountBadge.setBackground(badgeBg);
 		headerRow.addView(tvTitle);
@@ -2223,6 +2226,8 @@ public class MainActivity extends AppCompatActivity {
 		root.addView(headerRow);
 		HorizontalScrollView chipScroll = new HorizontalScrollView(this);
 		chipScroll.setHorizontalScrollBarEnabled(false);
+		chipScroll.setHorizontalFadingEdgeEnabled(true);
+		chipScroll.setFadingEdgeLength((int) (18 * d));
 		LinearLayout.LayoutParams csLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 		csLp.topMargin = (int) (12 * d);
 		csLp.bottomMargin = (int) (10 * d);
@@ -2247,10 +2252,11 @@ public class MainActivity extends AppCompatActivity {
 			TextView chip = new TextView(this);
 			chip.setText(label);
 			chip.setTag(key);
+			chip.setGravity(Gravity.CENTER);
 			chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-			chip.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-			chip.setPadding((int) (14 * d), (int) (7 * d), (int) (14 * d), (int) (7 * d));
-			LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			chip.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+			chip.setPadding((int) (14 * d), 0, (int) (14 * d), 0);
+			LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (int) (34 * d));
 			cLp.rightMargin = (int) (8 * d);
 			chip.setLayoutParams(cLp);
 			chip.setOnClickListener(new View.OnClickListener() {
@@ -2279,7 +2285,7 @@ public class MainActivity extends AppCompatActivity {
 		recyclerJelajahiGrid = new RecyclerView(this);
 		recyclerJelajahiGrid.setLayoutManager(jelajahiLm);
 		recyclerJelajahiGrid.setClipToPadding(false);
-		recyclerJelajahiGrid.setPadding(0, (int) (4 * d), 0, (int) (145 * d));
+		recyclerJelajahiGrid.setPadding(0, (int) (4 * d), 0, (int) (156 * d));
 		recyclerJelajahiGrid.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 		attachRecyclerScrollListener(recyclerJelajahiGrid);
 		recyclerJelajahiGrid.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -2434,16 +2440,19 @@ public class MainActivity extends AppCompatActivity {
 		applyTwoToneSectionTitle(tvTitle, "Pustaka Saya");
 		tvTitle.setTextColor(Color.WHITE);
 		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-		tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvTitle.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
 		tvTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 		textPustakaCountBadge = new TextView(this);
 		textPustakaCountBadge.setText("0 item");
 		textPustakaCountBadge.setTextColor(Color.parseColor("#94A3B8"));
 		textPustakaCountBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-		textPustakaCountBadge.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		textPustakaCountBadge.setPadding((int) (10 * d), (int) (4 * d), (int) (10 * d), (int) (4 * d));
+		textPustakaCountBadge.setTypeface(FontHelper.getMedium(this), Typeface.NORMAL);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			textPustakaCountBadge.setFontFeatureSettings("tnum");
+		}
+		textPustakaCountBadge.setPadding((int) (10 * d), (int) (5 * d), (int) (10 * d), (int) (5 * d));
 		GradientDrawable badgeBg = new GradientDrawable();
-		badgeBg.setColor(Color.parseColor("#111318"));
+		badgeBg.setColor(Color.parseColor("#141720"));
 		badgeBg.setCornerRadius(100f);
 		textPustakaCountBadge.setBackground(badgeBg);
 		headerRow.addView(tvTitle);
@@ -2454,10 +2463,10 @@ public class MainActivity extends AppCompatActivity {
 		tabsPillContainer.setPadding((int) (4 * d), (int) (4 * d), (int) (4 * d), (int) (4 * d));
 		LinearLayout.LayoutParams tabsLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (44 * d));
 		tabsLp.topMargin = (int) (14 * d);
-		tabsLp.bottomMargin = (int) (6 * d);
+		tabsLp.bottomMargin = (int) (8 * d);
 		tabsPillContainer.setLayoutParams(tabsLp);
 		GradientDrawable containerBg = new GradientDrawable();
-		containerBg.setColor(Color.parseColor("#111318"));
+		containerBg.setColor(Color.parseColor("#141720"));
 		containerBg.setCornerRadius(100f);
 		tabsPillContainer.setBackground(containerBg);
 		tabPustakaRiwayat = buildPustakaPillTab("Riwayat", 0);
@@ -2492,7 +2501,7 @@ public class MainActivity extends AppCompatActivity {
 		recyclerPustakaList = new RecyclerView(this);
 		recyclerPustakaList.setLayoutManager(new LinearLayoutManager(this));
 		recyclerPustakaList.setClipToPadding(false);
-		recyclerPustakaList.setPadding(0, 0, 0, (int) (130 * d));
+		recyclerPustakaList.setPadding(0, (int) (2 * d), 0, (int) (156 * d));
 		recyclerPustakaList.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 		attachRecyclerScrollListener(recyclerPustakaList);
 		root.addView(recyclerPustakaList);
@@ -2531,9 +2540,13 @@ public class MainActivity extends AppCompatActivity {
 				activeBg.setCornerRadius(100f);
 				tv.setBackground(activeBg);
 				tv.setTextColor(Color.WHITE);
+				tv.setTypeface(FontHelper.getSemiBold(this), Typeface.BOLD);
+				tv.setAlpha(0.75f);
+				tv.animate().alpha(1f).setDuration(160).start();
 			} else {
 				tv.setBackgroundColor(Color.TRANSPARENT);
 				tv.setTextColor(Color.parseColor("#94A3B8"));
+				tv.setTypeface(FontHelper.getMedium(this), Typeface.NORMAL);
 			}
 		}
 	}
@@ -4705,9 +4718,8 @@ public class MainActivity extends AppCompatActivity {
 		if (layoutChatTicker == null) return;
 		float d = getResources().getDisplayMetrics().density;
 		GradientDrawable pillBg = new GradientDrawable();
-		pillBg.setColor(Color.parseColor("#111318"));
+		pillBg.setColor(Color.parseColor("#B3161922"));
 		pillBg.setCornerRadius(999f);
-		pillBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1EFFFFFF"));
 		layoutChatTicker.setBackground(pillBg);
 		if (viewChatOnlineDot != null) {
 			GradientDrawable dotBg = new GradientDrawable();
@@ -5247,7 +5259,7 @@ public class MainActivity extends AppCompatActivity {
 		GradientDrawable strokeDrawable = new GradientDrawable();
 		strokeDrawable.setColor(Color.TRANSPARENT);
 		strokeDrawable.setCornerRadius(radiusPx);
-		strokeDrawable.setStroke(1, Color.parseColor("#1EFFFFFF"));
+		strokeDrawable.setStroke(1, Color.parseColor("#12FFFFFF"));
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
 			container.setForeground(strokeDrawable);
 		} else if (container instanceof FrameLayout) {
@@ -5414,8 +5426,8 @@ public class MainActivity extends AppCompatActivity {
 				GradientDrawable.Orientation.TOP_BOTTOM,
 				new int[]{
 					Color.TRANSPARENT,
-					Color.parseColor("#800B0C10"),
-					Color.parseColor("#E60B0C10")
+					Color.parseColor("#990B0C10"),
+					Color.parseColor("#F50B0C10")
 				}
 			));
 		}
@@ -11427,15 +11439,19 @@ public class MainActivity extends AppCompatActivity {
 			FrameLayout.LayoutParams remLp = new FrameLayout.LayoutParams(
 				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END
 			);
-			remLp.setMargins(0, (int) (7 * d), (int) (7 * d), 0);
+			remLp.setMargins((int) (8 * d), (int) (7 * d), (int) (8 * d), 0);
 			tvRemaining.setLayoutParams(remLp);
-			tvRemaining.setPadding((int) (7 * d), (int) (2 * d), (int) (7 * d), (int) (2 * d));
+			tvRemaining.setPadding((int) (9 * d), (int) (3 * d), (int) (9 * d), (int) (3 * d));
 			tvRemaining.setTextColor(Color.WHITE);
 			tvRemaining.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
-			tvRemaining.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			tvRemaining.setTypeface(FontHelper.getMedium(parent.getContext()), Typeface.NORMAL);
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+				tvRemaining.setFontFeatureSettings("tnum");
+			}
 			tvRemaining.setMaxLines(1);
+			tvRemaining.setEllipsize(TextUtils.TruncateAt.END);
 			GradientDrawable remBg = new GradientDrawable();
-			remBg.setColor(Color.parseColor("#B30A0E17"));
+			remBg.setColor(Color.parseColor("#BF0A0E17"));
 			remBg.setCornerRadius(100f);
 			tvRemaining.setBackground(remBg);
 			tvRemaining.setTag("remaining");
@@ -11447,7 +11463,7 @@ public class MainActivity extends AppCompatActivity {
 			TextView tvTitle = new TextView(parent.getContext());
 			tvTitle.setTextColor(Color.WHITE);
 			tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-			tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			tvTitle.setTypeface(FontHelper.getSemiBold(parent.getContext()), Typeface.NORMAL);
 			tvTitle.setSingleLine(true);
 			tvTitle.setMaxLines(1);
 			tvTitle.setEllipsize(TextUtils.TruncateAt.END);
@@ -11455,7 +11471,10 @@ public class MainActivity extends AppCompatActivity {
 			TextView tvEp = new TextView(parent.getContext());
 			tvEp.setTextColor(Color.parseColor("#CBD5E1"));
 			tvEp.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
-			tvEp.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			tvEp.setTypeface(FontHelper.getMedium(parent.getContext()), Typeface.NORMAL);
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+				tvEp.setFontFeatureSettings("tnum");
+			}
 			tvEp.setMaxLines(1);
 			tvEp.setEllipsize(TextUtils.TruncateAt.END);
 			tvEp.setTag("ep");
@@ -11590,11 +11609,11 @@ public class MainActivity extends AppCompatActivity {
 			);
 			tLp.topMargin = (int) (7 * d);
 			tvTitle.setLayoutParams(tLp);
-			tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			tvTitle.setTypeface(FontHelper.getSemiBold(parent.getContext()), Typeface.NORMAL);
 			tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
 			tvTitle.setTextColor(Color.WHITE);
 			tvTitle.setIncludeFontPadding(false);
-			tvTitle.setLineSpacing(2 * d, 1.05f);
+			tvTitle.setLineSpacing(0f, 1.15f);
 			tvTitle.setMinLines(2);
 			tvTitle.setMaxLines(2);
 			tvTitle.setEllipsize(TextUtils.TruncateAt.END);
@@ -11700,21 +11719,21 @@ public class MainActivity extends AppCompatActivity {
 			LinearLayout card = new LinearLayout(ctx);
 			card.setOrientation(LinearLayout.HORIZONTAL);
 			card.setGravity(Gravity.CENTER_VERTICAL);
-			card.setPadding((int) (10 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
+			card.setPadding((int) (12 * d), (int) (12 * d), (int) (12 * d), (int) (12 * d));
 			RecyclerView.LayoutParams rlp = new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 			rlp.bottomMargin = (int) (10 * d);
 			card.setLayoutParams(rlp);
 			GradientDrawable cardBg = new GradientDrawable();
-			cardBg.setColor(Color.parseColor("#111318"));
-			cardBg.setCornerRadius(16 * d);
+			cardBg.setColor(Color.parseColor("#13161F"));
+			cardBg.setCornerRadius(15 * d);
 			card.setBackground(cardBg);
 			CardView thumbCard = new CardView(ctx);
-			LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams((int) (64 * d), (int) (86 * d));
-			tLp.rightMargin = (int) (12 * d);
+			LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams((int) (64 * d), (int) (88 * d));
+			tLp.rightMargin = (int) (13 * d);
 			thumbCard.setLayoutParams(tLp);
 			thumbCard.setRadius(12 * d);
 			thumbCard.setCardElevation(0f);
-			thumbCard.setCardBackgroundColor(Color.parseColor("#12151C"));
+			thumbCard.setCardBackgroundColor(Color.parseColor("#181C26"));
 			ImageView thumb = new ImageView(ctx);
 			thumb.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 			thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -11726,29 +11745,36 @@ public class MainActivity extends AppCompatActivity {
 			TextView tvTitle = new TextView(ctx);
 			tvTitle.setTextColor(Color.WHITE);
 			tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
-			tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			tvTitle.setTypeface(FontHelper.getSemiBold(ctx), Typeface.NORMAL);
+			tvTitle.setLineSpacing(0f, 1.15f);
 			tvTitle.setMaxLines(2);
 			tvTitle.setEllipsize(TextUtils.TruncateAt.END);
 			tvTitle.setTag("title");
 			TextView tvBadge = new TextView(ctx);
 			tvBadge.setTextColor(Color.parseColor("#38BDF8"));
 			tvBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
-			tvBadge.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-			tvBadge.setPadding((int) (8 * d), (int) (2 * d), (int) (8 * d), (int) (2 * d));
+			tvBadge.setTypeface(FontHelper.getSemiBold(ctx), Typeface.NORMAL);
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+				tvBadge.setFontFeatureSettings("tnum");
+			}
+			tvBadge.setPadding((int) (9 * d), (int) (3 * d), (int) (9 * d), (int) (3 * d));
 			LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-			bLp.topMargin = (int) (6 * d);
+			bLp.topMargin = (int) (7 * d);
 			tvBadge.setLayoutParams(bLp);
 			GradientDrawable bBg = new GradientDrawable();
-			bBg.setColor(Color.parseColor("#12151C"));
+			bBg.setColor(Color.parseColor("#182236"));
 			bBg.setCornerRadius(100f);
 			tvBadge.setBackground(bBg);
 			tvBadge.setTag("ep");
 			TextView tvSub = new TextView(ctx);
 			tvSub.setTextColor(Color.parseColor("#94A3B8"));
 			tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-			tvSub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			tvSub.setTypeface(FontHelper.getMedium(ctx), Typeface.NORMAL);
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+				tvSub.setFontFeatureSettings("tnum");
+			}
 			LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-			sLp.topMargin = (int) (4 * d);
+			sLp.topMargin = (int) (5 * d);
 			tvSub.setLayoutParams(sLp);
 			tvSub.setTag("sub");
 			FrameLayout dlBarTrack = new FrameLayout(ctx);
