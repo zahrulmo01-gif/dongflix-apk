@@ -367,10 +367,10 @@ public final class MediaEditHelper {
 					int rot = inVideoFormat.containsKey(MediaFormat.KEY_ROTATION) ? inVideoFormat.getInteger(MediaFormat.KEY_ROTATION) : 0;
 					int outW = (rot == 90 || rot == 270) ? rawH : rawW;
 					int outH = (rot == 90 || rot == 270) ? rawW : rawH;
-					// Ensure even dimensions up to 1080p for hardware encoder compatibility
+					// Ensure even dimensions up to 720p for fast hardware encoding
 					int maxSide = Math.max(outW, outH);
-					if (maxSide > 1080) {
-						float sc = 1080f / maxSide;
+					if (maxSide > 720) {
+						float sc = 720f / maxSide;
 						outW = Math.round(outW * sc);
 						outH = Math.round(outH * sc);
 					}
@@ -379,7 +379,7 @@ public final class MediaEditHelper {
 
 					MediaFormat encFormat = MediaFormat.createVideoFormat("video/avc", outW, outH);
 					encFormat.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
-					encFormat.setInteger(MediaFormat.KEY_BIT_RATE, 4_000_000);
+					encFormat.setInteger(MediaFormat.KEY_BIT_RATE, 2_500_000);
 					encFormat.setInteger(MediaFormat.KEY_FRAME_RATE, 30);
 					encFormat.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
 

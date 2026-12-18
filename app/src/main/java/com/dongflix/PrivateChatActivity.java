@@ -768,10 +768,9 @@ public class PrivateChatActivity extends AppCompatActivity {
 					tvMsg.setText(extraCap.isEmpty() ? "Ketuk untuk buka di Fliix" : extraCap);
 					shareCard.setOnClickListener(new View.OnClickListener() {
 						@Override public void onClick(View v) {
-							Intent mi = new Intent(PrivateChatActivity.this, MainActivity.class);
-							mi.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-							mi.putExtra("open_fliix_post_id", sPostId);
-							startActivity(mi);
+							Intent vi = new Intent(PrivateChatActivity.this, FliixViewerActivity.class);
+							vi.putExtra("post_id", sPostId);
+							startActivity(vi);
 						}
 					});
 				} else {

@@ -8321,6 +8321,14 @@ public class WatchActivity extends AppCompatActivity {
 			}
 			getWindow().getDecorView().setBackgroundColor(Color.parseColor("#0B0C10"));
 			applyFullscreenSystemUi(false);
+			if (rootWatch != null) {
+				rootWatch.post(new Runnable() {
+					@Override public void run() {
+						androidx.core.view.ViewCompat.requestApplyInsets(rootWatch);
+						applyWatchMainColumnInsets();
+					}
+				});
+			}
 			updateCinemaGradientDrawables(ambientPrimaryColor, ambientSecondaryColor);
 
 			int heightPx = (int) (220 * density);

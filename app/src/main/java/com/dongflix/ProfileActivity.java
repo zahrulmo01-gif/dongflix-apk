@@ -1501,6 +1501,13 @@ public class ProfileActivity extends AppCompatActivity {
 			viewsBadge.addView(tvViews);
 
 			card.addView(viewsBadge);
+			card.setOnClickListener(new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					Intent vi = new Intent(ProfileActivity.this, FliixViewerActivity.class);
+					vi.putExtra("post_json", new org.json.JSONObject(post).toString());
+					startActivity(vi);
+				}
+			});
 			currentRow.addView(card);
 		}
 	}

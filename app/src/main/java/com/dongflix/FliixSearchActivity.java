@@ -291,11 +291,15 @@ public class FliixSearchActivity extends AppCompatActivity {
 				}
 			}
 
-			Collections.sort(scored, new Comparator<HashMap<String, Object>>() {
-				@Override public int compare(HashMap<String, Object> a, HashMap<String, Object> b) {
-					return Long.compare(parseLongSafe(b.get("_search_score")), parseLongSafe(a.get("_search_score")));
-				}
-			});
+			if (q.isEmpty()) {
+				Collections.shuffle(scored);
+			} else {
+				Collections.sort(scored, new Comparator<HashMap<String, Object>>() {
+					@Override public int compare(HashMap<String, Object> a, HashMap<String, Object> b) {
+						return Long.compare(parseLongSafe(b.get("_search_score")), parseLongSafe(a.get("_search_score")));
+					}
+				});
+			}
 
 			final boolean isDefaultBrowse = q.isEmpty();
 			final int pageSize = 10;
@@ -385,7 +389,11 @@ public class FliixSearchActivity extends AppCompatActivity {
 					tvBadge.setText(views + " tayangan  •  ♥ " + likes);
 
 					h.itemView.setOnClickListener(new View.OnClickListener() {
-						@Override public void onClick(View v) { openPostPlayerDialog(item); }
+						@Override public void onClick(View v) {
+							Intent vi = new Intent(FliixSearchActivity.this, FliixViewerActivity.class);
+							vi.putExtra("post_json", new org.json.JSONObject(item).toString());
+							startActivity(vi);
+						}
 					});
 				}
 

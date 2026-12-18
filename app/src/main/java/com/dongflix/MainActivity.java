@@ -1741,8 +1741,131 @@ public class MainActivity extends AppCompatActivity {
 		}
 	}
 
+	private LinearLayout homeSkeletonView;
+	private android.animation.ObjectAnimator homeSkeletonPulse;
+
+	private void showHomeSkeletonIfEmpty() {
+		if (listMap != null && !listMap.isEmpty()) {
+			hideHomeSkeleton();
+			return;
+		}
+		ViewGroup rootMain = findViewById(R.id.root_main_container);
+		if (rootMain == null || activeNavTabIndex != 0) return;
+		if (homeSkeletonView == null) {
+			float d = getResources().getDisplayMetrics().density;
+			int statusH = 0;
+			int rId = getResources().getIdentifier("status_bar_height", "dimen", "android");
+			if (rId > 0) statusH = getResources().getDimensionPixelSize(rId);
+
+			homeSkeletonView = new LinearLayout(this);
+			homeSkeletonView.setOrientation(LinearLayout.VERTICAL);
+			homeSkeletonView.setBackgroundColor(Color.parseColor("#0B0C10"));
+			homeSkeletonView.setPadding((int) (16 * d), statusH + (int) (14 * d), (int) (16 * d), (int) (100 * d));
+			homeSkeletonView.setClickable(false);
+
+			// Header skeleton
+			LinearLayout hRow = new LinearLayout(this);
+			hRow.setOrientation(LinearLayout.HORIZONTAL);
+			hRow.setGravity(Gravity.CENTER_VERTICAL);
+			View hLeft = makeSkeletonBlock((int) (140 * d), (int) (26 * d), 13 * d);
+			View hSpacer = new View(this);
+			hSpacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
+			View hRight = makeSkeletonBlock((int) (88 * d), (int) (34 * d), 17 * d);
+			hRow.addView(hLeft);
+			hRow.addView(hSpacer);
+			hRow.addView(hRight);
+			LinearLayout.LayoutParams hrLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			hrLp.bottomMargin = (int) (16 * d);
+			homeSkeletonView.addView(hRow, hrLp);
+
+			// Hero card skeleton
+			View heroSk = makeSkeletonBlock(ViewGroup.LayoutParams.MATCH_PARENT, (int) (228 * d), 20 * d);
+			LinearLayout.LayoutParams hsLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (228 * d));
+			hsLp.bottomMargin = (int) (16 * d);
+			homeSkeletonView.addView(heroSk, hsLp);
+
+			// Chat global pill skeleton
+			View chatSk = makeSkeletonBlock(ViewGroup.LayoutParams.MATCH_PARENT, (int) (46 * d), 14 * d);
+			LinearLayout.LayoutParams csLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (46 * d));
+			csLp.bottomMargin = (int) (22 * d);
+			homeSkeletonView.addView(chatSk, csLp);
+
+			// Section title + 3-column poster grid skeleton
+			for (int sec = 0; sec < 2; sec++) {
+				View secTitle = makeSkeletonBlock((int) (136 * d), (int) (18 * d), 9 * d);
+				LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams((int) (136 * d), (int) (18 * d));
+				stLp.bottomMargin = (int) (12 * d);
+				homeSkeletonView.addView(secTitle, stLp);
+
+				LinearLayout row = new LinearLayout(this);
+				row.setOrientation(LinearLayout.HORIZONTAL);
+				LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+				rLp.bottomMargin = (int) (20 * d);
+				row.setLayoutParams(rLp);
+				for (int col = 0; col < 3; col++) {
+					LinearLayout card = new LinearLayout(this);
+					card.setOrientation(LinearLayout.VERTICAL);
+					LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+					if (col < 2) cLp.rightMargin = (int) (10 * d);
+					card.setLayoutParams(cLp);
+					View poster = makeSkeletonBlock(ViewGroup.LayoutParams.MATCH_PARENT, (int) (145 * d), 12 * d);
+					card.addView(poster);
+					View titleLine = makeSkeletonBlock(ViewGroup.LayoutParams.MATCH_PARENT, (int) (12 * d), 6 * d);
+					LinearLayout.LayoutParams tlLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (12 * d));
+					tlLp.topMargin = (int) (8 * d);
+					tlLp.rightMargin = (int) (18 * d);
+					card.addView(titleLine, tlLp);
+					row.addView(card);
+				}
+				homeSkeletonView.addView(row);
+			}
+
+			int navIdx = -1;
+			View navWrap = findViewById(R.id.navbar_wrapper);
+			if (navWrap != null) navIdx = rootMain.indexOfChild(navWrap);
+			if (navIdx >= 0) {
+				rootMain.addView(homeSkeletonView, navIdx, new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+			} else {
+				rootMain.addView(homeSkeletonView, new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+			}
+		}
+		homeSkeletonView.setVisibility(View.VISIBLE);
+		homeSkeletonView.setAlpha(1f);
+		if (homeSkeletonPulse == null) {
+			homeSkeletonPulse = android.animation.ObjectAnimator.ofFloat(homeSkeletonView, "alpha", 1f, 0.55f, 1f);
+			homeSkeletonPulse.setDuration(1100L);
+			homeSkeletonPulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+			homeSkeletonPulse.start();
+		}
+	}
+
+	private View makeSkeletonBlock(int w, int h, float radiusPx) {
+		View v = new View(this);
+		v.setLayoutParams(new LinearLayout.LayoutParams(w, h));
+		GradientDrawable bg = new GradientDrawable();
+		bg.setColor(Color.parseColor("#161922"));
+		bg.setCornerRadius(radiusPx);
+		v.setBackground(bg);
+		return v;
+	}
+
+	private void hideHomeSkeleton() {
+		if (homeSkeletonPulse != null) {
+			homeSkeletonPulse.cancel();
+			homeSkeletonPulse = null;
+		}
+		if (homeSkeletonView != null && homeSkeletonView.getVisibility() == View.VISIBLE) {
+			homeSkeletonView.animate().alpha(0f).setDuration(220L).withEndAction(new Runnable() {
+				@Override public void run() {
+					if (homeSkeletonView != null) homeSkeletonView.setVisibility(View.GONE);
+				}
+			}).start();
+		}
+	}
+
 	private void showHeroSlide(int targetIndex, boolean animate, int slideDirection) {
 		if (isFinishing() || isDestroyed() || listMap == null || listMap.isEmpty()) return;
+		hideHomeSkeleton();
 		int count = getHeroRealCount();
 		if (count <= 0) return;
 		int realPos = ((targetIndex % count) + count) % count;
@@ -4963,6 +5086,7 @@ public class MainActivity extends AppCompatActivity {
 		heroCardStage = findViewById(R.id.hero_card_stage);
 		recyclerHeroSlider = findViewById(R.id.recycler_hero_slider);
 		setupHeroSliderRecycler();
+		showHomeSkeletonIfEmpty();
 		heroSliderCard = findViewById(R.id.hero_slider_card);
 		heroCardScrim = findViewById(R.id.hero_card_scrim);
 		if (heroCardScrim != null) {
@@ -5349,6 +5473,9 @@ public class MainActivity extends AppCompatActivity {
 		}
 		syncNavbarTabIcons(idx);
 
+		if (idx != 0) {
+			hideHomeSkeleton();
+		}
 		if (idx == 5) {
 			if (pages[5] != null) {
 				pages[5].setVisibility(View.VISIBLE);
@@ -10910,10 +11037,15 @@ public class MainActivity extends AppCompatActivity {
 		btnUseSound.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
 				dlg.dismiss();
-				pendingUploadSoundUrl = soundUrl;
-				pendingUploadSoundTitle = soundTitle != null ? soundTitle : "Suara asli";
-				pendingUploadSoundAvatar = soundAvatar != null ? soundAvatar : "";
-				showCreatePostSheet();
+				pauseAllFeedReelsVideos();
+				Intent i = new Intent(MainActivity.this, FliixUploadActivity.class);
+				i.putExtra("author_name", currentDisplayName);
+				i.putExtra("author_username", currentUsername);
+				i.putExtra("author_avatar", currentPhotoUrl);
+				i.putExtra("sound_url", soundUrl);
+				i.putExtra("sound_title", soundTitle != null ? soundTitle : "Suara asli");
+				i.putExtra("sound_avatar", soundAvatar != null ? soundAvatar : "");
+				startActivityForResult(i, REQ_FLIIX_UPLOAD);
 			}
 		});
 		root.addView(btnUseSound);

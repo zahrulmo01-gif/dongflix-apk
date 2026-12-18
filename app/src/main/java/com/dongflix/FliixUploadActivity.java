@@ -140,7 +140,20 @@ public class FliixUploadActivity extends AppCompatActivity {
 		if (au != null) authorUsername = au.trim();
 		if (aa != null) authorAvatar = aa.trim();
 
+		String su = getIntent().getStringExtra("sound_url");
+		String st = getIntent().getStringExtra("sound_title");
+		String sa = getIntent().getStringExtra("sound_avatar");
+		if (su != null && !su.trim().isEmpty()) {
+			pendingUploadSoundUrl = su.trim();
+			pendingUploadSoundTitle = (st != null && !st.trim().isEmpty()) ? st.trim() : "Suara asli";
+			pendingUploadSoundAvatar = sa != null ? sa.trim() : "";
+		}
+
 		buildUi();
+		if (!pendingUploadSoundUrl.isEmpty() && btnPickPostMusic != null && btnClearMusic != null) {
+			btnPickPostMusic.setText("♪  " + pendingUploadSoundTitle);
+			btnClearMusic.setVisibility(View.VISIBLE);
+		}
 		ensureMediaPermissionAndLoad();
 	}
 
@@ -630,6 +643,110 @@ public class FliixUploadActivity extends AppCompatActivity {
 		compRow.addView(ivComposeThumb);
 		stepCompose.addView(compRow);
 
+		final LinearLayout suggestionRow = new LinearLayout(this);
+		suggestionRow.setOrientation(LinearLayout.VERTICAL);
+		suggestionRow.setPadding((int) (14 * d), 0, (int) (14 * d), (int) (8 * d));
+		suggestionRow.setVisibility(View.GONE);
+		stepCompose.addView(suggestionRow);
+
+		final ArrayList<String[]> cachedMentionUsers = new ArrayList<>();
+		final ArrayList<String> cachedHashtags = new ArrayList<>();
+		cachedHashtags.add("#donghua");
+		cachedHashtags.add("#fyp");
+		cachedHashtags.add("#dongflix");
+		cachedHashtags.add("#anime");
+		FeedStorageConfig.fetchPostsFromSupabase(new FeedStorageConfig.SupabaseListCallback() {
+			@Override public void onSuccess(ArrayList<HashMap<String, Object>> items) {
+				if (isFinishing() || isDestroyed() || items == null) return;
+				java.util.HashSet<String> seen = new java.util.HashSet<>(cachedHashtags);
+				java.util.regex.Pattern hp = java.util.regex.Pattern.compile("#([A-Za-z0-9_]+)");
+				for (HashMap<String, Object> p : items) {
+					Object co = p.get("caption");
+					if (co == null) continue;
+					java.util.regex.Matcher m = hp.matcher(co.toString());
+					while (m.find()) {
+						String tag = "#" + m.group(1).toLowerCase(Locale.US);
+						if (seen.add(tag)) cachedHashtags.add(tag);
+					}
+				}
+			}
+			@Override public void onError(String message) {}
+		});
+		FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users").limitToLast(80)
+			.addListenerForSingleValueEvent(new ValueEventListener() {
+				@Override public void onDataChange(@NonNull DataSnapshot snap) {
+					if (isFinishing() || isDestroyed()) return;
+					cachedMentionUsers.clear();
+					for (DataSnapshot ch : snap.getChildren()) {
+						String un = ch.child("username").getValue() != null ? ch.child("username").getValue().toString().trim().replaceFirst("^@", "") : "";
+						String nm = ch.child("name").getValue() != null ? ch.child("name").getValue().toString().trim() : un;
+						if (!un.isEmpty()) cachedMentionUsers.add(new String[]{un, nm});
+					}
+				}
+				@Override public void onCancelled(@NonNull DatabaseError error) {}
+			});
+
+		etCaption.addTextChangedListener(new TextWatcher() {
+			@Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+			@Override public void afterTextChanged(Editable s) {}
+			@Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+				suggestionRow.removeAllViews();
+				int cur = Math.max(0, etCaption.getSelectionStart());
+				String sub = s.subSequence(0, Math.min(cur, s.length())).toString();
+				int lastSpace = Math.max(sub.lastIndexOf(' '), sub.lastIndexOf('\n'));
+				final String tok = sub.substring(lastSpace + 1);
+				if (tok.startsWith("#")) {
+					String q = tok.toLowerCase(Locale.US);
+					int added = 0;
+					for (final String tag : cachedHashtags) {
+						if (q.length() == 1 || tag.toLowerCase(Locale.US).contains(q)) {
+							TextView tv = buildHelperChip(tag, d);
+							LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+							lp.bottomMargin = (int) (4 * d);
+							tv.setLayoutParams(lp);
+							tv.setOnClickListener(new View.OnClickListener() {
+								@Override public void onClick(View v) {
+									int cPos = Math.max(0, etCaption.getSelectionStart());
+									int tokStart = lastSpace + 1;
+									etCaption.getText().replace(tokStart, cPos, tag + " ");
+									suggestionRow.setVisibility(View.GONE);
+								}
+							});
+							suggestionRow.addView(tv);
+							added++;
+							if (added >= 4) break;
+						}
+					}
+					suggestionRow.setVisibility(added > 0 ? View.VISIBLE : View.GONE);
+				} else if (tok.startsWith("@")) {
+					String q = tok.substring(1).toLowerCase(Locale.US);
+					int added = 0;
+					for (final String[] u : cachedMentionUsers) {
+						if (q.isEmpty() || u[0].toLowerCase(Locale.US).contains(q) || u[1].toLowerCase(Locale.US).contains(q)) {
+							TextView tv = buildHelperChip("@" + u[0] + "  (" + u[1] + ")", d);
+							LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+							lp.bottomMargin = (int) (4 * d);
+							tv.setLayoutParams(lp);
+							tv.setOnClickListener(new View.OnClickListener() {
+								@Override public void onClick(View v) {
+									int cPos = Math.max(0, etCaption.getSelectionStart());
+									int tokStart = lastSpace + 1;
+									etCaption.getText().replace(tokStart, cPos, "@" + u[0] + " ");
+									suggestionRow.setVisibility(View.GONE);
+								}
+							});
+							suggestionRow.addView(tv);
+							added++;
+							if (added >= 4) break;
+						}
+					}
+					suggestionRow.setVisibility(added > 0 ? View.VISIBLE : View.GONE);
+				} else {
+					suggestionRow.setVisibility(View.GONE);
+				}
+			}
+		});
+
 		LinearLayout helperChips = new LinearLayout(this);
 		helperChips.setOrientation(LinearLayout.HORIZONTAL);
 		helperChips.setPadding((int) (14 * d), (int) (4 * d), (int) (14 * d), (int) (12 * d));
@@ -1065,6 +1182,8 @@ public class FliixUploadActivity extends AppCompatActivity {
 		root.addView(tvTitle);
 
 		final ArrayList<String[]> sounds = new ArrayList<>();
+		final java.util.HashSet<String> seenUrls = new java.util.HashSet<>();
+		final int[] playingIdx = new int[]{-1};
 		final RecyclerView rv = new RecyclerView(this);
 		rv.setLayoutManager(new LinearLayoutManager(this));
 		rv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (320 * d)));
@@ -1077,25 +1196,56 @@ public class FliixUploadActivity extends AppCompatActivity {
 				row.setPadding(0, (int) (10 * d), 0, (int) (10 * d));
 				ImageView iv = new ImageView(parent.getContext());
 				iv.setId(android.R.id.icon);
-				iv.setLayoutParams(new LinearLayout.LayoutParams((int) (42 * d), (int) (42 * d)));
+				iv.setLayoutParams(new LinearLayout.LayoutParams((int) (44 * d), (int) (44 * d)));
+				iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
 				row.addView(iv);
 				TextView tv = new TextView(parent.getContext());
 				tv.setId(android.R.id.text1);
 				tv.setTextColor(Color.WHITE);
 				tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+				tv.setMaxLines(1);
+				tv.setEllipsize(TextUtils.TruncateAt.END);
 				LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
 				tLp.leftMargin = (int) (12 * d);
 				tv.setLayoutParams(tLp);
 				row.addView(tv);
+				TextView btnPrev = new TextView(parent.getContext());
+				btnPrev.setId(android.R.id.button1);
+				btnPrev.setTextColor(Color.parseColor("#38BDF8"));
+				btnPrev.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+				btnPrev.setPadding((int) (12 * d), (int) (6 * d), (int) (10 * d), (int) (6 * d));
+				row.addView(btnPrev);
 				return new RecyclerView.ViewHolder(row) {};
 			}
-			@Override public void onBindViewHolder(@NonNull RecyclerView.ViewHolder h, int pos) {
+			@Override public void onBindViewHolder(@NonNull final RecyclerView.ViewHolder h, int pos) {
 				final String[] item = sounds.get(pos);
 				TextView tv = h.itemView.findViewById(android.R.id.text1);
 				ImageView iv = h.itemView.findViewById(android.R.id.icon);
+				TextView btnPrev = h.itemView.findViewById(android.R.id.button1);
 				tv.setText(item[1]);
+				btnPrev.setText(playingIdx[0] == pos ? "⏸" : "▶");
 				if (!item[2].isEmpty()) Glide.with(FliixUploadActivity.this).load(item[2]).circleCrop().into(iv);
 				else iv.setImageResource(R.drawable.ic_play);
+				btnPrev.setOnClickListener(new View.OnClickListener() {
+					@Override public void onClick(View v) {
+						int p = h.getAdapterPosition();
+						if (p < 0 || p >= sounds.size()) return;
+						if (musicSheetPlayer != null) {
+							try { musicSheetPlayer.stop(); musicSheetPlayer.release(); } catch (Exception ignored) {}
+							musicSheetPlayer = null;
+						}
+						if (playingIdx[0] == p) {
+							playingIdx[0] = -1;
+						} else {
+							playingIdx[0] = p;
+							musicSheetPlayer = new ExoPlayer.Builder(FliixUploadActivity.this).build();
+							musicSheetPlayer.setMediaItem(MediaItem.fromUri(item[0]));
+							musicSheetPlayer.prepare();
+							musicSheetPlayer.play();
+						}
+						if (rv.getAdapter() != null) rv.getAdapter().notifyDataSetChanged();
+					}
+				});
 				h.itemView.setOnClickListener(new View.OnClickListener() {
 					@Override public void onClick(View v) {
 						pendingUploadSoundUrl = item[0];
@@ -1116,19 +1266,56 @@ public class FliixUploadActivity extends AppCompatActivity {
 			}
 			@Override public int getItemCount() { return sounds.size(); }
 		});
+		mdlg.setOnDismissListener(new DialogInterface.OnDismissListener() {
+			@Override public void onDismiss(DialogInterface dialog) {
+				if (musicSheetPlayer != null) {
+					try { musicSheetPlayer.stop(); musicSheetPlayer.release(); } catch (Exception ignored) {}
+					musicSheetPlayer = null;
+				}
+			}
+		});
 		root.addView(rv);
 		mdlg.setContentView(root);
 		mdlg.show();
 
+		FeedStorageConfig.fetchPostsFromSupabase(new FeedStorageConfig.SupabaseListCallback() {
+			@Override public void onSuccess(ArrayList<HashMap<String, Object>> posts) {
+				if (isFinishing() || isDestroyed() || posts == null) return;
+				for (HashMap<String, Object> p : posts) {
+					String mt = p.get("media_type") != null ? p.get("media_type").toString() : "";
+					if (!"video".equals(mt)) continue;
+					String mu = p.get("media_url") != null ? p.get("media_url").toString().trim() : "";
+					String an = p.get("author_name") != null ? p.get("author_name").toString().trim() : "Pengguna";
+					String aa = p.get("author_avatar") != null ? p.get("author_avatar").toString().trim() : "";
+					String cap = p.get("caption") != null ? p.get("caption").toString() : "";
+					String soundUrl = mu;
+					String soundTitle = "Suara asli - " + an;
+					int sIdx = cap.indexOf("[SOUND:");
+					if (sIdx >= 0) {
+						int eIdx = cap.indexOf("]", sIdx);
+						if (eIdx > sIdx + 7) {
+							String[] parts = cap.substring(sIdx + 7, eIdx).split("\\|", -1);
+							if (parts.length > 0 && !parts[0].trim().isEmpty()) soundUrl = parts[0].trim();
+							if (parts.length > 1 && !parts[1].trim().isEmpty()) soundTitle = parts[1].trim();
+						}
+					}
+					if (!soundUrl.isEmpty() && seenUrls.add(soundUrl)) {
+						sounds.add(new String[]{soundUrl, soundTitle, aa});
+					}
+				}
+				if (rv.getAdapter() != null) rv.getAdapter().notifyDataSetChanged();
+			}
+			@Override public void onError(String message) {}
+		});
+
 		FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("sounds").limitToFirst(50)
 			.addListenerForSingleValueEvent(new ValueEventListener() {
 				@Override public void onDataChange(@NonNull DataSnapshot snapshot) {
-					sounds.clear();
 					for (DataSnapshot ch : snapshot.getChildren()) {
 						String url = ch.child("url").getValue() != null ? ch.child("url").getValue().toString().trim() : "";
 						String title = ch.child("title").getValue() != null ? ch.child("title").getValue().toString().trim() : "Musik";
 						String av = ch.child("avatar").getValue() != null ? ch.child("avatar").getValue().toString().trim() : "";
-						if (!url.isEmpty()) sounds.add(new String[]{url, title, av});
+						if (!url.isEmpty() && seenUrls.add(url)) sounds.add(new String[]{url, title, av});
 					}
 					if (rv.getAdapter() != null) rv.getAdapter().notifyDataSetChanged();
 				}
