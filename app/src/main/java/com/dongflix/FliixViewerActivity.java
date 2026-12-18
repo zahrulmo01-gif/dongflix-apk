@@ -635,7 +635,7 @@ public class FliixViewerActivity extends AppCompatActivity {
 				}
 				et.setText("");
 				String name = fu.getDisplayName() != null && !fu.getDisplayName().isEmpty() ? fu.getDisplayName() : fu.getEmail();
-				FeedStorageConfig.createPostCommentInSupabase(postId, fu.getEmail(), name, "", txt, new FeedStorageConfig.SupabasePostCallback() {
+				FeedStorageConfig.createPostCommentInSupabase(postId, fu.getEmail(), txt, new FeedStorageConfig.SupabasePostCallback() {
 					@Override public void onSuccess() {
 						commentsCnt[0]++;
 						tvComCounter.setText(String.valueOf(commentsCnt[0]));
