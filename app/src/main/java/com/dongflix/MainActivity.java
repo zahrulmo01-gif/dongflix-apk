@@ -10178,7 +10178,7 @@ public class MainActivity extends AppCompatActivity {
 											? new int[]{Color.parseColor("#60A5FA"), Color.parseColor("#60A5FA"), Color.parseColor("#FACC15")}
 											: new int[]{Color.parseColor("#60A5FA"), Color.parseColor("#60A5FA")};
 										final int[] rowIcons = !canDel
-											? new int[]{R.drawable.ic_chat, R.drawable.ic_bookmark, R.drawable.ic_flag}
+											? new int[]{R.drawable.ic_chat, R.drawable.ic_bookmark, android.R.drawable.ic_dialog_alert}
 											: new int[]{R.drawable.ic_chat, R.drawable.ic_bookmark};
 
 										for (int rIdx = 0; rIdx < rowTitles.length; rIdx++) {
@@ -10259,7 +10259,7 @@ public class MainActivity extends AppCompatActivity {
 											delIcWrap.setBackground(diwBg);
 											ImageView ivDel = new ImageView(MainActivity.this);
 											ivDel.setLayoutParams(new FrameLayout.LayoutParams((int) (16 * d), (int) (16 * d), Gravity.CENTER));
-											ivDel.setImageResource(R.drawable.ic_delete);
+											ivDel.setImageResource(android.R.drawable.ic_menu_delete);
 											ivDel.setColorFilter(Color.parseColor("#F87171"), PorterDuff.Mode.SRC_IN);
 											delIcWrap.addView(ivDel);
 											delCard.addView(delIcWrap);
