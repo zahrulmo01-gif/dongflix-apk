@@ -81,6 +81,7 @@ public class ProfileActivity extends AppCompatActivity {
 
 	private Typeface outfitFont;
 	private TextView tvHeaderTitle, tvUsername, tvBio, tvFollowersCount, tvFollowingCount, btnMainAction;
+	private FrameLayout btnProfileChat;
 	private ShimmerTextView tvName;
 	private boolean targetShowKoleksi = true;
 	private boolean targetShowRiwayat = false;
@@ -473,21 +474,55 @@ public class ProfileActivity extends AppCompatActivity {
 		});
 		topSection.addView(statsRow);
 
+		LinearLayout actionRow = new LinearLayout(this);
+		actionRow.setOrientation(LinearLayout.HORIZONTAL);
+		actionRow.setGravity(Gravity.CENTER_VERTICAL);
+		LinearLayout.LayoutParams actRowLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		actRowLp.topMargin = (int) (20 * d);
+		actionRow.setLayoutParams(actRowLp);
+
 		btnMainAction = new TextView(this);
 		btnMainAction.setGravity(Gravity.CENTER);
 		btnMainAction.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
 		btnMainAction.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		LinearLayout.LayoutParams actLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (46 * d));
-		actLp.topMargin = (int) (20 * d);
+		LinearLayout.LayoutParams actLp = new LinearLayout.LayoutParams(0, (int) (46 * d), 1f);
 		btnMainAction.setLayoutParams(actLp);
-		updateMainActionButtonStyle();
 		btnMainAction.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
 				handleMainActionClick();
 			}
 		});
-		topSection.addView(btnMainAction);
+		actionRow.addView(btnMainAction);
+
+		btnProfileChat = new FrameLayout(this);
+		LinearLayout.LayoutParams chatBtnLp = new LinearLayout.LayoutParams((int) (46 * d), (int) (46 * d));
+		chatBtnLp.leftMargin = (int) (10 * d);
+		btnProfileChat.setLayoutParams(chatBtnLp);
+		GradientDrawable chatBg = new GradientDrawable();
+		chatBg.setShape(GradientDrawable.OVAL);
+		chatBg.setColor(Color.parseColor("#181B22"));
+		chatBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
+		btnProfileChat.setBackground(chatBg);
+		ImageView ivProfileChat = new ImageView(this);
+		ivProfileChat.setLayoutParams(new FrameLayout.LayoutParams((int) (20 * d), (int) (20 * d), Gravity.CENTER));
+		ivProfileChat.setImageResource(R.drawable.ic_chat);
+		ivProfileChat.setColorFilter(Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN);
+		btnProfileChat.addView(ivProfileChat);
+		btnProfileChat.setVisibility(View.GONE);
+		btnProfileChat.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				String peer = targetUserKey.replace(",", ".").trim().toLowerCase(Locale.US);
+				if (peer.isEmpty()) return;
+				Intent ci = new Intent(ProfileActivity.this, PrivateChatActivity.class);
+				ci.putExtra("peer_email", peer);
+				startActivity(ci);
+			}
+		});
+		actionRow.addView(btnProfileChat);
+
+		updateMainActionButtonStyle();
+		topSection.addView(actionRow);
 
 		topHeaderFrame.addView(topSection);
 		body.addView(topHeaderFrame);
@@ -793,7 +828,7 @@ public class ProfileActivity extends AppCompatActivity {
 			iv.setImageDrawable(createGridTabIcon(d, Color.WHITE));
 			ivTabKoleksi = iv;
 		} else if (tabIndex == 1) {
-			iv.setImageResource(R.drawable.ic_play);
+			iv.setImageResource(R.drawable.ic_feed_filled);
 			iv.setColorFilter(Color.parseColor("#64748B"), android.graphics.PorterDuff.Mode.SRC_IN);
 			ivTabFliix = iv;
 		} else {
@@ -1037,9 +1072,13 @@ public class ProfileActivity extends AppCompatActivity {
 		if (btnMainAction == null) return;
 		if (isOwnProfile) {
 			btnMainAction.setVisibility(View.GONE);
+			if (btnProfileChat != null) btnProfileChat.setVisibility(View.GONE);
 			return;
 		}
 		btnMainAction.setVisibility(View.VISIBLE);
+		if (btnProfileChat != null) {
+			btnProfileChat.setVisibility(isFollowing ? View.VISIBLE : View.GONE);
+		}
 		float d = getResources().getDisplayMetrics().density;
 		GradientDrawable bg = new GradientDrawable();
 		bg.setCornerRadius(999f);

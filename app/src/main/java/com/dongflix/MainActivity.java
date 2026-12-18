@@ -86,6 +86,7 @@ public class MainActivity extends AppCompatActivity {
 	private static final int REQ_FEED_STORY_IMAGE = 8201;
 	private static final int REQ_FEED_STORY_VIDEO = 8202;
 	private static final int REQ_FEED_POST_IMAGE = 8203;
+	private static final int REQ_FLIIX_UPLOAD = 8210;
 	private static final int REQ_FEED_POST_VIDEO = 8204;
 	private LinearLayout layoutFeed;
 	private RecyclerView recyclerFeedList;
@@ -407,6 +408,10 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	protected void onActivityResult(int requestCode, int resultCode, Intent data) {
 		super.onActivityResult(requestCode, resultCode, data);
+		if (requestCode == REQ_FLIIX_UPLOAD && resultCode == RESULT_OK) {
+			loadFeedPosts();
+			return;
+		}
 		if (requestCode == REQ_DONGHUA_SEARCH && resultCode == RESULT_OK) {
 			selectNavTabByIndex(0, false);
 			return;
@@ -1919,20 +1924,7 @@ public class MainActivity extends AppCompatActivity {
 				if (stRaw.isEmpty()) stRaw = "Ongoing";
 				tvSt.setText(stRaw);
 			}
-			CoverGradientBorderView borderOverlay = null;
-			if (heroCard != null) {
-				View existingBorder = heroCard.findViewWithTag("HERO_GRAD_BORDER");
-				if (existingBorder instanceof CoverGradientBorderView) {
-					borderOverlay = (CoverGradientBorderView) existingBorder;
-				} else {
-					borderOverlay = new CoverGradientBorderView(MainActivity.this, 20f * d, 0.4f * d);
-					borderOverlay.setTag("HERO_GRAD_BORDER");
-					heroCard.addView(borderOverlay, new ViewGroup.LayoutParams(
-						ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-					));
-				}
-			}
-			final CoverGradientBorderView finalBorderOverlay = borderOverlay;
+			final CoverGradientBorderView finalBorderOverlay = null;
 
 			if (img != null && !heroCover.isEmpty() && !isFinishing() && !isDestroyed()) {
 				Glide.with(MainActivity.this).asBitmap().load(Uri.parse(heroCover))
@@ -7741,6 +7733,21 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void showCreatePostSheet() {
+		pauseAllFeedReelsVideos();
+		FirebaseUser fu = FirebaseAuth.getInstance().getCurrentUser();
+		if (fu == null) {
+			DongflixToast.show(this, "Silakan login terlebih dahulu untuk membuat postingan");
+			selectNavTabByIndex(3, true);
+			return;
+		}
+		Intent i = new Intent(this, FliixUploadActivity.class);
+		i.putExtra("author_name", currentDisplayName);
+		i.putExtra("author_username", currentUsername);
+		i.putExtra("author_avatar", currentPhotoUrl);
+		startActivityForResult(i, REQ_FLIIX_UPLOAD);
+	}
+
+	private void showCreatePostSheetLegacyUnused() {
 		pauseAllFeedReelsVideos();
 		FirebaseUser fu = FirebaseAuth.getInstance().getCurrentUser();
 		if (fu == null) {

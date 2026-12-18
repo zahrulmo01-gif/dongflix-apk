@@ -196,6 +196,13 @@ public class FliixSearchActivity extends AppCompatActivity {
 		tvEmpty.setVisibility(View.GONE);
 		body.addView(tvEmpty, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+		final android.widget.ProgressBar pbLoadMore = new android.widget.ProgressBar(this);
+		pbLoadMore.setId(android.R.id.progress);
+		pbLoadMore.setVisibility(View.GONE);
+		FrameLayout.LayoutParams pbLp = new FrameLayout.LayoutParams((int) (28 * d), (int) (28 * d), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+		pbLp.bottomMargin = (int) (14 * d);
+		body.addView(pbLoadMore, pbLp);
+
 		root.addView(body);
 		setContentView(root);
 	}
@@ -290,10 +297,25 @@ public class FliixSearchActivity extends AppCompatActivity {
 				}
 			});
 
-			tvEmpty.setVisibility(scored.isEmpty() ? View.VISIBLE : View.GONE);
+			final boolean isDefaultBrowse = q.isEmpty();
+			final int pageSize = 10;
+			final ArrayList<HashMap<String, Object>> visibleList = new ArrayList<>();
+			if (isDefaultBrowse) {
+				int initEnd = Math.min(pageSize, scored.size());
+				for (int i = 0; i < initEnd; i++) visibleList.add(scored.get(i));
+			} else {
+				visibleList.addAll(scored);
+			}
+			final boolean[] isLoadingMore = new boolean[]{false};
+			final android.widget.ProgressBar pbMore = findViewById(android.R.id.progress);
+			if (pbMore != null) pbMore.setVisibility(View.GONE);
+
+			tvEmpty.setVisibility(visibleList.isEmpty() ? View.VISIBLE : View.GONE);
 			tvEmpty.setText(q.isEmpty() ? "Belum ada video Fliix" : "Video tidak ditemukan");
-			rvResults.setLayoutManager(new GridLayoutManager(this, 2));
-			rvResults.setAdapter(new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+			final GridLayoutManager glm = new GridLayoutManager(this, 2);
+			rvResults.setLayoutManager(glm);
+			rvResults.clearOnScrollListeners();
+			final RecyclerView.Adapter<RecyclerView.ViewHolder> vidAdapter = new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 				@NonNull @Override
 				public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
 					LinearLayout card = new LinearLayout(parent.getContext());
@@ -340,7 +362,7 @@ public class FliixSearchActivity extends AppCompatActivity {
 				}
 
 				@Override public void onBindViewHolder(@NonNull RecyclerView.ViewHolder h, int pos) {
-					final HashMap<String, Object> item = scored.get(pos);
+					final HashMap<String, Object> item = visibleList.get(pos);
 					ImageView ivThumb = h.itemView.findViewById(android.R.id.icon);
 					TextView tvCap = h.itemView.findViewById(android.R.id.text1);
 					TextView tvBadge = h.itemView.findViewById(android.R.id.text2);
@@ -367,8 +389,32 @@ public class FliixSearchActivity extends AppCompatActivity {
 					});
 				}
 
-				@Override public int getItemCount() { return scored.size(); }
-			});
+				@Override public int getItemCount() { return visibleList.size(); }
+			};
+			rvResults.setAdapter(vidAdapter);
+			if (isDefaultBrowse && scored.size() > visibleList.size()) {
+				rvResults.addOnScrollListener(new RecyclerView.OnScrollListener() {
+					@Override public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
+						if (dy <= 0 || isLoadingMore[0] || visibleList.size() >= scored.size()) return;
+						int lastVis = glm.findLastVisibleItemPosition();
+						if (lastVis >= visibleList.size() - 2) {
+							isLoadingMore[0] = true;
+							if (pbMore != null) pbMore.setVisibility(View.VISIBLE);
+							rv.postDelayed(new Runnable() {
+								@Override public void run() {
+									if (isFinishing() || isDestroyed()) return;
+									int start = visibleList.size();
+									int nextEnd = Math.min(scored.size(), start + pageSize);
+									for (int i = start; i < nextEnd; i++) visibleList.add(scored.get(i));
+									vidAdapter.notifyItemRangeInserted(start, nextEnd - start);
+									if (pbMore != null) pbMore.setVisibility(View.GONE);
+									isLoadingMore[0] = false;
+								}
+							}, 350L);
+						}
+					}
+				});
+			}
 		} else {
 			final ArrayList<String[]> matched = new ArrayList<>();
 			for (String[] u : allUsers) {
