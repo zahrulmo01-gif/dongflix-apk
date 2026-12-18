@@ -3172,7 +3172,7 @@ public class WatchActivity extends AppCompatActivity {
 			}
 		});
 
-		activeCommentSheetAdapter = new CommentListAdapter(
+		activeCommentSheetAdapter = new TikTokCommentAdapter(
 			mainCommentList,
 			repliesByParentMap,
 			new OnCommentActionListener() {
@@ -5638,8 +5638,9 @@ public class WatchActivity extends AppCompatActivity {
 						getWindow().getDecorView().getWindowVisibleDisplayFrame(visibleFrame);
 
 						int playerBottom = 0;
-						View anchorView = (bottomDivider != null && bottomDivider.getVisibility() == View.VISIBLE)
-							? bottomDivider
+						View dividerContainer = findViewById(R.id.dividerContainer);
+						View anchorView = (dividerContainer != null && dividerContainer.getVisibility() == View.VISIBLE)
+							? dividerContainer
 							: layoutPlayer;
 						if (anchorView != null) {
 							int[] loc = new int[2];
@@ -6584,7 +6585,6 @@ public class WatchActivity extends AppCompatActivity {
 		}
 
 		isMinimizedToMiniPlayer = true;
-		DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
 		mgr.isMiniPlayerActive = true;
 		mgr.activeSlug = currentSlug;
 		mgr.activeTitle = detailTitle.isEmpty() ? (textJudul != null ? textJudul.getText().toString() : "Dongflix") : detailTitle;
@@ -8493,7 +8493,6 @@ public class WatchActivity extends AppCompatActivity {
 		if (mediaPlayer != null) {
 						try {
 							mediaPlayer.setSurface(playerSurface);
-							DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
 							mgr.releasePersistentMiniSurface();
 							if (isResumingFromMiniPlayer && mgr.anchorPlaybackPosMs > 0 && mgr.anchorElapsedMs > 0L) {
 								int expectedPos = mgr.anchorPlaybackPosMs + (int) Math.max(0L, android.os.SystemClock.elapsedRealtime() - mgr.anchorElapsedMs);
