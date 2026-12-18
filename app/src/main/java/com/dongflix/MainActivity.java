@@ -41,6 +41,7 @@ public class MainActivity extends AppCompatActivity {
 	private static final String FIREBASE_DB_URL = "https://donghu-91808-default-rtdb.asia-southeast1.firebasedatabase.app";
 	private static final String CATALOG_URL = "https://dongflix-api1.zahrulmo01.workers.dev/";
 	private static final int REQ_EDIT_PROFILE = 405;
+	private static final int REQ_DONGHUA_SEARCH = 406;
 	private String currentUserKey = "";
 	private String currentUserEmail = "";
 	private String currentDisplayName = "R Z";
@@ -400,6 +401,10 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	protected void onActivityResult(int requestCode, int resultCode, Intent data) {
 		super.onActivityResult(requestCode, resultCode, data);
+		if (requestCode == REQ_DONGHUA_SEARCH && resultCode == RESULT_OK) {
+			selectNavTabByIndex(0, false);
+			return;
+		}
 		if (requestCode == REQ_EDIT_PROFILE && resultCode == RESULT_OK) {
 			FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
 			if (user != null) {
@@ -5076,7 +5081,7 @@ public class MainActivity extends AppCompatActivity {
 			btnHeaderSearch.setOnClickListener(new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
-					startActivity(new Intent(MainActivity.this, DonghuaSearchActivity.class));
+					startActivityForResult(new Intent(MainActivity.this, DonghuaSearchActivity.class), REQ_DONGHUA_SEARCH);
 				}
 			});
 		}
@@ -5610,7 +5615,7 @@ public class MainActivity extends AppCompatActivity {
 			btnCircleSearch.setOnClickListener(new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
-					startActivity(new Intent(MainActivity.this, DonghuaSearchActivity.class));
+					startActivityForResult(new Intent(MainActivity.this, DonghuaSearchActivity.class), REQ_DONGHUA_SEARCH);
 				}
 			});
 		}

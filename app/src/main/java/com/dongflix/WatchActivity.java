@@ -2450,7 +2450,8 @@ public class WatchActivity extends AppCompatActivity {
 			View v = queue.poll();
 			if (v instanceof TextView) {
 				TextView tv = (TextView) v;
-				tv.setTypeface(tf, Typeface.NORMAL);
+				boolean isTitleBold = (tv.getId() == R.id.textJudul || tv.getId() == R.id.textview85);
+				tv.setTypeface(tf, isTitleBold ? Typeface.BOLD : Typeface.NORMAL);
 				if (tv.getId() == R.id.textJudul) {
 					tv.setAllCaps(false);
 				}
@@ -5091,12 +5092,14 @@ public class WatchActivity extends AppCompatActivity {
 			btnSortEpisodes.setBackground(sortBg);
 		}
 
+		float d = getResources().getDisplayMetrics().density;
 		View[] actionPills = {pillLikeDislike, btnActionFavorite, btnActionServer, btnActionDownload, btnActionShare, btnActionReport};
 		for (View btn : actionPills) {
 			if (btn != null) {
 				GradientDrawable btnBg = new GradientDrawable();
 				btnBg.setCornerRadius(100f);
 				btnBg.setColor(Color.parseColor("#12141A"));
+				btnBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
 				btn.setBackground(btnBg);
 			}
 		}
@@ -5827,107 +5830,233 @@ public class WatchActivity extends AppCompatActivity {
 		}
 
 		final Dialog[] dialogHolder = new Dialog[1];
-		float d = getResources().getDisplayMetrics().density;
+		final float d = getResources().getDisplayMetrics().density;
 
 		LinearLayout root = new LinearLayout(this);
 		root.setOrientation(LinearLayout.VERTICAL);
-		root.setPadding((int)(20 * d), (int)(12 * d), (int)(20 * d), (int)(24 * d));
+		root.setPadding((int)(18 * d), (int)(12 * d), (int)(18 * d), (int)(20 * d));
 
 		GradientDrawable sheetBg = new GradientDrawable();
-		sheetBg.setColor(Color.parseColor("#111318"));
+		sheetBg.setColor(Color.parseColor("#181A26"));
 		sheetBg.setCornerRadii(new float[]{22 * d, 22 * d, 22 * d, 22 * d, 0, 0, 0, 0});
 		root.setBackground(sheetBg);
 
 		View handle = new View(this);
 		LinearLayout.LayoutParams handleLp = new LinearLayout.LayoutParams((int)(38 * d), (int)(4 * d));
 		handleLp.gravity = Gravity.CENTER_HORIZONTAL;
-		handleLp.bottomMargin = (int)(12 * d);
+		handleLp.bottomMargin = (int)(14 * d);
 		handle.setLayoutParams(handleLp);
 		GradientDrawable handleBg = new GradientDrawable();
-		handleBg.setColor(Color.parseColor("#1E222B"));
+		handleBg.setColor(Color.parseColor("#475569"));
 		handleBg.setCornerRadius(100f);
 		handle.setBackground(handleBg);
 		root.addView(handle);
 
-		root.addView(buildAdaptiveHeader("Semua Episode (" + episodeList.size() + ")", dialogHolder));
+		// Header: "Semua Episode" + "<Title> • <N> episode" + circular close button
+		LinearLayout headRow = new LinearLayout(this);
+		headRow.setOrientation(LinearLayout.HORIZONTAL);
+		headRow.setGravity(Gravity.CENTER_VERTICAL);
+		LinearLayout.LayoutParams hrLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		hrLp.bottomMargin = (int)(14 * d);
+		headRow.setLayoutParams(hrLp);
 
-		ScrollView scrollView = new ScrollView(this);
+		LinearLayout titleCol = new LinearLayout(this);
+		titleCol.setOrientation(LinearLayout.VERTICAL);
+		titleCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+		TextView tvHead = new TextView(this);
+		tvHead.setText("Semua Episode");
+		tvHead.setTextColor(Color.WHITE);
+		tvHead.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+		tvHead.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		titleCol.addView(tvHead);
+
+		String showTitle = !detailTitle.isEmpty() ? detailTitle
+			: (textJudul != null ? textJudul.getText().toString().trim() : "Donghua");
+		TextView tvSub = new TextView(this);
+		tvSub.setText(showTitle + " • " + episodeList.size() + " episode");
+		tvSub.setTextColor(Color.parseColor("#94A3B8"));
+		tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tvSub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvSub.setMaxLines(1);
+		tvSub.setEllipsize(TextUtils.TruncateAt.END);
+		LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		subLp.topMargin = (int)(2 * d);
+		tvSub.setLayoutParams(subLp);
+		titleCol.addView(tvSub);
+		headRow.addView(titleCol);
+
+		TextView btnClose = new TextView(this);
+		btnClose.setText("✕");
+		btnClose.setTextColor(Color.WHITE);
+		btnClose.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		btnClose.setGravity(Gravity.CENTER);
+		btnClose.setLayoutParams(new LinearLayout.LayoutParams((int)(32 * d), (int)(32 * d)));
+		GradientDrawable closeBg = new GradientDrawable();
+		closeBg.setShape(GradientDrawable.OVAL);
+		closeBg.setColor(Color.parseColor("#2A2D3D"));
+		btnClose.setBackground(closeBg);
+		btnClose.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				if (dialogHolder[0] != null) dialogHolder[0].dismiss();
+			}
+		});
+		headRow.addView(btnClose);
+		root.addView(headRow);
+
+		// Range pills (chunks of 100)
+		final int total = episodeList.size();
+		final int chunkSize = 100;
+		final int numRanges = Math.max(1, (int) Math.ceil((double) total / chunkSize));
+		final int[] activeRange = new int[]{Math.max(0, Math.min(numRanges - 1, currentEpisodeIndex / chunkSize))};
+
+		final HorizontalScrollView rangeScroll = new HorizontalScrollView(this);
+		rangeScroll.setHorizontalScrollBarEnabled(false);
+		LinearLayout.LayoutParams rscLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		rscLp.bottomMargin = (int)(14 * d);
+		rangeScroll.setLayoutParams(rscLp);
+		final LinearLayout rangeRow = new LinearLayout(this);
+		rangeRow.setOrientation(LinearLayout.HORIZONTAL);
+		rangeScroll.addView(rangeRow);
+		root.addView(rangeScroll);
+
+		final ScrollView scrollView = new ScrollView(this);
 		scrollView.setVerticalScrollBarEnabled(false);
-
-		LinearLayout gridContainer = new LinearLayout(this);
+		final LinearLayout gridContainer = new LinearLayout(this);
 		gridContainer.setOrientation(LinearLayout.VERTICAL);
 		scrollView.addView(gridContainer);
 
-		int columns = isLandscapeOrFullscreen() ? 4 : 5;
-		int total = episodeList.size();
-		int rows = (int) Math.ceil((double) total / columns);
+		final int columns = isLandscapeOrFullscreen() ? 8 : 6;
 		final View[] activeRowRef = new View[1];
 
-		for (int r = 0; r < rows; r++) {
-			LinearLayout rowLayout = new LinearLayout(this);
-			rowLayout.setOrientation(LinearLayout.HORIZONTAL);
-			LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.MATCH_PARENT,
-				ViewGroup.LayoutParams.WRAP_CONTENT
-			);
-			rowLp.bottomMargin = (int)(10 * d);
-			rowLayout.setLayoutParams(rowLp);
+		final Runnable[] renderRangeGridRef = new Runnable[]{null};
+		final Runnable renderRangeGrid = new Runnable() {
+			@Override public void run() {
+				rangeRow.removeAllViews();
+				for (int rIdx = 0; rIdx < numRanges; rIdx++) {
+					final int rangeI = rIdx;
+					int startNum = (rIdx * chunkSize) + 1;
+					int endNum = Math.min(total, (rIdx + 1) * chunkSize);
+					boolean isSelRange = (rIdx == activeRange[0]);
 
-			for (int c = 0; c < columns; c++) {
-				final int epIdx = (r * columns) + c;
-				LinearLayout.LayoutParams cellLp = new LinearLayout.LayoutParams(0, (int)(46 * d), 1f);
-				if (c < columns - 1) cellLp.rightMargin = (int)(8 * d);
-
-				if (epIdx < total) {
-					boolean isActive = (epIdx == currentEpisodeIndex);
-					if (isActive) {
-						activeRowRef[0] = rowLayout;
+					TextView pill = new TextView(WatchActivity.this);
+					pill.setText(startNum + "-" + endNum);
+					pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+					pill.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+					pill.setTextColor(isSelRange ? Color.parseColor("#0B0C10") : Color.parseColor("#CBD5E1"));
+					pill.setPadding((int)(14 * d), (int)(7 * d), (int)(14 * d), (int)(7 * d));
+					GradientDrawable pBg;
+					if (isSelRange) {
+						pBg = new GradientDrawable(
+							GradientDrawable.Orientation.TL_BR,
+							new int[]{Color.parseColor("#60A5FA"), Color.parseColor("#E0F2FE")}
+						);
+					} else {
+						pBg = new GradientDrawable();
+						pBg.setColor(Color.parseColor("#252738"));
 					}
-					HashMap<String, Object> itemData = episodeList.get(epIdx);
-
-					String epLabel = String.valueOf(epIdx + 1);
-					if (itemData.containsKey("episode") && itemData.get("episode") != null) {
-						epLabel = itemData.get("episode").toString().replace("Ep ", "").replace("Eps ", "").trim();
-					} else if (itemData.containsKey("title") && itemData.get("title") != null) {
-						String parsedNum = itemData.get("title").toString().replaceAll("[^0-9]", "").trim();
-						if (!parsedNum.isEmpty()) epLabel = parsedNum;
-					}
-
-					TextView cellBtn = new TextView(this);
-					cellBtn.setLayoutParams(cellLp);
-					cellBtn.setGravity(Gravity.CENTER);
-					cellBtn.setText(epLabel);
-					cellBtn.setTextSize(14f);
-					cellBtn.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-					cellBtn.setTextColor(isActive ? Color.WHITE : Color.parseColor("#CBD5E1"));
-
-					GradientDrawable cellBg = new GradientDrawable();
-					cellBg.setCornerRadius(10 * d);
-					cellBg.setColor(isActive ? ThemeAccentHelper.getPrimaryColor(WatchActivity.this) : Color.parseColor("#1B1F2A"));
-					if (!isActive) {
-						cellBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1FFFFFFF"));
-					}
-					cellBtn.setBackground(cellBg);
-
-					cellBtn.setOnClickListener(new View.OnClickListener() {
-						@Override
-						public void onClick(View v) {
-							if (dialogHolder[0] != null) dialogHolder[0].dismiss();
-							if (currentEpisodeIndex != epIdx || mediaPlayer == null || !mediaPlayer.isPlaying()) {
-								playEpisodeByIndex(epIdx, 0);
-							}
+					pBg.setCornerRadius(100f);
+					pill.setBackground(pBg);
+					LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(
+						ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+					);
+					pLp.rightMargin = (int)(8 * d);
+					pill.setLayoutParams(pLp);
+					pill.setOnClickListener(new View.OnClickListener() {
+						@Override public void onClick(View v) {
+							activeRange[0] = rangeI;
+							if (renderRangeGridRef[0] != null) renderRangeGridRef[0].run();
 						}
 					});
+					rangeRow.addView(pill);
+				}
 
-					rowLayout.addView(cellBtn);
-				} else {
-					View spacer = new View(this);
-					spacer.setLayoutParams(cellLp);
-					rowLayout.addView(spacer);
+				gridContainer.removeAllViews();
+				activeRowRef[0] = null;
+				int startIdx = activeRange[0] * chunkSize;
+				int endIdx = Math.min(total, startIdx + chunkSize);
+				int countInRange = Math.max(0, endIdx - startIdx);
+				int rows = (int) Math.ceil((double) countInRange / columns);
+
+				for (int r = 0; r < rows; r++) {
+					LinearLayout rowLayout = new LinearLayout(WatchActivity.this);
+					rowLayout.setOrientation(LinearLayout.HORIZONTAL);
+					LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+						ViewGroup.LayoutParams.MATCH_PARENT,
+						ViewGroup.LayoutParams.WRAP_CONTENT
+					);
+					rowLp.bottomMargin = (int)(9 * d);
+					rowLayout.setLayoutParams(rowLp);
+
+					for (int c = 0; c < columns; c++) {
+						final int epIdx = startIdx + (r * columns) + c;
+						LinearLayout.LayoutParams cellLp = new LinearLayout.LayoutParams(0, (int)(48 * d), 1f);
+						if (c < columns - 1) cellLp.rightMargin = (int)(9 * d);
+
+						if (epIdx < endIdx) {
+							boolean isActive = (epIdx == currentEpisodeIndex);
+							if (isActive) activeRowRef[0] = rowLayout;
+							HashMap<String, Object> itemData = episodeList.get(epIdx);
+
+							String epLabel = String.valueOf(epIdx + 1);
+							if (itemData.containsKey("episode") && itemData.get("episode") != null) {
+								epLabel = itemData.get("episode").toString().replace("Ep ", "").replace("Eps ", "").trim();
+							} else if (itemData.containsKey("title") && itemData.get("title") != null) {
+								String parsedNum = itemData.get("title").toString().replaceAll("[^0-9]", "").trim();
+								if (!parsedNum.isEmpty()) epLabel = parsedNum;
+							}
+
+							TextView cellBtn = new TextView(WatchActivity.this);
+							cellBtn.setLayoutParams(cellLp);
+							cellBtn.setGravity(Gravity.CENTER);
+							cellBtn.setText(epLabel);
+							cellBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+							cellBtn.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+							cellBtn.setTextColor(isActive ? Color.parseColor("#0B0C10") : Color.WHITE);
+
+							GradientDrawable cellBg;
+							if (isActive) {
+								cellBg = new GradientDrawable(
+									GradientDrawable.Orientation.TL_BR,
+									new int[]{Color.parseColor("#60A5FA"), Color.parseColor("#E0F2FE")}
+								);
+							} else {
+								cellBg = new GradientDrawable();
+								cellBg.setColor(Color.parseColor("#222434"));
+								cellBg.setStroke(Math.max(1, (int)(1 * d)), Color.parseColor("#1AFFFFFF"));
+							}
+							cellBg.setCornerRadius(12 * d);
+							cellBtn.setBackground(cellBg);
+
+							cellBtn.setOnClickListener(new View.OnClickListener() {
+								@Override
+								public void onClick(View v) {
+									if (dialogHolder[0] != null) dialogHolder[0].dismiss();
+									if (currentEpisodeIndex != epIdx || mediaPlayer == null || !mediaPlayer.isPlaying()) {
+										playEpisodeByIndex(epIdx, 0);
+									}
+								}
+							});
+
+							rowLayout.addView(cellBtn);
+						} else {
+							View spacer = new View(WatchActivity.this);
+							spacer.setLayoutParams(cellLp);
+							rowLayout.addView(spacer);
+						}
+					}
+					gridContainer.addView(rowLayout);
 				}
 			}
-			gridContainer.addView(rowLayout);
-		}
+		};
+		renderRangeGridRef[0] = renderRangeGrid;
+		renderRangeGrid.run();
 
 		root.addView(scrollView);
 		dialogHolder[0] = createAdaptiveSheetDialog(root);
@@ -8297,7 +8426,19 @@ public class WatchActivity extends AppCompatActivity {
 
 		TextView btnSeeAllEpisodes = findViewById(R.id.textview85);
 		if (btnSeeAllEpisodes != null) {
+			float dSee = getResources().getDisplayMetrics().density;
 			btnSeeAllEpisodes.setTextColor(Color.parseColor("#38BDF8"));
+			btnSeeAllEpisodes.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+			btnSeeAllEpisodes.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+			Drawable chev = resolveVectorDrawable("ic_chevron_right", null);
+			if (chev != null) {
+				chev = chev.mutate();
+				chev.setColorFilter(Color.parseColor("#38BDF8"), PorterDuff.Mode.SRC_IN);
+				int icSz = (int) (13 * dSee);
+				chev.setBounds(0, 0, icSz, icSz);
+				btnSeeAllEpisodes.setCompoundDrawables(null, null, chev, null);
+				btnSeeAllEpisodes.setCompoundDrawablePadding((int) (3 * dSee));
+			}
 			btnSeeAllEpisodes.setOnClickListener(new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
@@ -8587,11 +8728,10 @@ public class WatchActivity extends AppCompatActivity {
 			final View itemView = _holder.itemView;
 			final float density = itemView.getContext().getResources().getDisplayMetrics().density;
 
-			int widthPx = (int) (54 * density);
-			int heightPx = (int) (44 * density);
+			int boxPx = (int) (46 * density);
 			int marginEndPx = (int) (8 * density);
 
-			RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(widthPx, heightPx);
+			RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(boxPx, boxPx);
 			params.setMarginEnd(marginEndPx);
 			itemView.setLayoutParams(params);
 
@@ -8606,10 +8746,11 @@ public class WatchActivity extends AppCompatActivity {
 				if (tvEpisode != null) {
 					tvEpisode.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
 					tvEpisode.setTextColor(0xFFFFFFFF);
-					tvEpisode.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+					tvEpisode.setTypeface(getOutfitTypeface(), Typeface.BOLD);
 				}
 			} else {
 				itemBg.setColor(Color.parseColor("#12141A"));
+				itemBg.setStroke(Math.max(1, (int) (1 * density)), Color.parseColor("#24FFFFFF"));
 				if (tvEpisode != null) {
 					tvEpisode.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
 					tvEpisode.setTextColor(0xFFCBD5E1);

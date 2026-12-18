@@ -147,7 +147,10 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 		ivBack.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
 		btnBack.addView(ivBack);
 		btnBack.setOnClickListener(new View.OnClickListener() {
-			@Override public void onClick(View v) { finish(); }
+			@Override public void onClick(View v) {
+				setResult(RESULT_OK);
+				finish();
+			}
 		});
 		topBar.addView(btnBack);
 
@@ -204,39 +207,6 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 		});
 		searchBarContainer.addView(btnClearSearch);
 		topBar.addView(searchBarContainer);
-
-		// Filter button on the right
-		LinearLayout btnFilter = new LinearLayout(this);
-		btnFilter.setOrientation(LinearLayout.HORIZONTAL);
-		btnFilter.setGravity(Gravity.CENTER);
-		btnFilter.setPadding((int) (12 * d), 0, (int) (12 * d), 0);
-		LinearLayout.LayoutParams flLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (int) (48 * d));
-		flLp.leftMargin = (int) (8 * d);
-		btnFilter.setLayoutParams(flLp);
-		GradientDrawable flBg = new GradientDrawable();
-		flBg.setColor(Color.parseColor("#111318"));
-		flBg.setCornerRadius(100f);
-		flBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
-		btnFilter.setBackground(flBg);
-
-		ImageView ivFilter = new ImageView(this);
-		LinearLayout.LayoutParams ifLp = new LinearLayout.LayoutParams((int) (15 * d), (int) (15 * d));
-		ifLp.rightMargin = (int) (6 * d);
-		ivFilter.setLayoutParams(ifLp);
-		ivFilter.setImageResource(R.drawable.ic_sort);
-		ivFilter.setColorFilter(Color.parseColor("#38BDF8"), PorterDuff.Mode.SRC_IN);
-		btnFilter.addView(ivFilter);
-
-		TextView tvFilter = new TextView(this);
-		tvFilter.setText("Filter");
-		tvFilter.setTextColor(Color.WHITE);
-		tvFilter.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-		tvFilter.setTypeface(outfitFont, Typeface.BOLD);
-		btnFilter.addView(tvFilter);
-		btnFilter.setOnClickListener(new View.OnClickListener() {
-			@Override public void onClick(View v) { openFilterSheet(); }
-		});
-		topBar.addView(btnFilter);
 		root.addView(topBar);
 
 		// Discovery ScrollView (shown when query & filters are empty)
@@ -726,12 +696,18 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 		} catch (Exception ignored) {}
 	}
 
+	@Override
+	public void onBackPressed() {
+		setResult(RESULT_OK);
+		super.onBackPressed();
+	}
+
 	private void addRecentQuery(String q) {
 		String clean = q.trim();
 		if (clean.isEmpty()) return;
 		recentQueries.remove(clean);
 		recentQueries.add(0, clean);
-		while (recentQueries.size() > 8) recentQueries.remove(recentQueries.size() - 1);
+		while (recentQueries.size() > 5) recentQueries.remove(recentQueries.size() - 1);
 		saveRecentQueries();
 		renderRecentQueries();
 	}
@@ -746,7 +722,8 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 		}
 		recentSection.setVisibility(View.VISIBLE);
 		float d = getResources().getDisplayMetrics().density;
-		for (int i = 0; i < recentQueries.size(); i++) {
+		int maxShow = Math.min(5, recentQueries.size());
+		for (int i = 0; i < maxShow; i++) {
 			final String q = recentQueries.get(i);
 			LinearLayout row = new LinearLayout(this);
 			row.setOrientation(LinearLayout.HORIZONTAL);
@@ -809,7 +786,7 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 			});
 			recentListContainer.addView(row);
 
-			if (i < recentQueries.size() - 1) {
+			if (i < maxShow - 1) {
 				View div = new View(this);
 				div.setBackgroundColor(Color.parseColor("#14FFFFFF"));
 				recentListContainer.addView(div, new LinearLayout.LayoutParams(
