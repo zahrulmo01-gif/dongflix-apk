@@ -622,9 +622,10 @@
 
 								<ImageView
 									android:id="@+id/iconActionLike"
-									android:layout_width="16dp"
-									android:layout_height="16dp"
-									android:scaleType="fitCenter" />
+									android:layout_width="17dp"
+									android:layout_height="17dp"
+									android:scaleType="fitCenter"
+									android:src="@drawable/ic_watch_like" />
 
 								<TextView
 									android:id="@+id/textLikeCount"
@@ -654,9 +655,10 @@
 
 								<ImageView
 									android:id="@+id/iconActionDislike"
-									android:layout_width="16dp"
-									android:layout_height="16dp"
-									android:scaleType="fitCenter" />
+									android:layout_width="17dp"
+									android:layout_height="17dp"
+									android:scaleType="fitCenter"
+									android:src="@drawable/ic_watch_unlike" />
 
 								<TextView
 									android:id="@+id/textDislikeCount"
@@ -685,8 +687,8 @@
 
 							<ImageView
 								android:id="@+id/iconActionFavorite"
-								android:layout_width="16dp"
-								android:layout_height="16dp"
+								android:layout_width="17dp"
+								android:layout_height="17dp"
 								android:scaleType="fitCenter" />
 
 							<TextView
@@ -713,8 +715,9 @@
 
 							<ImageView
 								android:id="@+id/imageActionServer"
-								android:layout_width="16dp"
-								android:layout_height="16dp"
+								android:layout_width="17dp"
+								android:layout_height="17dp"
+								android:scaleType="fitCenter"
 								android:src="@drawable/ic_server" />
 
 							<TextView
@@ -748,8 +751,9 @@
 
 								<ImageView
 									android:id="@+id/imageActionDownload"
-									android:layout_width="16dp"
-									android:layout_height="16dp"
+									android:layout_width="17dp"
+									android:layout_height="17dp"
+									android:scaleType="fitCenter"
 									android:src="@drawable/ic_download" />
 
 								<TextView
@@ -788,8 +792,9 @@
 
 							<ImageView
 								android:id="@+id/imageActionShare"
-								android:layout_width="16dp"
-								android:layout_height="16dp"
+								android:layout_width="17dp"
+								android:layout_height="17dp"
+								android:scaleType="fitCenter"
 								android:src="@drawable/ic_share" />
 
 							<TextView
@@ -816,8 +821,9 @@
 
 							<ImageView
 								android:id="@+id/imageActionReport"
-								android:layout_width="16dp"
-								android:layout_height="16dp"
+								android:layout_width="17dp"
+								android:layout_height="17dp"
+								android:scaleType="fitCenter"
 								android:src="@drawable/ic_report" />
 
 							<TextView

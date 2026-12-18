@@ -542,6 +542,10 @@ public class MainActivity extends AppCompatActivity {
 			.replace("â€“", "-")
 			.replaceAll("\\[[^\\x20-\\x7E]+\\]", "")
 			.replaceAll("[^\\x20-\\x7E\\n]", "")
+			.replaceAll("(?is)Anichin\\s+Situs\\s+Streaming\\s+Donghua\\s+dan\\s+Anime\\s+Subtitle\\s+Indonesia", "")
+			.replaceAll("(?is)Anichin\\s+adalah\\s+salah\\s+satu\\s+situs\\s+streaming\\s+terbaik\\s+yang\\s+menyediakan\\s+berbagai\\s+serial\\s+donghua\\s*\\(animasi\\s+China\\)\\s*dengan\\s+subtitle\\s+Indonesia\\.?", "")
+			.replaceAll("(?is)Support\\s+Kami\\s+dengan\\s+cara\\s+Klik\\s+anichin\\.co\\s+lalu\\s+masuk\\s+lagi,?\\s*Terima\\s*kasih\\.?", "")
+			.replaceAll("\\n{3,}", "\n\n")
 			.trim();
 	}
 

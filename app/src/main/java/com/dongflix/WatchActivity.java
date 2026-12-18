@@ -347,6 +347,19 @@ public class WatchActivity extends AppCompatActivity {
 		return v + " ditonton";
 	}
 
+	private String cleanSynopsisText(String raw) {
+		if (raw == null) return "";
+		String cleaned = raw
+				.replaceAll("\\[[^\\x20-\\x7E]+\\]", "")
+				.replaceAll("[^\\x20-\\x7E\\n]", "")
+				.replaceAll("(?is)Anichin\\s+Situs\\s+Streaming\\s+Donghua\\s+dan\\s+Anime\\s+Subtitle\\s+Indonesia", "")
+				.replaceAll("(?is)Anichin\\s+adalah\\s+salah\\s+satu\\s+situs\\s+streaming\\s+terbaik\\s+yang\\s+menyediakan\\s+berbagai\\s+serial\\s+donghua\\s*\\(animasi\\s+China\\)\\s*dengan\\s+subtitle\\s+Indonesia\\.?", "")
+				.replaceAll("(?is)Support\\s+Kami\\s+dengan\\s+cara\\s+Klik\\s+anichin\\.co\\s+lalu\\s+masuk\\s+lagi,?\\s*Terima\\s*kasih\\.?", "")
+				.replaceAll("\\n{3,}", "\n\n")
+				.trim();
+		return cleaned;
+	}
+
 	private String formatServerDisplayName(String rawName) {
 		if (rawName == null || rawName.trim().isEmpty()) return "DF Server";
 		String low = rawName.trim().toLowerCase(Locale.US);
@@ -488,8 +501,14 @@ public class WatchActivity extends AppCompatActivity {
 		float stroke = Math.max(1.5f, 1.5f * d);
 		if (iconMetaDuration != null) iconMetaDuration.setImageDrawable(createUiIconDrawable(3, Color.parseColor("#9CA3AF"), stroke));
 		if (iconMetaViews != null) iconMetaViews.setImageDrawable(createUiIconDrawable(4, Color.parseColor("#9CA3AF"), stroke));
-		if (iconActionLike != null) iconActionLike.setImageDrawable(createUiIconDrawable(6, Color.parseColor("#E5E7EB"), stroke));
-		if (iconActionDislike != null) iconActionDislike.setImageDrawable(createUiIconDrawable(7, Color.parseColor("#E5E7EB"), stroke));
+		if (iconActionLike != null) {
+			iconActionLike.setImageResource(R.drawable.ic_watch_like);
+			iconActionLike.setColorFilter(Color.parseColor("#E5E7EB"), PorterDuff.Mode.SRC_IN);
+		}
+		if (iconActionDislike != null) {
+			iconActionDislike.setImageResource(R.drawable.ic_watch_unlike);
+			iconActionDislike.setColorFilter(Color.parseColor("#E5E7EB"), PorterDuff.Mode.SRC_IN);
+		}
 		if (iconActionFavorite != null) iconActionFavorite.setImageDrawable(createUiIconDrawable(8, Color.parseColor("#E5E7EB"), stroke));
 	}
 
@@ -754,18 +773,18 @@ public class WatchActivity extends AppCompatActivity {
 			textDislikeCount.setTextColor(disliked ? Color.parseColor("#F87171") : Color.parseColor("#E5E7EB"));
 		}
 		if (iconActionLike != null) {
-			iconActionLike.setImageDrawable(createUiIconDrawable(
-				6,
+			iconActionLike.setImageResource(R.drawable.ic_watch_like);
+			iconActionLike.setColorFilter(
 				liked ? Color.parseColor("#38BDF8") : Color.parseColor("#E5E7EB"),
-				stroke
-			));
+				PorterDuff.Mode.SRC_IN
+			);
 		}
 		if (iconActionDislike != null) {
-			iconActionDislike.setImageDrawable(createUiIconDrawable(
-				7,
+			iconActionDislike.setImageResource(R.drawable.ic_watch_unlike);
+			iconActionDislike.setColorFilter(
 				disliked ? Color.parseColor("#F87171") : Color.parseColor("#E5E7EB"),
-				stroke
-			));
+				PorterDuff.Mode.SRC_IN
+			);
 		}
 	}
 
@@ -5033,10 +5052,7 @@ public class WatchActivity extends AppCompatActivity {
 					JSONObject obj = jsonArray.getJSONObject(i);
 					if (targetSlug.equals(obj.optString("slug"))) {
 						detailTitle = obj.optString("title");
-						detailSynopsis = obj.optString("synopsis")
-								.replaceAll("\\[[^\\x20-\\x7E]+\\]", "")
-								.replaceAll("[^\\x20-\\x7E\\n]", "")
-								.trim();
+						detailSynopsis = cleanSynopsisText(obj.optString("synopsis"));
 						detailStatus = obj.optString("status", "Ongoing");
 						if (detailStatus.isEmpty()) detailStatus = "Ongoing";
 
@@ -6189,8 +6205,9 @@ public class WatchActivity extends AppCompatActivity {
 		infoHeaderRow.addView(rightCol);
 		content.addView(infoHeaderRow);
 
+		String cleanSinopsis = cleanSynopsisText(detailSynopsis);
 		TextView tvSinopsisBody = new TextView(this);
-		tvSinopsisBody.setText(detailSynopsis.isEmpty() ? "Sinopsis belum tersedia untuk donghua ini." : detailSynopsis);
+		tvSinopsisBody.setText(cleanSinopsis.isEmpty() ? "Sinopsis belum tersedia untuk donghua ini." : cleanSinopsis);
 		tvSinopsisBody.setTextColor(Color.parseColor("#9CA3AF"));
 		tvSinopsisBody.setTextSize(13.5f);
 		tvSinopsisBody.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
