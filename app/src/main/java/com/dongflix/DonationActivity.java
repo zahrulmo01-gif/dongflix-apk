@@ -52,6 +52,9 @@ public class DonationActivity extends AppCompatActivity {
 	private Bitmap currentQrBitmap;
 
 	private LinearLayout verifiedBanner;
+	private LinearLayout adminPendingSection;
+	private LinearLayout adminPendingList;
+	private boolean isAdminAccount = false;
 	private ImageView ivQr;
 	private TextView tvQrNominal;
 	private TextView tvUploadLabel;
@@ -203,6 +206,27 @@ public class DonationActivity extends AppCompatActivity {
 		tvVerInfo.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		verifiedBanner.addView(tvVerInfo);
 		body.addView(verifiedBanner);
+
+		// Admin Pending Donations Section (hanya muncul untuk admin)
+		adminPendingSection = createCard(d);
+		adminPendingSection.setVisibility(View.GONE);
+		LinearLayout.LayoutParams apLp = (LinearLayout.LayoutParams) adminPendingSection.getLayoutParams();
+		apLp.bottomMargin = (int) (14 * d);
+		adminPendingSection.setLayoutParams(apLp);
+		TextView tvAdminTitle = new TextView(this);
+		tvAdminTitle.setText("Admin: Konfirmasi Donasi Pending");
+		tvAdminTitle.setTextColor(Color.parseColor("#FDE047"));
+		tvAdminTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+		tvAdminTitle.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		adminPendingSection.addView(tvAdminTitle);
+
+		adminPendingList = new LinearLayout(this);
+		adminPendingList.setOrientation(LinearLayout.VERTICAL);
+		LinearLayout.LayoutParams aplLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		aplLp.topMargin = (int) (10 * d);
+		adminPendingList.setLayoutParams(aplLp);
+		adminPendingSection.addView(adminPendingList);
+		body.addView(adminPendingSection);
 
 		// Card Keunggulan & Fitur Donatur
 		LinearLayout perksCard = createCard(d);
@@ -612,6 +636,13 @@ public class DonationActivity extends AppCompatActivity {
 				if (verifiedBanner != null) {
 					verifiedBanner.setVisibility(isDonatur ? View.VISIBLE : View.GONE);
 				}
+				String stUser = snapshot.child("status").getValue() != null ? snapshot.child("status").getValue().toString().trim() : "";
+				isAdminAccount = "zahrulms01@gmail.com".equalsIgnoreCase(userEmail.trim()) || "admin".equalsIgnoreCase(stUser);
+				if (isAdminAccount) {
+					loadAdminPendingDonations();
+				} else if (adminPendingSection != null) {
+					adminPendingSection.setVisibility(View.GONE);
+				}
 				long nowMs = System.currentTimeMillis();
 				long maxPendingMs = 24L * 60L * 60L * 1000L;
 				List<DataSnapshot> list = new ArrayList<>();
@@ -636,6 +667,125 @@ public class DonationActivity extends AppCompatActivity {
 			@Override public void onCancelled(@NonNull DatabaseError error) {}
 		};
 		userRef.addValueEventListener(userDonationListener);
+	}
+
+	private void loadAdminPendingDonations() {
+		if (adminPendingSection == null || adminPendingList == null) return;
+		final float d = getResources().getDisplayMetrics().density;
+		FirebaseDatabase.getInstance().getReference("users")
+			.addListenerForSingleValueEvent(new ValueEventListener() {
+				@Override public void onDataChange(@NonNull DataSnapshot snapshot) {
+					if (isFinishing() || isDestroyed()) return;
+					adminPendingList.removeAllViews();
+					int pendingCount = 0;
+					SimpleDateFormat sdf = new SimpleDateFormat("dd MMM • HH:mm", new Locale("id", "ID"));
+					for (DataSnapshot uSnap : snapshot.getChildren()) {
+						final String uKey = uSnap.getKey();
+						if (uKey == null) continue;
+						String uName = uSnap.child("name").getValue() != null ? uSnap.child("name").getValue().toString().trim() : uKey.replace(",", ".");
+						String uEmail = uSnap.child("email").getValue() != null ? uSnap.child("email").getValue().toString().trim() : uKey.replace(",", ".");
+						for (DataSnapshot dSnap : uSnap.child("donations").getChildren()) {
+							final String donId = dSnap.getKey();
+							if (donId == null) continue;
+							String st = dSnap.child("status").getValue() != null ? dSnap.child("status").getValue().toString().trim() : "pending";
+							if (!"pending".equalsIgnoreCase(st)) continue;
+							long nominal = parseLongSafe(dSnap.child("nominal").getValue());
+							long ts = parseLongSafe(dSnap.child("timestamp").getValue());
+							final String proofUrl = dSnap.child("proofUrl").getValue() != null ? dSnap.child("proofUrl").getValue().toString().trim() : "";
+							pendingCount++;
+
+							LinearLayout row = new LinearLayout(DonationActivity.this);
+							row.setOrientation(LinearLayout.VERTICAL);
+							row.setPadding((int) (12 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
+							GradientDrawable rBg = new GradientDrawable();
+							rBg.setColor(Color.parseColor("#181C26"));
+							rBg.setCornerRadius(12 * d);
+							row.setBackground(rBg);
+							LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+							rLp.bottomMargin = (int) (8 * d);
+							row.setLayoutParams(rLp);
+
+							TextView tvInfo = new TextView(DonationActivity.this);
+							tvInfo.setText(uName + " (" + uEmail + ")\n" + QrisDonationHelper.formatRupiah(nominal) + (ts > 0 ? (" • " + sdf.format(new Date(ts))) : ""));
+							tvInfo.setTextColor(Color.WHITE);
+							tvInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+							row.addView(tvInfo);
+
+							LinearLayout btnRow = new LinearLayout(DonationActivity.this);
+							btnRow.setOrientation(LinearLayout.HORIZONTAL);
+							LinearLayout.LayoutParams brLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+							brLp.topMargin = (int) (8 * d);
+							btnRow.setLayoutParams(brLp);
+
+							if (!proofUrl.isEmpty()) {
+								TextView btnProof = new TextView(DonationActivity.this);
+								btnProof.setText("Bukti");
+								btnProof.setTextColor(Color.parseColor("#38BDF8"));
+								btnProof.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+								btnProof.setPadding((int) (10 * d), (int) (6 * d), (int) (10 * d), (int) (6 * d));
+								btnProof.setOnClickListener(new View.OnClickListener() {
+									@Override public void onClick(View v) {
+										try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(proofUrl))); } catch (Exception ignored) {}
+									}
+								});
+								btnRow.addView(btnProof);
+							}
+
+							View sp = new View(DonationActivity.this);
+							sp.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
+							btnRow.addView(sp);
+
+							TextView btnReject = new TextView(DonationActivity.this);
+							btnReject.setText("Tolak");
+							btnReject.setTextColor(Color.parseColor("#F87171"));
+							btnReject.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+							btnReject.setTypeface(FontHelper.getBold(DonationActivity.this));
+							btnReject.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
+							btnReject.setOnClickListener(new View.OnClickListener() {
+								@Override public void onClick(View v) {
+									FirebaseDatabase.getInstance().getReference("users").child(uKey)
+										.child("donations").child(donId).child("status").setValue("cancelled");
+									DongflixToast.show(DonationActivity.this, "Donasi ditolak");
+									loadAdminPendingDonations();
+								}
+							});
+							btnRow.addView(btnReject);
+
+							TextView btnApprove = new TextView(DonationActivity.this);
+							btnApprove.setText("Konfirmasi");
+							btnApprove.setTextColor(Color.WHITE);
+							btnApprove.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+							btnApprove.setTypeface(FontHelper.getBold(DonationActivity.this));
+							btnApprove.setPadding((int) (14 * d), (int) (6 * d), (int) (14 * d), (int) (6 * d));
+							GradientDrawable apBg = new GradientDrawable();
+							apBg.setColor(Color.parseColor("#22C55E"));
+							apBg.setCornerRadius(99 * d);
+							btnApprove.setBackground(apBg);
+							btnApprove.setOnClickListener(new View.OnClickListener() {
+								@Override public void onClick(View v) {
+									DatabaseReference targetRef = FirebaseDatabase.getInstance().getReference("users").child(uKey);
+									targetRef.child("donations").child(donId).child("status").setValue("verified");
+									targetRef.child("isDonatur").setValue(true);
+									DongflixToast.show(DonationActivity.this, "Donasi dikonfirmasi!");
+									loadAdminPendingDonations();
+								}
+							});
+							btnRow.addView(btnApprove);
+							row.addView(btnRow);
+							adminPendingList.addView(row);
+						}
+					}
+					if (pendingCount == 0) {
+						TextView tvNone = new TextView(DonationActivity.this);
+						tvNone.setText("Tidak ada donasi pending saat ini.");
+						tvNone.setTextColor(Color.parseColor("#94A3B8"));
+						tvNone.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+						adminPendingList.addView(tvNone);
+					}
+					adminPendingSection.setVisibility(View.VISIBLE);
+				}
+				@Override public void onCancelled(@NonNull DatabaseError error) {}
+			});
 	}
 
 	private void renderDonationHistory(List<DataSnapshot> list) {

@@ -673,6 +673,10 @@ public class LoginActivity extends AppCompatActivity {
 		col.addView(registerOnlyBlock);
 
 		inputAccount = createMonoField(d, "Username atau Email", false);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+			inputAccount.setAutofillHints(View.AUTOFILL_HINT_EMAIL_ADDRESS);
+			inputAccount.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_YES);
+		}
 		col.addView(inputAccount);
 
 		FrameLayout passWrap = new FrameLayout(this);
@@ -683,6 +687,10 @@ public class LoginActivity extends AppCompatActivity {
 		passWrap.setLayoutParams(pwLp);
 
 		inputPassword = createMonoField(d, "Kata Sandi", false);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+			inputPassword.setAutofillHints(View.AUTOFILL_HINT_PASSWORD);
+			inputPassword.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_YES);
+		}
 		inputPassword.setLayoutParams(new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));
@@ -1167,6 +1175,12 @@ public class LoginActivity extends AppCompatActivity {
 	}
 
 	private void goToMainActivity() {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+			try {
+				android.view.autofill.AutofillManager afm = getSystemService(android.view.autofill.AutofillManager.class);
+				if (afm != null) afm.commit();
+			} catch (Exception ignored) {}
+		}
 		DongflixToast.dismissCurrent();
 		Intent i = new Intent(LoginActivity.this, MainActivity.class);
 		i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);

@@ -1173,7 +1173,7 @@ public class ProfileActivity extends AppCompatActivity {
 		final String handleSlug = !loadedUsername.isEmpty() ? loadedUsername : targetUserKey;
 		final String profileUrl = "https://dongflix.my.id/profil/" + Uri.encode(handleSlug);
 
-		addOptionRow(root, "Salin Link Profil", R.drawable.ic_share, Color.parseColor("#38BDF8"), d, new View.OnClickListener() {
+		addOptionRow(root, "Salin Link Profil", createCopyIconDrawable(d, Color.parseColor("#38BDF8")), Color.parseColor("#38BDF8"), d, new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
 				sheet.dismiss();
@@ -1229,7 +1229,33 @@ public class ProfileActivity extends AppCompatActivity {
 		sheet.show();
 	}
 
+	private android.graphics.drawable.Drawable createCopyIconDrawable(final float d, final int color) {
+		return new android.graphics.drawable.Drawable() {
+			private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+			{
+				p.setColor(color);
+				p.setStyle(android.graphics.Paint.Style.STROKE);
+				p.setStrokeWidth(Math.max(1.5f, 1.6f * d));
+				p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+				p.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+			}
+			@Override public void draw(@NonNull android.graphics.Canvas canvas) {
+				android.graphics.Rect b = getBounds();
+				float w = b.width(), h = b.height(), l = b.left, t = b.top, r = w * 0.10f;
+				canvas.drawRoundRect(new android.graphics.RectF(l + w * 0.18f, t + h * 0.16f, l + w * 0.64f, t + h * 0.64f), r, r, p);
+				canvas.drawRoundRect(new android.graphics.RectF(l + w * 0.36f, t + h * 0.36f, l + w * 0.82f, t + h * 0.84f), r, r, p);
+			}
+			@Override public void setAlpha(int alpha) { p.setAlpha(alpha); }
+			@Override public void setColorFilter(android.graphics.ColorFilter cf) { p.setColorFilter(cf); }
+			@Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+		};
+	}
+
 	private void addOptionRow(LinearLayout parent, String label, int iconRes, int tint, float d, View.OnClickListener onClick) {
+		addOptionRow(parent, label, ContextCompat.getDrawable(this, iconRes), tint, d, onClick);
+	}
+
+	private void addOptionRow(LinearLayout parent, String label, android.graphics.drawable.Drawable iconDrawable, int tint, float d, View.OnClickListener onClick) {
 		LinearLayout row = new LinearLayout(this);
 		row.setOrientation(LinearLayout.HORIZONTAL);
 		row.setGravity(Gravity.CENTER_VERTICAL);
@@ -1247,8 +1273,10 @@ public class ProfileActivity extends AppCompatActivity {
 		LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams((int) (20 * d), (int) (20 * d));
 		iLp.rightMargin = (int) (12 * d);
 		iv.setLayoutParams(iLp);
-		iv.setImageResource(iconRes);
-		iv.setColorFilter(tint);
+		if (iconDrawable != null) {
+			iv.setImageDrawable(iconDrawable);
+			iv.setColorFilter(tint, android.graphics.PorterDuff.Mode.SRC_IN);
+		}
 		row.addView(iv);
 
 		TextView tv = new TextView(this);

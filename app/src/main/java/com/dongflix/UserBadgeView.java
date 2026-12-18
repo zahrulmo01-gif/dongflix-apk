@@ -79,12 +79,21 @@ public class UserBadgeView extends LinearLayout {
 			int level = computeLevelFromExp(exp);
 			tvLevelBadge.setText("Lv" + level);
 			tvLevelBadge.setTextColor(Color.WHITE);
-			GradientDrawable lvBg = new GradientDrawable(
-				GradientDrawable.Orientation.LEFT_RIGHT,
-				new int[]{Color.parseColor("#0284C7"), Color.parseColor("#6366F1")}
-			);
+			GradientDrawable lvBg;
+			if (isVerifiedDonatur) {
+				lvBg = new GradientDrawable(
+					GradientDrawable.Orientation.LEFT_RIGHT,
+					new int[]{Color.parseColor("#A855F7"), Color.parseColor("#6366F1"), Color.parseColor("#38BDF8")}
+				);
+				lvBg.setStroke(Math.max(1, (int) (0.8f * d)), Color.parseColor("#99C084FC"));
+			} else {
+				lvBg = new GradientDrawable(
+					GradientDrawable.Orientation.LEFT_RIGHT,
+					new int[]{Color.parseColor("#0284C7"), Color.parseColor("#6366F1")}
+				);
+				lvBg.setStroke(Math.max(1, (int) (0.8f * d)), Color.parseColor("#6638BDF8"));
+			}
 			lvBg.setCornerRadius(100f);
-			lvBg.setStroke(Math.max(1, (int) (0.8f * d)), Color.parseColor("#6638BDF8"));
 			tvLevelBadge.setBackground(lvBg);
 			ivAdminCrown.setVisibility(GONE);
 		}

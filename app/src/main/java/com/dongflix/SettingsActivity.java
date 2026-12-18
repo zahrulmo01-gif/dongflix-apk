@@ -99,6 +99,7 @@ public class SettingsActivity extends AppCompatActivity {
 	private TextView tvThemeValue;
 	private TextView tvAppIconValue;
 	private TextView tvQualityValue;
+	private TextView tvCacheSizeValue;
 	private LinearLayout settingsBody;
 
 	@Override
@@ -449,6 +450,25 @@ public class SettingsActivity extends AppCompatActivity {
 				@Override
 				public void onClick(View v) {
 					showDefaultQualityPickerSheet();
+				}
+			}
+		));
+
+		appPrefsCard.addView(buildRowDivider(d));
+
+		tvCacheSizeValue = new TextView(this);
+		tvCacheSizeValue.setText(formatTotalCacheSize());
+		appPrefsCard.addView(buildValueRowItem(
+			android.R.drawable.ic_menu_delete,
+			"Hapus Cache",
+			"Bersihkan cache gambar & pemutar video",
+			tvCacheSizeValue,
+			d,
+			new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					clearAppCache();
+					if (tvCacheSizeValue != null) tvCacheSizeValue.setText(formatTotalCacheSize());
+					DongflixToast.show(SettingsActivity.this, "Cache berhasil dibersihkan");
 				}
 			}
 		));
@@ -1864,6 +1884,40 @@ public class SettingsActivity extends AppCompatActivity {
 			win.setGravity(Gravity.BOTTOM);
 		}
 		sheet.show();
+	}
+
+	private long dirSize(java.io.File dir) {
+		if (dir == null || !dir.exists()) return 0L;
+		if (!dir.isDirectory()) return dir.length();
+		long sum = 0L;
+		java.io.File[] files = dir.listFiles();
+		if (files != null) {
+			for (java.io.File f : files) sum += dirSize(f);
+		}
+		return sum;
+	}
+
+	private void deleteDirContents(java.io.File dir) {
+		if (dir == null || !dir.exists() || !dir.isDirectory()) return;
+		java.io.File[] files = dir.listFiles();
+		if (files != null) {
+			for (java.io.File f : files) {
+				if (f.isDirectory()) deleteDirContents(f);
+				try { f.delete(); } catch (Exception ignored) {}
+			}
+		}
+	}
+
+	private String formatTotalCacheSize() {
+		long bytes = dirSize(getCacheDir()) + dirSize(getExternalCacheDir());
+		if (bytes < 1024L) return bytes + " B";
+		if (bytes < 1024L * 1024L) return String.format(Locale.US, "%.1f KB", bytes / 1024.0);
+		return String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0));
+	}
+
+	private void clearAppCache() {
+		deleteDirContents(getCacheDir());
+		deleteDirContents(getExternalCacheDir());
 	}
 
 	private void refreshPreferencesTexts() {

@@ -6098,6 +6098,62 @@ public class MainActivity extends AppCompatActivity {
 			});
 	}
 
+	private android.graphics.drawable.Drawable createWatchStyleCommentIcon(final int type, final int iconColor, final float strokePx) {
+		return new android.graphics.drawable.Drawable() {
+			private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+			private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+			private final Path path = new Path();
+			{
+				strokePaint.setColor(iconColor);
+				strokePaint.setStyle(Paint.Style.STROKE);
+				strokePaint.setStrokeWidth(strokePx);
+				strokePaint.setStrokeCap(Paint.Cap.ROUND);
+				strokePaint.setStrokeJoin(Paint.Join.ROUND);
+				fillPaint.setColor(iconColor);
+				fillPaint.setStyle(Paint.Style.FILL);
+			}
+			@Override public void draw(@NonNull Canvas canvas) {
+				Rect b = getBounds();
+				float w = b.width(), h = b.height(), l = b.left, t = b.top;
+				if (w <= 0 || h <= 0) return;
+				if (type == 0) {
+					path.reset();
+					path.moveTo(l + w * 0.44f, t + h * 0.28f);
+					path.lineTo(l + w * 0.24f, t + h * 0.46f);
+					path.lineTo(l + w * 0.44f, t + h * 0.64f);
+					canvas.drawPath(path, strokePaint);
+					path.reset();
+					path.moveTo(l + w * 0.26f, t + h * 0.46f);
+					path.lineTo(l + w * 0.56f, t + h * 0.46f);
+					path.quadTo(l + w * 0.76f, t + h * 0.46f, l + w * 0.76f, t + h * 0.70f);
+					canvas.drawPath(path, strokePaint);
+				} else if (type == 2) {
+					float r = w * 0.08f;
+					canvas.drawRoundRect(new RectF(l + w * 0.26f, t + h * 0.24f, l + w * 0.62f, t + h * 0.62f), r, r, strokePaint);
+					canvas.drawRoundRect(new RectF(l + w * 0.38f, t + h * 0.36f, l + w * 0.74f, t + h * 0.74f), r, r, strokePaint);
+				} else if (type == 3) {
+					path.reset();
+					path.moveTo(l + w * 0.50f, t + h * 0.22f);
+					path.lineTo(l + w * 0.78f, t + h * 0.74f);
+					path.lineTo(l + w * 0.22f, t + h * 0.74f);
+					path.close();
+					canvas.drawPath(path, strokePaint);
+					canvas.drawLine(l + w * 0.50f, t + h * 0.42f, l + w * 0.50f, t + h * 0.56f, strokePaint);
+					canvas.drawCircle(l + w * 0.50f, t + h * 0.65f, Math.max(1.3f, strokePx * 0.65f), fillPaint);
+				} else {
+					canvas.drawLine(l + w * 0.26f, t + h * 0.32f, l + w * 0.74f, t + h * 0.32f, strokePaint);
+					canvas.drawLine(l + w * 0.42f, t + h * 0.24f, l + w * 0.58f, t + h * 0.24f, strokePaint);
+					canvas.drawRoundRect(new RectF(l + w * 0.32f, t + h * 0.32f, l + w * 0.68f, t + h * 0.75f), w * 0.07f, w * 0.07f, strokePaint);
+					canvas.drawLine(l + w * 0.44f, t + h * 0.43f, l + w * 0.44f, t + h * 0.64f, strokePaint);
+					canvas.drawLine(l + w * 0.56f, t + h * 0.43f, l + w * 0.56f, t + h * 0.64f, strokePaint);
+				}
+			}
+			@Override public void setAlpha(int alpha) { strokePaint.setAlpha(alpha); fillPaint.setAlpha(alpha); }
+			@Override public void setColorFilter(ColorFilter colorFilter) { strokePaint.setColorFilter(colorFilter); fillPaint.setColorFilter(colorFilter); }
+			@Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+		};
+	}
+
 	private String formatRelativePostTime(String isoUtc) {
 		if (isoUtc == null || isoUtc.trim().isEmpty()) return "Baru saja";
 		try {
@@ -10304,9 +10360,9 @@ public class MainActivity extends AppCompatActivity {
 										final int[] rowIconTint = !canDel
 											? new int[]{Color.parseColor("#60A5FA"), Color.parseColor("#60A5FA"), Color.parseColor("#FACC15")}
 											: new int[]{Color.parseColor("#60A5FA"), Color.parseColor("#60A5FA")};
-										final int[] rowIcons = !canDel
-											? new int[]{R.drawable.ic_chat, R.drawable.ic_bookmark, android.R.drawable.ic_dialog_alert}
-											: new int[]{R.drawable.ic_chat, R.drawable.ic_bookmark};
+										final int[] rowIconTypes = !canDel
+											? new int[]{0, 2, 3}
+											: new int[]{0, 2};
 
 										for (int rIdx = 0; rIdx < rowTitles.length; rIdx++) {
 											if (rIdx > 0) {
@@ -10323,20 +10379,16 @@ public class MainActivity extends AppCompatActivity {
 											rRow.setGravity(Gravity.CENTER_VERTICAL);
 											rRow.setPadding((int) (16 * d), (int) (13 * d), (int) (16 * d), (int) (13 * d));
 
-											FrameLayout icWrap = new FrameLayout(MainActivity.this);
+											ImageView iconView = new ImageView(MainActivity.this);
 											LinearLayout.LayoutParams iwLp = new LinearLayout.LayoutParams((int) (34 * d), (int) (34 * d));
-											iwLp.rightMargin = (int) (12 * d);
-											icWrap.setLayoutParams(iwLp);
+											iwLp.rightMargin = (int) (14 * d);
+											iconView.setLayoutParams(iwLp);
 											GradientDrawable iwBg = new GradientDrawable();
-											iwBg.setShape(GradientDrawable.OVAL);
+											iwBg.setCornerRadius(10 * d);
 											iwBg.setColor(rowIconBg[rIdx]);
-											icWrap.setBackground(iwBg);
-											ImageView ivIc = new ImageView(MainActivity.this);
-											ivIc.setLayoutParams(new FrameLayout.LayoutParams((int) (16 * d), (int) (16 * d), Gravity.CENTER));
-											ivIc.setImageResource(rowIcons[rIdx]);
-											ivIc.setColorFilter(rowIconTint[rIdx], PorterDuff.Mode.SRC_IN);
-											icWrap.addView(ivIc);
-											rRow.addView(icWrap);
+											iconView.setBackground(iwBg);
+											iconView.setImageDrawable(createWatchStyleCommentIcon(rowIconTypes[rIdx], rowIconTint[rIdx], Math.max(1.7f, 1.6f * d)));
+											rRow.addView(iconView);
 
 											TextView tvOp = new TextView(MainActivity.this);
 											tvOp.setText(op);
@@ -10376,20 +10428,16 @@ public class MainActivity extends AppCompatActivity {
 											dcBg.setCornerRadius(16 * d);
 											delCard.setBackground(dcBg);
 
-											FrameLayout delIcWrap = new FrameLayout(MainActivity.this);
-											LinearLayout.LayoutParams diwLp = new LinearLayout.LayoutParams((int) (34 * d), (int) (34 * d));
-											diwLp.rightMargin = (int) (12 * d);
-											delIcWrap.setLayoutParams(diwLp);
-											GradientDrawable diwBg = new GradientDrawable();
-											diwBg.setShape(GradientDrawable.OVAL);
-											diwBg.setColor(Color.parseColor("#3B191E"));
-											delIcWrap.setBackground(diwBg);
 											ImageView ivDel = new ImageView(MainActivity.this);
-											ivDel.setLayoutParams(new FrameLayout.LayoutParams((int) (16 * d), (int) (16 * d), Gravity.CENTER));
-											ivDel.setImageResource(android.R.drawable.ic_menu_delete);
-											ivDel.setColorFilter(Color.parseColor("#F87171"), PorterDuff.Mode.SRC_IN);
-											delIcWrap.addView(ivDel);
-											delCard.addView(delIcWrap);
+											LinearLayout.LayoutParams diwLp = new LinearLayout.LayoutParams((int) (34 * d), (int) (34 * d));
+											diwLp.rightMargin = (int) (14 * d);
+											ivDel.setLayoutParams(diwLp);
+											GradientDrawable diwBg = new GradientDrawable();
+											diwBg.setCornerRadius(10 * d);
+											diwBg.setColor(Color.parseColor("#3B191E"));
+											ivDel.setBackground(diwBg);
+											ivDel.setImageDrawable(createWatchStyleCommentIcon(4, Color.parseColor("#F87171"), Math.max(1.7f, 1.6f * d)));
+											delCard.addView(ivDel);
 
 											TextView tvDel = new TextView(MainActivity.this);
 											tvDel.setText("Hapus");

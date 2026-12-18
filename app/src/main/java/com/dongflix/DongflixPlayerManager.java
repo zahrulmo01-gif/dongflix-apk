@@ -638,6 +638,10 @@ public class DongflixPlayerManager {
 
 		if (sharedMediaPlayer != null) {
 			try {
+				if (!sharedMediaPlayer.isPlaying()) {
+					sharedMediaPlayer.start();
+				}
+				userPausedMiniPlayer = false;
 				anchorPlaybackPosMs = sharedMediaPlayer.getCurrentPosition();
 				anchorElapsedMs = android.os.SystemClock.elapsedRealtime();
 			} catch (Exception ignored) {}
@@ -908,7 +912,7 @@ public class DongflixPlayerManager {
 	}
 
 	public void attachMiniPlayerToActivity(final Activity activity) {
-		if (activity == null || activity instanceof WatchActivity || activity instanceof ChatActivity || activity instanceof SplashActivity || activity instanceof LoginActivity) return;
+		if (activity == null || activity instanceof WatchActivity || activity instanceof ChatActivity || activity instanceof SplashActivity || activity instanceof LoginActivity || activity instanceof FliixUploadActivity || activity instanceof FliixViewerActivity) return;
 		if (!activity.getSharedPreferences("dongflix_prefs", Context.MODE_PRIVATE).getBoolean("mini_player_enabled", true)) {
 			stopAndCloseEverything(activity);
 			return;

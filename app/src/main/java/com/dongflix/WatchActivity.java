@@ -6829,12 +6829,9 @@ public class WatchActivity extends AppCompatActivity {
 		if (mediaPlayer != null && !currentPlayingUrl.isEmpty()) {
 			mgr.sharedMediaPlayer = mediaPlayer;
 			try {
-				if (!mediaPlayer.isPlaying()) {
-					mediaPlayer.start();
-				}
 				mgr.anchorPlaybackPosMs = mediaPlayer.getCurrentPosition();
 				mgr.anchorElapsedMs = android.os.SystemClock.elapsedRealtime();
-				mgr.userPausedMiniPlayer = false;
+				mgr.userPausedMiniPlayer = !mediaPlayer.isPlaying();
 			} catch (Exception ignored) {
 				mgr.userPausedMiniPlayer = false;
 			}
@@ -7996,8 +7993,11 @@ public class WatchActivity extends AppCompatActivity {
 			{btnSettings, "Pengaturan Pemutar", "Atur kecepatan putar dan preferensi pemutar lainnya."},
 			{btnQuality, "Kualitas Video", "Pilih resolusi video yang sesuai dengan kecepatan internetmu."},
 			{btnFill, "Mode Layar (Fill)", "Sesuaikan rasio tampilan video agar pas atau penuh di layar."},
-			{btnPlay, "Putar / Jeda", "Ketuk untuk menjeda atau melanjutkan video. Tahan layar untuk kecepatan 2x."},
-			{playerSeekBar, "Garis Waktu", "Geser untuk melompat ke bagian video yang diinginkan."}
+			{btnPlay, "Putar / Jeda", "Ketuk untuk menjeda atau melanjutkan video."},
+			{playerSeekBar, "Garis Waktu", "Geser untuk melompat ke bagian video yang diinginkan."},
+			{layoutPlayer, "Ketuk 2x Kiri / Kanan", "Ketuk dua kali sisi kiri layar untuk mundur 10 detik, atau sisi kanan untuk maju 10 detik."},
+			{layoutPlayer, "Tahan Layar (Pendam)", "Tekan dan tahan layar di mana saja untuk mempercepat pemutaran 2x sementara."},
+			{layoutPlayer, "Geser Kiri & Kanan", "Geser atas/bawah di sisi kiri untuk kecerahan layar, dan di sisi kanan untuk volume suara."}
 		};
 		for (Object[] c : candidates) {
 			View tv = (View) c[0];
@@ -8145,10 +8145,20 @@ public class WatchActivity extends AppCompatActivity {
 				overlay.getLocationOnScreen(ovLoc);
 				target.getLocationOnScreen(tgLoc);
 				float pad = 8f * d;
-				float left = (tgLoc[0] - ovLoc[0]) - pad;
-				float top = (tgLoc[1] - ovLoc[1]) - pad;
-				float right = left + target.getWidth() + pad * 2f;
-				float bottom = top + target.getHeight() + pad * 2f;
+				float left, top, right, bottom;
+				if (target == layoutPlayer) {
+					float w = Math.max(1f, overlay.getWidth());
+					float h = Math.max(1f, overlay.getHeight());
+					left = w * 0.22f;
+					top = h * 0.26f;
+					right = w * 0.78f;
+					bottom = h * 0.70f;
+				} else {
+					left = (tgLoc[0] - ovLoc[0]) - pad;
+					top = (tgLoc[1] - ovLoc[1]) - pad;
+					right = left + target.getWidth() + pad * 2f;
+					bottom = top + target.getHeight() + pad * 2f;
+				}
 				holeRect.set(left, top, right, bottom);
 				spotlightCanvas.invalidate();
 
@@ -8977,6 +8987,7 @@ public class WatchActivity extends AppCompatActivity {
 							mediaPlayer.start();
 							btnPlay.setImageResource(R.drawable.ic_pause);
 							getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+							resetControlsTimer();
 						}
 					}
 				}
@@ -9487,6 +9498,12 @@ public class WatchActivity extends AppCompatActivity {
 			itemView.setLayoutParams(params);
 
 			TextView tvEpisode = itemView.findViewById(R.id.textview1);
+			if (tvEpisode != null) {
+				tvEpisode.setSingleLine(true);
+				tvEpisode.setMaxLines(1);
+				tvEpisode.setEllipsize(TextUtils.TruncateAt.END);
+				tvEpisode.setPadding((int) (4 * density), 0, (int) (4 * density), 0);
+			}
 			final boolean isActive = (pos == currentEpisodeIndex);
 
 			GradientDrawable itemBg;

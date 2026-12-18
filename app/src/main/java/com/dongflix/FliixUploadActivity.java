@@ -1007,10 +1007,21 @@ public class FliixUploadActivity extends AppCompatActivity {
 		if ("video".equals(pendingPostMediaType) && pendingPostMediaUri != null) {
 			btnToolTrim.setVisibility(View.VISIBLE);
 			btnToolCrop.setVisibility(View.GONE);
+			final com.google.android.exoplayer2.ui.AspectRatioFrameLayout aspectFrame =
+				new com.google.android.exoplayer2.ui.AspectRatioFrameLayout(this);
+			aspectFrame.setResizeMode(com.google.android.exoplayer2.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
 			TextureView tex = new TextureView(this);
-			previewMediaHolder.addView(tex, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+			aspectFrame.addView(tex, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+			previewMediaHolder.addView(aspectFrame, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
 			previewPlayer = new ExoPlayer.Builder(this).build();
 			previewPlayer.setRepeatMode(Player.REPEAT_MODE_ONE);
+			previewPlayer.addListener(new Player.Listener() {
+				@Override public void onVideoSizeChanged(com.google.android.exoplayer2.video.VideoSize vs) {
+					if (vs.width > 0 && vs.height > 0) {
+						aspectFrame.setAspectRatio((float) vs.width / (float) vs.height);
+					}
+				}
+			});
 			previewPlayer.setVideoTextureView(tex);
 			previewPlayer.setMediaItem(MediaItem.fromUri(pendingPostMediaUri));
 			previewPlayer.prepare();
@@ -1662,6 +1673,12 @@ public class FliixUploadActivity extends AppCompatActivity {
 			try { musicSheetPlayer.setPlayWhenReady(false); musicSheetPlayer.stop(); musicSheetPlayer.release(); } catch (Exception ignored) {}
 			musicSheetPlayer = null;
 		}
+	}
+
+	@Override
+	protected void onResume() {
+		super.onResume();
+		DongflixPlayerManager.getInstance().setMiniPlayerTabHidden(this, true);
 	}
 
 	@Override
