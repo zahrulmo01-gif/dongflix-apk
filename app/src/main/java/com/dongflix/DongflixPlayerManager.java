@@ -997,7 +997,8 @@ public class DongflixPlayerManager {
 					if (sharedMediaPlayer.isPlaying()) {
 						sharedMediaPlayer.pause();
 						userPausedMiniPlayer = true;
-						updateMiniPlayIcon();
+						ImageView playBtn = miniPlayBtnRef.get();
+						if (playBtn != null) playBtn.setImageResource(R.drawable.ic_play);
 						updatePlaybackNotification(activity);
 					}
 				} catch (Exception ignored) {}
