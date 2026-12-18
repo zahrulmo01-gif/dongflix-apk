@@ -5914,7 +5914,7 @@ public class WatchActivity extends AppCompatActivity {
 		final int numRanges = Math.max(1, (int) Math.ceil((double) total / chunkSize));
 		final int[] activeRange = new int[]{Math.max(0, Math.min(numRanges - 1, currentEpisodeIndex / chunkSize))};
 
-		final HorizontalScrollView rangeScroll = new HorizontalScrollView(this);
+		final android.widget.HorizontalScrollView rangeScroll = new android.widget.HorizontalScrollView(this);
 		rangeScroll.setHorizontalScrollBarEnabled(false);
 		LinearLayout.LayoutParams rscLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
