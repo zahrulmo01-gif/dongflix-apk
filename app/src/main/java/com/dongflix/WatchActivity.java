@@ -499,8 +499,14 @@ public class WatchActivity extends AppCompatActivity {
 	private void initStaticIcons() {
 		float d = getResources().getDisplayMetrics().density;
 		float stroke = Math.max(1.5f, 1.5f * d);
-		if (iconMetaDuration != null) iconMetaDuration.setImageDrawable(createUiIconDrawable(3, Color.parseColor("#9CA3AF"), stroke));
-		if (iconMetaViews != null) iconMetaViews.setImageDrawable(createUiIconDrawable(4, Color.parseColor("#9CA3AF"), stroke));
+		if (iconMetaDuration != null) {
+			iconMetaDuration.setImageResource(R.drawable.ic_watch_duration);
+			iconMetaDuration.setColorFilter(Color.parseColor("#9CA3AF"), PorterDuff.Mode.SRC_IN);
+		}
+		if (iconMetaViews != null) {
+			iconMetaViews.setImageResource(R.drawable.ic_watch_views);
+			iconMetaViews.setColorFilter(Color.parseColor("#9CA3AF"), PorterDuff.Mode.SRC_IN);
+		}
 		if (iconActionLike != null) {
 			iconActionLike.setImageResource(R.drawable.ic_watch_like);
 			iconActionLike.setColorFilter(Color.parseColor("#E5E7EB"), PorterDuff.Mode.SRC_IN);
@@ -509,15 +515,17 @@ public class WatchActivity extends AppCompatActivity {
 			iconActionDislike.setImageResource(R.drawable.ic_watch_unlike);
 			iconActionDislike.setColorFilter(Color.parseColor("#E5E7EB"), PorterDuff.Mode.SRC_IN);
 		}
-		if (iconActionFavorite != null) iconActionFavorite.setImageDrawable(createUiIconDrawable(8, Color.parseColor("#E5E7EB"), stroke));
+		if (iconActionFavorite != null) {
+			iconActionFavorite.setImageResource(R.drawable.ic_watch_save);
+			iconActionFavorite.setColorFilter(Color.parseColor("#E5E7EB"), PorterDuff.Mode.SRC_IN);
+		}
 	}
 
 	private void refreshFavoriteVisuals() {
-		float d = getResources().getDisplayMetrics().density;
-		float stroke = Math.max(1.5f, 1.5f * d);
 		int col = isFavoriteSaved ? Color.parseColor("#38BDF8") : Color.parseColor("#E5E7EB");
 		if (iconActionFavorite != null) {
-			iconActionFavorite.setImageDrawable(createUiIconDrawable(8, col, stroke));
+			iconActionFavorite.setImageResource(isFavoriteSaved ? R.drawable.ic_watch_saved : R.drawable.ic_watch_save);
+			iconActionFavorite.setColorFilter(col, PorterDuff.Mode.SRC_IN);
 		}
 		if (textActionFavorite != null) {
 			textActionFavorite.setText(isFavoriteSaved ? "Tersimpan" : "Simpan");

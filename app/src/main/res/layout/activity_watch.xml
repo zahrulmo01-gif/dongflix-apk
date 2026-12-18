@@ -535,7 +535,8 @@
 								android:id="@+id/iconMetaDuration"
 								android:layout_width="14dp"
 								android:layout_height="14dp"
-								android:scaleType="fitCenter" />
+								android:scaleType="fitCenter"
+								android:src="@drawable/ic_watch_duration" />
 
 							<TextView
 								android:id="@+id/textDurationMeta"
@@ -548,10 +549,11 @@
 
 							<ImageView
 								android:id="@+id/iconMetaViews"
-								android:layout_width="15dp"
-								android:layout_height="15dp"
+								android:layout_width="14dp"
+								android:layout_height="14dp"
 								android:layout_marginLeft="12dp"
-								android:scaleType="fitCenter" />
+								android:scaleType="fitCenter"
+								android:src="@drawable/ic_watch_views" />
 
 							<TextView
 								android:id="@+id/textViewsMeta"
@@ -591,7 +593,7 @@
 					android:id="@+id/scrollActionButtons"
 					android:layout_width="match_parent"
 					android:layout_height="wrap_content"
-					android:layout_marginTop="14dp"
+					android:layout_marginTop="20dp"
 					android:scrollbars="none"
 					android:overScrollMode="never">
 
@@ -689,7 +691,8 @@
 								android:id="@+id/iconActionFavorite"
 								android:layout_width="17dp"
 								android:layout_height="17dp"
-								android:scaleType="fitCenter" />
+								android:scaleType="fitCenter"
+								android:src="@drawable/ic_watch_save" />
 
 							<TextView
 								android:id="@+id/textActionFavorite"
