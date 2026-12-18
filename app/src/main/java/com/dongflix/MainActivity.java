@@ -1742,7 +1742,47 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private LinearLayout homeSkeletonView;
-	private android.animation.ObjectAnimator homeSkeletonPulse;
+	private android.animation.ValueAnimator homeSkeletonPulse;
+	private float homeShimmerPhase = 0f;
+	private final ArrayList<View> homeShimmerBlocks = new ArrayList<>();
+
+	private class ShimmerSkeletonBlock extends View {
+		private final Paint basePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final Paint shimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final RectF rect = new RectF();
+		private final Matrix mat = new Matrix();
+		private final float radPx;
+		private android.graphics.LinearGradient grad;
+		private int lastW = -1;
+
+		ShimmerSkeletonBlock(Context ctx, float radPx) {
+			super(ctx);
+			this.radPx = radPx;
+			basePaint.setColor(Color.parseColor("#161922"));
+		}
+
+		@Override protected void onDraw(Canvas canvas) {
+			int w = getWidth();
+			int h = getHeight();
+			if (w <= 0 || h <= 0) return;
+			rect.set(0f, 0f, w, h);
+			canvas.drawRoundRect(rect, radPx, radPx, basePaint);
+			if (grad == null || lastW != w) {
+				lastW = w;
+				grad = new android.graphics.LinearGradient(
+					-w * 0.6f, 0f, w * 0.6f, h * 0.35f,
+					new int[]{Color.TRANSPARENT, Color.parseColor("#2A3144"), Color.TRANSPARENT},
+					new float[]{0f, 0.5f, 1f},
+					android.graphics.Shader.TileMode.CLAMP
+				);
+				shimPaint.setShader(grad);
+			}
+			float tx = -w * 0.8f + (w * 2.6f * homeShimmerPhase);
+			mat.setTranslate(tx, 0f);
+			grad.setLocalMatrix(mat);
+			canvas.drawRoundRect(rect, radPx, radPx, shimPaint);
+		}
+	}
 
 	private void showHomeSkeletonIfEmpty() {
 		if (listMap != null && !listMap.isEmpty()) {
@@ -1761,7 +1801,9 @@ public class MainActivity extends AppCompatActivity {
 			homeSkeletonView.setOrientation(LinearLayout.VERTICAL);
 			homeSkeletonView.setBackgroundColor(Color.parseColor("#0B0C10"));
 			homeSkeletonView.setPadding((int) (16 * d), statusH + (int) (14 * d), (int) (16 * d), (int) (100 * d));
-			homeSkeletonView.setClickable(false);
+			homeSkeletonView.setClickable(true);
+			homeSkeletonView.setFocusable(true);
+			homeShimmerBlocks.clear();
 
 			// Header skeleton
 			LinearLayout hRow = new LinearLayout(this);
@@ -1790,7 +1832,26 @@ public class MainActivity extends AppCompatActivity {
 			csLp.bottomMargin = (int) (22 * d);
 			homeSkeletonView.addView(chatSk, csLp);
 
-			// Section title + 3-column poster grid skeleton
+			// Lanjutkan Menonton horizontal skeleton
+			View secContTitle = makeSkeletonBlock((int) (154 * d), (int) (18 * d), 9 * d);
+			LinearLayout.LayoutParams sctLp = new LinearLayout.LayoutParams((int) (154 * d), (int) (18 * d));
+			sctLp.bottomMargin = (int) (12 * d);
+			homeSkeletonView.addView(secContTitle, sctLp);
+
+			LinearLayout contRow = new LinearLayout(this);
+			contRow.setOrientation(LinearLayout.HORIZONTAL);
+			LinearLayout.LayoutParams crLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			crLp.bottomMargin = (int) (22 * d);
+			contRow.setLayoutParams(crLp);
+			for (int c = 0; c < 3; c++) {
+				View cc = makeSkeletonBlock((int) (140 * d), (int) (86 * d), 12 * d);
+				LinearLayout.LayoutParams ccLp = new LinearLayout.LayoutParams(0, (int) (86 * d), 1f);
+				if (c < 2) ccLp.rightMargin = (int) (10 * d);
+				contRow.addView(cc, ccLp);
+			}
+			homeSkeletonView.addView(contRow);
+
+			// Populer & Terbaru 3-column poster grid skeletons
 			for (int sec = 0; sec < 2; sec++) {
 				View secTitle = makeSkeletonBlock((int) (136 * d), (int) (18 * d), 9 * d);
 				LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams((int) (136 * d), (int) (18 * d));
@@ -1832,20 +1893,24 @@ public class MainActivity extends AppCompatActivity {
 		homeSkeletonView.setVisibility(View.VISIBLE);
 		homeSkeletonView.setAlpha(1f);
 		if (homeSkeletonPulse == null) {
-			homeSkeletonPulse = android.animation.ObjectAnimator.ofFloat(homeSkeletonView, "alpha", 1f, 0.55f, 1f);
-			homeSkeletonPulse.setDuration(1100L);
+			homeSkeletonPulse = android.animation.ValueAnimator.ofFloat(0f, 1f);
+			homeSkeletonPulse.setDuration(1400L);
 			homeSkeletonPulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+			homeSkeletonPulse.setInterpolator(new android.view.animation.LinearInterpolator());
+			homeSkeletonPulse.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+				@Override public void onAnimationUpdate(android.animation.ValueAnimator animation) {
+					homeShimmerPhase = (float) animation.getAnimatedValue();
+					for (View b : homeShimmerBlocks) b.invalidate();
+				}
+			});
 			homeSkeletonPulse.start();
 		}
 	}
 
 	private View makeSkeletonBlock(int w, int h, float radiusPx) {
-		View v = new View(this);
+		ShimmerSkeletonBlock v = new ShimmerSkeletonBlock(this, radiusPx);
 		v.setLayoutParams(new LinearLayout.LayoutParams(w, h));
-		GradientDrawable bg = new GradientDrawable();
-		bg.setColor(Color.parseColor("#161922"));
-		bg.setCornerRadius(radiusPx);
-		v.setBackground(bg);
+		homeShimmerBlocks.add(v);
 		return v;
 	}
 

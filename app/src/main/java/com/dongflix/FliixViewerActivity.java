@@ -174,7 +174,20 @@ public class FliixViewerActivity extends AppCompatActivity {
 			soundPlayer.play();
 		}
 
+		final ImageView ivDoubleTapHeart = new ImageView(this);
+		ivDoubleTapHeart.setImageResource(R.drawable.ic_love_fill);
+		ivDoubleTapHeart.setColorFilter(Color.parseColor("#FE2C55"), PorterDuff.Mode.SRC_IN);
+		ivDoubleTapHeart.setAlpha(0f);
+		ivDoubleTapHeart.setScaleX(0.4f);
+		ivDoubleTapHeart.setScaleY(0.4f);
+
 		if ("video".equals(mediaType) && !mediaUrl.isEmpty()) {
+			ImageView ivAmbient = new ImageView(this);
+			ivAmbient.setScaleType(ImageView.ScaleType.CENTER_CROP);
+			ivAmbient.setAlpha(0.55f);
+			rootPage.addView(ivAmbient, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+			Glide.with(this).load(mediaUrl).override(24, 24).centerCrop().into(ivAmbient);
+
 			final AspectRatioFrameLayout aspectFrame = new AspectRatioFrameLayout(this);
 			aspectFrame.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
 			final TextureView tex = new TextureView(this);
@@ -303,10 +316,10 @@ public class FliixViewerActivity extends AppCompatActivity {
 			rootPage.addView(vp, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 		}
 
-		// Top bar with Back arrow
+		// Top bar adapted for FliixViewer: Back arrow + centered "Fliix" title
 		FrameLayout topBar = new FrameLayout(this);
 		topBar.setPadding((int) (14 * d), (int) (36 * d), (int) (14 * d), (int) (14 * d));
-		topBar.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Color.parseColor("#88000000"), Color.TRANSPARENT}));
+		topBar.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Color.parseColor("#99000000"), Color.TRANSPARENT}));
 		ImageView ivBack = new ImageView(this);
 		ivBack.setImageResource(R.drawable.ic_back_arrow);
 		ivBack.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
@@ -319,6 +332,13 @@ public class FliixViewerActivity extends AppCompatActivity {
 			@Override public void onClick(View v) { finish(); }
 		});
 		topBar.addView(ivBack, new FrameLayout.LayoutParams((int) (40 * d), (int) (40 * d), Gravity.START | Gravity.CENTER_VERTICAL));
+
+		TextView tvHeaderTitle = new TextView(this);
+		tvHeaderTitle.setText("Fliix");
+		tvHeaderTitle.setTextColor(Color.WHITE);
+		tvHeaderTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f);
+		tvHeaderTitle.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		topBar.addView(tvHeaderTitle, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
 		rootPage.addView(topBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
 
 		// Bottom scrim
@@ -373,11 +393,16 @@ public class FliixViewerActivity extends AppCompatActivity {
 			final TextView tvCap = new TextView(this);
 			tvCap.setTextColor(Color.parseColor("#F1F5F9"));
 			tvCap.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+			tvCap.setMovementMethod(null);
+			tvCap.setVerticalScrollBarEnabled(false);
+			tvCap.setHorizontalScrollBarEnabled(false);
+			tvCap.setHighlightColor(Color.TRANSPARENT);
 			LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 			cLp.topMargin = (int) (8 * d);
 			tvCap.setLayoutParams(cLp);
 			final boolean needsToggle = caption.length() > 70 || caption.contains("\n");
 			final boolean[] expanded = new boolean[]{false};
+			final Runnable[] renderRef = new Runnable[]{null};
 			final Runnable renderCap = new Runnable() {
 				@Override public void run() {
 					if (!needsToggle) {
@@ -389,17 +414,37 @@ public class FliixViewerActivity extends AppCompatActivity {
 					String txt = expanded[0] ? (caption + " " + suffix) : (caption.replace('\n', ' ').substring(0, Math.min(68, caption.length())).trim() + suffix);
 					tvCap.setMaxLines(expanded[0] ? 12 : 2);
 					tvCap.setText(buildRichCaption(txt, new Runnable() {
-						@Override public void run() { expanded[0] = !expanded[0]; }
+						@Override public void run() {
+							expanded[0] = !expanded[0];
+							if (renderRef[0] != null) renderRef[0].run();
+						}
 					}, suffix));
 				}
 			};
+			renderRef[0] = renderCap;
 			renderCap.run();
-			tvCap.setOnClickListener(new View.OnClickListener() {
-				@Override public void onClick(View v) {
-					if (needsToggle) {
-						expanded[0] = !expanded[0];
-						renderCap.run();
+			tvCap.setOnTouchListener(new View.OnTouchListener() {
+				@Override public boolean onTouch(View v, MotionEvent event) {
+					if (event.getActionMasked() == MotionEvent.ACTION_UP) {
+						CharSequence cs = tvCap.getText();
+						if (cs instanceof Spanned && tvCap.getLayout() != null) {
+							int x = (int) event.getX() - tvCap.getTotalPaddingLeft() + tvCap.getScrollX();
+							int y = (int) event.getY() - tvCap.getTotalPaddingTop() + tvCap.getScrollY();
+							int line = tvCap.getLayout().getLineForVertical(y);
+							int off = tvCap.getLayout().getOffsetForHorizontal(line, x);
+							ClickableSpan[] spans = ((Spanned) cs).getSpans(off, off, ClickableSpan.class);
+							if (spans != null && spans.length > 0) {
+								spans[0].onClick(tvCap);
+								return true;
+							}
+						}
+						if (needsToggle) {
+							expanded[0] = !expanded[0];
+							renderCap.run();
+							return true;
+						}
 					}
+					return event.getActionMasked() == MotionEvent.ACTION_DOWN;
 				}
 			});
 			bottomLeft.addView(tvCap);
@@ -444,8 +489,9 @@ public class FliixViewerActivity extends AppCompatActivity {
 			bottomLeft.addView(videoSeekBar);
 		}
 		rootPage.addView(bottomLeft, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START));
+		rootPage.addView(ivDoubleTapHeart, new FrameLayout.LayoutParams((int) (88 * d), (int) (88 * d), Gravity.CENTER));
 
-		// Right-side action rail (Like, Comment, Save/Download)
+		// Right-side action rail matching Fliix tab (Like, Comment, Bagikan, Simpan, Sound Disc)
 		LinearLayout rightRail = new LinearLayout(this);
 		rightRail.setOrientation(LinearLayout.VERTICAL);
 		rightRail.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -459,13 +505,13 @@ public class FliixViewerActivity extends AppCompatActivity {
 		tvLikes.setText(String.valueOf(likes[0]));
 		tvLikes.setTextColor(Color.WHITE);
 		tvLikes.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-		tvLikes.setPadding(0, (int) (4 * d), 0, (int) (16 * d));
+		tvLikes.setPadding(0, (int) (4 * d), 0, (int) (18 * d));
 		final boolean[] liked = new boolean[]{false};
 		ivLike.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
 				liked[0] = !liked[0];
 				likes[0] = Math.max(0, likes[0] + (liked[0] ? 1 : -1));
-				ivLike.setColorFilter(liked[0] ? Color.parseColor("#FE2C55") : Color.WHITE, PorterDuff.Mode.SRC_IN);
+				ivLike.setColorFilter(liked[0] ? Color.parseColor("#FB7185") : Color.WHITE, PorterDuff.Mode.SRC_IN);
 				tvLikes.setText(String.valueOf(likes[0]));
 				if (!postId.isEmpty()) FeedStorageConfig.updatePostLikesInSupabase(postId, likes[0]);
 			}
@@ -481,22 +527,42 @@ public class FliixViewerActivity extends AppCompatActivity {
 		tvCom.setText(String.valueOf(commentsCnt[0]));
 		tvCom.setTextColor(Color.WHITE);
 		tvCom.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-		tvCom.setPadding(0, (int) (4 * d), 0, (int) (16 * d));
+		tvCom.setPadding(0, (int) (4 * d), 0, (int) (18 * d));
 		ivCom.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) { openCommentsSheet(postId, tvCom, commentsCnt); }
 		});
 		rightRail.addView(ivCom);
 		rightRail.addView(tvCom);
 
+		ImageView ivShare = new ImageView(this);
+		ivShare.setLayoutParams(new LinearLayout.LayoutParams((int) (32 * d), (int) (32 * d)));
+		ivShare.setImageResource(R.drawable.ic_share);
+		ivShare.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+		TextView tvShare = new TextView(this);
+		tvShare.setText("Bagikan");
+		tvShare.setTextColor(Color.WHITE);
+		tvShare.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+		tvShare.setPadding(0, (int) (4 * d), 0, (int) (18 * d));
+		ivShare.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				Intent si = new Intent(Intent.ACTION_SEND);
+				si.setType("text/plain");
+				si.putExtra(Intent.EXTRA_TEXT, (!caption.isEmpty() ? caption + "\n" : "") + "Tonton di Dongflix Fliix!");
+				startActivity(Intent.createChooser(si, "Bagikan Postingan"));
+			}
+		});
+		rightRail.addView(ivShare);
+		rightRail.addView(tvShare);
+
 		ImageView ivSave = new ImageView(this);
-		ivSave.setLayoutParams(new LinearLayout.LayoutParams((int) (32 * d), (int) (32 * d)));
+		ivSave.setLayoutParams(new LinearLayout.LayoutParams((int) (30 * d), (int) (30 * d)));
 		ivSave.setImageResource(R.drawable.ic_download);
 		ivSave.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
 		TextView tvSave = new TextView(this);
 		tvSave.setText("Simpan");
 		tvSave.setTextColor(Color.WHITE);
 		tvSave.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-		tvSave.setPadding(0, (int) (4 * d), 0, 0);
+		tvSave.setPadding(0, (int) (4 * d), 0, (int) (18 * d));
 		ivSave.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
 				if (!mediaUrl.isEmpty()) saveMediaToGallery(mediaUrl, "video".equals(mediaType));
@@ -504,6 +570,32 @@ public class FliixViewerActivity extends AppCompatActivity {
 		});
 		rightRail.addView(ivSave);
 		rightRail.addView(tvSave);
+
+		if (!effSoundUrl.isEmpty()) {
+			FrameLayout soundDisc = new FrameLayout(this);
+			int sdSz = (int) (40 * d);
+			soundDisc.setLayoutParams(new LinearLayout.LayoutParams(sdSz, sdSz));
+			GradientDrawable sdBg = new GradientDrawable();
+			sdBg.setShape(GradientDrawable.OVAL);
+			sdBg.setColor(Color.parseColor("#181C26"));
+			sdBg.setStroke(Math.max(2, (int) (2 * d)), Color.parseColor("#66FFFFFF"));
+			soundDisc.setBackground(sdBg);
+			ImageView ivSd = new ImageView(this);
+			ivSd.setLayoutParams(new FrameLayout.LayoutParams((int) (28 * d), (int) (28 * d), Gravity.CENTER));
+			if (!effSoundAvatar.isEmpty()) Glide.with(this).load(effSoundAvatar).circleCrop().into(ivSd);
+			else ivSd.setImageResource(R.drawable.ic_play);
+			soundDisc.addView(ivSd);
+			soundDisc.setOnClickListener(new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					Intent ui = new Intent(FliixViewerActivity.this, FliixUploadActivity.class);
+					ui.putExtra("sound_url", effSoundUrl);
+					ui.putExtra("sound_title", effSoundTitle);
+					ui.putExtra("sound_avatar", effSoundAvatar);
+					startActivity(ui);
+				}
+			});
+			rightRail.addView(soundDisc);
+		}
 
 		rootPage.addView(rightRail, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END));
 	}
