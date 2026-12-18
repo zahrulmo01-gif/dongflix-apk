@@ -289,6 +289,7 @@ public class WatchActivity extends AppCompatActivity {
 	private TextView activeCommentSheetHeader;
 	private TextView inlineCommentHeaderTitle;
 	private LinearLayout floatingCommentBar;
+	private LinearLayout emptyCommentStateView;
 	private boolean sortCommentsNewestFirst = true;
 	private Typeface outfitFont;
 
@@ -3094,13 +3095,13 @@ public class WatchActivity extends AppCompatActivity {
 		final LinearLayout sortPill = new LinearLayout(this);
 		sortPill.setOrientation(LinearLayout.HORIZONTAL);
 		sortPill.setGravity(Gravity.CENTER_VERTICAL);
-		sortPill.setPadding((int) (12 * d), (int) (6 * d), (int) (10 * d), (int) (6 * d));
-		applyShapeRipple(sortPill, 100f, Color.parseColor("#181C26"), Color.parseColor("#26FFFFFF"));
+		sortPill.setPadding((int) (13 * d), (int) (7 * d), (int) (11 * d), (int) (7 * d));
+		applyShapeRipple(sortPill, 100f, Color.parseColor("#12141A"), Color.parseColor("#24FFFFFF"));
 
 		final TextView tvSortLabel = new TextView(this);
 		tvSortLabel.setText(sortCommentsNewestFirst ? "Terbaru" : "Terlama");
 		tvSortLabel.setTextColor(Color.parseColor("#E2E8F0"));
-		tvSortLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		tvSortLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
 		tvSortLabel.setTypeface(FontHelper.getMedium(this));
 		sortPill.addView(tvSortLabel);
 
@@ -3114,29 +3115,111 @@ public class WatchActivity extends AppCompatActivity {
 
 		sortPill.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
-				android.widget.PopupMenu popup = new android.widget.PopupMenu(WatchActivity.this, sortPill);
-				popup.getMenu().add(0, 1, 0, "Terbaru");
-				popup.getMenu().add(0, 2, 1, "Terlama");
-				popup.setOnMenuItemClickListener(new android.widget.PopupMenu.OnMenuItemClickListener() {
-					@Override public boolean onMenuItemClick(android.view.MenuItem item) {
-						sortCommentsNewestFirst = (item.getItemId() == 1);
-						tvSortLabel.setText(sortCommentsNewestFirst ? "Terbaru" : "Terlama");
-						Collections.sort(mainCommentList, new Comparator<HashMap<String, Object>>() {
-							@Override public int compare(HashMap<String, Object> a, HashMap<String, Object> b) {
-								long tA = parseLongSafe(a.get("timestamp"), 0L);
-								long tB = parseLongSafe(b.get("timestamp"), 0L);
-								return sortCommentsNewestFirst ? Long.compare(tB, tA) : Long.compare(tA, tB);
-							}
-						});
-						if (activeCommentSheetAdapter != null) activeCommentSheetAdapter.notifyDataSetChanged();
-						return true;
+				LinearLayout menuCard = new LinearLayout(WatchActivity.this);
+				menuCard.setOrientation(LinearLayout.VERTICAL);
+				menuCard.setPadding((int) (6 * d), (int) (6 * d), (int) (6 * d), (int) (6 * d));
+				GradientDrawable mcBg = new GradientDrawable();
+				mcBg.setColor(Color.parseColor("#141822"));
+				mcBg.setCornerRadius(14 * d);
+				mcBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#26FFFFFF"));
+				menuCard.setBackground(mcBg);
+				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+					menuCard.setElevation(14 * d);
+				}
+
+				final android.widget.PopupWindow pw = new android.widget.PopupWindow(
+					menuCard,
+					(int) (144 * d),
+					ViewGroup.LayoutParams.WRAP_CONTENT,
+					true
+				);
+				pw.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+				pw.setOutsideTouchable(true);
+
+				final String[] opts = {"Terbaru", "Terlama"};
+				for (int i = 0; i < opts.length; i++) {
+					final boolean pickNewest = (i == 0);
+					final boolean active = (sortCommentsNewestFirst == pickNewest);
+					LinearLayout row = new LinearLayout(WatchActivity.this);
+					row.setOrientation(LinearLayout.HORIZONTAL);
+					row.setGravity(Gravity.CENTER_VERTICAL);
+					row.setPadding((int) (12 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
+					applyShapeRipple(row, 10f, active ? Color.parseColor("#1E293B") : Color.TRANSPARENT, 0);
+
+					TextView tvOpt = new TextView(WatchActivity.this);
+					tvOpt.setText(opts[i]);
+					tvOpt.setTextColor(active ? Color.parseColor("#38BDF8") : Color.parseColor("#E2E8F0"));
+					tvOpt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+					tvOpt.setTypeface(active ? FontHelper.getBold(WatchActivity.this) : FontHelper.getMedium(WatchActivity.this));
+					tvOpt.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+					row.addView(tvOpt);
+
+					if (active) {
+						TextView tvCheck = new TextView(WatchActivity.this);
+						tvCheck.setText("✓");
+						tvCheck.setTextColor(Color.parseColor("#38BDF8"));
+						tvCheck.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+						tvCheck.setTypeface(FontHelper.getBold(WatchActivity.this));
+						row.addView(tvCheck);
 					}
-				});
-				popup.show();
+
+					row.setOnClickListener(new View.OnClickListener() {
+						@Override public void onClick(View v) {
+							pw.dismiss();
+							sortCommentsNewestFirst = pickNewest;
+							tvSortLabel.setText(sortCommentsNewestFirst ? "Terbaru" : "Terlama");
+							Collections.sort(mainCommentList, new Comparator<HashMap<String, Object>>() {
+								@Override public int compare(HashMap<String, Object> a, HashMap<String, Object> b) {
+									long tA = parseLongSafe(a.get("timestamp"), 0L);
+									long tB = parseLongSafe(b.get("timestamp"), 0L);
+									return sortCommentsNewestFirst ? Long.compare(tB, tA) : Long.compare(tA, tB);
+								}
+							});
+							if (activeCommentSheetAdapter != null) activeCommentSheetAdapter.notifyDataSetChanged();
+						}
+					});
+					menuCard.addView(row);
+				}
+
+				pw.showAsDropDown(sortPill, -(int) (44 * d), (int) (6 * d));
 			}
 		});
 		headerRow.addView(sortPill);
 		inlineBox.addView(headerRow);
+
+		emptyCommentStateView = new LinearLayout(this);
+		emptyCommentStateView.setOrientation(LinearLayout.VERTICAL);
+		emptyCommentStateView.setGravity(Gravity.CENTER);
+		emptyCommentStateView.setPadding((int) (16 * d), (int) (34 * d), (int) (16 * d), (int) (34 * d));
+		emptyCommentStateView.setVisibility(mainCommentList.isEmpty() ? View.VISIBLE : View.GONE);
+
+		ImageView ivEmptyChat = new ImageView(this);
+		ivEmptyChat.setLayoutParams(new LinearLayout.LayoutParams((int) (42 * d), (int) (42 * d)));
+		ivEmptyChat.setImageResource(R.drawable.ic_chat);
+		ivEmptyChat.setColorFilter(Color.parseColor("#94A3B8"), PorterDuff.Mode.SRC_IN);
+		emptyCommentStateView.addView(ivEmptyChat);
+
+		TextView tvEmptyTitle = new TextView(this);
+		tvEmptyTitle.setText("Belum ada komentar.");
+		tvEmptyTitle.setTextColor(Color.WHITE);
+		tvEmptyTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+		tvEmptyTitle.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		LinearLayout.LayoutParams etTitleLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		etTitleLp.topMargin = (int) (10 * d);
+		tvEmptyTitle.setLayoutParams(etTitleLp);
+		emptyCommentStateView.addView(tvEmptyTitle);
+
+		TextView tvEmptySub = new TextView(this);
+		tvEmptySub.setText("Jadilah yang pertama!");
+		tvEmptySub.setTextColor(Color.parseColor("#94A3B8"));
+		tvEmptySub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		tvEmptySub.setTypeface(FontHelper.getRegular(this));
+		LinearLayout.LayoutParams etSubLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		etSubLp.topMargin = (int) (4 * d);
+		tvEmptySub.setLayoutParams(etSubLp);
+		emptyCommentStateView.addView(tvEmptySub);
+
+		inlineBox.addView(emptyCommentStateView);
 
 		final RecyclerView rvComments = new RecyclerView(this);
 		rvComments.setLayoutManager(new LinearLayoutManager(this));
@@ -3202,16 +3285,16 @@ public class WatchActivity extends AppCompatActivity {
 		etInput.setHint("Tulis komentar...");
 		etInput.setHintTextColor(Color.parseColor("#8E8E93"));
 		etInput.setTextColor(Color.WHITE);
-		etInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		etInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
 		etInput.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		etInput.setMaxLines(3);
 		etInput.setBackgroundColor(Color.TRANSPARENT);
-		etInput.setPadding((int) (14 * d), (int) (9 * d), (int) (8 * d), (int) (9 * d));
+		etInput.setPadding((int) (16 * d), (int) (11 * d), (int) (8 * d), (int) (11 * d));
 		etInput.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
 		final ImageView btnSticker = new ImageView(this);
-		LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams((int) (34 * d), (int) (34 * d));
-		stLp.rightMargin = (int) (4 * d);
+		LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams((int) (36 * d), (int) (36 * d));
+		stLp.rightMargin = (int) (6 * d);
 		btnSticker.setLayoutParams(stLp);
 		btnSticker.setPadding((int) (7 * d), (int) (7 * d), (int) (7 * d), (int) (7 * d));
 		btnSticker.setImageResource(R.drawable.ic_sticker);
@@ -3219,10 +3302,10 @@ public class WatchActivity extends AppCompatActivity {
 		applyShapeRipple(btnSticker, -1f, Color.TRANSPARENT, 0);
 
 		final ImageView btnSendIcon = new ImageView(this);
-		LinearLayout.LayoutParams sndLp = new LinearLayout.LayoutParams((int) (38 * d), (int) (38 * d));
+		LinearLayout.LayoutParams sndLp = new LinearLayout.LayoutParams((int) (42 * d), (int) (42 * d));
 		sndLp.leftMargin = (int) (8 * d);
 		btnSendIcon.setLayoutParams(sndLp);
-		btnSendIcon.setPadding((int) (9 * d), (int) (9 * d), (int) (9 * d), (int) (9 * d));
+		btnSendIcon.setPadding((int) (10 * d), (int) (10 * d), (int) (10 * d), (int) (10 * d));
 		btnSendIcon.setImageResource(R.drawable.ic_send);
 		btnSendIcon.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
 		applyShapeRipple(btnSendIcon, -1f, Color.parseColor("#2563EB"), 0);
@@ -3247,15 +3330,15 @@ public class WatchActivity extends AppCompatActivity {
 		LinearLayout inputRow = new LinearLayout(this);
 		inputRow.setOrientation(LinearLayout.HORIZONTAL);
 		inputRow.setGravity(Gravity.CENTER_VERTICAL);
-		inputRow.setPadding((int) (12 * d), (int) (8 * d), (int) (12 * d), (int) (10 * d));
+		inputRow.setPadding((int) (14 * d), (int) (8 * d), (int) (14 * d), (int) (10 * d));
 		LinearLayout inputPill = new LinearLayout(this);
 		inputPill.setOrientation(LinearLayout.HORIZONTAL);
 		inputPill.setGravity(Gravity.CENTER_VERTICAL);
+		inputPill.setMinimumHeight((int) (46 * d));
 		inputPill.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 		GradientDrawable ipBg = new GradientDrawable();
-		ipBg.setColor(Color.parseColor("#181C26"));
+		ipBg.setColor(Color.parseColor("#1A1E29"));
 		ipBg.setCornerRadius(100f);
-		ipBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#22FFFFFF"));
 		inputPill.setBackground(ipBg);
 		inputPill.addView(etInput);
 		inputPill.addView(btnSticker);
@@ -3390,10 +3473,7 @@ public class WatchActivity extends AppCompatActivity {
 
 		inlineBox.addView(rvComments);
 		if (floatingCommentBar != null) {
-			View topHairline = new View(this);
-			topHairline.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) (1 * d))));
-			topHairline.setBackgroundColor(Color.parseColor("#1AFFFFFF"));
-			floatingCommentBar.addView(topHairline);
+			floatingCommentBar.setBackgroundColor(Color.TRANSPARENT);
 			floatingCommentBar.addView(replyBanner);
 			floatingCommentBar.addView(stickerPreviewBox);
 			floatingCommentBar.addView(inputRow);
@@ -3474,6 +3554,7 @@ public class WatchActivity extends AppCompatActivity {
 				int total = allItems.size();
 				if (textCommentCount != null) textCommentCount.setText(String.valueOf(total));
 				if (inlineCommentHeaderTitle != null) inlineCommentHeaderTitle.setText("Komentar (" + total + ")");
+				if (emptyCommentStateView != null) emptyCommentStateView.setVisibility(mainCommentList.isEmpty() ? View.VISIBLE : View.GONE);
 				if (activeCommentSheetHeader != null) activeCommentSheetHeader.setText("Komentar " + total);
 				if (activeCommentSheetAdapter != null) activeCommentSheetAdapter.notifyDataSetChanged();
 			}
@@ -5203,11 +5284,12 @@ public class WatchActivity extends AppCompatActivity {
 					int cut = insets.getInsets(WindowInsetsCompat.Type.displayCutout()).top;
 					int topInset = Math.max(st, cut);
 					int nb = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+					int ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
 					if (!isFullscreen && topInset > 0) {
 						cachedStatusBarInsetPx = topInset;
 					}
 					if (!isFullscreen) {
-						cachedNavBarInsetPx = nb;
+						cachedNavBarInsetPx = Math.max(nb, ime);
 					}
 					applyWatchMainColumnInsets();
 					updateCinemaGradientDrawables(ambientPrimaryColor, ambientSecondaryColor);

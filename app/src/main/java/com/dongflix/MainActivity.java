@@ -9378,8 +9378,6 @@ public class MainActivity extends AppCompatActivity {
 		};
 		final int[] selColor = new int[]{existingView != null ? existingView.getCurrentTextColor() : Color.WHITE};
 		final boolean[] useBg = new boolean[]{existingView != null && existingView.getBackground() != null};
-		final float initSp = existingView != null ? Math.max(14f, Math.min(48f, existingView.getTextSize() / d)) : 22f;
-		final float[] selFontSize = new float[]{initSp};
 
 		LinearLayout root = new LinearLayout(this);
 		root.setOrientation(LinearLayout.VERTICAL);
@@ -9390,31 +9388,10 @@ public class MainActivity extends AppCompatActivity {
 		et.setHint("Tulis teks...");
 		et.setHintTextColor(Color.parseColor("#64748B"));
 		et.setTextColor(selColor[0]);
-		et.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.min(30f, selFontSize[0]));
+		et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
 		et.setTypeface(null, Typeface.BOLD);
 		if (existingView != null) et.setText(existingView.getText());
 		root.addView(et);
-
-		final TextView tvSizeLabel = new TextView(this);
-		tvSizeLabel.setText("Ukuran Font: " + Math.round(selFontSize[0]) + "sp");
-		tvSizeLabel.setTextColor(Color.parseColor("#CBD5E1"));
-		tvSizeLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-		tvSizeLabel.setPadding(0, (int) (10 * d), 0, (int) (4 * d));
-		root.addView(tvSizeLabel);
-
-		SeekBar sbFontSize = new SeekBar(this);
-		sbFontSize.setMax(34);
-		sbFontSize.setProgress(Math.max(0, Math.min(34, Math.round(selFontSize[0]) - 14)));
-		sbFontSize.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-			@Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-				selFontSize[0] = 14f + progress;
-				tvSizeLabel.setText("Ukuran Font: " + Math.round(selFontSize[0]) + "sp");
-				et.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.min(32f, selFontSize[0]));
-			}
-			@Override public void onStartTrackingTouch(SeekBar seekBar) {}
-			@Override public void onStopTrackingTouch(SeekBar seekBar) {}
-		});
-		root.addView(sbFontSize);
 
 		LinearLayout colorRow = new LinearLayout(this);
 		colorRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -9465,7 +9442,7 @@ public class MainActivity extends AppCompatActivity {
 					final TextView tv = existingView != null ? existingView : new TextView(MainActivity.this);
 					tv.setText(txt);
 					tv.setTextColor(selColor[0]);
-					tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, selFontSize[0]);
+					tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, existingView != null ? existingView.getTextSize() / d : 22f);
 					tv.setTypeface(null, Typeface.BOLD);
 					tv.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
 					if (useBg[0]) {
@@ -9552,38 +9529,14 @@ public class MainActivity extends AppCompatActivity {
 						Glide.with(MainActivity.this).load(url).into(ivSt);
 						makeOverlayDraggable(ivSt, new Runnable() {
 							@Override public void run() {
-								LinearLayout stBox = new LinearLayout(MainActivity.this);
-								stBox.setOrientation(LinearLayout.VERTICAL);
-								stBox.setPadding((int) (18 * d), (int) (14 * d), (int) (18 * d), (int) (10 * d));
-								final TextView tvStSz = new TextView(MainActivity.this);
-								final int curPct = Math.round(ivSt.getScaleX() * 100f);
-								tvStSz.setText("Ukuran Stiker: " + curPct + "%");
-								tvStSz.setTextColor(Color.WHITE);
-								tvStSz.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-								stBox.addView(tvStSz);
-								SeekBar sbSt = new SeekBar(MainActivity.this);
-								sbSt.setMax(200);
-								sbSt.setProgress(Math.max(0, Math.min(200, curPct - 50)));
-								sbSt.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-									@Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-										float sc = (50 + progress) / 100f;
-										ivSt.setScaleX(sc);
-										ivSt.setScaleY(sc);
-										tvStSz.setText("Ukuran Stiker: " + (50 + progress) + "%");
-									}
-									@Override public void onStartTrackingTouch(SeekBar seekBar) {}
-									@Override public void onStopTrackingTouch(SeekBar seekBar) {}
-								});
-								stBox.addView(sbSt);
 								new android.app.AlertDialog.Builder(MainActivity.this)
-									.setTitle("Atur Stiker")
-									.setView(stBox)
-									.setPositiveButton("Selesai", null)
-									.setNegativeButton("Hapus", new android.content.DialogInterface.OnClickListener() {
+									.setMessage("Hapus stiker ini?")
+									.setPositiveButton("Hapus", new android.content.DialogInterface.OnClickListener() {
 										@Override public void onClick(android.content.DialogInterface dialog, int which) {
 											overlayStage.removeView(ivSt);
 										}
 									})
+									.setNegativeButton("Batal", null)
 									.show();
 							}
 						});
@@ -9650,7 +9603,7 @@ public class MainActivity extends AppCompatActivity {
 				}
 			}
 			if (arr.length() == 0) return "";
-			return "[OVERLAYS:" + arr.toString() + "]";
+			return "[OVERLAYS:" + arr.toString() + "[/OVERLAYS]";
 		} catch (Exception e) {
 			return "";
 		}
@@ -9660,9 +9613,19 @@ public class MainActivity extends AppCompatActivity {
 		if (page == null || rawCap == null) return;
 		int idx = rawCap.indexOf("[OVERLAYS:");
 		if (idx < 0) return;
-		int end = rawCap.indexOf("]", idx);
-		if (end < 0) return;
-		final String json = rawCap.substring(idx + "[OVERLAYS:".length(), end).trim();
+		int start = idx + "[OVERLAYS:".length();
+		int end = rawCap.indexOf("[/OVERLAYS]", start);
+		if (end < 0) {
+			int legacyEnd = rawCap.indexOf("}]", start);
+			if (legacyEnd >= 0) {
+				end = legacyEnd + 2;
+			} else {
+				end = rawCap.indexOf("]", start);
+				if (end >= 0) end += 1;
+			}
+		}
+		if (end <= start) return;
+		final String json = rawCap.substring(start, end).trim();
 		final float d = getResources().getDisplayMetrics().density;
 		page.post(new Runnable() {
 			@Override public void run() {
@@ -10570,7 +10533,8 @@ public class MainActivity extends AppCompatActivity {
 		if (rawCap == null) return "";
 		return rawCap
 			.replaceAll("\\s*\\[SOUND:[^\\]]*\\]", "")
-			.replaceAll("\\s*\\[OVERLAYS:[^\\]]*\\]", "")
+			.replaceAll("\\s*\\[OVERLAYS:[\\s\\S]*?\\[/OVERLAYS\\]", "")
+			.replaceAll("\\s*\\[OVERLAYS:[^\\]]*\\]\\]?", "")
 			.trim();
 	}
 

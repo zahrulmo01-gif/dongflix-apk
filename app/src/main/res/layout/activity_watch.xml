@@ -930,7 +930,7 @@
 			android:id="@+id/floatingCommentBar"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:background="#0E1117"
+			android:background="@android:color/transparent"
 			android:orientation="vertical" />
 	</LinearLayout>
 </FrameLayout>
