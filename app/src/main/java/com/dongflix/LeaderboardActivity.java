@@ -128,8 +128,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 		));
 		GradientDrawable backBg = new GradientDrawable();
 		backBg.setShape(GradientDrawable.OVAL);
-		backBg.setColor(Color.parseColor("#12141A"));
-		backBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+		backBg.setColor(Color.parseColor("#13161F"));
 		btnBack.setBackground(backBg);
 
 		ImageView ivBack = new ImageView(this);
@@ -205,7 +204,6 @@ public class LeaderboardActivity extends AppCompatActivity {
 		GradientDrawable tabsBarBg = new GradientDrawable();
 		tabsBarBg.setColor(Color.parseColor("#111318"));
 		tabsBarBg.setCornerRadius(1000f);
-		tabsBarBg.setStroke(1, Color.parseColor("#18FFFFFF"));
 		tabsBar.setBackground(tabsBarBg);
 
 		tabToday = buildPeriodTab("Today", 0);
@@ -237,7 +235,6 @@ public class LeaderboardActivity extends AppCompatActivity {
 			new int[]{Color.parseColor("#1E1813"), Color.parseColor("#111318")}
 		);
 		top3Bg.setCornerRadius(20 * d);
-		top3Bg.setStroke(1, Color.parseColor("#1CFFFFFF"));
 		top3Card.setBackground(top3Bg);
 
 		TextView tvTop3Label = new TextView(this);
@@ -517,7 +514,6 @@ public class LeaderboardActivity extends AppCompatActivity {
 		GradientDrawable bg = new GradientDrawable();
 		bg.setColor(Color.parseColor("#141821"));
 		bg.setCornerRadius(14 * d);
-		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#28FFFFFF"));
 		menuLayout.setBackground(bg);
 
 		final android.widget.PopupWindow popup = new android.widget.PopupWindow(

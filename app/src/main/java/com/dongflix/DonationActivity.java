@@ -139,7 +139,7 @@ public class DonationActivity extends AppCompatActivity {
 		GradientDrawable backBg = new GradientDrawable();
 		backBg.setShape(GradientDrawable.OVAL);
 		backBg.setColor(Color.parseColor("#141923"));
-		backBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1FFFFFFF"));
+		backBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 		btnBack.setBackground(backBg);
 		ImageView ivBack = new ImageView(this);
 		FrameLayout.LayoutParams bIcLp = new FrameLayout.LayoutParams((int) (18 * d), (int) (18 * d), Gravity.CENTER);
@@ -319,7 +319,7 @@ public class DonationActivity extends AppCompatActivity {
 		GradientDrawable etBg = new GradientDrawable();
 		etBg.setColor(Color.parseColor("#0A0D14"));
 		etBg.setCornerRadius(12 * d);
-		etBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
+		etBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 		etNominal.setBackground(etBg);
 		LinearLayout.LayoutParams etLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -336,7 +336,7 @@ public class DonationActivity extends AppCompatActivity {
 					GradientDrawable bg = new GradientDrawable();
 					bg.setCornerRadius(999f);
 					bg.setColor(active ? accent : Color.parseColor("#181D29"));
-					bg.setStroke(Math.max(1, (int) (1 * d)), active ? accent : Color.parseColor("#26FFFFFF"));
+					bg.setStroke(Math.max(1, (int) (1 * d)), active ? accent : Color.parseColor("#12FFFFFF"));
 					tv.setBackground(bg);
 					tv.setTextColor(active ? Color.WHITE : Color.parseColor("#CBD5E1"));
 				}
@@ -473,7 +473,7 @@ public class DonationActivity extends AppCompatActivity {
 		GradientDrawable saveBg = new GradientDrawable();
 		saveBg.setColor(Color.parseColor("#181E2B"));
 		saveBg.setCornerRadius(12 * d);
-		saveBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#29FFFFFF"));
+		saveBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 		btnSaveQr.setBackground(saveBg);
 		LinearLayout.LayoutParams sqLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.9f);
 		sqLp.rightMargin = (int) (8 * d);

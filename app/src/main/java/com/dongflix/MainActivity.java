@@ -2579,6 +2579,7 @@ public class MainActivity extends AppCompatActivity {
 
 		accountScrollView = new ScrollView(this);
 		accountScrollView.setFillViewport(true);
+		accountScrollView.setClipToPadding(false);
 		accountScrollView.setVerticalScrollBarEnabled(false);
 		accountScrollView.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -2601,7 +2602,7 @@ public class MainActivity extends AppCompatActivity {
 
 		LinearLayout root = new LinearLayout(this);
 		root.setOrientation(LinearLayout.VERTICAL);
-		root.setPadding((int) (12 * d), statusH + (int) (14 * d), (int) (12 * d), (int) (130 * d));
+		root.setPadding((int) (14 * d), statusH + (int) (14 * d), (int) (14 * d), (int) (156 * d));
 		root.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
 		LinearLayout profileCard = new LinearLayout(this);
@@ -2636,7 +2637,7 @@ public class MainActivity extends AppCompatActivity {
 		tvAccountName.setDefaultTextColor(Color.WHITE);
 		tvAccountName.setTextColor(Color.WHITE);
 		tvAccountName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18.5f);
-		tvAccountName.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvAccountName.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
 		tvAccountName.setMaxLines(1);
 		tvAccountName.setEllipsize(TextUtils.TruncateAt.END);
 		accountNameRow.addView(tvAccountName);
@@ -2731,10 +2732,9 @@ public class MainActivity extends AppCompatActivity {
 		lifetimeBanner.setLayoutParams(lifeBannerLp);
 		GradientDrawable lifeBannerBg = new GradientDrawable(
 			GradientDrawable.Orientation.TL_BR,
-			new int[]{Color.parseColor("#0F2340"), Color.parseColor("#111726"), Color.parseColor("#111318")}
+			new int[]{Color.parseColor("#0F2340"), Color.parseColor("#111726"), Color.parseColor("#13161F")}
 		);
 		lifeBannerBg.setCornerRadius(18 * d);
-		lifeBannerBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#4038BDF8"));
 		lifetimeBanner.setBackground(lifeBannerBg);
 		lifetimeBanner.setClipToOutline(true);
 
@@ -2787,9 +2787,8 @@ public class MainActivity extends AppCompatActivity {
 		tvLifetimeSub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		tvLifetimeSub.setPadding((int) (10 * d), (int) (4 * d), (int) (10 * d), (int) (4 * d));
 		GradientDrawable actBg = new GradientDrawable();
-		actBg.setColor(Color.parseColor("#1838BDF8"));
+		actBg.setColor(Color.parseColor("#2438BDF8"));
 		actBg.setCornerRadius(1000f);
-		actBg.setStroke(1, Color.parseColor("#4438BDF8"));
 		tvLifetimeSub.setBackground(actBg);
 		lifeInner.addView(tvLifetimeSub);
 
@@ -2806,10 +2805,9 @@ public class MainActivity extends AppCompatActivity {
 		donateBanner.setLayoutParams(donLp);
 		GradientDrawable donBg = new GradientDrawable(
 			GradientDrawable.Orientation.TL_BR,
-			new int[]{Color.parseColor("#111C2E"), Color.parseColor("#0C1322")}
+			new int[]{Color.parseColor("#131D30"), Color.parseColor("#101522")}
 		);
 		donBg.setCornerRadius(16 * d);
-		donBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#330095F6"));
 		donateBanner.setBackground(donBg);
 
 		ImageView donIcon = new ImageView(this);
@@ -2872,10 +2870,9 @@ public class MainActivity extends AppCompatActivity {
 		levelCard.setLayoutParams(lvlCardLp);
 		GradientDrawable lvlCardBg = new GradientDrawable(
 			GradientDrawable.Orientation.TL_BR,
-			new int[]{Color.parseColor("#211C10"), Color.parseColor("#13120F"), Color.parseColor("#111318")}
+			new int[]{Color.parseColor("#211C10"), Color.parseColor("#151411"), Color.parseColor("#13161F")}
 		);
 		lvlCardBg.setCornerRadius(18 * d);
-		lvlCardBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#38D4AF37"));
 		levelCard.setBackground(lvlCardBg);
 		levelCard.setClipToOutline(true);
 
@@ -2933,7 +2930,6 @@ public class MainActivity extends AppCompatActivity {
 		GradientDrawable lbPillBg = new GradientDrawable();
 		lbPillBg.setColor(Color.parseColor("#2B2415"));
 		lbPillBg.setCornerRadius(1000f);
-		lbPillBg.setStroke(1, Color.parseColor("#38D4AF37"));
 		btnOpenLeaderboard.setBackground(lbPillBg);
 
 		TextView tvLbBtn = new TextView(this);
@@ -3028,7 +3024,6 @@ public class MainActivity extends AppCompatActivity {
 			new int[]{Color.parseColor("#8E1E0A"), Color.parseColor("#4C1208"), Color.parseColor("#1D0B08")}
 		);
 		chkBg.setCornerRadius(18 * d);
-		chkBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#44FF5722"));
 		checkinCard.setBackground(chkBg);
 		checkinCard.setClipToOutline(true);
 
@@ -3207,10 +3202,9 @@ public class MainActivity extends AppCompatActivity {
 		dailyEventBanner.setLayoutParams(deLp);
 		GradientDrawable deBg = new GradientDrawable(
 			GradientDrawable.Orientation.TL_BR,
-			new int[]{Color.parseColor("#182136"), Color.parseColor("#111318")}
+			new int[]{Color.parseColor("#182238"), Color.parseColor("#13161F")}
 		);
 		deBg.setCornerRadius(16 * d);
-		deBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#4038BDF8"));
 		dailyEventBanner.setBackground(deBg);
 
 		FrameLayout deIconBox = new FrameLayout(this);

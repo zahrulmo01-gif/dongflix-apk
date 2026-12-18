@@ -308,7 +308,7 @@ public class SettingsActivity extends AppCompatActivity {
 		GradientDrawable backBg = new GradientDrawable();
 		backBg.setShape(GradientDrawable.OVAL);
 		backBg.setColor(Color.parseColor("#12141A"));
-		backBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+		backBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 		btnBack.setBackground(backBg);
 
 		ImageView ivBack = new ImageView(this);
@@ -699,7 +699,7 @@ public class SettingsActivity extends AppCompatActivity {
 		bg.setColor(Color.parseColor("#12141A"));
 		float r = 24 * d;
 		bg.setCornerRadii(new float[]{r, r, r, r, 0f, 0f, 0f, 0f});
-		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 		root.setBackground(bg);
 
 		// Handle bar bottom sheet
@@ -773,7 +773,7 @@ public class SettingsActivity extends AppCompatActivity {
 		GradientDrawable dcBg = new GradientDrawable();
 		dcBg.setColor(Color.parseColor("#111318"));
 		dcBg.setCornerRadius(16 * d);
-		dcBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+		dcBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 		detailCard.setBackground(dcBg);
 
 		detailCard.addView(buildSheetInfoRow("Email", TextUtils.isEmpty(userEmail) ? "-" : userEmail, "Salin", d, new View.OnClickListener() {
@@ -916,7 +916,7 @@ public class SettingsActivity extends AppCompatActivity {
 			GradientDrawable pBg = new GradientDrawable();
 			pBg.setColor(Color.parseColor("#181C26"));
 			pBg.setCornerRadius(100f);
-			pBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+			pBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 			p.setBackground(pBg);
 			row.addView(p);
 		}
@@ -934,7 +934,7 @@ public class SettingsActivity extends AppCompatActivity {
 		GradientDrawable bg = new GradientDrawable();
 		bg.setColor(Color.parseColor("#12141A"));
 		bg.setCornerRadius(20 * d);
-		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 		card.setBackground(bg);
 
 		TextView tvTitle = new TextView(this);
@@ -1067,7 +1067,7 @@ public class SettingsActivity extends AppCompatActivity {
 		GradientDrawable bg = new GradientDrawable();
 		bg.setColor(Color.parseColor("#12141A"));
 		bg.setCornerRadius(20 * d);
-		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 		root.setBackground(bg);
 
 		TextView tvTitle = new TextView(this);
@@ -1099,7 +1099,7 @@ public class SettingsActivity extends AppCompatActivity {
 			rBg.setCornerRadius(12 * d);
 			rBg.setStroke(
 				Math.max(1, (int) (1 * d)),
-				isSelected ? Color.parseColor("#38BDF8") : Color.parseColor("#1FFFFFFF")
+				isSelected ? Color.parseColor("#38BDF8") : Color.parseColor("#12FFFFFF")
 			);
 			row.setBackground(rBg);
 
@@ -1193,7 +1193,7 @@ public class SettingsActivity extends AppCompatActivity {
 		GradientDrawable bg = new GradientDrawable();
 		bg.setColor(Color.parseColor("#12141A"));
 		bg.setCornerRadius(16 * d);
-		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 		card.setBackground(bg);
 		return card;
 	}
@@ -1435,7 +1435,7 @@ public class SettingsActivity extends AppCompatActivity {
 			GradientDrawable pillBg = new GradientDrawable();
 			pillBg.setColor(Color.parseColor("#181C26"));
 			pillBg.setCornerRadius(100f);
-			pillBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+			pillBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 			pill.setBackground(pillBg);
 			row.addView(pill);
 		} else {
@@ -1523,7 +1523,7 @@ public class SettingsActivity extends AppCompatActivity {
 		GradientDrawable bg = new GradientDrawable();
 		bg.setColor(Color.parseColor("#12141A"));
 		bg.setCornerRadius(20 * d);
-		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 		root.setBackground(bg);
 
 		TextView tvTitle = new TextView(this);

@@ -420,8 +420,7 @@ public class NotificationActivity extends AppCompatActivity {
 		));
 		GradientDrawable backBg = new GradientDrawable();
 		backBg.setShape(GradientDrawable.OVAL);
-		backBg.setColor(Color.parseColor("#12141A"));
-		backBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+		backBg.setColor(Color.parseColor("#13161F"));
 		backBtn.setBackground(backBg);
 
 		ImageView backArrow = new ImageView(this);
@@ -452,8 +451,7 @@ public class NotificationActivity extends AppCompatActivity {
 		));
 		GradientDrawable clearBg = new GradientDrawable();
 		clearBg.setShape(GradientDrawable.OVAL);
-		clearBg.setColor(Color.parseColor("#12141A"));
-		clearBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+		clearBg.setColor(Color.parseColor("#13161F"));
 		clearBtn.setBackground(clearBg);
 
 		TextView tvClear = new TextView(this);

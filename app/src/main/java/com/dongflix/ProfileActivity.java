@@ -231,7 +231,7 @@ public class ProfileActivity extends AppCompatActivity {
 		GradientDrawable circleBtnBg = new GradientDrawable();
 		circleBtnBg.setShape(GradientDrawable.OVAL);
 		circleBtnBg.setColor(Color.parseColor("#9912141A"));
-		circleBtnBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#2EFFFFFF"));
+		circleBtnBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 		btnBack.setBackground(circleBtnBg);
 		ImageView ivBack = new ImageView(this);
 		ivBack.setLayoutParams(new FrameLayout.LayoutParams((int) (18 * d), (int) (18 * d), Gravity.CENTER));
@@ -281,7 +281,7 @@ public class ProfileActivity extends AppCompatActivity {
 		GradientDrawable editBg = new GradientDrawable();
 		editBg.setShape(GradientDrawable.OVAL);
 		editBg.setColor(Color.parseColor("#9912141A"));
-		editBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#2EFFFFFF"));
+		editBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 		btnHeaderEdit.setBackground(editBg);
 		ImageView ivEdit = new ImageView(this);
 		ivEdit.setLayoutParams(new FrameLayout.LayoutParams((int) (18 * d), (int) (18 * d), Gravity.CENTER));
@@ -303,7 +303,7 @@ public class ProfileActivity extends AppCompatActivity {
 		GradientDrawable moreBg = new GradientDrawable();
 		moreBg.setShape(GradientDrawable.OVAL);
 		moreBg.setColor(Color.parseColor("#9912141A"));
-		moreBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#2EFFFFFF"));
+		moreBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 		btnMore.setBackground(moreBg);
 		ImageView ivMore = new ImageView(this);
 		ivMore.setLayoutParams(new FrameLayout.LayoutParams((int) (20 * d), (int) (20 * d), Gravity.CENTER));
@@ -634,7 +634,7 @@ public class ProfileActivity extends AppCompatActivity {
 		GradientDrawable clBg = new GradientDrawable();
 		clBg.setShape(GradientDrawable.OVAL);
 		clBg.setColor(Color.parseColor("#9912141A"));
-		clBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#2EFFFFFF"));
+		clBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 		btnClose.setBackground(clBg);
 
 		TextView tvX = new TextView(this);
@@ -1040,7 +1040,7 @@ public class ProfileActivity extends AppCompatActivity {
 			btnMainAction.setText("Following");
 			btnMainAction.setTextColor(Color.WHITE);
 			bg.setColor(Color.parseColor("#181B22"));
-			bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#26FFFFFF"));
+			bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 		} else {
 			btnMainAction.setText("+ Follow");
 			btnMainAction.setTextColor(Color.BLACK);

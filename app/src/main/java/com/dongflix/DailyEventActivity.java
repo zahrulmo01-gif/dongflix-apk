@@ -136,7 +136,6 @@ public class DailyEventActivity extends AppCompatActivity {
 		GradientDrawable expBg = new GradientDrawable();
 		expBg.setColor(Color.parseColor("#231D10"));
 		expBg.setCornerRadius(999f);
-		expBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#44FBBF24"));
 		tvTotalExpBadge.setBackground(expBg);
 		topBar.addView(tvTotalExpBadge);
 
@@ -162,10 +161,9 @@ public class DailyEventActivity extends AppCompatActivity {
 		summaryCard.setPadding((int) (16 * d), (int) (16 * d), (int) (16 * d), (int) (16 * d));
 		GradientDrawable sumBg = new GradientDrawable(
 			GradientDrawable.Orientation.TL_BR,
-			new int[]{Color.parseColor("#142847"), Color.parseColor("#111726"), Color.parseColor("#111318")}
+			new int[]{Color.parseColor("#142847"), Color.parseColor("#111726"), Color.parseColor("#13161F")}
 		);
 		sumBg.setCornerRadius(18 * d);
-		sumBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#4038BDF8"));
 		summaryCard.setBackground(sumBg);
 
 		TextView tvBannerTag = new TextView(this);
@@ -423,12 +421,8 @@ public class DailyEventActivity extends AppCompatActivity {
 		card.setLayoutParams(cardLp);
 
 		GradientDrawable cardBg = new GradientDrawable();
-		cardBg.setColor(Color.parseColor("#111318"));
+		cardBg.setColor(completed && !claimed ? Color.parseColor("#161D2C") : Color.parseColor("#13161F"));
 		cardBg.setCornerRadius(16 * d);
-		cardBg.setStroke(
-			Math.max(1, (int) (1 * d)),
-			completed && !claimed ? Color.parseColor("#6638BDF8") : Color.parseColor("#18FFFFFF")
-		);
 		card.setBackground(cardBg);
 
 		LinearLayout topRow = new LinearLayout(this);
@@ -487,8 +481,7 @@ public class DailyEventActivity extends AppCompatActivity {
 		if (claimed) {
 			btnAction.setText("Diklaim");
 			btnAction.setTextColor(Color.parseColor("#22C55E"));
-			btnBg.setColor(Color.parseColor("#1822C55E"));
-			btnBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#4422C55E"));
+			btnBg.setColor(Color.parseColor("#1E22C55E"));
 		} else if (completed) {
 			btnAction.setText("Klaim");
 			btnAction.setTextColor(Color.WHITE);

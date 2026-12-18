@@ -465,8 +465,7 @@ public class CatalogActivity extends AppCompatActivity {
 		}
 		GradientDrawable topBg = new GradientDrawable();
 		topBg.setShape(GradientDrawable.OVAL);
-		topBg.setColor(Color.parseColor("#111318"));
-		topBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+		topBg.setColor(Color.parseColor("#161922"));
 		btnScrollTop.setBackground(topBg);
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
 			btnScrollTop.setElevation(14f);
@@ -832,7 +831,6 @@ public class CatalogActivity extends AppCompatActivity {
 			chip.setTextColor(Color.WHITE);
 		} else {
 			bg.setColor(Color.parseColor("#141926"));
-			bg.setStroke((int) (1 * d), Color.parseColor("#22FFFFFF"));
 			chip.setTextColor(Color.parseColor("#CBD5E1"));
 		}
 		chip.setBackground(bg);
@@ -859,12 +857,10 @@ public class CatalogActivity extends AppCompatActivity {
 			int iconTint;
 			if (hasExtraFilter) {
 				menuBg.setColor(Color.parseColor("#1E3A8A"));
-				menuBg.setStroke((int) (1 * d), Color.parseColor("#38BDF8"));
 				filterMenu.setTextColor(Color.WHITE);
 				iconTint = Color.WHITE;
 			} else {
-				menuBg.setColor(Color.parseColor("#111318"));
-				menuBg.setStroke((int) (1 * d), Color.parseColor("#24FFFFFF"));
+				menuBg.setColor(Color.parseColor("#13161F"));
 				filterMenu.setTextColor(Color.parseColor("#CBD5E1"));
 				iconTint = Color.parseColor("#CBD5E1");
 			}
@@ -894,7 +890,6 @@ public class CatalogActivity extends AppCompatActivity {
 				tv.setTextColor(Color.WHITE);
 			} else {
 				bg.setColor(Color.parseColor("#141822"));
-				bg.setStroke((int) (1 * d), Color.parseColor("#24FFFFFF"));
 				tv.setTextColor(Color.parseColor("#CBD5E1"));
 			}
 			tv.setBackground(bg);
@@ -1104,8 +1099,7 @@ public class CatalogActivity extends AppCompatActivity {
 		if (btnBack != null) {
 			GradientDrawable backBg = new GradientDrawable();
 			backBg.setShape(GradientDrawable.OVAL);
-			backBg.setColor(Color.parseColor("#12141A"));
-			backBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+			backBg.setColor(Color.parseColor("#13161F"));
 			btnBack.setBackground(backBg);
 		}
 	}

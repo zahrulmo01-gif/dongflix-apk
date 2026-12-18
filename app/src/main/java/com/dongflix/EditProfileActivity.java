@@ -687,7 +687,7 @@ public class EditProfileActivity extends AppCompatActivity {
 		GradientDrawable bg = new GradientDrawable();
 		bg.setColor(Color.parseColor("#12141A"));
 		bg.setCornerRadius(16 * d);
-		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1E2433"));
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 		card.setBackground(bg);
 		return card;
 	}
@@ -890,7 +890,7 @@ public class EditProfileActivity extends AppCompatActivity {
 		GradientDrawable bg = new GradientDrawable();
 		bg.setColor(Color.parseColor("#121620"));
 		bg.setCornerRadius(18 * d);
-		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 		root.setBackground(bg);
 
 		TextView tvTitle = new TextView(this);
@@ -1163,7 +1163,7 @@ public class EditProfileActivity extends AppCompatActivity {
 		GradientDrawable bg = new GradientDrawable();
 		bg.setColor(Color.parseColor("#12141A"));
 		bg.setCornerRadius(20 * d);
-		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 		root.setBackground(bg);
 
 		TextView tvTitle = new TextView(this);
@@ -1209,7 +1209,7 @@ public class EditProfileActivity extends AppCompatActivity {
 			rBg.setCornerRadius(14 * d);
 			rBg.setStroke(
 				Math.max(1, (int) (1 * d)),
-				selected ? Color.parseColor("#38BDF8") : Color.parseColor("#1FFFFFFF")
+				selected ? Color.parseColor("#38BDF8") : Color.parseColor("#12FFFFFF")
 			);
 			row.setBackground(rBg);
 
@@ -1310,7 +1310,7 @@ public class EditProfileActivity extends AppCompatActivity {
 		GradientDrawable cardBg = new GradientDrawable();
 		cardBg.setColor(Color.parseColor("#12141A"));
 		cardBg.setCornerRadius(20 * d);
-		cardBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
+		cardBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 		card.setBackground(cardBg);
 
 		TextView tvTitle = new TextView(this);
@@ -1344,7 +1344,7 @@ public class EditProfileActivity extends AppCompatActivity {
 		GradientDrawable inBg = new GradientDrawable();
 		inBg.setColor(Color.parseColor("#181C26"));
 		inBg.setCornerRadius(12 * d);
-		inBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1FFFFFFF"));
+		inBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 		etInput.setBackground(inBg);
 		styleText(etInput);
 		card.addView(etInput);
@@ -1419,7 +1419,7 @@ public class EditProfileActivity extends AppCompatActivity {
 		GradientDrawable cardBg = new GradientDrawable();
 		cardBg.setColor(Color.parseColor("#12141A"));
 		cardBg.setCornerRadius(20 * d);
-		cardBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
+		cardBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 		card.setBackground(cardBg);
 
 		TextView tvTitle = new TextView(this);
@@ -1447,7 +1447,7 @@ public class EditProfileActivity extends AppCompatActivity {
 		GradientDrawable inBg = new GradientDrawable();
 		inBg.setColor(Color.parseColor("#181C26"));
 		inBg.setCornerRadius(12 * d);
-		inBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1FFFFFFF"));
+		inBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
 		etUsername.setBackground(inBg);
 		styleText(etUsername);
 		card.addView(etUsername);

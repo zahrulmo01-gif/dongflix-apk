@@ -123,9 +123,8 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 		backLp.rightMargin = (int) (8 * d);
 		btnBack.setLayoutParams(backLp);
 		GradientDrawable backBg = new GradientDrawable();
-		backBg.setColor(Color.parseColor("#111318"));
+		backBg.setColor(Color.parseColor("#13161F"));
 		backBg.setCornerRadius(100f);
-		backBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
 		btnBack.setBackground(backBg);
 		ImageView ivBack = new ImageView(this);
 		ivBack.setLayoutParams(new FrameLayout.LayoutParams((int) (18 * d), (int) (18 * d), Gravity.CENTER));
@@ -148,7 +147,7 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 		LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(0, (int) (48 * d), 1f);
 		searchBarContainer.setLayoutParams(sbLp);
 		GradientDrawable sbBg = new GradientDrawable();
-		sbBg.setColor(Color.parseColor("#111318"));
+		sbBg.setColor(Color.parseColor("#13161F"));
 		sbBg.setCornerRadius(100f);
 		searchBarContainer.setBackground(sbBg);
 
@@ -214,10 +213,9 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 		randomCard.setPadding((int) (14 * d), (int) (14 * d), (int) (14 * d), (int) (14 * d));
 		GradientDrawable rcBg = new GradientDrawable(
 			GradientDrawable.Orientation.TL_BR,
-			new int[]{Color.parseColor("#171A26"), Color.parseColor("#11131B")}
+			new int[]{Color.parseColor("#161B28"), Color.parseColor("#12151E")}
 		);
 		rcBg.setCornerRadius(16 * d);
-		rcBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
 		randomCard.setBackground(rcBg);
 
 		ImageView ivMascot = new ImageView(this);
@@ -250,7 +248,7 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 		randomCard.addView(rcCol);
 
 		TextView btnAcak = new TextView(this);
-		btnAcak.setText("⚄ Acak");
+		btnAcak.setText("Acak");
 		btnAcak.setTextColor(Color.parseColor("#0B0C10"));
 		btnAcak.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
 		btnAcak.setTypeface(outfitFont, Typeface.BOLD);
@@ -352,9 +350,8 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 			chip.setTypeface(outfitFont, Typeface.NORMAL);
 			chip.setPadding((int) (16 * d), (int) (8 * d), (int) (16 * d), (int) (8 * d));
 			GradientDrawable cBg = new GradientDrawable();
-			cBg.setColor(Color.parseColor("#111318"));
+			cBg.setColor(Color.parseColor("#13161F"));
 			cBg.setCornerRadius(100f);
-			cBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
 			chip.setBackground(cBg);
 			LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
 				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -716,15 +713,15 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 			row.setGravity(Gravity.CENTER_VERTICAL);
 			row.setPadding(0, (int) (10 * d), 0, (int) (10 * d));
 
-			TextView tvIcon = new TextView(this);
-			tvIcon.setText("🕒");
-			tvIcon.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+			ImageView ivIcon = new ImageView(this);
+			ivIcon.setImageResource(R.drawable.ic_history);
+			ivIcon.setColorFilter(Color.parseColor("#64748B"), PorterDuff.Mode.SRC_IN);
 			LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(
-				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+				(int) (16 * d), (int) (16 * d)
 			);
 			icLp.rightMargin = (int) (12 * d);
-			tvIcon.setLayoutParams(icLp);
-			row.addView(tvIcon);
+			ivIcon.setLayoutParams(icLp);
+			row.addView(ivIcon);
 
 			TextView tvQ = new TextView(this);
 			tvQ.setText(q);
