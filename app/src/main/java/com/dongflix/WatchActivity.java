@@ -7902,13 +7902,17 @@ public class WatchActivity extends AppCompatActivity {
 	private void applyFullscreenSystemUi(boolean fullscreen) {
 		Window window = getWindow();
 		WindowCompat.setDecorFitsSystemWindows(window, false);
+		int portraitBg = Color.parseColor("#0B0C10");
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+			window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
 			window.setStatusBarColor(Color.TRANSPARENT);
-			window.setNavigationBarColor(Color.TRANSPARENT);
+			window.setNavigationBarColor(fullscreen ? Color.TRANSPARENT : portraitBg);
 		}
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
 			window.setNavigationBarContrastEnforced(false);
 		}
+		window.setBackgroundDrawable(new ColorDrawable(fullscreen ? Color.BLACK : portraitBg));
 		View decorView = window.getDecorView();
 		if (fullscreen) {
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -7962,6 +7966,17 @@ public class WatchActivity extends AppCompatActivity {
 				@Override
 				public void run() {
 					if (isFinishing() || isDestroyed() || isFullscreen) return;
+					int bg = Color.parseColor("#0B0C10");
+					Window w = getWindow();
+					if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+						w.setStatusBarColor(Color.TRANSPARENT);
+						w.setNavigationBarColor(bg);
+					}
+					w.setBackgroundDrawable(new ColorDrawable(bg));
+					w.getDecorView().setBackgroundColor(bg);
+					if (rootWatchView != null) {
+						rootWatchView.setBackgroundColor(bg);
+					}
 					applyWatchMainColumnInsets();
 					updateCinemaGradientDrawables(ambientPrimaryColor, ambientSecondaryColor);
 					if (rootWatchView != null) {
