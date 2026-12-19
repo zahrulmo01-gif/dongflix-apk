@@ -7,7 +7,10 @@ import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.SurfaceView;
@@ -19,6 +22,7 @@ import android.webkit.WebView;
 import android.widget.AbsListView;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.RadioButton;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -139,52 +143,99 @@ public final class MaterialRippleHelper {
     }
 
     private static void applyMaterialRipple(@NonNull View view) {
-        view.setTag(R.id.dongflix_ripple_tag, Boolean.TRUE);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
 
+        if (view instanceof MaterialCardView) {
+            int rippleColor = MaterialColors.getColor(
+                view,
+                com.google.android.material.R.attr.colorControlHighlight,
+                FALLBACK_RIPPLE_COLOR
+            );
+            view.setTag(R.id.dongflix_ripple_tag, Boolean.TRUE);
+            ((MaterialCardView) view).setRippleColor(ColorStateList.valueOf(rippleColor));
+            return;
+        }
+        if (view instanceof MaterialButton) {
+            int rippleColor = MaterialColors.getColor(
+                view,
+                com.google.android.material.R.attr.colorControlHighlight,
+                FALLBACK_RIPPLE_COLOR
+            );
+            view.setTag(R.id.dongflix_ripple_tag, Boolean.TRUE);
+            ((MaterialButton) view).setRippleColor(ColorStateList.valueOf(rippleColor));
+            return;
+        }
+
+        Drawable bg = view.getBackground();
+        Drawable fg = view.getForeground();
+        if (bg instanceof RippleDrawable || fg instanceof RippleDrawable) {
+            view.setTag(R.id.dongflix_ripple_tag, Boolean.TRUE);
+            return;
+        }
+        if (fg != null) {
+            view.setTag(R.id.dongflix_ripple_tag, Boolean.TRUE);
+            return;
+        }
+
+        // Wait until the view is measured so we know its exact shape/dimensions.
+        if (view.getWidth() <= 0 || view.getHeight() <= 0) return;
+
+        view.setTag(R.id.dongflix_ripple_tag, Boolean.TRUE);
         int rippleColor = MaterialColors.getColor(
             view,
             com.google.android.material.R.attr.colorControlHighlight,
             FALLBACK_RIPPLE_COLOR
         );
         ColorStateList rippleCsl = ColorStateList.valueOf(rippleColor);
-
-        if (view instanceof MaterialCardView) {
-            ((MaterialCardView) view).setRippleColor(rippleCsl);
-            return;
-        }
-        if (view instanceof MaterialButton) {
-            ((MaterialButton) view).setRippleColor(rippleCsl);
-            return;
-        }
-
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
-
-        Drawable bg = view.getBackground();
-        Drawable fg = view.getForeground();
-        if (bg instanceof RippleDrawable || fg instanceof RippleDrawable) return;
-        if (fg != null) return;
-
         Drawable mask = createMaskDrawable(view, bg);
         view.setForeground(new RippleDrawable(rippleCsl, null, mask));
     }
 
     @Nullable
-    private static Drawable createMaskDrawable(@NonNull View view, @Nullable Drawable bg) {
-        if (bg == null) {
-            float density = view.getResources().getDisplayMetrics().density;
-            int maxIconPx = (int) (56f * density);
-            if (view.getWidth() > 0 && view.getWidth() <= maxIconPx && view.getHeight() > 0 && view.getHeight() <= maxIconPx) {
-                return null;
+    private static Drawable unwrapDrawable(@Nullable Drawable d) {
+        for (int i = 0; i < 4 && d != null; i++) {
+            if (d instanceof StateListDrawable) {
+                d = d.getCurrent();
+            } else if (d instanceof LayerDrawable) {
+                LayerDrawable ld = (LayerDrawable) d;
+                if (ld.getNumberOfLayers() > 0) {
+                    d = ld.getDrawable(0);
+                } else {
+                    break;
+                }
+            } else if (d instanceof InsetDrawable) {
+                d = ((InsetDrawable) d).getDrawable();
+            } else {
+                break;
             }
-            return new ColorDrawable(Color.WHITE);
         }
+        if (d instanceof ColorDrawable && ((ColorDrawable) d).getColor() == Color.TRANSPARENT) {
+            return null;
+        }
+        return d;
+    }
+
+    @NonNull
+    private static Drawable createMaskDrawable(@NonNull View view, @Nullable Drawable rawBg) {
+        Drawable bg = unwrapDrawable(rawBg);
+        float density = view.getResources().getDisplayMetrics().density;
+        int w = view.getWidth();
+        int h = view.getHeight();
+        int minDim = Math.min(w, h);
+        boolean isSquareishIcon = (view instanceof ImageView && Math.abs(w - h) <= (int) (8f * density))
+            || (w <= (int) (64f * density) && h <= (int) (64f * density) && Math.abs(w - h) <= (int) (8f * density));
 
         if (bg instanceof GradientDrawable) {
+            GradientDrawable gd = (GradientDrawable) bg;
             GradientDrawable mask = new GradientDrawable();
             mask.setColor(Color.WHITE);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                if (gd.getShape() == GradientDrawable.OVAL) {
+                    mask.setShape(GradientDrawable.OVAL);
+                    return mask;
+                }
                 try {
-                    float[] radii = ((GradientDrawable) bg).getCornerRadii();
+                    float[] radii = gd.getCornerRadii();
                     if (radii != null) {
                         mask.setCornerRadii(radii);
                         return mask;
@@ -192,7 +243,7 @@ public final class MaterialRippleHelper {
                 } catch (Throwable ignored) {
                 }
                 try {
-                    float radius = ((GradientDrawable) bg).getCornerRadius();
+                    float radius = gd.getCornerRadius();
                     if (radius > 0f) {
                         mask.setCornerRadius(radius);
                         return mask;
@@ -200,9 +251,23 @@ public final class MaterialRippleHelper {
                 } catch (Throwable ignored) {
                 }
             }
+            if (isSquareishIcon) {
+                mask.setShape(GradientDrawable.OVAL);
+            } else {
+                mask.setCornerRadius(Math.min(14f * density, minDim * 0.25f));
+            }
             return mask;
         }
 
-        return new ColorDrawable(Color.WHITE);
+        GradientDrawable mask = new GradientDrawable();
+        mask.setColor(Color.WHITE);
+        if (isSquareishIcon) {
+            mask.setShape(GradientDrawable.OVAL);
+        } else if (h > 0 && h <= (int) (52f * density) && w >= h * 2) {
+            mask.setCornerRadius(h / 2f);
+        } else {
+            mask.setCornerRadius(Math.min(14f * density, minDim * 0.25f));
+        }
+        return mask;
     }
 }

@@ -481,14 +481,15 @@ public class DongflixPlayerManager {
 
 	public void minimizeWatchActivity(Activity watchActivity) {
 		if (watchActivity == null) return;
-		minimizedWatchRef = new WeakReference<>(watchActivity);
+		minimizedWatchRef.clear();
 		Activity prev = previousNonWatchRef.get();
-		Class<?> targetCls = (prev != null && !prev.isFinishing() && !prev.isDestroyed() && !(prev instanceof WatchActivity))
-			? prev.getClass()
-			: MainActivity.class;
-		Intent i = new Intent(watchActivity, targetCls);
-		i.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-		watchActivity.startActivity(i);
+		boolean hasPrev = prev != null && !prev.isFinishing() && !prev.isDestroyed() && !(prev instanceof WatchActivity);
+		if (!hasPrev) {
+			Intent i = new Intent(watchActivity, MainActivity.class);
+			i.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+			watchActivity.startActivity(i);
+		}
+		watchActivity.finish();
 		watchActivity.overridePendingTransition(R.anim.no_anim, R.anim.slide_down_exit);
 	}
 

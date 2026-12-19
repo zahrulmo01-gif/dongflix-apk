@@ -1227,7 +1227,10 @@ public class SettingsActivity extends AppCompatActivity {
 	private void applyRowRipple(View row) {
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
 			ColorStateList ripple = ColorStateList.valueOf(Color.parseColor("#1EFFFFFF"));
-			row.setBackground(new android.graphics.drawable.RippleDrawable(ripple, null, new ColorDrawable(Color.WHITE)));
+			GradientDrawable mask = new GradientDrawable();
+			mask.setColor(Color.WHITE);
+			mask.setCornerRadius(14f * getResources().getDisplayMetrics().density);
+			row.setBackground(new android.graphics.drawable.RippleDrawable(ripple, null, mask));
 		}
 	}
 
