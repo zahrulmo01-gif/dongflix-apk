@@ -5,23 +5,29 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
-import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
+import android.text.TextUtils;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import com.google.android.gms.tasks.OnFailureListener;
 import com.google.android.gms.tasks.OnSuccessListener;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
+import com.google.firebase.database.MutableData;
+import com.google.firebase.database.Transaction;
 import com.google.firebase.database.ValueEventListener;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.Text;
@@ -62,8 +68,8 @@ public class QrisDonationHelper {
 	public static final int REQ_PICK_DONATION_PROOF = 790;
 	public static final String MERCHANT_DISPLAY_NAME = "RZ CELL - TELECOMMUNICATION";
 	public static final String MERCHANT_NMID = "ID1026659735785";
+	private static final int MAX_OCR_DIMENSION = 1800;
 
-	// QRIS payload asli dari gambar QRIS RZ CELL
 	public static final String DEFAULT_QRIS_PAYLOAD =
 		"00020101021126610016ID.CO.SHOPEE.WWW01189360091800244103550208244103550303UMI"
 			+ "51440014ID.CO.QRIS.WWW0215ID10266597357850303UMI5204481453033605802ID"
@@ -88,24 +94,18 @@ public class QrisDonationHelper {
 		return "Rp " + nf.format(Math.max(0L, amount));
 	}
 
-	/**
-	 * Mengubah QRIS statis menjadi QRIS dinamis dengan nominal pada EMVCo Tag 54 + CRC16-CCITT Tag 63.
-	 */
 	public static String buildDynamicQris(String basePayload, long amount) {
 		if (basePayload == null || basePayload.trim().isEmpty()) {
 			basePayload = DEFAULT_QRIS_PAYLOAD;
 		}
 		String clean = basePayload.trim();
-		// Hapus Tag 63 (CRC) di akhir jika ada
 		int crcIdx = clean.lastIndexOf("6304");
 		if (crcIdx > 0 && crcIdx == clean.length() - 8) {
 			clean = clean.substring(0, crcIdx);
 		}
-		// Ubah Point of Initiation Method 010211 (statis) -> 010212 (dinamis)
 		if (clean.startsWith("000201010211")) {
 			clean = "000201010212" + clean.substring(12);
 		}
-		// Parse TLV root tags agar Tag 54 masuk bersih sebelum Tag 58
 		StringBuilder rebuilt = new StringBuilder();
 		int idx = 0;
 		boolean inserted54 = false;
@@ -237,56 +237,45 @@ public class QrisDonationHelper {
 		}
 	}
 
-	/**
-	 * Verifikasi cerdas bukti transfer untuk berbagai aplikasi (DANA, OVO, GoPay, ShopeePay, BCA, BRI, Mandiri, BNI, Seabank, Jago, dll).
-	 */
 	public static ReceiptCheckResult analyzeReceiptText(String rawText, long expectedNominal) {
 		ReceiptCheckResult res = new ReceiptCheckResult();
 		String text = rawText != null ? rawText : "";
 		String upper = text.toUpperCase(Locale.US);
 		String compactAlphaNum = upper.replaceAll("[^A-Z0-9]", "");
 		res.ocrSnippet = text.replaceAll("\\s+", " ").trim();
-		if (res.ocrSnippet.length() > 300) {
-			res.ocrSnippet = res.ocrSnippet.substring(0, 300) + "...";
+		if (res.ocrSnippet.length() > 350) {
+			res.ocrSnippet = res.ocrSnippet.substring(0, 350) + "...";
 		}
 
-		// 1. Cek kata gagal
 		res.hasFailureKeyword = upper.contains("TRANSAKSI GAGAL")
 			|| upper.contains("PEMBAYARAN GAGAL")
 			|| upper.contains("DIBATALKAN")
 			|| upper.contains("KADALUARSA")
 			|| upper.contains("EXPIRED")
-			|| upper.contains("FAILED");
+			|| upper.contains("FAILED")
+			|| upper.contains("GAGAL");
 
-		// 2. Cek Merchant RZ CELL (toleran terhadap OCR variasi spasi/karakter)
+		boolean hasSuccessSignal = upper.contains("BERHASIL")
+			|| upper.contains("SUKSES")
+			|| upper.contains("SUCCESS")
+			|| upper.contains("SETTLED")
+			|| upper.contains("LUNAS")
+			|| upper.contains("PAID");
+
+		String normalizedMerchant = compactAlphaNum.replace('0', 'O').replace('1', 'I');
 		res.merchantMatched = upper.contains("RZ CELL")
 			|| compactAlphaNum.contains("RZCELL")
 			|| compactAlphaNum.contains("R2CELL")
 			|| compactAlphaNum.contains("RZCEIL")
 			|| compactAlphaNum.contains("RZCEL")
-			|| compactAlphaNum.contains("TELECOMMUNICATION")
-			|| compactAlphaNum.contains("1026659735785");
+			|| normalizedMerchant.contains("RZCELL")
+			|| upper.contains("TELECOMMUNICATION")
+			|| compactAlphaNum.contains("1026659735785")
+			|| compactAlphaNum.contains("9360091800244103554");
 
-		// 3. Cek Nominal (mendukung 25.000, 25,000, 25000, Rp25.000, 25.000,00, dll)
-		String rawDigits = String.valueOf(expectedNominal);
-		String dotFmt = NumberFormat.getInstance(new Locale("id", "ID")).format(expectedNominal);
-		String commaFmt = NumberFormat.getInstance(Locale.US).format(expectedNominal);
-		String spaceFmt = dotFmt.replace(".", " ");
+		List<Long> detectedAmounts = extractCandidateAmounts(upper);
+		res.nominalMatched = matchesExpectedAmount(upper, detectedAmounts, expectedNominal);
 
-		String[] candidates = new String[]{dotFmt, commaFmt, spaceFmt, rawDigits};
-		boolean nomFound = false;
-		for (String cand : candidates) {
-			if (cand == null || cand.isEmpty()) continue;
-			String regex = "(?<![0-9])" + Pattern.quote(cand) + "(?:[.,]00)?(?![0-9])";
-			Matcher m = Pattern.compile(regex).matcher(upper);
-			if (m.find()) {
-				nomFound = true;
-				break;
-			}
-		}
-		res.nominalMatched = nomFound;
-
-		// 4. Cek Tanggal hari ini (multi-format aplikasi Indonesia & Inggris)
 		Calendar cal = Calendar.getInstance();
 		int day = cal.get(Calendar.DAY_OF_MONTH);
 		int month = cal.get(Calendar.MONTH) + 1;
@@ -296,7 +285,6 @@ public class QrisDonationHelper {
 		String dd = String.format(Locale.US, "%02d", day);
 		String dStr = String.valueOf(day);
 		String mm = String.format(Locale.US, "%02d", month);
-		String mStr = String.valueOf(month);
 		String yyyy = String.valueOf(year);
 		String yy = String.format(Locale.US, "%02d", year2);
 
@@ -315,72 +303,102 @@ public class QrisDonationHelper {
 			{"DES", "DEC", "DESEMBER", "DECEMBER"}
 		};
 		String[] curMonthVariants = monthNames[Math.max(0, Math.min(11, month - 1))];
-
-		List<String> datePatterns = new ArrayList<>();
-		// Numeric formats
-		datePatterns.add(dd + "/" + mm + "/" + yyyy);
-		datePatterns.add(dStr + "/" + mStr + "/" + yyyy);
-		datePatterns.add(dd + "-" + mm + "-" + yyyy);
-		datePatterns.add(dStr + "-" + mStr + "-" + yyyy);
-		datePatterns.add(dd + "." + mm + "." + yyyy);
-		datePatterns.add(yyyy + "-" + mm + "-" + dd);
-		datePatterns.add(yyyy + "/" + mm + "/" + dd);
-		datePatterns.add(dd + "/" + mm + "/" + yy);
-		datePatterns.add(dd + "-" + mm + "-" + yy);
-		datePatterns.add(dd + "." + mm + "." + yy);
-
-		for (String mn : curMonthVariants) {
-			datePatterns.add(dd + " " + mn + " " + yyyy);
-			datePatterns.add(dStr + " " + mn + " " + yyyy);
-			datePatterns.add(dd + "-" + mn + "-" + yyyy);
-			datePatterns.add(dStr + "-" + mn + "-" + yyyy);
-			datePatterns.add(dd + " " + mn + " " + yy);
-			datePatterns.add(dStr + " " + mn + " " + yy);
-			datePatterns.add(mn + " " + dd + ", " + yyyy);
-			datePatterns.add(mn + " " + dStr + ", " + yyyy);
-			datePatterns.add(mn + " " + dd + " " + yyyy);
-			datePatterns.add(mn + " " + dStr + " " + yyyy);
-		}
-
-		boolean dateFound = false;
 		String normalizedUpper = upper.replaceAll("\\s+", " ");
-		for (String dp : datePatterns) {
-			if (normalizedUpper.contains(dp)) {
-				dateFound = true;
-				break;
-			}
-		}
-		// Jika tanggal hari ini tidak ditemukan, cek apakah ada tanggal lain pada struk
-		// (hanya tanggal, jam diabaikan). Jika tidak ada tanggal sama sekali -> tetap verifikasi.
-		boolean otherDateDetected = false;
+
+		boolean dateFound = normalizedUpper.contains(dd + "/" + mm + "/" + yyyy)
+			|| normalizedUpper.contains(dStr + "/" + month + "/" + yyyy)
+			|| normalizedUpper.contains(dd + "-" + mm + "-" + yyyy)
+			|| normalizedUpper.contains(dd + "." + mm + "." + yyyy)
+			|| normalizedUpper.contains(yyyy + "-" + mm + "-" + dd)
+			|| normalizedUpper.contains(dd + "/" + mm + "/" + yy)
+			|| normalizedUpper.contains(dd + "-" + mm + "-" + yy);
+
 		if (!dateFound) {
-			String numericDateRegex = "(?<![0-9])(?:[0-3]?[0-9][./-][01]?[0-9][./-](?:20)?[0-9]{2}|20[0-9]{2}[/-][01]?[0-9][/-][0-3]?[0-9])(?![0-9])";
-			String monthDateRegex = "(?<![A-Z0-9])(?:[0-3]?[0-9]\\s+(?:JAN(?:UARI|UARY)?|FEB(?:RUARI|RUARY)?|MAR(?:ET|CH)?|APR(?:IL)?|MEI|MAY|JUN(?:I|E)?|JUL(?:I|Y)?|AG(?:T|U|USTUS)|AUG(?:UST)?|SEP(?:T|TEMBER)?|OKT(?:OBER)?|OCT(?:OBER)?|NOP|NOV(?:EMBER)?|DES(?:EMBER)?|DEC(?:EMBER)?)(?:\\s+20[0-9]{2})?|(?:JAN(?:UARI|UARY)?|FEB(?:RUARI|RUARY)?|MAR(?:ET|CH)?|APR(?:IL)?|MEI|MAY|JUN(?:I|E)?|JUL(?:I|Y)?|AG(?:T|U|USTUS)|AUG(?:UST)?|SEP(?:T|TEMBER)?|OKT(?:OBER)?|OCT(?:OBER)?|NOP|NOV(?:EMBER)?|DES(?:EMBER)?|DEC(?:EMBER)?)\\s+[0-3]?[0-9],?\\s+20[0-9]{2})(?![A-Z0-9])";
-			if (Pattern.compile(numericDateRegex).matcher(normalizedUpper).find()
-				|| Pattern.compile(monthDateRegex).matcher(normalizedUpper).find()) {
-				otherDateDetected = true;
+			for (String mn : curMonthVariants) {
+				if (normalizedUpper.contains(dd + " " + mn + " " + yyyy)
+					|| normalizedUpper.contains(dStr + " " + mn + " " + yyyy)
+					|| normalizedUpper.contains(dd + " " + mn + " " + yy)
+					|| normalizedUpper.contains(mn + " " + dd + ", " + yyyy)
+					|| normalizedUpper.contains(mn + " " + dStr + ", " + yyyy)
+					|| normalizedUpper.contains(mn + " " + dd + " " + yyyy)) {
+					dateFound = true;
+					break;
+				}
 			}
 		}
-		res.dateMatched = dateFound || !otherDateDetected;
+
+		boolean hasAnyDate = Pattern.compile(
+			"(?<![0-9])(?:[0-3]?[0-9][./-][01]?[0-9][./-](?:20)?[0-9]{2}|20[0-9]{2}[/-][01]?[0-9][/-][0-3]?[0-9])(?![0-9])"
+		).matcher(normalizedUpper).find()
+			|| Pattern.compile(
+				"(?:JAN|FEB|MAR|APR|MEI|MAY|JUN|JUL|AGT|AGU|AUG|SEP|SEPT|OKT|OCT|NOP|NOV|DES|DEC)[A-Z]*\\s+[0-3]?[0-9]"
+			).matcher(normalizedUpper).find();
+
+		res.dateMatched = dateFound || !hasAnyDate;
+
+		int score = 0;
+		if (res.merchantMatched) score += 45;
+		if (res.nominalMatched) score += 40;
+		if (hasSuccessSignal) score += 10;
+		if (dateFound) score += 5;
 
 		res.autoVerified = !res.hasFailureKeyword
 			&& res.merchantMatched
 			&& res.nominalMatched
-			&& res.dateMatched;
+			&& score >= 85;
 
 		if (res.autoVerified) {
 			res.summaryReason = dateFound
-				? "Terverifikasi otomatis (RZ CELL, nominal & tanggal cocok)"
-				: "Terverifikasi otomatis (RZ CELL & nominal cocok, tanpa tanggal)";
+				? "Terverifikasi otomatis (skor " + score + ", merchant, nominal & tanggal cocok)"
+				: "Terverifikasi otomatis (skor " + score + ", merchant & nominal cocok)";
 		} else {
 			List<String> missing = new ArrayList<>();
+			if (text.trim().isEmpty()) missing.add("teks OCR kosong");
 			if (res.hasFailureKeyword) missing.add("status transaksi gagal");
-			if (!res.merchantMatched) missing.add("merchant RZ CELL tidak terbaca");
-			if (!res.nominalMatched) missing.add("nominal " + formatRupiah(expectedNominal) + " tidak cocok");
-			if (!res.dateMatched) missing.add("tanggal pada bukti tidak sesuai hari ini");
-			res.summaryReason = "Menunggu cek manual (" + android.text.TextUtils.join(", ", missing) + ")";
+			if (!res.merchantMatched) missing.add("merchant/NMID/PAN tidak cocok");
+			if (!res.nominalMatched) {
+				missing.add("nominal " + formatRupiah(expectedNominal) + " tidak cocok (terbaca: " + detectedAmounts + ")");
+			}
+			if (!hasAnyDate) missing.add("tanggal tidak tertera");
+			else if (!dateFound) missing.add("tanggal berbeda dari hari ini");
+			res.summaryReason = "Menunggu cek manual (" + TextUtils.join(", ", missing) + ")";
 		}
 		return res;
+	}
+
+	private static List<Long> extractCandidateAmounts(String upperText) {
+		List<Long> results = new ArrayList<>();
+		String fixed = upperText.replaceAll("(?i)\\bRP\\s*[IL|](?=[.,]?[0-9]{2,3})", "RP1");
+		Matcher m = Pattern.compile("(?:RP\\s*)?([0-9OIL|]{1,3}(?:[.,\\s][0-9OIL|]{3})+(?:,[0-9]{2})?|[0-9]{4,9})").matcher(fixed);
+		while (m.find()) {
+			String token = m.group(1);
+			if (token == null) continue;
+			token = token.replaceAll(",00$", "");
+			String digits = token
+				.replace('O', '0')
+				.replace('I', '1')
+				.replace('L', '1')
+				.replace('|', '1')
+				.replaceAll("[^0-9]", "");
+			if (digits.length() < 3 || digits.length() > 9) continue;
+			try {
+				long val = Long.parseLong(digits);
+				if (val >= 1000L && !results.contains(val)) {
+					results.add(val);
+				}
+			} catch (Exception ignored) {}
+		}
+		return results;
+	}
+
+	private static boolean matchesExpectedAmount(String upper, List<Long> candidates, long expectedNominal) {
+		if (candidates.contains(expectedNominal)) return true;
+		String fixed = upper
+			.replaceAll("(?i)\\bRP\\s*[IL|](?=[.,]?[0-9]{2,3})", "RP1")
+			.replaceAll("(?<=[0-9])[.,](?=00(?![0-9]))", "");
+		String compactDigits = fixed.replaceAll("[^0-9]", "");
+		String target = String.valueOf(expectedNominal);
+		return compactDigits.contains(target) && expectedNominal >= 1000L;
 	}
 
 	public static void processDonationReceipt(
@@ -429,35 +447,123 @@ public class QrisDonationHelper {
 		@NonNull final String fileHash,
 		@NonNull final VerificationCallback callback
 	) {
-		try {
-			InputImage image = InputImage.fromFilePath(activity, imageUri);
-			TextRecognizer recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
-			recognizer.process(image)
-				.addOnSuccessListener(new OnSuccessListener<Text>() {
-					@Override
-					public void onSuccess(Text visionText) {
-						String rawText = visionText != null ? visionText.getText() : "";
-						ReceiptCheckResult check = analyzeReceiptText(rawText, nominal);
-						saveDonationAndNotify(activity, imageUri, userKey, displayName, email, nominal, rawFileName, safeFileKey, fileHash, check, callback);
-					}
-				})
-				.addOnFailureListener(new OnFailureListener() {
-					@Override
-					public void onFailure(@NonNull Exception e) {
-						ReceiptCheckResult check = new ReceiptCheckResult();
-						check.autoVerified = false;
-						check.summaryReason = "Menunggu cek manual (gambar bukti belum terbaca OCR)";
-						check.ocrSnippet = "";
-						saveDonationAndNotify(activity, imageUri, userKey, displayName, email, nominal, rawFileName, safeFileKey, fileHash, check, callback);
-					}
-				});
-		} catch (IOException e) {
-			ReceiptCheckResult check = new ReceiptCheckResult();
-			check.autoVerified = false;
-			check.summaryReason = "Menunggu cek manual (gagal membaca file gambar)";
-			check.ocrSnippet = "";
-			saveDonationAndNotify(activity, imageUri, userKey, displayName, email, nominal, rawFileName, safeFileKey, fileHash, check, callback);
+		final TextRecognizer recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+		final Bitmap decoded = decodeSafeBitmap(activity, imageUri, MAX_OCR_DIMENSION);
+
+		InputImage primaryImage;
+		if (decoded != null) {
+			primaryImage = InputImage.fromBitmap(decoded, 0);
+		} else {
+			try {
+				primaryImage = InputImage.fromFilePath(activity, imageUri);
+			} catch (IOException e) {
+				ReceiptCheckResult check = new ReceiptCheckResult();
+				check.autoVerified = false;
+				check.summaryReason = "Menunggu cek manual (gagal decode gambar: " + e.getClass().getSimpleName() + ")";
+				saveDonationAndNotify(activity, imageUri, userKey, displayName, email, nominal, rawFileName, safeFileKey, fileHash, check, callback);
+				return;
+			}
 		}
+
+		recognizer.process(primaryImage)
+			.addOnSuccessListener(new OnSuccessListener<Text>() {
+				@Override
+				public void onSuccess(Text visionText) {
+					final String rawText = visionText != null ? visionText.getText() : "";
+					final ReceiptCheckResult firstCheck = analyzeReceiptText(rawText, nominal);
+					if (firstCheck.autoVerified || decoded == null) {
+						saveDonationAndNotify(activity, imageUri, userKey, displayName, email, nominal, rawFileName, safeFileKey, fileHash, firstCheck, callback);
+						return;
+					}
+					Bitmap cropped = cropReceiptCoreArea(decoded);
+					Bitmap highContrast = boostContrastForOcr(cropped);
+					recognizer.process(InputImage.fromBitmap(highContrast, 0))
+						.addOnSuccessListener(new OnSuccessListener<Text>() {
+							@Override
+							public void onSuccess(Text secondText) {
+								String secondRaw = secondText != null ? secondText.getText() : "";
+								String combined = (rawText + "\n" + secondRaw).trim();
+								ReceiptCheckResult secondCheck = analyzeReceiptText(combined, nominal);
+								ReceiptCheckResult best = secondCheck.autoVerified ? secondCheck : firstCheck;
+								if (!best.autoVerified && (secondCheck.merchantMatched || secondCheck.nominalMatched)) {
+									best = secondCheck;
+								}
+								saveDonationAndNotify(activity, imageUri, userKey, displayName, email, nominal, rawFileName, safeFileKey, fileHash, best, callback);
+							}
+						})
+						.addOnFailureListener(new OnFailureListener() {
+							@Override
+							public void onFailure(@NonNull Exception e) {
+								saveDonationAndNotify(activity, imageUri, userKey, displayName, email, nominal, rawFileName, safeFileKey, fileHash, firstCheck, callback);
+							}
+						});
+				}
+			})
+			.addOnFailureListener(new OnFailureListener() {
+				@Override
+				public void onFailure(@NonNull Exception e) {
+					ReceiptCheckResult check = new ReceiptCheckResult();
+					check.autoVerified = false;
+					check.summaryReason = "Menunggu cek manual (OCR error: " + e.getClass().getSimpleName() + ")";
+					saveDonationAndNotify(activity, imageUri, userKey, displayName, email, nominal, rawFileName, safeFileKey, fileHash, check, callback);
+				}
+			});
+	}
+
+	private static Bitmap decodeSafeBitmap(Context ctx, Uri uri, int maxDim) {
+		try {
+			BitmapFactory.Options bounds = new BitmapFactory.Options();
+			bounds.inJustDecodeBounds = true;
+			InputStream isBounds = ctx.getContentResolver().openInputStream(uri);
+			if (isBounds == null) return null;
+			BitmapFactory.decodeStream(isBounds, null, bounds);
+			isBounds.close();
+
+			int w = bounds.outWidth;
+			int h = bounds.outHeight;
+			if (w <= 0 || h <= 0) return null;
+
+			int sample = 1;
+			while (Math.max(w / sample, h / sample) > maxDim) {
+				sample *= 2;
+			}
+			BitmapFactory.Options opts = new BitmapFactory.Options();
+			opts.inSampleSize = sample;
+			opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
+			InputStream isData = ctx.getContentResolver().openInputStream(uri);
+			if (isData == null) return null;
+			Bitmap bmp = BitmapFactory.decodeStream(isData, null, opts);
+			isData.close();
+			return bmp;
+		} catch (Exception e) {
+			return null;
+		}
+	}
+
+	private static Bitmap cropReceiptCoreArea(Bitmap src) {
+		int w = src.getWidth();
+		int h = src.getHeight();
+		int top = (int) (h * 0.08f);
+		int cropH = Math.max(1, (int) (h * 0.65f));
+		if (top + cropH > h) cropH = h - top;
+		return Bitmap.createBitmap(src, 0, top, w, cropH);
+	}
+
+	private static Bitmap boostContrastForOcr(Bitmap src) {
+		Bitmap out = Bitmap.createBitmap(src.getWidth(), src.getHeight(), Bitmap.Config.ARGB_8888);
+		Canvas canvas = new Canvas(out);
+		float contrast = 1.45f;
+		float translate = (-0.5f * contrast + 0.5f) * 255f;
+		ColorMatrix cm = new ColorMatrix(new float[]{
+			contrast, 0, 0, 0, translate,
+			0, contrast, 0, 0, translate,
+			0, 0, contrast, 0, translate,
+			0, 0, 0, 1, 0
+		});
+		Paint paint = new Paint();
+		paint.setColorFilter(new ColorMatrixColorFilter(cm));
+		canvas.drawBitmap(src, 0, 0, paint);
+		return out;
 	}
 
 	private static void saveDonationAndNotify(
@@ -477,7 +583,7 @@ public class QrisDonationHelper {
 		final long now = System.currentTimeMillis();
 		final String dateStr = new SimpleDateFormat("dd MMM yyyy, HH:mm", new Locale("id", "ID")).format(new Date(now));
 
-		DatabaseReference userRef = FirebaseDatabase.getInstance().getReference("users").child(userKey);
+		final DatabaseReference userRef = FirebaseDatabase.getInstance().getReference("users").child(userKey);
 		DatabaseReference donationItemRef = userRef.child("donations").push();
 		String donationId = donationItemRef.getKey() != null ? donationItemRef.getKey() : String.valueOf(now);
 
@@ -512,12 +618,31 @@ public class QrisDonationHelper {
 		if (check.autoVerified) {
 			Map<String, Object> updates = new HashMap<>();
 			updates.put("isDonatur", true);
-			updates.put("donaturNominal", nominal);
 			updates.put("donaturAt", now);
 			userRef.updateChildren(updates);
+
+			userRef.child("donaturNominal").runTransaction(new Transaction.Handler() {
+				@NonNull
+				@Override
+				public Transaction.Result doTransaction(@NonNull MutableData currentData) {
+					long current = 0L;
+					Object raw = currentData.getValue();
+					if (raw instanceof Number) {
+						current = ((Number) raw).longValue();
+					} else if (raw != null) {
+						try {
+							current = Long.parseLong(raw.toString().trim());
+						} catch (Exception ignored) {}
+					}
+					currentData.setValue(current + Math.max(0L, nominal));
+					return Transaction.success(currentData);
+				}
+
+				@Override
+				public void onComplete(@Nullable DatabaseError error, boolean committed, @Nullable DataSnapshot currentData) {}
+			});
 		}
 
-		// Kirim bukti transfer (foto + detail) ke Telegram agar admin bisa cek manual / arsip
 		String caption = (check.autoVerified ? "✅ DONASI TERVERIFIKASI OTOMATIS" : "⏳ DONASI DIPROSES (CEK MANUAL)")
 			+ "\n\nID Donasi: " + donationId
 			+ "\nNama: " + displayName
