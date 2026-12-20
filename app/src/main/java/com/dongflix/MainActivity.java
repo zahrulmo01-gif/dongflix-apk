@@ -1524,8 +1524,11 @@ public class MainActivity extends AppCompatActivity {
 		heroLbRecyclerView.setLayoutParams(new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
-		heroLbRecyclerView.setMinimumHeight((int) (112 * d));
+		heroLbRecyclerView.setMinimumHeight((int) (118 * d));
 		heroLbRecyclerView.setClipToPadding(false);
+		heroLbRecyclerView.setClipChildren(false);
+		stack.setClipChildren(false);
+		stack.setClipToPadding(false);
 		heroLbRecyclerView.setOverScrollMode(View.OVER_SCROLL_NEVER);
 		final LinearLayoutManager lm = new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false);
 		heroLbRecyclerView.setLayoutManager(lm);
@@ -1539,7 +1542,9 @@ public class MainActivity extends AppCompatActivity {
 				LinearLayout slide = new LinearLayout(parent.getContext());
 				slide.setOrientation(LinearLayout.HORIZONTAL);
 				slide.setGravity(Gravity.CENTER_VERTICAL);
-				slide.setPadding((int) (14 * d), (int) (14 * d), (int) (14 * d), (int) (16 * d));
+				slide.setClipChildren(false);
+				slide.setClipToPadding(false);
+				slide.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (18 * d));
 				slide.setLayoutParams(new RecyclerView.LayoutParams(
 					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 				));
@@ -1638,6 +1643,9 @@ public class MainActivity extends AppCompatActivity {
 			heroLbRecyclerView.getAdapter().notifyDataSetChanged();
 			heroLbRecyclerView.requestLayout();
 		}
+		if (heroLeaderboardCard != null) {
+			heroLeaderboardCard.requestLayout();
+		}
 	}
 
 	private void bindCompactLeaderboardSlide(LinearLayout slide, final int slideIdx, float d) {
@@ -1703,8 +1711,11 @@ public class MainActivity extends AppCompatActivity {
 
 		LinearLayout rightCol = new LinearLayout(this);
 		rightCol.setOrientation(LinearLayout.VERTICAL);
+		rightCol.setClipChildren(false);
+		rightCol.setClipToPadding(false);
 		LinearLayout.LayoutParams rcLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.63f);
-		rcLp.topMargin = (int) (10 * d);
+		rcLp.topMargin = (int) (8 * d);
+		rcLp.bottomMargin = (int) (4 * d);
 		rightCol.setLayoutParams(rcLp);
 
 		ArrayList<HeroLeaderEntry> sorted = new ArrayList<>(heroLbEntries);
@@ -1732,6 +1743,8 @@ public class MainActivity extends AppCompatActivity {
 		LinearLayout podiumRow = new LinearLayout(this);
 		podiumRow.setOrientation(LinearLayout.HORIZONTAL);
 		podiumRow.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+		podiumRow.setClipChildren(false);
+		podiumRow.setClipToPadding(false);
 		podiumRow.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
 		if (sorted.size() >= 2) podiumRow.addView(buildCompactTop3Cell(sorted.get(1), 2, slideIdx, d));
@@ -1746,7 +1759,7 @@ public class MainActivity extends AppCompatActivity {
 		cell.setOrientation(LinearLayout.VERTICAL);
 		cell.setGravity(Gravity.CENTER_HORIZONTAL);
 		cell.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-		cell.setPadding((int) (2 * d), 0, (int) (2 * d), 0);
+		cell.setPadding((int) (2 * d), 0, (int) (2 * d), (int) (4 * d));
 
 		int avDp = rank == 1 ? 42 : 34;
 		AvatarDecorationView av = new AvatarDecorationView(this, avDp, false);
@@ -1795,10 +1808,11 @@ public class MainActivity extends AppCompatActivity {
 		TextView tvScore = new TextView(this);
 		tvScore.setText(formatCompactHeroScore(entry, slideIdx));
 		tvScore.setTextColor(rank == 1 ? Color.parseColor("#FBBF24") : Color.parseColor("#CBD5E1"));
-		tvScore.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
+		tvScore.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f);
 		tvScore.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvScore.setIncludeFontPadding(true);
 		tvScore.setMaxLines(1);
-		tvScore.setPadding((int) (5 * d), (int) (2 * d), (int) (5 * d), (int) (2 * d));
+		tvScore.setPadding((int) (6 * d), (int) (2.5f * d), (int) (6 * d), (int) (3.5f * d));
 		LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 		sLp.topMargin = (int) (2 * d);
 		tvScore.setLayoutParams(sLp);
@@ -1868,10 +1882,13 @@ public class MainActivity extends AppCompatActivity {
 
 	private void ensureHeroDotsView(int count) {
 		if (indicatorCapsule == null) return;
+		indicatorCapsule.setGravity(Gravity.CENTER);
 		if (heroDotsView == null) {
 			indicatorCapsule.removeAllViews();
 			heroDotsView = new LiveLeaderboardDotsView(this, Math.max(1, count));
-			indicatorCapsule.addView(heroDotsView);
+			indicatorCapsule.addView(heroDotsView, new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			));
 		} else {
 			heroDotsView.setCount(Math.max(1, count));
 		}
@@ -2181,8 +2198,8 @@ public class MainActivity extends AppCompatActivity {
 						if (childAdapterPos != RecyclerView.NO_POSITION) {
 							float cCenter = (bestChild.getLeft() + bestChild.getRight()) / 2f;
 							float fracOffset = (rvCenter - cCenter) / Math.max(1f, bestChild.getWidth());
-							float fracPage = (childAdapterPos + fracOffset) % realCount;
-							heroDotsView.setPagePosition(fracPage);
+							int baseIdx = childAdapterPos % realCount;
+							heroDotsView.setPagePosition(baseIdx + fracOffset);
 						}
 					}
 				}
@@ -2307,6 +2324,11 @@ public class MainActivity extends AppCompatActivity {
 							com.bumptech.glide.request.transition.Transition<? super Bitmap> transition) {
 							if (isFinishing() || isDestroyed()) return;
 							img.setImageBitmap(resource);
+							img.animate().cancel();
+							img.setScaleX(1.08f);
+							img.setScaleY(1.08f);
+							img.animate().scaleX(1f).scaleY(1f).setDuration(3800L)
+								.setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
 							if (finalBorderOverlay != null) {
 								finalBorderOverlay.setColorsFromBitmap(resource);
 							}
