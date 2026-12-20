@@ -157,6 +157,7 @@ public class MainActivity extends AppCompatActivity {
 	private LinearLayout heroLeaderboardCard;
 	private RecyclerView heroLbRecyclerView;
 	private LiveLeaderboardDotsView heroLbDotsView;
+	private LiveLeaderboardDotsView heroDotsView;
 	private final Handler heroLbAutoHandler = new Handler(Looper.getMainLooper());
 	private Runnable heroLbAutoRunnable;
 	private int heroLbSlideIndex = 0;
@@ -1425,21 +1426,42 @@ public class MainActivity extends AppCompatActivity {
 		private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final RectF rect = new RectF();
 		private float pagePos = 0f;
-		private final int count = 3;
+		private int count = 3;
 
 		LiveLeaderboardDotsView(Context ctx) {
+			this(ctx, 3);
+		}
+
+		LiveLeaderboardDotsView(Context ctx, int count) {
 			super(ctx);
+			this.count = Math.max(1, count);
+		}
+
+		void setCount(int newCount) {
+			int safe = Math.max(1, newCount);
+			if (this.count != safe) {
+				this.count = safe;
+				this.pagePos = Math.max(0f, Math.min(safe - 1f, this.pagePos));
+				requestLayout();
+			}
+			invalidate();
 		}
 
 		void setPagePosition(float pos) {
-			this.pagePos = Math.max(0f, Math.min(count - 1f, pos));
+			if (count <= 1) {
+				this.pagePos = 0f;
+			} else {
+				float wrapped = pos % count;
+				if (wrapped < 0f) wrapped += count;
+				this.pagePos = wrapped;
+			}
 			invalidate();
 		}
 
 		@Override
 		protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
 			float d = getResources().getDisplayMetrics().density;
-			int w = (int) ((18f + 5f * (count - 1) + 4f * (count - 1)) * d);
+			int w = (int) ((18f + 5f * Math.max(0, count - 1) + 4f * Math.max(0, count - 1)) * d);
 			int h = (int) (8f * d);
 			setMeasuredDimension(resolveSize(w, widthMeasureSpec), resolveSize(h, heightMeasureSpec));
 		}
@@ -1455,7 +1477,11 @@ public class MainActivity extends AppCompatActivity {
 			float cy = getHeight() / 2f;
 			float x = 0f;
 			for (int i = 0; i < count; i++) {
-				float dist = Math.min(1f, Math.abs(pagePos - i));
+				float rawDist = Math.abs(pagePos - i);
+				if (count > 2) {
+					rawDist = Math.min(rawDist, count - rawDist);
+				}
+				float dist = Math.min(1f, rawDist);
 				float active = 1f - dist;
 				float w = minW + (maxW - minW) * active;
 				int r = (int) (0x47 + (0xF8 - 0x47) * active);
@@ -1498,6 +1524,8 @@ public class MainActivity extends AppCompatActivity {
 		heroLbRecyclerView.setLayoutParams(new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
+		heroLbRecyclerView.setMinimumHeight((int) (112 * d));
+		heroLbRecyclerView.setClipToPadding(false);
 		heroLbRecyclerView.setOverScrollMode(View.OVER_SCROLL_NEVER);
 		final LinearLayoutManager lm = new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false);
 		heroLbRecyclerView.setLayoutManager(lm);
@@ -1511,7 +1539,7 @@ public class MainActivity extends AppCompatActivity {
 				LinearLayout slide = new LinearLayout(parent.getContext());
 				slide.setOrientation(LinearLayout.HORIZONTAL);
 				slide.setGravity(Gravity.CENTER_VERTICAL);
-				slide.setPadding((int) (14 * d), (int) (14 * d), (int) (14 * d), (int) (12 * d));
+				slide.setPadding((int) (14 * d), (int) (14 * d), (int) (14 * d), (int) (16 * d));
 				slide.setLayoutParams(new RecyclerView.LayoutParams(
 					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 				));
@@ -1608,6 +1636,7 @@ public class MainActivity extends AppCompatActivity {
 		ensureHeroLeaderboardCard();
 		if (heroLbRecyclerView != null && heroLbRecyclerView.getAdapter() != null) {
 			heroLbRecyclerView.getAdapter().notifyDataSetChanged();
+			heroLbRecyclerView.requestLayout();
 		}
 	}
 
@@ -1675,7 +1704,7 @@ public class MainActivity extends AppCompatActivity {
 		LinearLayout rightCol = new LinearLayout(this);
 		rightCol.setOrientation(LinearLayout.VERTICAL);
 		LinearLayout.LayoutParams rcLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.63f);
-		rcLp.topMargin = (int) (12 * d);
+		rcLp.topMargin = (int) (10 * d);
 		rightCol.setLayoutParams(rcLp);
 
 		ArrayList<HeroLeaderEntry> sorted = new ArrayList<>(heroLbEntries);
@@ -1828,54 +1857,40 @@ public class MainActivity extends AppCompatActivity {
 		return box;
 	}
 
+	private String resolveHeroBannerUrl(HashMap<String, Object> item) {
+		if (item == null) return "";
+		String banner = normalizeCoverUrl(safeStr(item, "banner", ""));
+		if (banner.isEmpty()) banner = normalizeCoverUrl(safeStr(item, "bannerUrl", ""));
+		if (banner.isEmpty()) banner = normalizeCoverUrl(safeStr(item, "banner_url", ""));
+		if (!banner.isEmpty()) return banner;
+		return normalizeCoverUrl(safeStr(item, "cover", ""));
+	}
+
+	private void ensureHeroDotsView(int count) {
+		if (indicatorCapsule == null) return;
+		if (heroDotsView == null) {
+			indicatorCapsule.removeAllViews();
+			heroDotsView = new LiveLeaderboardDotsView(this, Math.max(1, count));
+			indicatorCapsule.addView(heroDotsView);
+		} else {
+			heroDotsView.setCount(Math.max(1, count));
+		}
+	}
+
 	private void updateHeroIndicatorsAndBackdrop(int pos) {
 		if (isFinishing() || isDestroyed() || listMap == null || listMap.isEmpty()) return;
-		int count = Math.min(5, listMap.size() + 1);
+		int count = getHeroRealCount();
+		if (count <= 0) return;
 		pos = ((pos % count) + count) % count;
 		heroCurrentIndex = pos;
 
-		float d = getResources().getDisplayMetrics().density;
-		final int activeW = (int) (16 * d);
-		final int inactiveW = (int) (5 * d);
-		final int dotH = (int) (5 * d);
-		final int dotGap = (int) (5 * d);
-		GradientDrawable activeDot = new GradientDrawable();
-		activeDot.setShape(GradientDrawable.RECTANGLE);
-		activeDot.setColor(Color.WHITE);
-		activeDot.setCornerRadius(100f);
-		GradientDrawable inactiveDot = new GradientDrawable();
-		inactiveDot.setShape(GradientDrawable.RECTANGLE);
-		inactiveDot.setColor(Color.parseColor("#80FFFFFF"));
-		inactiveDot.setCornerRadius(100f);
+		HashMap<String, Object> item = listMap.get(pos);
+		currentHeroItem = item;
+		loadBlurredHeroCover(resolveHeroBannerUrl(item));
 
-		if (pos == 0) {
-			String firstCover = normalizeCoverUrl(safeStr(listMap.get(0), "cover", ""));
-			loadBlurredHeroCover(firstCover);
-		} else {
-			HashMap<String, Object> item = listMap.get(pos - 1);
-			currentHeroItem = item;
-			String heroCover = normalizeCoverUrl(safeStr(item, "cover", ""));
-			loadBlurredHeroCover(heroCover);
-		}
-
-		View[] dots = {dot0, dot1, dot2, dot3, dot4};
-		for (int i = 0; i < dots.length; i++) {
-			if (dots[i] != null) {
-				if (i >= count) {
-					dots[i].setVisibility(View.GONE);
-					continue;
-				}
-				dots[i].setVisibility(View.VISIBLE);
-				boolean isActive = (i == pos);
-				if (dots[i].getLayoutParams() instanceof LinearLayout.LayoutParams) {
-					LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) dots[i].getLayoutParams();
-					lp.width = isActive ? activeW : inactiveW;
-					lp.height = dotH;
-					if (i > 0) lp.leftMargin = dotGap;
-					dots[i].setLayoutParams(lp);
-				}
-				dots[i].setBackground(isActive ? activeDot : inactiveDot);
-			}
+		ensureHeroDotsView(count);
+		if (heroDotsView != null) {
+			heroDotsView.setPagePosition(pos);
 		}
 	}
 
@@ -2146,6 +2161,31 @@ public class MainActivity extends AppCompatActivity {
 			@Override
 			public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
 				applyHeroCarouselScale(rv);
+				int realCount = getHeroRealCount();
+				if (realCount > 1 && heroDotsView != null && rv.getChildCount() > 0 && rv.getWidth() > 0) {
+					float rvCenter = rv.getWidth() / 2f;
+					View bestChild = null;
+					float bestDist = Float.MAX_VALUE;
+					for (int i = 0; i < rv.getChildCount(); i++) {
+						View c = rv.getChildAt(i);
+						if (c == null) continue;
+						float cCenter = (c.getLeft() + c.getRight()) / 2f;
+						float dCenter = Math.abs(rvCenter - cCenter);
+						if (dCenter < bestDist) {
+							bestDist = dCenter;
+							bestChild = c;
+						}
+					}
+					if (bestChild != null) {
+						int childAdapterPos = rv.getChildAdapterPosition(bestChild);
+						if (childAdapterPos != RecyclerView.NO_POSITION) {
+							float cCenter = (bestChild.getLeft() + bestChild.getRight()) / 2f;
+							float fracOffset = (rvCenter - cCenter) / Math.max(1f, bestChild.getWidth());
+							float fracPage = (childAdapterPos + fracOffset) % realCount;
+							heroDotsView.setPagePosition(fracPage);
+						}
+					}
+				}
 			}
 
 			@Override
@@ -2209,7 +2249,7 @@ public class MainActivity extends AppCompatActivity {
 			float d = v.getResources().getDisplayMetrics().density;
 			HashMap<String, Object> item = listMap.get(realPos);
 			final String heroSlug = safeStr(item, "slug", "");
-			String heroCover = normalizeCoverUrl(safeStr(item, "cover", ""));
+			String heroCover = resolveHeroBannerUrl(item);
 
 			final ImageView img = v.findViewById(R.id.img_hero_item_banner);
 			ViewGroup heroCard = v.findViewById(R.id.hero_item_card);
