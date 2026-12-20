@@ -2807,12 +2807,47 @@ public class MainActivity extends AppCompatActivity {
 
 		LinearLayout topActionBar = new LinearLayout(this);
 		topActionBar.setOrientation(LinearLayout.HORIZONTAL);
-		topActionBar.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+		topActionBar.setGravity(Gravity.CENTER_VERTICAL);
 		LinearLayout.LayoutParams tabBarLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
 		tabBarLp.bottomMargin = (int) (10 * d);
 		topActionBar.setLayoutParams(tabBarLp);
+
+		LinearLayout premPill = new LinearLayout(this);
+		premPill.setOrientation(LinearLayout.HORIZONTAL);
+		premPill.setGravity(Gravity.CENTER_VERTICAL);
+		premPill.setPadding((int) (12 * d), 0, (int) (14 * d), 0);
+		premPill.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (int) (40 * d)));
+		GradientDrawable premPillBg = new GradientDrawable();
+		premPillBg.setColor(Color.parseColor("#111318"));
+		premPillBg.setCornerRadius(1000f);
+		premPill.setBackground(premPillBg);
+
+		ImageView ivPremCrown = new ImageView(this);
+		LinearLayout.LayoutParams crownLp = new LinearLayout.LayoutParams((int) (18 * d), (int) (18 * d));
+		crownLp.rightMargin = (int) (7 * d);
+		ivPremCrown.setLayoutParams(crownLp);
+		ivPremCrown.setImageResource(R.drawable.ic_premium_crown);
+		premPill.addView(ivPremCrown);
+
+		TextView tvPremPill = new TextView(this);
+		tvPremPill.setText("Premium Aktif");
+		tvPremPill.setTextColor(Color.parseColor("#FFAB01"));
+		tvPremPill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tvPremPill.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		premPill.addView(tvPremPill);
+
+		premPill.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				DongflixToast.show(MainActivity.this, "Premium seumur hidup aktif");
+			}
+		});
+		topActionBar.addView(premPill);
+
+		View topBarSpacer = new View(this);
+		topBarSpacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
+		topActionBar.addView(topBarSpacer);
 
 		int[] actionIcons = {
 			R.drawable.ic_watch_views,
@@ -2967,71 +3002,6 @@ public class MainActivity extends AppCompatActivity {
 		statsRow.addView(buildStatColumn(tvStatExpCount, "0", "Total EXP", d));
 		profileCard.addView(statsRow);
 		root.addView(profileCard);
-
-		FrameLayout lifetimeBanner = new FrameLayout(this);
-		LinearLayout.LayoutParams lifeBannerLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		lifeBannerLp.topMargin = (int) (12 * d);
-		lifetimeBanner.setLayoutParams(lifeBannerLp);
-		GradientDrawable lifeBannerBg = new GradientDrawable(
-			GradientDrawable.Orientation.TL_BR,
-			new int[]{Color.parseColor("#0F2340"), Color.parseColor("#111726"), Color.parseColor("#13161F")}
-		);
-		lifeBannerBg.setCornerRadius(18 * d);
-		lifetimeBanner.setBackground(lifeBannerBg);
-		lifetimeBanner.setClipToOutline(true);
-
-		LinearLayout lifeInner = new LinearLayout(this);
-		lifeInner.setOrientation(LinearLayout.HORIZONTAL);
-		lifeInner.setGravity(Gravity.CENTER_VERTICAL);
-		lifeInner.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (14 * d));
-		lifeInner.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-		FrameLayout premIconBox = new FrameLayout(this);
-		int premBoxPx = (int) (36 * d);
-		LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(premBoxPx, premBoxPx);
-		pbLp.rightMargin = (int) (12 * d);
-		premIconBox.setLayoutParams(pbLp);
-		GradientDrawable pbBg = new GradientDrawable();
-		pbBg.setShape(GradientDrawable.OVAL);
-		pbBg.setColor(Color.parseColor("#1E3A5F"));
-		premIconBox.setBackground(pbBg);
-		ImageView ivPremSparkle = new ImageView(this);
-		ivPremSparkle.setLayoutParams(new FrameLayout.LayoutParams((int) (18 * d), (int) (18 * d), Gravity.CENTER));
-		ivPremSparkle.setImageDrawable(createSparkleIconDrawable(Color.parseColor("#38BDF8")));
-		premIconBox.addView(ivPremSparkle);
-		lifeInner.addView(premIconBox);
-
-		LinearLayout lifeTextCol = new LinearLayout(this);
-		lifeTextCol.setOrientation(LinearLayout.VERTICAL);
-		lifeTextCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-		TextView tvLifetimeTitle = new TextView(this);
-		tvLifetimeTitle.setText("Premium Aktif Seumur Hidup");
-		tvLifetimeTitle.setTextColor(Color.WHITE);
-		tvLifetimeTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-		tvLifetimeTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		TextView tvLifetimeDesc = new TextView(this);
-		tvLifetimeDesc.setText("Streaming bebas iklan & unduhan offline");
-		tvLifetimeDesc.setTextColor(Color.parseColor("#94A3B8"));
-		tvLifetimeDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-		tvLifetimeDesc.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		lifeTextCol.addView(tvLifetimeTitle);
-		lifeTextCol.addView(tvLifetimeDesc);
-		lifeInner.addView(lifeTextCol);
-
-		TextView tvLifetimeSub = new TextView(this);
-		tvLifetimeSub.setText("AKTIF");
-		tvLifetimeSub.setTextColor(Color.parseColor("#38BDF8"));
-		tvLifetimeSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
-		tvLifetimeSub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		tvLifetimeSub.setPadding((int) (10 * d), (int) (4 * d), (int) (10 * d), (int) (4 * d));
-		GradientDrawable actBg = new GradientDrawable();
-		actBg.setColor(Color.parseColor("#2438BDF8"));
-		actBg.setCornerRadius(1000f);
-		tvLifetimeSub.setBackground(actBg);
-		lifeInner.addView(tvLifetimeSub);
-
-		lifetimeBanner.addView(lifeInner);
-		root.addView(lifetimeBanner);
 
 		// Card Donasi Pengembangan (dibawah Premium)
 		LinearLayout donateBanner = new LinearLayout(this);
