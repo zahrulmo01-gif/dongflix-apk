@@ -177,10 +177,17 @@ public class CrashLogActivity extends AppCompatActivity {
 
 		// Tombol Salin Log
 		TextView btnCopy = new TextView(this);
-		btnCopy.setText("Salin Log Error");
+		btnCopy.setText("  Salin Log Error");
 		btnCopy.setTextColor(Color.WHITE);
 		btnCopy.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
 		btnCopy.setGravity(Gravity.CENTER);
+		try {
+			android.graphics.drawable.Drawable cpIc = getResources().getDrawable(R.drawable.ic_copy).mutate();
+			cpIc.setColorFilter(Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN);
+			int sz = (int) (16 * d);
+			cpIc.setBounds(0, 0, sz, sz);
+			btnCopy.setCompoundDrawables(cpIc, null, null, null);
+		} catch (Exception ignored) {}
 		LinearLayout.LayoutParams copyLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, (int) (46 * d)
 		);
