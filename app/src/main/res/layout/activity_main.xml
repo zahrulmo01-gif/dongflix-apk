@@ -90,18 +90,17 @@
 								android:id="@+id/textview62"
 								android:layout_width="wrap_content"
 								android:layout_height="wrap_content"
-								android:text="Selamat datang"
+								android:text="Welcome"
 								android:textSize="11.5sp"
-								android:textColor="#A1A1AA" />
+								android:textColor="#94A3B8" />
 
 							<TextView
 								android:id="@+id/text_username"
 								android:layout_width="wrap_content"
 								android:layout_height="wrap_content"
-								android:fontFamily="@font/plus_jakarta_sans_semibold"
 								android:text="R Z"
 								android:textSize="14.5sp"
-								android:textColor="#EDEDED" />
+								android:textColor="#FFFFFF" />
 						</LinearLayout>
 					</LinearLayout>
 
@@ -219,7 +218,7 @@
 							android:layout_marginRight="16dp"
 							android:visibility="gone"
 							app:cardBackgroundColor="#12141A"
-							app:cardCornerRadius="16dp"
+							app:cardCornerRadius="20dp"
 							app:cardElevation="0dp">
 
 							<ImageView
@@ -466,25 +465,24 @@
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
 				android:orientation="vertical"
-				android:layout_marginTop="8dp"
+				android:layout_marginTop="6dp"
 				android:visibility="gone">
 
 				<RelativeLayout
 					android:layout_width="match_parent"
 					android:layout_height="wrap_content"
 					android:paddingLeft="16dp"
-					android:paddingTop="16dp"
+					android:paddingTop="12dp"
 					android:paddingRight="16dp"
-					android:paddingBottom="12dp">
+					android:paddingBottom="8dp">
 
 					<TextView
 						android:id="@+id/text_title_continue"
 						android:layout_width="wrap_content"
 						android:layout_height="wrap_content"
-						android:fontFamily="@font/plus_jakarta_sans_semibold"
 						android:text="Lanjutkan Menonton"
-						android:textSize="16sp"
-						android:textColor="#EDEDED"
+						android:textSize="16.5sp"
+						android:textColor="#FFFFFF"
 						android:layout_alignParentLeft="true"
 						android:layout_centerVertical="true" />
 
@@ -494,7 +492,7 @@
 						android:layout_height="wrap_content"
 						android:text="Lihat riwayat"
 						android:textSize="12.5sp"
-						android:textColor="#A1A1AA"
+						android:textColor="#94A3B8"
 						android:layout_alignParentRight="true"
 						android:layout_centerVertical="true" />
 				</RelativeLayout>
@@ -514,20 +512,19 @@
 				android:id="@+id/layout_section_popular"
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
-				android:layout_marginTop="12dp"
+				android:layout_marginTop="10dp"
 				android:paddingLeft="16dp"
-				android:paddingTop="16dp"
+				android:paddingTop="18dp"
 				android:paddingRight="16dp"
-				android:paddingBottom="12dp">
+				android:paddingBottom="8dp">
 
 				<TextView
 					android:id="@+id/text_title_popular"
 					android:layout_width="wrap_content"
 					android:layout_height="wrap_content"
-					android:fontFamily="@font/plus_jakarta_sans_semibold"
 					android:text="Populer Hari Ini"
-					android:textSize="16sp"
-					android:textColor="#EDEDED"
+					android:textSize="16.5sp"
+					android:textColor="#FFFFFF"
 					android:layout_alignParentLeft="true"
 					android:layout_centerVertical="true" />
 			</RelativeLayout>
@@ -545,20 +542,19 @@
 				android:id="@+id/relativelayout72"
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
-				android:layout_marginTop="12dp"
+				android:layout_marginTop="10dp"
 				android:paddingLeft="16dp"
-				android:paddingTop="16dp"
+				android:paddingTop="18dp"
 				android:paddingRight="16dp"
-				android:paddingBottom="12dp">
+				android:paddingBottom="8dp">
 
 				<TextView
 					android:id="@+id/textview77"
 					android:layout_width="wrap_content"
 					android:layout_height="wrap_content"
-					android:fontFamily="@font/plus_jakarta_sans_semibold"
 					android:text="Baru Diupdate"
-					android:textSize="16sp"
-					android:textColor="#EDEDED"
+					android:textSize="16.5sp"
+					android:textColor="#FFFFFF"
 					android:layout_alignParentLeft="true"
 					android:layout_centerVertical="true" />
 
@@ -568,7 +564,7 @@
 					android:layout_height="wrap_content"
 					android:text="Lihat semua"
 					android:textSize="12.5sp"
-					android:textColor="#A1A1AA"
+					android:textColor="#94A3B8"
 					android:layout_alignParentRight="true"
 					android:layout_centerVertical="true" />
 			</RelativeLayout>
