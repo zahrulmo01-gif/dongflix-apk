@@ -2805,6 +2805,65 @@ public class MainActivity extends AppCompatActivity {
 		root.setPadding((int) (14 * d), statusH + (int) (14 * d), (int) (14 * d), (int) (156 * d));
 		root.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+		LinearLayout topActionBar = new LinearLayout(this);
+		topActionBar.setOrientation(LinearLayout.HORIZONTAL);
+		topActionBar.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+		LinearLayout.LayoutParams tabBarLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		tabBarLp.bottomMargin = (int) (10 * d);
+		topActionBar.setLayoutParams(tabBarLp);
+
+		int[] actionIcons = {
+			R.drawable.ic_watch_views,
+			R.drawable.ic_edit_profile_pen,
+			R.drawable.ic_settings
+		};
+		View.OnClickListener[] actionListeners = {
+			new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					ProfileActivity.open(MainActivity.this, currentUserKey, currentDisplayName, currentPhotoUrl, "");
+				}
+			},
+			new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					openEditProfileDialog();
+				}
+			},
+			new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					Intent intent = new Intent(MainActivity.this, SettingsActivity.class);
+					intent.putExtra("email", currentUserEmail);
+					intent.putExtra("name", currentDisplayName);
+					intent.putExtra("username", currentUsername);
+					intent.putExtra("bio", currentBio);
+					intent.putExtra("photoURL", currentPhotoUrl);
+					intent.putExtra("avatarFrame", currentFrameUrl);
+					startActivityForResult(intent, REQ_EDIT_PROFILE);
+				}
+			}
+		};
+		for (int i = 0; i < actionIcons.length; i++) {
+			FrameLayout pill = new FrameLayout(this);
+			int pillSz = (int) (40 * d);
+			LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(pillSz, pillSz);
+			if (i < actionIcons.length - 1) pLp.rightMargin = (int) (8 * d);
+			pill.setLayoutParams(pLp);
+			GradientDrawable pillBg = new GradientDrawable();
+			pillBg.setShape(GradientDrawable.OVAL);
+			pillBg.setColor(Color.parseColor("#111318"));
+			pill.setBackground(pillBg);
+			ImageView iv = new ImageView(this);
+			int icSz = (int) (20 * d);
+			iv.setLayoutParams(new FrameLayout.LayoutParams(icSz, icSz, Gravity.CENTER));
+			iv.setImageResource(actionIcons[i]);
+			iv.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+			pill.addView(iv);
+			pill.setOnClickListener(actionListeners[i]);
+			topActionBar.addView(pill);
+		}
+		root.addView(topActionBar);
+
 		LinearLayout profileCard = new LinearLayout(this);
 		profileCard.setOrientation(LinearLayout.VERTICAL);
 		profileCard.setPadding((int) (16 * d), (int) (16 * d), (int) (16 * d), (int) (16 * d));
@@ -2880,25 +2939,8 @@ public class MainActivity extends AppCompatActivity {
 		identityCol.addView(tvAccountHandle);
 		identityCol.addView(tvAccountBio);
 
-		TextView btnEditProfile = new TextView(this);
-		btnEditProfile.setText("Lihat Profil");
-		btnEditProfile.setTextColor(Color.WHITE);
-		btnEditProfile.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-		btnEditProfile.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		btnEditProfile.setPadding((int) (14 * d), (int) (8 * d), (int) (14 * d), (int) (8 * d));
-		GradientDrawable editBg = new GradientDrawable();
-		editBg.setColor(Color.parseColor("#12151C"));
-		editBg.setCornerRadius(100f);
-		btnEditProfile.setBackground(editBg);
-		btnEditProfile.setOnClickListener(new View.OnClickListener() {
-			@Override
-			public void onClick(View v) {
-				ProfileActivity.open(MainActivity.this, currentUserKey, currentDisplayName, currentPhotoUrl, "");
-			}
-		});
 		topRow.addView(accountPageDecorView);
 		topRow.addView(identityCol);
-		topRow.addView(btnEditProfile);
 		profileCard.addView(topRow);
 
 		View innerDiv = new View(this);
@@ -2937,10 +2979,6 @@ public class MainActivity extends AppCompatActivity {
 		lifeBannerBg.setCornerRadius(18 * d);
 		lifetimeBanner.setBackground(lifeBannerBg);
 		lifetimeBanner.setClipToOutline(true);
-
-		SparkleOverlayView premiumSparkles = new SparkleOverlayView(this, Color.parseColor("#8838BDF8"));
-		premiumSparkles.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-		lifetimeBanner.addView(premiumSparkles);
 
 		LinearLayout lifeInner = new LinearLayout(this);
 		lifeInner.setOrientation(LinearLayout.HORIZONTAL);
@@ -3075,10 +3113,6 @@ public class MainActivity extends AppCompatActivity {
 		lvlCardBg.setCornerRadius(18 * d);
 		levelCard.setBackground(lvlCardBg);
 		levelCard.setClipToOutline(true);
-
-		SparkleOverlayView levelSparkles = new SparkleOverlayView(this, Color.parseColor("#88FBBF24"));
-		levelSparkles.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-		levelCard.addView(levelSparkles);
 
 		LinearLayout levelInner = new LinearLayout(this);
 		levelInner.setOrientation(LinearLayout.VERTICAL);
@@ -3226,10 +3260,6 @@ public class MainActivity extends AppCompatActivity {
 		chkBg.setCornerRadius(18 * d);
 		checkinCard.setBackground(chkBg);
 		checkinCard.setClipToOutline(true);
-
-		SparkleOverlayView checkinSparkles = new SparkleOverlayView(this, Color.parseColor("#AAFFFFFF"));
-		checkinSparkles.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-		checkinCard.addView(checkinSparkles);
 
 		LinearLayout checkinInner = new LinearLayout(this);
 		checkinInner.setOrientation(LinearLayout.VERTICAL);
@@ -3458,74 +3488,6 @@ public class MainActivity extends AppCompatActivity {
 			}
 		});
 		root.addView(dailyEventBanner);
-
-		LinearLayout menuCard = new LinearLayout(this);
-		menuCard.setOrientation(LinearLayout.VERTICAL);
-		menuCard.setPadding((int) (6 * d), (int) (6 * d), (int) (6 * d), (int) (6 * d));
-		LinearLayout.LayoutParams mCardLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		mCardLp.topMargin = (int) (12 * d);
-		menuCard.setLayoutParams(mCardLp);
-		GradientDrawable mCardBg = new GradientDrawable();
-		mCardBg.setColor(Color.parseColor("#111318"));
-		mCardBg.setCornerRadius(18 * d);
-		menuCard.setBackground(mCardBg);
-
-		int icSettings = resolveDrawableByName(new String[]{"ic_settings", "ic_tune"}, R.drawable.ic_profile);
-		int icComment = resolveDrawableByName(new String[]{"ic_chat", "ic_comment", "ic_forum"}, android.R.drawable.sym_action_chat);
-		int icLibrary = resolveDrawableByName(new String[]{"ic_pustaka", "ic_favorite", "ic_bookmark"}, R.drawable.ic_pustaka);
-		int icCommunity = resolveDrawableByName(new String[]{"ic_chat", "ic_message"}, android.R.drawable.sym_action_chat);
-
-		menuCard.addView(buildAccountMenuItem(
-			icSettings,
-			"Pengaturan",
-			"Akun, pembaruan aplikasi, dan preferensi",
-			Color.WHITE,
-			d,
-			new View.OnClickListener() {
-				@Override
-				public void onClick(View v) {
-					Intent intent = new Intent(MainActivity.this, SettingsActivity.class);
-					intent.putExtra("email", currentUserEmail);
-					intent.putExtra("name", currentDisplayName);
-					intent.putExtra("username", currentUsername);
-					intent.putExtra("bio", currentBio);
-					intent.putExtra("photoURL", currentPhotoUrl);
-					intent.putExtra("avatarFrame", currentFrameUrl);
-					startActivityForResult(intent, REQ_EDIT_PROFILE);
-				}
-			}
-		));
-		menuCard.addView(buildAccountMenuItem(
-			icComment,
-			"Komentar Saya",
-			"Lihat semua komentar yang pernah kamu tulis",
-			Color.WHITE,
-			d,
-			new View.OnClickListener() {
-				@Override public void onClick(View v) { openMyCommentsDialog(); }
-			}
-		));
-		menuCard.addView(buildAccountMenuItem(
-			icLibrary,
-			"Pustaka & Riwayat",
-			"Lihat riwayat tontonan dan favorit tersimpan",
-			Color.WHITE,
-			d,
-			new View.OnClickListener() {
-				@Override public void onClick(View v) { selectNavTabByIndex(2, true); }
-			}
-		));
-		menuCard.addView(buildAccountMenuItem(
-			icCommunity,
-			"Chat & Komunitas",
-			"Buka ruang obrolan dan request judul donghua",
-			Color.WHITE,
-			d,
-			new View.OnClickListener() {
-				@Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, ChatActivity.class)); }
-			}
-		));
-		root.addView(menuCard);
 		accountScrollView.addView(root);
 		profGroup.addView(accountScrollView);
 		refreshAccountUi();
