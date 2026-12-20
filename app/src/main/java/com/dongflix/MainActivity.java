@@ -158,6 +158,7 @@ public class MainActivity extends AppCompatActivity {
 	private RecyclerView heroLbRecyclerView;
 	private LiveLeaderboardDotsView heroLbDotsView;
 	private LiveLeaderboardDotsView heroDotsView;
+	private int lastZoomedHeroAdapterPos = -1;
 	private final Handler heroLbAutoHandler = new Handler(Looper.getMainLooper());
 	private Runnable heroLbAutoRunnable;
 	private int heroLbSlideIndex = 0;
@@ -2148,12 +2149,30 @@ public class MainActivity extends AppCompatActivity {
 				recyclerHeroSlider.smoothScrollToPosition(adapterPos);
 			} else {
 				recyclerHeroSlider.scrollToPosition(adapterPos);
+				final int targetAdapterPos = adapterPos;
 				recyclerHeroSlider.post(new Runnable() {
-					@Override public void run() { applyHeroCarouselScale(recyclerHeroSlider); }
+					@Override public void run() {
+						applyHeroCarouselScale(recyclerHeroSlider);
+						triggerHeroZoomOutForAdapterPos(targetAdapterPos);
+					}
 				});
 			}
 		}
 		updateHeroIndicatorsAndBackdrop(count > 0 ? (adapterPos % count) : 0);
+	}
+
+	private void triggerHeroZoomOutForAdapterPos(int adapterPos) {
+		if (recyclerHeroSlider == null || adapterPos < 0 || adapterPos == lastZoomedHeroAdapterPos) return;
+		RecyclerView.ViewHolder vh = recyclerHeroSlider.findViewHolderForAdapterPosition(adapterPos);
+		if (vh == null || vh.itemView == null) return;
+		ImageView img = vh.itemView.findViewById(R.id.img_hero_item_banner);
+		if (img == null) return;
+		lastZoomedHeroAdapterPos = adapterPos;
+		img.animate().cancel();
+		img.setScaleX(1.08f);
+		img.setScaleY(1.08f);
+		img.animate().scaleX(1f).scaleY(1f).setDuration(3800L)
+			.setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
 	}
 
 	private void setupHeroSliderRecycler() {
@@ -2221,6 +2240,7 @@ public class MainActivity extends AppCompatActivity {
 							if (snapPos >= 0 && realCount > 0) {
 								heroAdapterPosition = snapPos;
 								updateHeroIndicatorsAndBackdrop(snapPos % realCount);
+								triggerHeroZoomOutForAdapterPos(snapPos);
 							}
 						}
 					}
@@ -2323,12 +2343,10 @@ public class MainActivity extends AppCompatActivity {
 						public void onResourceReady(@NonNull Bitmap resource,
 							com.bumptech.glide.request.transition.Transition<? super Bitmap> transition) {
 							if (isFinishing() || isDestroyed()) return;
-							img.setImageBitmap(resource);
 							img.animate().cancel();
-							img.setScaleX(1.08f);
-							img.setScaleY(1.08f);
-							img.animate().scaleX(1f).scaleY(1f).setDuration(3800L)
-								.setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+							img.setScaleX(1f);
+							img.setScaleY(1f);
+							img.setImageBitmap(resource);
 							if (finalBorderOverlay != null) {
 								finalBorderOverlay.setColorsFromBitmap(resource);
 							}
@@ -5108,6 +5126,7 @@ public class MainActivity extends AppCompatActivity {
 		GradientDrawable pillBg = new GradientDrawable();
 		pillBg.setColor(Color.parseColor("#B3161922"));
 		pillBg.setCornerRadius(999f);
+		pillBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#14FFFFFF"));
 		layoutChatTicker.setBackground(pillBg);
 		if (viewChatOnlineDot != null) {
 			GradientDrawable dotBg = new GradientDrawable();
