@@ -291,6 +291,9 @@ public class WatchActivity extends AppCompatActivity {
 	private TextView inlineCommentHeaderTitle;
 	private LinearLayout floatingCommentBar;
 	private LinearLayout emptyCommentStateView;
+	private LinearLayout commentSkeletonView;
+	private SkeletonPlaceholderHelper commentSkeletonHelper;
+	private boolean isCommentsLoading = true;
 	private boolean sortCommentsNewestFirst = true;
 	private Typeface outfitFont;
 
@@ -3221,11 +3224,18 @@ public class WatchActivity extends AppCompatActivity {
 		headerRow.addView(sortPill);
 		inlineBox.addView(headerRow);
 
+		commentSkeletonHelper = new SkeletonPlaceholderHelper();
+		commentSkeletonView = commentSkeletonHelper.createListSkeleton(this, 3, true);
+		commentSkeletonView.setPadding(0, (int) (8 * d), 0, (int) (8 * d));
+		commentSkeletonView.setVisibility(isCommentsLoading ? View.VISIBLE : View.GONE);
+		inlineBox.addView(commentSkeletonView);
+		if (isCommentsLoading) commentSkeletonHelper.start();
+
 		emptyCommentStateView = new LinearLayout(this);
 		emptyCommentStateView.setOrientation(LinearLayout.VERTICAL);
 		emptyCommentStateView.setGravity(Gravity.CENTER);
 		emptyCommentStateView.setPadding((int) (16 * d), (int) (34 * d), (int) (16 * d), (int) (34 * d));
-		emptyCommentStateView.setVisibility(mainCommentList.isEmpty() ? View.VISIBLE : View.GONE);
+		emptyCommentStateView.setVisibility(!isCommentsLoading && mainCommentList.isEmpty() ? View.VISIBLE : View.GONE);
 
 		ImageView ivEmptyChat = new ImageView(this);
 		ivEmptyChat.setLayoutParams(new LinearLayout.LayoutParams((int) (42 * d), (int) (42 * d)));
@@ -3527,8 +3537,17 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	private void attachCommentsListener() {
-		if (currentSlug.isEmpty()) return;
+		if (currentSlug.isEmpty()) {
+			isCommentsLoading = false;
+			if (commentSkeletonView != null) commentSkeletonView.setVisibility(View.GONE);
+			if (commentSkeletonHelper != null) commentSkeletonHelper.stop();
+			return;
+		}
 		detachCommentsListener();
+		isCommentsLoading = true;
+		if (commentSkeletonView != null) commentSkeletonView.setVisibility(View.VISIBLE);
+		if (emptyCommentStateView != null) emptyCommentStateView.setVisibility(View.GONE);
+		if (commentSkeletonHelper != null) commentSkeletonHelper.start();
 
 		String cleanKey = getSanitizedSlugKey();
 		commentsRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
@@ -3594,6 +3613,9 @@ public class WatchActivity extends AppCompatActivity {
 				}
 
 				int total = allItems.size();
+				isCommentsLoading = false;
+				if (commentSkeletonView != null) commentSkeletonView.setVisibility(View.GONE);
+				if (commentSkeletonHelper != null) commentSkeletonHelper.stop();
 				if (textCommentCount != null) textCommentCount.setText(String.valueOf(total));
 				if (inlineCommentHeaderTitle != null) inlineCommentHeaderTitle.setText("Komentar (" + total + ")");
 				if (emptyCommentStateView != null) emptyCommentStateView.setVisibility(mainCommentList.isEmpty() ? View.VISIBLE : View.GONE);
@@ -3601,7 +3623,12 @@ public class WatchActivity extends AppCompatActivity {
 				if (activeCommentSheetAdapter != null) activeCommentSheetAdapter.notifyDataSetChanged();
 			}
 
-			@Override public void onCancelled(@NonNull DatabaseError error) {}
+			@Override public void onCancelled(@NonNull DatabaseError error) {
+				isCommentsLoading = false;
+				if (commentSkeletonView != null) commentSkeletonView.setVisibility(View.GONE);
+				if (commentSkeletonHelper != null) commentSkeletonHelper.stop();
+				if (emptyCommentStateView != null) emptyCommentStateView.setVisibility(mainCommentList.isEmpty() ? View.VISIBLE : View.GONE);
+			}
 		};
 
 		commentsRef.limitToLast(50).addValueEventListener(commentsListener);
@@ -5455,7 +5482,10 @@ public class WatchActivity extends AppCompatActivity {
 
 	private void checkStopShimmerIfDone() {
 		if (!isDetailLoading && !isEpisodesLoading && !isRekomLoading) {
-			if (shimmerAnimator != null) {
+			if (commentSkeletonHelper != null) {
+			commentSkeletonHelper.stop();
+		}
+		if (shimmerAnimator != null) {
 				shimmerAnimator.cancel();
 				shimmerAnimator = null;
 			}
@@ -7124,6 +7154,9 @@ public class WatchActivity extends AppCompatActivity {
 			downloadProgressReceiver = null;
 		}
 		DongflixToast.dismissCurrent();
+		if (commentSkeletonHelper != null) {
+			commentSkeletonHelper.stop();
+		}
 		if (shimmerAnimator != null) {
 			shimmerAnimator.cancel();
 			shimmerAnimator = null;

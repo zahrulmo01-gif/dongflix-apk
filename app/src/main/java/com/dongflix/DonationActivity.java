@@ -70,6 +70,7 @@ public class DonationActivity extends AppCompatActivity {
 	private TextView tvUploadLabel;
 	private ProgressBar uploadProgress;
 	private LinearLayout historyContainer;
+	private SkeletonPlaceholderHelper skeletonHelper;
 	private ValueEventListener userDonationListener;
 	private DatabaseReference userRef;
 
@@ -609,6 +610,9 @@ public class DonationActivity extends AppCompatActivity {
 		historyContainer = new LinearLayout(this);
 		historyContainer.setOrientation(LinearLayout.VERTICAL);
 		historyContainer.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+		skeletonHelper = new SkeletonPlaceholderHelper();
+		historyContainer.addView(skeletonHelper.createListSkeleton(this, 3, true));
+		skeletonHelper.start();
 		body.addView(historyContainer);
 
 		scroll.addView(body);
@@ -874,6 +878,7 @@ public class DonationActivity extends AppCompatActivity {
 	}
 
 	private void renderDonationHistory(List<DataSnapshot> list) {
+		if (skeletonHelper != null) skeletonHelper.stop();
 		if (historyContainer == null) return;
 		historyContainer.removeAllViews();
 		float d = getResources().getDisplayMetrics().density;
@@ -1018,6 +1023,7 @@ public class DonationActivity extends AppCompatActivity {
 
 	@Override
 	protected void onDestroy() {
+		if (skeletonHelper != null) skeletonHelper.stop();
 		if (userRef != null && userDonationListener != null) {
 			userRef.removeEventListener(userDonationListener);
 		}

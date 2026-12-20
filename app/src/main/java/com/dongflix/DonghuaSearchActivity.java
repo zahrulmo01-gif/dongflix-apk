@@ -66,6 +66,7 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 	private TextView tvRecentCount;
 	private LinearLayout recentListContainer;
 	private RecyclerView rvBaruTayang;
+	private ShimmerHelper shimmerHelper;
 
 	private ArrayList<HashMap<String, Object>> catalogList = new ArrayList<>();
 	private final ArrayList<String> recentQueries = new ArrayList<>();
@@ -93,6 +94,15 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 		loadRecentQueries();
 		buildUi();
 		loadCatalog();
+	}
+
+	@Override
+	protected void onDestroy() {
+		if (shimmerHelper != null) {
+			shimmerHelper.stop();
+			shimmerHelper = null;
+		}
+		super.onDestroy();
 	}
 
 	private void loadOutfitFont() {
@@ -478,6 +488,11 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 			parseCatalogJson(cachedJson);
 			return;
 		}
+		if (rvBaruTayang != null) {
+			shimmerHelper = new ShimmerHelper();
+			rvBaruTayang.setAdapter(shimmerHelper.createHorizontalAdapter(5, 112, 160));
+			shimmerHelper.start();
+		}
 		Executors.newSingleThreadExecutor().execute(new Runnable() {
 			@Override public void run() {
 				try {
@@ -505,6 +520,10 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 	}
 
 	private void parseCatalogJson(String json) {
+		if (shimmerHelper != null) {
+			shimmerHelper.stop();
+			shimmerHelper = null;
+		}
 		try {
 			ArrayList<HashMap<String, Object>> parsed = new Gson().fromJson(
 				json, new TypeToken<ArrayList<HashMap<String, Object>>>(){}.getType()

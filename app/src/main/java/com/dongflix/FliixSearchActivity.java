@@ -42,6 +42,8 @@ public class FliixSearchActivity extends AppCompatActivity {
 
 	private EditText etQuery;
 	private RecyclerView rvResults;
+	private LinearLayout skeletonView;
+	private SkeletonPlaceholderHelper skeletonHelper;
 	private TextView tvEmpty;
 	private String activeTab = "video"; // "video" | "user"
 
@@ -189,6 +191,12 @@ public class FliixSearchActivity extends AppCompatActivity {
 		rvResults.setClipToPadding(false);
 		body.addView(rvResults, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+		skeletonHelper = new SkeletonPlaceholderHelper();
+		skeletonView = skeletonHelper.createGridSkeleton(this, 3);
+		skeletonView.setPadding((int) (12 * d), (int) (12 * d), (int) (12 * d), (int) (12 * d));
+		body.addView(skeletonView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		skeletonHelper.start();
+
 		tvEmpty = new TextView(this);
 		tvEmpty.setTextColor(Color.parseColor("#94A3B8"));
 		tvEmpty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
@@ -254,6 +262,8 @@ public class FliixSearchActivity extends AppCompatActivity {
 	}
 
 	private void renderResults() {
+		if (skeletonView != null) skeletonView.setVisibility(View.GONE);
+		if (skeletonHelper != null) skeletonHelper.stop();
 		final float d = getResources().getDisplayMetrics().density;
 		String q = etQuery.getText() != null ? etQuery.getText().toString().trim().toLowerCase(Locale.US) : "";
 
@@ -627,6 +637,7 @@ public class FliixSearchActivity extends AppCompatActivity {
 
 	@Override
 	protected void onDestroy() {
+		if (skeletonHelper != null) skeletonHelper.stop();
 		if (activeDialogPlayer != null) {
 			try { activeDialogPlayer.stop(); activeDialogPlayer.release(); } catch (Exception ignored) {}
 			activeDialogPlayer = null;

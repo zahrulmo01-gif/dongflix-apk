@@ -47,6 +47,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
 
@@ -63,8 +64,16 @@ public class HistoryActivity extends AppCompatActivity {
 	private LinearLayout pillSearch;
 	private LinearLayout pillDelete;
 	private LinearLayout inlineSearchPill;
+	private LinearLayout selectionBar;
+	private TextView tvSelectedCount;
+	private LinearLayout skeletonContainer;
+	private SkeletonPlaceholderHelper skeletonHelper;
 	private EditText inputSearch;
 	private String searchQuery = "";
+	private boolean isLoading = true;
+	private boolean isSelectionMode = false;
+	private int accentColor = Color.parseColor("#3B82F6");
+	private final HashSet<String> selectedSlugs = new HashSet<>();
 	private final ArrayList<HashMap<String, Object>> historyItems = new ArrayList<>();
 	private String currentUserKey = "";
 	private DatabaseReference historyRef;
@@ -73,6 +82,7 @@ public class HistoryActivity extends AppCompatActivity {
 	@Override
 	protected void onCreate(@Nullable Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
+		accentColor = ThemeAccentHelper.getPrimaryColor(this);
 		setupTransparentStatusBar();
 		buildUi();
 		attachHistoryListener();
@@ -80,10 +90,24 @@ public class HistoryActivity extends AppCompatActivity {
 
 	@Override
 	protected void onDestroy() {
+		if (skeletonHelper != null) skeletonHelper.stop();
 		if (historyRef != null && historyListener != null) {
 			historyRef.removeEventListener(historyListener);
 		}
 		super.onDestroy();
+	}
+
+	@Override
+	public void onBackPressed() {
+		if (isSelectionMode) {
+			exitSelectionMode();
+			return;
+		}
+		if (inlineSearchPill != null && inlineSearchPill.getVisibility() == View.VISIBLE) {
+			toggleHeaderSearch(false);
+			return;
+		}
+		super.onBackPressed();
 	}
 
 	private void setupTransparentStatusBar() {
@@ -150,6 +174,7 @@ public class HistoryActivity extends AppCompatActivity {
 		});
 
 		pillDelete = buildHeaderPill(R.drawable.ic_delete, null, d);
+		applyRedDeletePillStyle(pillDelete, d);
 		if (pillDelete.getLayoutParams() instanceof LinearLayout.LayoutParams) {
 			((LinearLayout.LayoutParams) pillDelete.getLayoutParams()).rightMargin = 0;
 		}
@@ -222,12 +247,64 @@ public class HistoryActivity extends AppCompatActivity {
 		inlineSearchPill.addView(inputSearch);
 		inlineSearchPill.addView(btnCloseSearch);
 
+		selectionBar = new LinearLayout(this);
+		selectionBar.setOrientation(LinearLayout.HORIZONTAL);
+		selectionBar.setGravity(Gravity.CENTER_VERTICAL);
+		selectionBar.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (40 * d)
+		));
+		selectionBar.setVisibility(View.GONE);
+
+		TextView btnCloseSel = new TextView(this);
+		btnCloseSel.setText("✕");
+		btnCloseSel.setTextColor(Color.WHITE);
+		btnCloseSel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		btnCloseSel.setGravity(Gravity.CENTER);
+		LinearLayout.LayoutParams bcsLp = new LinearLayout.LayoutParams((int) (40 * d), (int) (40 * d));
+		bcsLp.rightMargin = (int) (12 * d);
+		btnCloseSel.setLayoutParams(bcsLp);
+		GradientDrawable bcsBg = new GradientDrawable();
+		bcsBg.setShape(GradientDrawable.OVAL);
+		bcsBg.setColor(Color.parseColor("#141720"));
+		bcsBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#14FFFFFF"));
+		btnCloseSel.setBackground(bcsBg);
+		btnCloseSel.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { exitSelectionMode(); }
+		});
+
+		tvSelectedCount = new TextView(this);
+		tvSelectedCount.setText("0 dipilih");
+		tvSelectedCount.setTextColor(Color.WHITE);
+		tvSelectedCount.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+		tvSelectedCount.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		tvSelectedCount.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+		LinearLayout btnDeleteSel = buildHeaderPill(R.drawable.ic_delete, null, d);
+		applyRedDeletePillStyle(btnDeleteSel, d);
+		if (btnDeleteSel.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+			((LinearLayout.LayoutParams) btnDeleteSel.getLayoutParams()).rightMargin = 0;
+		}
+		btnDeleteSel.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { deleteSelectedItems(); }
+		});
+
+		selectionBar.addView(btnCloseSel);
+		selectionBar.addView(tvSelectedCount);
+		selectionBar.addView(btnDeleteSel);
+
 		topBar.addView(btnBack);
 		topBar.addView(tvTitle);
 		topBar.addView(pillSearch);
 		topBar.addView(pillDelete);
 		topBar.addView(inlineSearchPill);
+		topBar.addView(selectionBar);
 		root.addView(topBar);
+
+		skeletonHelper = new SkeletonPlaceholderHelper();
+		skeletonContainer = skeletonHelper.createListSkeleton(this, 6, false);
+		skeletonContainer.setPadding((int) (16 * d), (int) (4 * d), (int) (16 * d), (int) (24 * d));
+		root.addView(skeletonContainer);
+		skeletonHelper.start();
 
 		layoutEmpty = new LinearLayout(this);
 		layoutEmpty.setOrientation(LinearLayout.VERTICAL);
@@ -309,6 +386,114 @@ public class HistoryActivity extends AppCompatActivity {
 			pill.addView(tv);
 		}
 		return pill;
+	}
+
+	private void applyRedDeletePillStyle(LinearLayout pill, float d) {
+		if (pill == null) return;
+		GradientDrawable bg = new GradientDrawable();
+		bg.setColor(Color.parseColor("#29EF4444"));
+		bg.setCornerRadius(999f);
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#4DEF4444"));
+		pill.setBackground(bg);
+		for (int i = 0; i < pill.getChildCount(); i++) {
+			View ch = pill.getChildAt(i);
+			if (ch instanceof ImageView) {
+				((ImageView) ch).setColorFilter(Color.parseColor("#FF4D4F"), PorterDuff.Mode.SRC_IN);
+			}
+		}
+	}
+
+	private void enterSelectionMode(String firstSlug) {
+		isSelectionMode = true;
+		selectedSlugs.clear();
+		if (firstSlug != null && !firstSlug.isEmpty()) {
+			selectedSlugs.add(firstSlug);
+		}
+		if (topBar != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+			AutoTransition tr = new AutoTransition();
+			tr.setDuration(180L);
+			TransitionManager.beginDelayedTransition(topBar, tr);
+		}
+		if (btnBack != null) btnBack.setVisibility(View.GONE);
+		if (tvTitle != null) tvTitle.setVisibility(View.GONE);
+		if (pillSearch != null) pillSearch.setVisibility(View.GONE);
+		if (pillDelete != null) pillDelete.setVisibility(View.GONE);
+		if (inlineSearchPill != null) inlineSearchPill.setVisibility(View.GONE);
+		if (selectionBar != null) selectionBar.setVisibility(View.VISIBLE);
+		updateSelectionHeader();
+		if (recyclerHistory != null && recyclerHistory.getAdapter() != null) {
+			recyclerHistory.getAdapter().notifyDataSetChanged();
+		}
+	}
+
+	private void exitSelectionMode() {
+		isSelectionMode = false;
+		selectedSlugs.clear();
+		if (topBar != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+			AutoTransition tr = new AutoTransition();
+			tr.setDuration(180L);
+			TransitionManager.beginDelayedTransition(topBar, tr);
+		}
+		if (selectionBar != null) selectionBar.setVisibility(View.GONE);
+		boolean searchOpen = !searchQuery.isEmpty();
+		if (searchOpen) {
+			if (inlineSearchPill != null) inlineSearchPill.setVisibility(View.VISIBLE);
+		} else {
+			if (btnBack != null) btnBack.setVisibility(View.VISIBLE);
+			if (tvTitle != null) tvTitle.setVisibility(View.VISIBLE);
+			if (pillSearch != null) pillSearch.setVisibility(View.VISIBLE);
+			if (pillDelete != null) pillDelete.setVisibility(View.VISIBLE);
+		}
+		if (recyclerHistory != null && recyclerHistory.getAdapter() != null) {
+			recyclerHistory.getAdapter().notifyDataSetChanged();
+		}
+	}
+
+	private void toggleItemSelection(String slug) {
+		if (slug == null || slug.isEmpty()) return;
+		if (selectedSlugs.contains(slug)) {
+			selectedSlugs.remove(slug);
+		} else {
+			selectedSlugs.add(slug);
+		}
+		if (selectedSlugs.isEmpty()) {
+			exitSelectionMode();
+			return;
+		}
+		updateSelectionHeader();
+		if (recyclerHistory != null && recyclerHistory.getAdapter() != null) {
+			recyclerHistory.getAdapter().notifyDataSetChanged();
+		}
+	}
+
+	private void updateSelectionHeader() {
+		if (tvSelectedCount != null) {
+			tvSelectedCount.setText(selectedSlugs.size() + " dipilih");
+		}
+	}
+
+	private void deleteSelectedItems() {
+		if (selectedSlugs.isEmpty()) return;
+		int count = selectedSlugs.size();
+		if (!currentUserKey.isEmpty()) {
+			DatabaseReference ref = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+				.getReference("user_history").child(currentUserKey);
+			for (String slug : selectedSlugs) {
+				if (slug != null && !slug.isEmpty()) {
+					ref.child(slug).removeValue();
+				}
+			}
+		}
+		ArrayList<HashMap<String, Object>> remaining = new ArrayList<>();
+		for (HashMap<String, Object> item : historyItems) {
+			String s = safeStr(item, "slug", "");
+			if (!selectedSlugs.contains(s)) remaining.add(item);
+		}
+		historyItems.clear();
+		historyItems.addAll(remaining);
+		exitSelectionMode();
+		renderList();
+		DongflixToast.show(this, count + " riwayat dihapus");
 	}
 
 	private void toggleHeaderSearch(boolean open) {
@@ -438,6 +623,7 @@ public class HistoryActivity extends AppCompatActivity {
 	private void attachHistoryListener() {
 		FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
 		if (user == null || user.getEmail() == null) {
+			isLoading = false;
 			renderList();
 			return;
 		}
@@ -448,6 +634,7 @@ public class HistoryActivity extends AppCompatActivity {
 			@Override
 			public void onDataChange(@NonNull DataSnapshot snapshot) {
 				if (isFinishing() || isDestroyed()) return;
+				isLoading = false;
 				historyItems.clear();
 				for (DataSnapshot ch : snapshot.getChildren()) {
 					if (ch.getValue() instanceof Map) {
@@ -469,12 +656,24 @@ public class HistoryActivity extends AppCompatActivity {
 			}
 
 			@Override
-			public void onCancelled(@NonNull DatabaseError error) {}
+			public void onCancelled(@NonNull DatabaseError error) {
+				isLoading = false;
+				renderList();
+			}
 		};
 		historyRef.orderByChild("updatedAt").limitToLast(60).addValueEventListener(historyListener);
 	}
 
 	private void renderList() {
+		if (isLoading) {
+			if (skeletonContainer != null) skeletonContainer.setVisibility(View.VISIBLE);
+			if (layoutEmpty != null) layoutEmpty.setVisibility(View.GONE);
+			if (recyclerHistory != null) recyclerHistory.setVisibility(View.GONE);
+			return;
+		}
+		if (skeletonContainer != null) skeletonContainer.setVisibility(View.GONE);
+		if (skeletonHelper != null) skeletonHelper.stop();
+
 		ArrayList<HashMap<String, Object>> filtered = new ArrayList<>();
 		String q = searchQuery.toLowerCase(Locale.US);
 		for (HashMap<String, Object> item : historyItems) {
@@ -547,7 +746,7 @@ public class HistoryActivity extends AppCompatActivity {
 				barLp.rightMargin = (int) (8 * d);
 				bar.setLayoutParams(barLp);
 				GradientDrawable barBg = new GradientDrawable();
-				barBg.setColor(Color.parseColor("#EF4444"));
+				barBg.setColor(accentColor);
 				barBg.setCornerRadius(100f);
 				bar.setBackground(barBg);
 
@@ -649,7 +848,7 @@ public class HistoryActivity extends AppCompatActivity {
 			View barFill = new View(parent.getContext());
 			barFill.setLayoutParams(new FrameLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT));
 			GradientDrawable fillBg = new GradientDrawable();
-			fillBg.setColor(Color.parseColor("#EF4444"));
+			fillBg.setColor(accentColor);
 			fillBg.setCornerRadius(100f);
 			barFill.setBackground(fillBg);
 			barFill.setTag("bar_fill");
@@ -728,13 +927,43 @@ public class HistoryActivity extends AppCompatActivity {
 				});
 			}
 
+			float d = holder.itemView.getResources().getDisplayMetrics().density;
+			boolean isSelected = isSelectionMode && !slug.isEmpty() && selectedSlugs.contains(slug);
+			if (isSelected) {
+				GradientDrawable selBg = new GradientDrawable();
+				selBg.setColor(Color.argb(38, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)));
+				selBg.setCornerRadius(14 * d);
+				selBg.setStroke(Math.max(1, (int) (1.5f * d)), accentColor);
+				holder.itemView.setBackground(selBg);
+				holder.itemView.setPadding((int) (8 * d), (int) (8 * d), (int) (8 * d), (int) (8 * d));
+			} else {
+				holder.itemView.setBackground(null);
+				holder.itemView.setPadding(0, 0, 0, 0);
+			}
+
 			holder.itemView.setOnClickListener(new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
 					if (slug.isEmpty()) return;
+					if (isSelectionMode) {
+						toggleItemSelection(slug);
+						return;
+					}
 					Intent intent = new Intent(HistoryActivity.this, WatchActivity.class);
 					intent.putExtra("slug", slug);
 					startActivity(intent);
+				}
+			});
+			holder.itemView.setOnLongClickListener(new View.OnLongClickListener() {
+				@Override
+				public boolean onLongClick(View v) {
+					if (slug.isEmpty()) return false;
+					if (!isSelectionMode) {
+						enterSelectionMode(slug);
+					} else {
+						toggleItemSelection(slug);
+					}
+					return true;
 				}
 			});
 		}

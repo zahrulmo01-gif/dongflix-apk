@@ -152,9 +152,14 @@ public class PrivateChatActivity extends AppCompatActivity {
 
 	@Override
 	protected void onDestroy() {
+		if (inboxSkeletonHelper != null) inboxSkeletonHelper.stop();
 		pollHandler.removeCallbacksAndMessages(null);
 		super.onDestroy();
 	}
+
+	private LinearLayout inboxSkeletonView;
+	private SkeletonPlaceholderHelper inboxSkeletonHelper;
+	private boolean inboxLoadedOnce = false;
 
 	private void buildUi() {
 		final float d = getResources().getDisplayMetrics().density;
@@ -212,8 +217,15 @@ public class PrivateChatActivity extends AppCompatActivity {
 		});
 		inboxContainer.addView(etSearchInbox);
 
+		inboxSkeletonHelper = new SkeletonPlaceholderHelper();
+		inboxSkeletonView = inboxSkeletonHelper.createListSkeleton(this, 6, true);
+		inboxSkeletonView.setPadding((int) (16 * d), (int) (8 * d), (int) (16 * d), (int) (8 * d));
+		inboxContainer.addView(inboxSkeletonView);
+		inboxSkeletonHelper.start();
+
 		rvInbox = new RecyclerView(this);
 		rvInbox.setLayoutManager(new LinearLayoutManager(this));
+		rvInbox.setVisibility(View.GONE);
 		inboxContainer.addView(rvInbox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
 		// 2. THREAD VIEW (Chat Global-like UI, tanpa banner)
@@ -444,13 +456,18 @@ public class PrivateChatActivity extends AppCompatActivity {
 		FeedStorageConfig.fetchPrivateMessagesForUser(myEmail, new FeedStorageConfig.SupabaseListCallback() {
 			@Override public void onSuccess(ArrayList<HashMap<String, Object>> msgs) {
 				if (isFinishing() || isDestroyed()) return;
+				inboxLoadedOnce = true;
 				allMessages.clear();
 				if (msgs != null) allMessages.addAll(msgs);
 				saveCachedMessages();
 				if (peerEmail.isEmpty()) renderInbox();
 				else renderThread();
 			}
-			@Override public void onError(String message) {}
+			@Override public void onError(String message) {
+				if (isFinishing() || isDestroyed()) return;
+				inboxLoadedOnce = true;
+				if (peerEmail.isEmpty()) renderInbox();
+			}
 		});
 	}
 
@@ -497,6 +514,10 @@ public class PrivateChatActivity extends AppCompatActivity {
 
 	private void renderInbox() {
 		if (rvInbox == null) return;
+		if (!inboxLoadedOnce && allMessages.isEmpty()) return;
+		if (inboxSkeletonView != null) inboxSkeletonView.setVisibility(View.GONE);
+		if (inboxSkeletonHelper != null) inboxSkeletonHelper.stop();
+		rvInbox.setVisibility(View.VISIBLE);
 		final float d = getResources().getDisplayMetrics().density;
 		String q = etSearchInbox != null && etSearchInbox.getText() != null
 			? etSearchInbox.getText().toString().trim().toLowerCase(Locale.US) : "";

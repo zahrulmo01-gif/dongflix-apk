@@ -96,6 +96,7 @@ public class ProfileActivity extends AppCompatActivity {
 	private View tabLineKoleksi, tabLineFliix, tabLineRiwayat, headerStroke;
 	private ImageView ivTabKoleksi, ivTabFliix, ivTabRiwayat;
 	private LinearLayout contentContainer;
+	private SkeletonPlaceholderHelper skeletonHelper;
 	private DatabaseReference targetUserRef;
 	private ValueEventListener targetUserListener;
 
@@ -1421,18 +1422,17 @@ public class ProfileActivity extends AppCompatActivity {
 
 	private void renderFliixTab(final float d) {
 		if (!fliixPostsLoadedOnce) {
-			TextView tvLoading = new TextView(this);
-			tvLoading.setText("Memuat Fliix...");
-			tvLoading.setTextColor(Color.parseColor("#94A3B8"));
-			tvLoading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-			tvLoading.setGravity(Gravity.CENTER);
-			tvLoading.setPadding(0, (int) (36 * d), 0, (int) (36 * d));
-			contentContainer.addView(tvLoading);
+			if (skeletonHelper != null) skeletonHelper.stop();
+			skeletonHelper = new SkeletonPlaceholderHelper();
+			LinearLayout sk = skeletonHelper.createGridSkeleton(this, 2);
+			contentContainer.addView(sk);
+			skeletonHelper.start();
 
 			final String targetEmailLower = targetUserKey.replace(",", ".").trim().toLowerCase(Locale.US);
 			FeedStorageConfig.fetchPostsFromSupabase(new FeedStorageConfig.SupabaseListCallback() {
 				@Override public void onSuccess(ArrayList<HashMap<String, Object>> items) {
 					if (isFinishing() || isDestroyed()) return;
+					if (skeletonHelper != null) skeletonHelper.stop();
 					cachedProfileFliixPosts.clear();
 					for (HashMap<String, Object> item : items) {
 						String ae = item.get("author_email") != null ? item.get("author_email").toString().trim().toLowerCase(Locale.US) : "";
@@ -1449,6 +1449,7 @@ public class ProfileActivity extends AppCompatActivity {
 				}
 				@Override public void onError(String message) {
 					if (isFinishing() || isDestroyed()) return;
+					if (skeletonHelper != null) skeletonHelper.stop();
 					fliixPostsLoadedOnce = true;
 					if (activeTab == 1) {
 						contentContainer.removeAllViews();
@@ -1885,6 +1886,7 @@ public class ProfileActivity extends AppCompatActivity {
 
 	@Override
 	protected void onDestroy() {
+		if (skeletonHelper != null) skeletonHelper.stop();
 		if (targetUserRef != null && targetUserListener != null) {
 			targetUserRef.removeEventListener(targetUserListener);
 		}

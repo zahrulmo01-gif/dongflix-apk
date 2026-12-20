@@ -73,6 +73,8 @@ public class LeaderboardActivity extends AppCompatActivity {
 	private LinearLayout top3Container, rankingListContainer, listContentLayout;
 	private FrameLayout selfRankFloatingBar;
 	private ProgressBar loadingBar;
+	private LinearLayout skeletonView;
+	private SkeletonPlaceholderHelper skeletonHelper;
 	private TextView tvEmptyState;
 
 	@Override
@@ -289,12 +291,14 @@ public class LeaderboardActivity extends AppCompatActivity {
 		listContentLayout.addView(rankHeader);
 
 		loadingBar = new ProgressBar(this);
-		loadingBar.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#3B82F6")));
-		LinearLayout.LayoutParams lbLp = new LinearLayout.LayoutParams((int) (28 * d), (int) (28 * d));
-		lbLp.gravity = Gravity.CENTER_HORIZONTAL;
-		lbLp.topMargin = (int) (24 * d);
-		loadingBar.setLayoutParams(lbLp);
+		loadingBar.setVisibility(View.GONE);
 		listContentLayout.addView(loadingBar);
+
+		skeletonHelper = new SkeletonPlaceholderHelper();
+		skeletonView = skeletonHelper.createListSkeleton(this, 6, true);
+		skeletonView.setPadding(0, (int) (10 * d), 0, (int) (16 * d));
+		listContentLayout.addView(skeletonView);
+		skeletonHelper.start();
 
 		tvEmptyState = new TextView(this);
 		tvEmptyState.setText("Belum ada data peringkat.");
@@ -398,6 +402,8 @@ public class LeaderboardActivity extends AppCompatActivity {
 			public void onDataChange(@NonNull DataSnapshot snapshot) {
 				if (isFinishing() || isDestroyed()) return;
 				if (loadingBar != null) loadingBar.setVisibility(View.GONE);
+				if (skeletonView != null) skeletonView.setVisibility(View.GONE);
+				if (skeletonHelper != null) skeletonHelper.stop();
 				allEntries.clear();
 
 				long now = System.currentTimeMillis();
@@ -498,6 +504,8 @@ public class LeaderboardActivity extends AppCompatActivity {
 			public void onCancelled(@NonNull DatabaseError error) {
 				if (isFinishing() || isDestroyed()) return;
 				if (loadingBar != null) loadingBar.setVisibility(View.GONE);
+				if (skeletonView != null) skeletonView.setVisibility(View.GONE);
+				if (skeletonHelper != null) skeletonHelper.stop();
 				if (tvEmptyState != null) {
 					tvEmptyState.setText("Gagal memuat leaderboard: " + error.getMessage());
 					tvEmptyState.setVisibility(View.VISIBLE);
@@ -585,6 +593,8 @@ public class LeaderboardActivity extends AppCompatActivity {
 	}
 
 	private void renderLeaderboard() {
+		if (skeletonView != null) skeletonView.setVisibility(View.GONE);
+		if (skeletonHelper != null) skeletonHelper.stop();
 		if (top3Container == null || rankingListContainer == null) return;
 		top3Container.removeAllViews();
 		rankingListContainer.removeAllViews();
@@ -983,6 +993,12 @@ public class LeaderboardActivity extends AppCompatActivity {
 		});
 
 		return cardWrapper;
+	}
+
+	@Override
+	protected void onDestroy() {
+		if (skeletonHelper != null) skeletonHelper.stop();
+		super.onDestroy();
 	}
 
 	private String safeSnapStr(Object o) {

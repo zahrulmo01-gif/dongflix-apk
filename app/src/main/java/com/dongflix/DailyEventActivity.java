@@ -40,6 +40,7 @@ public class DailyEventActivity extends AppCompatActivity {
 	private TextView tvSummaryProgress;
 	private ProgressBar pbSummary;
 	private LinearLayout missionsContainer;
+	private SkeletonPlaceholderHelper skeletonHelper;
 
 	private boolean uploadDone = false;
 	private boolean uploadClaimed = false;
@@ -226,7 +227,9 @@ public class DailyEventActivity extends AppCompatActivity {
 		root.addView(scroll);
 		setContentView(root);
 
-		renderMissions();
+		skeletonHelper = new SkeletonPlaceholderHelper();
+		missionsContainer.addView(skeletonHelper.createListSkeleton(this, 4, true));
+		skeletonHelper.start();
 	}
 
 	private void attachUserListener() {
@@ -270,6 +273,7 @@ public class DailyEventActivity extends AppCompatActivity {
 	}
 
 	private void renderMissions() {
+		if (skeletonHelper != null) skeletonHelper.stop();
 		if (missionsContainer == null) return;
 		missionsContainer.removeAllViews();
 
@@ -562,6 +566,7 @@ public class DailyEventActivity extends AppCompatActivity {
 
 	@Override
 	protected void onDestroy() {
+		if (skeletonHelper != null) skeletonHelper.stop();
 		if (userRef != null && userListener != null) {
 			userRef.removeEventListener(userListener);
 		}
