@@ -187,15 +187,19 @@ public class MainActivity extends AppCompatActivity {
 	private TextView textTitleContinue, textContinueSeeAll;
 	private RecyclerView recyclerContinue;
 	// Jelajahi UI
-	private RecyclerView recyclerJelajahiGrid;
-	private TextView textJelajahiCountBadge;
+	private NestedScrollView jelajahiScrollView;
+	private LinearLayout jelajahiContentContainer;
+	private LinearLayout jelajahiGenreRowWrap;
+	private RecyclerView recyclerJelajahiHero;
+	private LinearLayout jelajahiHeroDots;
+	private LinearLayout jelajahiLikedContainer;
+	private RecyclerView rvJelajahiMaraton, rvJelajahiFilm, rvJelajahiSaved, rvJelajahiWatched;
+	private LinearLayout jelajahiSkeletonView;
+	private SkeletonPlaceholderHelper jelajahiSkeletonHelper;
+	private final ArrayList<TextView> jelajahiModePills = new ArrayList<>();
 	private final ArrayList<TextView> jelajahiChipViews = new ArrayList<>();
+	private String activeJelajahiMode = "for_you";
 	private String activeJelajahiFilter = "all";
-	private int jelajahiVisibleLimit = 15;
-	private boolean isJelajahiLoadingMore = false;
-	private final ArrayList<HashMap<String, Object>> jelajahiFilteredList = new ArrayList<>();
-	private final ArrayList<HashMap<String, Object>> jelajahiDisplayedList = new ArrayList<>();
-	private JelajahiGridAdapter jelajahiGridAdapter;
 	private final Handler jelajahiPagingHandler = new Handler(Looper.getMainLooper());
 	// Chat Global Ticker
 	private LinearLayout layoutChatTicker, chatTickerSlot;
@@ -1219,7 +1223,7 @@ public class MainActivity extends AppCompatActivity {
 			return mainScroll != null && mainScroll.getScrollY() <= 0 && !mainScroll.canScrollVertically(-1);
 		}
 		if (activeNavTabIndex == 1) {
-			return recyclerJelajahiGrid == null || !recyclerJelajahiGrid.canScrollVertically(-1);
+			return jelajahiScrollView == null || jelajahiScrollView.getScrollY() <= 0;
 		}
 		if (activeNavTabIndex == 2) {
 			if (recyclerPustakaList != null && recyclerPustakaList.getVisibility() == View.VISIBLE) {
@@ -2733,75 +2737,132 @@ public class MainActivity extends AppCompatActivity {
 		int statusH = 0;
 		int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
 		if (resId > 0) statusH = getResources().getDimensionPixelSize(resId);
+
 		LinearLayout root = new LinearLayout(this);
 		root.setOrientation(LinearLayout.VERTICAL);
-		root.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-		root.setPadding((int) (14 * d), statusH + (int) (12 * d), (int) (14 * d), 0);
+		root.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+		));
+		root.setPadding(0, statusH + (int) (12 * d), 0, 0);
+
+		// Header: hanya Jelajahi (22sp bold sama seperti Pustaka) + pill Filter
 		LinearLayout headerRow = new LinearLayout(this);
 		headerRow.setOrientation(LinearLayout.HORIZONTAL);
 		headerRow.setGravity(Gravity.CENTER_VERTICAL);
-		headerRow.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+		headerRow.setPadding((int) (16 * d), 0, (int) (16 * d), 0);
+		LinearLayout.LayoutParams hrLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (44 * d)
+		);
+		hrLp.bottomMargin = (int) (10 * d);
+		headerRow.setLayoutParams(hrLp);
+
 		TextView tvTitle = new TextView(this);
 		tvTitle.setText("Jelajahi");
 		tvTitle.setTextColor(Color.WHITE);
 		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
 		tvTitle.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
 		tvTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-		textJelajahiCountBadge = new TextView(this);
-		textJelajahiCountBadge.setText("0 judul");
-		textJelajahiCountBadge.setTextColor(Color.parseColor("#94A3B8"));
-		textJelajahiCountBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-		textJelajahiCountBadge.setTypeface(FontHelper.getMedium(this), Typeface.NORMAL);
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-			textJelajahiCountBadge.setFontFeatureSettings("tnum");
+
+		LinearLayout pillFilter = buildPustakaHeaderPill(R.drawable.ic_filter, "Filter", d);
+		if (pillFilter.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+			((LinearLayout.LayoutParams) pillFilter.getLayoutParams()).rightMargin = 0;
 		}
-		textJelajahiCountBadge.setPadding((int) (10 * d), (int) (5 * d), (int) (10 * d), (int) (5 * d));
-		GradientDrawable badgeBg = new GradientDrawable();
-		badgeBg.setColor(Color.parseColor("#141720"));
-		badgeBg.setCornerRadius(100f);
-		textJelajahiCountBadge.setBackground(badgeBg);
+		pillFilter.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				startActivity(new Intent(MainActivity.this, AdvancedSearchActivity.class));
+			}
+		});
+
 		headerRow.addView(tvTitle);
-		headerRow.addView(textJelajahiCountBadge);
+		headerRow.addView(pillFilter);
 		root.addView(headerRow);
+
+		// Scrollable body
+		jelajahiScrollView = new NestedScrollView(this);
+		jelajahiScrollView.setFillViewport(true);
+		jelajahiScrollView.setVerticalScrollBarEnabled(false);
+		jelajahiScrollView.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+		));
+
+		jelajahiContentContainer = new LinearLayout(this);
+		jelajahiContentContainer.setOrientation(LinearLayout.VERTICAL);
+		jelajahiContentContainer.setPadding(0, 0, 0, (int) (140 * d));
+
+		// 3 Pilihan: For You, Genres, Populer
+		LinearLayout modeRow = new LinearLayout(this);
+		modeRow.setOrientation(LinearLayout.HORIZONTAL);
+		modeRow.setPadding((int) (16 * d), 0, (int) (16 * d), (int) (12 * d));
+		jelajahiModePills.clear();
+		String[][] modes = {
+			{"For You", "for_you"},
+			{"Genres", "genres"},
+			{"Populer", "populer"}
+		};
+		for (int i = 0; i < modes.length; i++) {
+			final String mLabel = modes[i][0];
+			final String mKey = modes[i][1];
+			TextView pill = new TextView(this);
+			pill.setText(mLabel);
+			pill.setTag(mKey);
+			pill.setGravity(Gravity.CENTER);
+			pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+			pill.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+			pill.setPadding((int) (16 * d), 0, (int) (16 * d), 0);
+			LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, (int) (36 * d)
+			);
+			if (i < modes.length - 1) pLp.rightMargin = (int) (8 * d);
+			pill.setLayoutParams(pLp);
+			pill.setOnClickListener(new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					activeJelajahiMode = mKey;
+					if (!"genres".equals(mKey)) activeJelajahiFilter = "all";
+					updateJelajahiChipVisuals();
+					renderJelajahiGrid();
+				}
+			});
+			jelajahiModePills.add(pill);
+			modeRow.addView(pill);
+		}
+		jelajahiContentContainer.addView(modeRow);
+
+		// Sub-chip genre saat mode Genres dipilih
+		jelajahiGenreRowWrap = new LinearLayout(this);
+		jelajahiGenreRowWrap.setOrientation(LinearLayout.VERTICAL);
+		jelajahiGenreRowWrap.setVisibility(View.GONE);
 		HorizontalScrollView chipScroll = new HorizontalScrollView(this);
 		chipScroll.setHorizontalScrollBarEnabled(false);
-		chipScroll.setHorizontalFadingEdgeEnabled(true);
-		chipScroll.setFadingEdgeLength((int) (18 * d));
-		LinearLayout.LayoutParams csLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		csLp.topMargin = (int) (12 * d);
-		csLp.bottomMargin = (int) (10 * d);
+		LinearLayout.LayoutParams csLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		csLp.bottomMargin = (int) (12 * d);
 		chipScroll.setLayoutParams(csLp);
 		LinearLayout chipRow = new LinearLayout(this);
 		chipRow.setOrientation(LinearLayout.HORIZONTAL);
-		chipScroll.addView(chipRow);
+		chipRow.setPadding((int) (16 * d), 0, (int) (16 * d), 0);
 		jelajahiChipViews.clear();
-		String[][] filters = {
-			{"Semua", "all"},
-			{"Ongoing", "ongoing"},
-			{"Tamat", "completed"},
-			{"Kultivasi", "cultivation"},
-			{"Romantis", "romance"},
-			{"Komedi", "comedy"},
-			{"Misteri", "mystery"},
-			{"Movie", "movie"}
+		String[][] genreFilters = {
+			{"Semua", "all"}, {"Kultivasi", "cultivation"}, {"Action", "action"},
+			{"Fantasy", "fantasy"}, {"Romantis", "romance"}, {"Komedi", "comedy"}, {"Misteri", "mystery"}
 		};
-		for (String[] f : filters) {
-			final String label = f[0];
-			final String key = f[1];
+		for (String[] gf : genreFilters) {
+			final String gKey = gf[1];
 			TextView chip = new TextView(this);
-			chip.setText(label);
-			chip.setTag(key);
+			chip.setText(gf[0]);
+			chip.setTag(gKey);
 			chip.setGravity(Gravity.CENTER);
 			chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-			chip.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+			chip.setTypeface(FontHelper.getMedium(this), Typeface.NORMAL);
 			chip.setPadding((int) (14 * d), 0, (int) (14 * d), 0);
-			LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (int) (34 * d));
+			LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, (int) (32 * d)
+			);
 			cLp.rightMargin = (int) (8 * d);
 			chip.setLayoutParams(cLp);
 			chip.setOnClickListener(new View.OnClickListener() {
-				@Override
-				public void onClick(View v) {
-					activeJelajahiFilter = key;
+				@Override public void onClick(View v) {
+					activeJelajahiFilter = gKey;
 					updateJelajahiChipVisuals();
 					renderJelajahiGrid();
 				}
@@ -2809,55 +2870,220 @@ public class MainActivity extends AppCompatActivity {
 			jelajahiChipViews.add(chip);
 			chipRow.addView(chip);
 		}
-		root.addView(chipScroll);
-		GridLayoutManager jelajahiLm = new GridLayoutManager(this, 3);
-		jelajahiLm.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
-			@Override
-			public int getSpanSize(int position) {
-				if (recyclerJelajahiGrid != null && recyclerJelajahiGrid.getAdapter() != null
-					&& recyclerJelajahiGrid.getAdapter().getItemViewType(position) == 1) {
-					return 3;
-				}
-				return 1;
+		chipScroll.addView(chipRow);
+		jelajahiGenreRowWrap.addView(chipScroll);
+		jelajahiContentContainer.addView(jelajahiGenreRowWrap);
+
+		// Skeleton loading placeholder
+		jelajahiSkeletonHelper = new SkeletonPlaceholderHelper();
+		jelajahiSkeletonView = jelajahiSkeletonHelper.createDetailSkeleton(this);
+		jelajahiSkeletonView.setVisibility(View.GONE);
+		jelajahiContentContainer.addView(jelajahiSkeletonView);
+
+		// Slider sama seperti Home tanpa blur di belakangnya
+		recyclerJelajahiHero = new RecyclerView(this);
+		recyclerJelajahiHero.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
+		recyclerJelajahiHero.setNestedScrollingEnabled(false);
+		LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (228 * d)
+		);
+		heroLp.leftMargin = (int) (16 * d);
+		heroLp.rightMargin = (int) (16 * d);
+		recyclerJelajahiHero.setLayoutParams(heroLp);
+		new androidx.recyclerview.widget.PagerSnapHelper().attachToRecyclerView(recyclerJelajahiHero);
+		recyclerJelajahiHero.addOnScrollListener(new RecyclerView.OnScrollListener() {
+			@Override public void onScrollStateChanged(@NonNull RecyclerView rv, int newState) {
+				if (newState == RecyclerView.SCROLL_STATE_IDLE) syncJelajahiHeroDots();
+			}
+			@Override public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
+				syncJelajahiHeroDots();
 			}
 		});
-		recyclerJelajahiGrid = new RecyclerView(this);
-		recyclerJelajahiGrid.setLayoutManager(jelajahiLm);
-		recyclerJelajahiGrid.setClipToPadding(false);
-		recyclerJelajahiGrid.setPadding(0, (int) (4 * d), 0, (int) (156 * d));
-		recyclerJelajahiGrid.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-		attachRecyclerScrollListener(recyclerJelajahiGrid);
-		recyclerJelajahiGrid.addOnScrollListener(new RecyclerView.OnScrollListener() {
-			@Override
-			public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
-				if (dy <= 0 || isJelajahiLoadingMore) return;
-				if (jelajahiVisibleLimit >= jelajahiFilteredList.size()) return;
-				RecyclerView.LayoutManager lm = rv.getLayoutManager();
-				if (lm instanceof GridLayoutManager) {
-					int lastVisible = ((GridLayoutManager) lm).findLastVisibleItemPosition();
-					int totalCount = rv.getAdapter() != null ? rv.getAdapter().getItemCount() : 0;
-					if (lastVisible >= totalCount - 3) {
-						loadMoreJelajahiItems();
-					}
-				}
-			}
-		});
-		root.addView(recyclerJelajahiGrid);
+		jelajahiContentContainer.addView(recyclerJelajahiHero);
+
+		jelajahiHeroDots = new LinearLayout(this);
+		jelajahiHeroDots.setOrientation(LinearLayout.HORIZONTAL);
+		jelajahiHeroDots.setGravity(Gravity.CENTER);
+		LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		dotLp.topMargin = (int) (10 * d);
+		dotLp.bottomMargin = (int) (18 * d);
+		jelajahiHeroDots.setLayoutParams(dotLp);
+		jelajahiContentContainer.addView(jelajahiHeroDots);
+
+		// Section: Paling Banyak Disukai (1 horizontal + 10 vertical)
+		jelajahiContentContainer.addView(buildJelajahiSectionTitle("Paling Banyak Disukai", d));
+		jelajahiLikedContainer = new LinearLayout(this);
+		jelajahiLikedContainer.setOrientation(LinearLayout.VERTICAL);
+		jelajahiLikedContainer.setPadding((int) (16 * d), 0, (int) (16 * d), (int) (12 * d));
+		jelajahiContentContainer.addView(jelajahiLikedContainer);
+
+		// Section: Siap Maraton
+		jelajahiContentContainer.addView(buildJelajahiSectionTitle("Siap Maraton", d));
+		rvJelajahiMaraton = buildJelajahiHorizontalRecycler(d);
+		jelajahiContentContainer.addView(rvJelajahiMaraton);
+
+		// Section: Film Populer
+		jelajahiContentContainer.addView(buildJelajahiSectionTitle("Film Populer", d));
+		rvJelajahiFilm = buildJelajahiHorizontalRecycler(d);
+		jelajahiContentContainer.addView(rvJelajahiFilm);
+
+		// Section: Jelajah Tahun Rilis (terbaru sampai 5 tahun kebelakang)
+		jelajahiContentContainer.addView(buildJelajahiSectionTitle("Jelajah Tahun Rilis", d));
+		jelajahiContentContainer.addView(buildJelajahiYearGrid(d));
+
+		// Section: Paling Banyak Disimpan
+		jelajahiContentContainer.addView(buildJelajahiSectionTitle("Paling Banyak Disimpan", d));
+		rvJelajahiSaved = buildJelajahiHorizontalRecycler(d);
+		jelajahiContentContainer.addView(rvJelajahiSaved);
+
+		// Section: Paling Banyak Ditonton
+		jelajahiContentContainer.addView(buildJelajahiSectionTitle("Paling Banyak Ditonton", d));
+		rvJelajahiWatched = buildJelajahiHorizontalRecycler(d);
+		jelajahiContentContainer.addView(rvJelajahiWatched);
+
+		jelajahiScrollView.addView(jelajahiContentContainer);
+		root.addView(jelajahiScrollView);
 		jelajahiGroup.addView(root);
 		updateJelajahiChipVisuals();
 	}
 
+	private TextView buildJelajahiSectionTitle(String title, float d) {
+		TextView tv = new TextView(this);
+		tv.setText(title);
+		tv.setTextColor(Color.WHITE);
+		tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f);
+		tv.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		tv.setPadding((int) (16 * d), (int) (10 * d), (int) (16 * d), (int) (10 * d));
+		return tv;
+	}
+
+	private RecyclerView buildJelajahiHorizontalRecycler(float d) {
+		RecyclerView rv = new RecyclerView(this);
+		rv.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
+		rv.setNestedScrollingEnabled(false);
+		rv.setClipToPadding(false);
+		rv.setPadding((int) (16 * d), 0, (int) (16 * d), (int) (14 * d));
+		rv.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+		return rv;
+	}
+
+	private LinearLayout buildJelajahiYearGrid(float d) {
+		LinearLayout grid = new LinearLayout(this);
+		grid.setOrientation(LinearLayout.VERTICAL);
+		grid.setPadding((int) (16 * d), 0, (int) (16 * d), (int) (14 * d));
+		int nowYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR);
+		for (int r = 0; r < 2; r++) {
+			LinearLayout row = new LinearLayout(this);
+			row.setOrientation(LinearLayout.HORIZONTAL);
+			LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			if (r == 0) rLp.bottomMargin = (int) (8 * d);
+			row.setLayoutParams(rLp);
+			for (int c = 0; c < 3; c++) {
+				int idx = r * 3 + c;
+				final String yStr = String.valueOf(nowYear - idx);
+				TextView pill = new TextView(this);
+				pill.setText(yStr);
+				pill.setTextColor(Color.WHITE);
+				pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+				pill.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+				pill.setGravity(Gravity.CENTER);
+				LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(0, (int) (42 * d), 1f);
+				if (c < 2) pLp.rightMargin = (int) (8 * d);
+				pill.setLayoutParams(pLp);
+				GradientDrawable bg = new GradientDrawable();
+				bg.setColor(Color.parseColor("#141720"));
+				bg.setCornerRadius(12 * d);
+				bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#14FFFFFF"));
+				pill.setBackground(bg);
+				pill.setOnClickListener(new View.OnClickListener() {
+					@Override public void onClick(View v) {
+						Intent i = new Intent(MainActivity.this, AdvancedSearchActivity.class);
+						i.putExtra("year", yStr);
+						startActivity(i);
+					}
+				});
+				row.addView(pill);
+			}
+			grid.addView(row);
+		}
+		return grid;
+	}
+
+	private void syncJelajahiHeroDots() {
+		if (recyclerJelajahiHero == null || jelajahiHeroDots == null) return;
+		int realCount = getHeroRealCount();
+		if (realCount <= 0) {
+			jelajahiHeroDots.removeAllViews();
+			return;
+		}
+		LinearLayoutManager lm = (LinearLayoutManager) recyclerJelajahiHero.getLayoutManager();
+		int pos = lm != null ? lm.findFirstCompletelyVisibleItemPosition() : 0;
+		if (pos < 0 && lm != null) pos = lm.findFirstVisibleItemPosition();
+		int activeIdx = pos >= 0 ? (pos % realCount) : 0;
+
+		float d = getResources().getDisplayMetrics().density;
+		int accent = ThemeAccentHelper.getPrimaryColor(this);
+		if (jelajahiHeroDots.getChildCount() != realCount) {
+			jelajahiHeroDots.removeAllViews();
+			for (int i = 0; i < realCount; i++) {
+				View dot = new View(this);
+				LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams((int) (6 * d), (int) (6 * d));
+				lp.setMargins((int) (3 * d), 0, (int) (3 * d), 0);
+				dot.setLayoutParams(lp);
+				jelajahiHeroDots.addView(dot);
+			}
+		}
+		for (int i = 0; i < realCount; i++) {
+			View dot = jelajahiHeroDots.getChildAt(i);
+			boolean active = (i == activeIdx);
+			LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) dot.getLayoutParams();
+			lp.width = active ? (int) (18 * d) : (int) (6 * d);
+			lp.height = (int) (6 * d);
+			dot.setLayoutParams(lp);
+			GradientDrawable dg = new GradientDrawable();
+			dg.setCornerRadius(999f);
+			dg.setColor(active ? accent : Color.parseColor("#44FFFFFF"));
+			dot.setBackground(dg);
+		}
+	}
+
 	private void updateJelajahiChipVisuals() {
+		float d = getResources().getDisplayMetrics().density;
+		int accent = ThemeAccentHelper.getPrimaryColor(this);
+		for (TextView pill : jelajahiModePills) {
+			if (pill == null) continue;
+			boolean sel = activeJelajahiMode.equals(pill.getTag());
+			GradientDrawable bg = new GradientDrawable();
+			bg.setCornerRadius(999f);
+			if (sel) {
+				bg.setColor(accent);
+				pill.setTextColor(Color.WHITE);
+			} else {
+				bg.setColor(Color.parseColor("#141720"));
+				bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#14FFFFFF"));
+				pill.setTextColor(Color.parseColor("#94A3B8"));
+			}
+			pill.setBackground(bg);
+		}
+		if (jelajahiGenreRowWrap != null) {
+			jelajahiGenreRowWrap.setVisibility("genres".equals(activeJelajahiMode) ? View.VISIBLE : View.GONE);
+		}
 		for (TextView chip : jelajahiChipViews) {
 			if (chip == null) continue;
 			boolean selected = activeJelajahiFilter.equals(chip.getTag());
 			GradientDrawable bg = new GradientDrawable();
-			bg.setCornerRadius(100f);
+			bg.setCornerRadius(999f);
 			if (selected) {
-				bg.setColor(Color.parseColor("#2563EB"));
+				bg.setColor(accent);
 				chip.setTextColor(Color.WHITE);
 			} else {
-				bg.setColor(Color.parseColor("#111318"));
+				bg.setColor(Color.parseColor("#141720"));
 				chip.setTextColor(Color.parseColor("#94A3B8"));
 			}
 			chip.setBackground(bg);
@@ -2865,88 +3091,294 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void renderJelajahiGrid() {
-		if (recyclerJelajahiGrid == null) return;
-		if (fullCatalogList == null || fullCatalogList.isEmpty()) {
-			if (textJelajahiCountBadge != null) textJelajahiCountBadge.setText("Memuat...");
-			recyclerJelajahiGrid.setAdapter(new JelajahiGridAdapter(buildEmptyDummyList(12)));
+		if (jelajahiContentContainer == null) return;
+		ArrayList<HashMap<String, Object>> source = (fullCatalogList != null && !fullCatalogList.isEmpty())
+			? fullCatalogList : listMap;
+		if (source == null || source.isEmpty()) {
+			if (jelajahiSkeletonView != null) {
+				jelajahiSkeletonView.setVisibility(View.VISIBLE);
+				if (jelajahiSkeletonHelper != null) jelajahiSkeletonHelper.start();
+			}
 			return;
 		}
-		ArrayList<HashMap<String, Object>> filtered = new ArrayList<>();
-		for (HashMap<String, Object> item : fullCatalogList) {
-			String status = safeStr(item, "status", "").toLowerCase(Locale.US);
-			String genres = safeStr(item, "genres", "").toLowerCase(Locale.US);
-			String meta = (genres + " " + safeStr(item, "title", "") + " "
-				+ safeStr(item, "synopsis", "") + " " + safeStr(item, "type", "") + " " + safeStr(item, "episode", ""))
-				.toLowerCase(Locale.US);
-			boolean match;
-			switch (activeJelajahiFilter) {
-				case "ongoing":
-					match = status.contains("ongoing") || (!status.contains("completed") && !status.contains("tamat"));
-					break;
-				case "completed":
-					match = status.contains("completed") || status.contains("tamat");
-					break;
-				case "cultivation":
-					match = meta.contains("kultivasi") || meta.contains("cultivation") || meta.contains("abadi") || meta.contains("immortal");
-					break;
-				case "romance":
-					match = genres.contains("romance") || genres.contains("romantis") || genres.contains("romansa") || meta.contains("romance") || meta.contains("romantis");
-					break;
-				case "comedy":
-					match = meta.contains("comedy") || meta.contains("komedi") || meta.contains("slice of life");
-					break;
-				case "mystery":
-					match = meta.contains("mystery") || meta.contains("misteri") || meta.contains("teki") || meta.contains("thriller") || meta.contains("suspense");
-					break;
-				case "movie":
-					match = meta.contains("movie") || meta.contains("film");
-					break;
-				default:
-					match = true;
-					break;
+		if (jelajahiSkeletonView != null) jelajahiSkeletonView.setVisibility(View.GONE);
+		if (jelajahiSkeletonHelper != null) jelajahiSkeletonHelper.stop();
+
+		// Slider (reuse HeroSliderAdapter without blur)
+		if (recyclerJelajahiHero != null && getHeroRealCount() > 0) {
+			if (recyclerJelajahiHero.getAdapter() == null) {
+				recyclerJelajahiHero.setAdapter(new HeroSliderAdapter());
+				int rc = getHeroRealCount();
+				if (rc > 1) {
+					int mid = (Integer.MAX_VALUE / 2) - ((Integer.MAX_VALUE / 2) % rc);
+					recyclerJelajahiHero.scrollToPosition(mid);
+				}
+			} else {
+				recyclerJelajahiHero.getAdapter().notifyDataSetChanged();
 			}
-			if (match) filtered.add(item);
+			syncJelajahiHeroDots();
 		}
-		jelajahiFilteredList.clear();
-		jelajahiFilteredList.addAll(filtered);
-		jelajahiVisibleLimit = 15;
-		isJelajahiLoadingMore = false;
-		if (textJelajahiCountBadge != null) textJelajahiCountBadge.setText(jelajahiFilteredList.size() + " judul");
-		updateJelajahiDisplayedAdapter();
+
+		// Filter base sesuai pilihan For You / Genres / Populer
+		ArrayList<HashMap<String, Object>> base = new ArrayList<>();
+		for (HashMap<String, Object> item : source) {
+			if (item == null) continue;
+			if ("genres".equals(activeJelajahiMode) && !"all".equals(activeJelajahiFilter)) {
+				String meta = (safeStr(item, "genres", "") + " " + safeStr(item, "title", "") + " " + safeStr(item, "synopsis", "")).toLowerCase(Locale.US);
+				if ("cultivation".equals(activeJelajahiFilter) && !(meta.contains("kultivasi") || meta.contains("cultivation") || meta.contains("immortal"))) continue;
+				else if ("romance".equals(activeJelajahiFilter) && !(meta.contains("romance") || meta.contains("romantis"))) continue;
+				else if ("comedy".equals(activeJelajahiFilter) && !(meta.contains("comedy") || meta.contains("komedi"))) continue;
+				else if ("mystery".equals(activeJelajahiFilter) && !(meta.contains("mystery") || meta.contains("misteri"))) continue;
+				else if (!"cultivation".equals(activeJelajahiFilter) && !"romance".equals(activeJelajahiFilter)
+					&& !"comedy".equals(activeJelajahiFilter) && !"mystery".equals(activeJelajahiFilter)
+					&& !meta.contains(activeJelajahiFilter)) continue;
+			}
+			base.add(item);
+		}
+		if (base.isEmpty()) base.addAll(source);
+
+		if ("populer".equals(activeJelajahiMode)) {
+			java.util.Collections.sort(base, new java.util.Comparator<HashMap<String, Object>>() {
+				@Override public int compare(HashMap<String, Object> a, HashMap<String, Object> b) {
+					return Long.compare(parseJelajahiNum(b.get("views")), parseJelajahiNum(a.get("views")));
+				}
+			});
+		}
+
+		// Paling Banyak Disukai: 1 horizontal + 10 vertical
+		ArrayList<HashMap<String, Object>> liked = new ArrayList<>(base);
+		java.util.Collections.sort(liked, new java.util.Comparator<HashMap<String, Object>>() {
+			@Override public int compare(HashMap<String, Object> a, HashMap<String, Object> b) {
+				long lDiff = Long.compare(parseJelajahiNum(b.get("likes")), parseJelajahiNum(a.get("likes")));
+				if (lDiff != 0) return (int) lDiff;
+				return Double.compare(parseJelajahiDouble(b.get("rating")), parseJelajahiDouble(a.get("rating")));
+			}
+		});
+		renderJelajahiLikedSection(liked);
+
+		// Siap Maraton
+		ArrayList<HashMap<String, Object>> maraton = new ArrayList<>();
+		for (HashMap<String, Object> it : base) {
+			String st = safeStr(it, "status", "").toLowerCase(Locale.US);
+			long epN = parseJelajahiNum(it.get("episode"));
+			if (st.contains("completed") || st.contains("tamat") || epN >= 24) maraton.add(it);
+		}
+		if (maraton.isEmpty()) maraton.addAll(base);
+		bindSectionLikePopularToday(rvJelajahiMaraton, new ArrayList<>(maraton.subList(0, Math.min(12, maraton.size()))));
+
+		// Film Populer
+		ArrayList<HashMap<String, Object>> films = new ArrayList<>();
+		for (HashMap<String, Object> it : base) {
+			String m = (safeStr(it, "type", "") + " " + safeStr(it, "title", "") + " " + safeStr(it, "genres", "")).toLowerCase(Locale.US);
+			if (m.contains("movie") || m.contains("film")) films.add(it);
+		}
+		if (films.isEmpty()) films.addAll(base);
+		bindSectionLikePopularToday(rvJelajahiFilm, new ArrayList<>(films.subList(0, Math.min(12, films.size()))));
+
+		// Paling Banyak Disimpan
+		ArrayList<HashMap<String, Object>> saved = new ArrayList<>(base);
+		java.util.Collections.sort(saved, new java.util.Comparator<HashMap<String, Object>>() {
+			@Override public int compare(HashMap<String, Object> a, HashMap<String, Object> b) {
+				long sDiff = Long.compare(parseJelajahiNum(b.get("favorites")), parseJelajahiNum(a.get("favorites")));
+				if (sDiff != 0) return (int) sDiff;
+				return Double.compare(parseJelajahiDouble(b.get("rating")), parseJelajahiDouble(a.get("rating")));
+			}
+		});
+		bindSectionLikePopularToday(rvJelajahiSaved, new ArrayList<>(saved.subList(0, Math.min(12, saved.size()))));
+
+		// Paling Banyak Ditonton
+		ArrayList<HashMap<String, Object>> watched = new ArrayList<>(base);
+		java.util.Collections.sort(watched, new java.util.Comparator<HashMap<String, Object>>() {
+			@Override public int compare(HashMap<String, Object> a, HashMap<String, Object> b) {
+				return Long.compare(parseJelajahiNum(b.get("views")), parseJelajahiNum(a.get("views")));
+			}
+		});
+		bindSectionLikePopularToday(rvJelajahiWatched, new ArrayList<>(watched.subList(0, Math.min(12, watched.size()))));
 	}
 
-	private void loadMoreJelajahiItems() {
-		if (isJelajahiLoadingMore || jelajahiVisibleLimit >= jelajahiFilteredList.size()) return;
-		isJelajahiLoadingMore = true;
-		updateJelajahiDisplayedAdapter();
-		jelajahiPagingHandler.postDelayed(new Runnable() {
-			@Override
-			public void run() {
-				if (isFinishing() || isDestroyed()) return;
-				jelajahiVisibleLimit = Math.min(jelajahiFilteredList.size(), jelajahiVisibleLimit + 15);
-				isJelajahiLoadingMore = false;
-				updateJelajahiDisplayedAdapter();
-			}
-		}, 2000);
-	}
+	private void renderJelajahiLikedSection(ArrayList<HashMap<String, Object>> liked) {
+		if (jelajahiLikedContainer == null) return;
+		jelajahiLikedContainer.removeAllViews();
+		if (liked == null || liked.isEmpty()) return;
+		float d = getResources().getDisplayMetrics().density;
+		int accent = ThemeAccentHelper.getPrimaryColor(this);
 
-	private void updateJelajahiDisplayedAdapter() {
-		if (recyclerJelajahiGrid == null) return;
-		int limit = Math.min(jelajahiVisibleLimit, jelajahiFilteredList.size());
-		ArrayList<HashMap<String, Object>> pageItems = new ArrayList<>(jelajahiFilteredList.subList(0, limit));
-		boolean hasMore = limit < jelajahiFilteredList.size();
-		if (hasMore) {
-			HashMap<String, Object> loader = new HashMap<>();
-			loader.put("is_paging_loader", true);
-			pageItems.add(loader);
-		}
-		jelajahiDisplayedList.clear();
-		jelajahiDisplayedList.addAll(pageItems);
-		if (jelajahiGridAdapter == null || recyclerJelajahiGrid.getAdapter() != jelajahiGridAdapter) {
-			jelajahiGridAdapter = new JelajahiGridAdapter(jelajahiDisplayedList);
-			recyclerJelajahiGrid.setAdapter(jelajahiGridAdapter);
+		// 1 Horizontal featured card
+		final HashMap<String, Object> top = liked.get(0);
+		final String topSlug = safeStr(top, "slug", "");
+		LinearLayout feat = new LinearLayout(this);
+		feat.setOrientation(LinearLayout.HORIZONTAL);
+		feat.setGravity(Gravity.CENTER_VERTICAL);
+		feat.setPadding((int) (10 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
+		LinearLayout.LayoutParams fLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		fLp.bottomMargin = (int) (12 * d);
+		feat.setLayoutParams(fLp);
+		GradientDrawable fBg = new GradientDrawable();
+		fBg.setColor(Color.parseColor("#141720"));
+		fBg.setCornerRadius(14 * d);
+		fBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#14FFFFFF"));
+		feat.setBackground(fBg);
+
+		CardView fCard = new CardView(this);
+		fCard.setRadius(10 * d);
+		fCard.setCardElevation(0f);
+		LinearLayout.LayoutParams fcLp = new LinearLayout.LayoutParams((int) (88 * d), (int) (122 * d));
+		fcLp.rightMargin = (int) (12 * d);
+		fCard.setLayoutParams(fcLp);
+		ImageView fImg = new ImageView(this);
+		fImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+		fCard.addView(fImg, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		String covTop = safeStr(top, "cover", "");
+		if (covTop.isEmpty()) covTop = safeStr(top, "poster", "");
+		if (!covTop.isEmpty() && !isFinishing() && !isDestroyed()) {
+			Glide.with(this).load(Uri.parse(covTop)).placeholder(R.drawable.default_image).error(R.drawable.default_image).into(fImg);
 		} else {
-			jelajahiGridAdapter.notifyDataSetChanged();
+			fImg.setImageResource(R.drawable.default_image);
+		}
+
+		LinearLayout fCol = new LinearLayout(this);
+		fCol.setOrientation(LinearLayout.VERTICAL);
+		fCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+		TextView tvRank1 = new TextView(this);
+		tvRank1.setText("#1 Paling Disukai");
+		tvRank1.setTextColor(accent);
+		tvRank1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+		tvRank1.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+
+		TextView tvTopTitle = new TextView(this);
+		tvTopTitle.setText(cleanText(safeStr(top, "title", "Donghua")));
+		tvTopTitle.setTextColor(Color.WHITE);
+		tvTopTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
+		tvTopTitle.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		tvTopTitle.setMaxLines(2);
+		tvTopTitle.setEllipsize(TextUtils.TruncateAt.END);
+		LinearLayout.LayoutParams ttLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		ttLp.topMargin = (int) (4 * d);
+		tvTopTitle.setLayoutParams(ttLp);
+
+		TextView tvTopMeta = new TextView(this);
+		String epTop = safeStr(top, "episode", "");
+		String rtTop = safeStr(top, "rating", "");
+		tvTopMeta.setText((epTop.isEmpty() ? "" : epTop + " • ") + (rtTop.isEmpty() ? "Donghua" : "★ " + rtTop));
+		tvTopMeta.setTextColor(Color.parseColor("#94A3B8"));
+		tvTopMeta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		LinearLayout.LayoutParams tmLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		tmLp.topMargin = (int) (6 * d);
+		tvTopMeta.setLayoutParams(tmLp);
+
+		fCol.addView(tvRank1);
+		fCol.addView(tvTopTitle);
+		fCol.addView(tvTopMeta);
+		feat.addView(fCard);
+		feat.addView(fCol);
+		feat.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				if (topSlug.isEmpty()) return;
+				Intent i = new Intent(MainActivity.this, WatchActivity.class);
+				i.putExtra("slug", topSlug);
+				startActivity(i);
+			}
+		});
+		jelajahiLikedContainer.addView(feat);
+
+		// 10 Vertical items
+		int verticalMax = Math.min(liked.size(), 11);
+		for (int idx = 1; idx < verticalMax; idx++) {
+			final HashMap<String, Object> item = liked.get(idx);
+			final String slug = safeStr(item, "slug", "");
+			LinearLayout row = new LinearLayout(this);
+			row.setOrientation(LinearLayout.HORIZONTAL);
+			row.setGravity(Gravity.CENTER_VERTICAL);
+			LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			rLp.bottomMargin = (int) (10 * d);
+			row.setLayoutParams(rLp);
+
+			TextView tvNum = new TextView(this);
+			tvNum.setText(String.valueOf(idx + 1));
+			tvNum.setTextColor(Color.parseColor("#94A3B8"));
+			tvNum.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+			tvNum.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+			tvNum.setGravity(Gravity.CENTER);
+			tvNum.setLayoutParams(new LinearLayout.LayoutParams((int) (26 * d), ViewGroup.LayoutParams.WRAP_CONTENT));
+
+			CardView thumbCard = new CardView(this);
+			thumbCard.setRadius(8 * d);
+			thumbCard.setCardElevation(0f);
+			LinearLayout.LayoutParams tcLp = new LinearLayout.LayoutParams((int) (52 * d), (int) (70 * d));
+			tcLp.leftMargin = (int) (6 * d);
+			tcLp.rightMargin = (int) (12 * d);
+			thumbCard.setLayoutParams(tcLp);
+			ImageView iv = new ImageView(this);
+			iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+			thumbCard.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+			String cov = safeStr(item, "cover", "");
+			if (cov.isEmpty()) cov = safeStr(item, "poster", "");
+			if (!cov.isEmpty() && !isFinishing() && !isDestroyed()) {
+				Glide.with(this).load(Uri.parse(cov)).placeholder(R.drawable.default_image).error(R.drawable.default_image).into(iv);
+			} else {
+				iv.setImageResource(R.drawable.default_image);
+			}
+
+			LinearLayout col = new LinearLayout(this);
+			col.setOrientation(LinearLayout.VERTICAL);
+			col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+			TextView tvT = new TextView(this);
+			tvT.setText(cleanText(safeStr(item, "title", "Donghua")));
+			tvT.setTextColor(Color.WHITE);
+			tvT.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+			tvT.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+			tvT.setMaxLines(2);
+			tvT.setEllipsize(TextUtils.TruncateAt.END);
+
+			TextView tvSub = new TextView(this);
+			String ep = safeStr(item, "episode", "");
+			String rt = safeStr(item, "rating", "");
+			tvSub.setText((ep.isEmpty() ? "" : ep + " • ") + (rt.isEmpty() ? safeStr(item, "status", "Donghua") : "★ " + rt));
+			tvSub.setTextColor(Color.parseColor("#64748B"));
+			tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+			LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			sLp.topMargin = (int) (3 * d);
+			tvSub.setLayoutParams(sLp);
+
+			col.addView(tvT);
+			col.addView(tvSub);
+			row.addView(tvNum);
+			row.addView(thumbCard);
+			row.addView(col);
+			row.setOnClickListener(new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					if (slug.isEmpty()) return;
+					Intent i = new Intent(MainActivity.this, WatchActivity.class);
+					i.putExtra("slug", slug);
+					startActivity(i);
+				}
+			});
+			jelajahiLikedContainer.addView(row);
+		}
+	}
+
+	private long parseJelajahiNum(Object o) {
+		if (o == null) return 0L;
+		try {
+			String s = String.valueOf(o).replaceAll("[^0-9]", "");
+			return s.isEmpty() ? 0L : Long.parseLong(s);
+		} catch (Exception e) {
+			return 0L;
+		}
+	}
+
+	private double parseJelajahiDouble(Object o) {
+		if (o == null) return 0d;
+		try {
+			return Double.parseDouble(String.valueOf(o).trim().replace(",", "."));
+		} catch (Exception e) {
+			return 0d;
 		}
 	}
 
@@ -5513,6 +5945,7 @@ public class MainActivity extends AppCompatActivity {
 		}
 		chatTickerHandler.removeCallbacksAndMessages(null);
 		jelajahiPagingHandler.removeCallbacksAndMessages(null);
+		if (jelajahiSkeletonHelper != null) jelajahiSkeletonHelper.stop();
 		feedSeekHandler.removeCallbacksAndMessages(null);
 		for (com.google.android.exoplayer2.ExoPlayer ep : feedExoCache.values()) {
 			try { if (ep != null) ep.release(); } catch (Exception ignored) {}
@@ -6075,9 +6508,7 @@ public class MainActivity extends AppCompatActivity {
 			recyclerComedyDonghua, recyclerMysteryDonghua, recyclerMovieDonghua
 		};
 		for (RecyclerView rv : standardList) bindSectionLikePopularToday(rv, dummy);
-		if (recyclerJelajahiGrid != null) {
-			recyclerJelajahiGrid.setAdapter(new JelajahiGridAdapter(dummy));
-		}
+		renderJelajahiGrid();
 		if (recyclerSearchList != null) {
 			recyclerSearchList.setLayoutManager(new LinearLayoutManager(this));
 			recyclerSearchList.setAdapter(new ListPopularAdapter(dummy));

@@ -865,7 +865,7 @@ public class CatalogActivity extends AppCompatActivity {
 				iconTint = Color.parseColor("#CBD5E1");
 			}
 			filterMenu.setBackground(menuBg);
-			Drawable filterIcon = getResources().getDrawable(R.drawable.ic_sort);
+			Drawable filterIcon = getResources().getDrawable(R.drawable.ic_filter);
 			if (filterIcon != null) {
 				filterIcon = filterIcon.mutate();
 				filterIcon.setColorFilter(iconTint, PorterDuff.Mode.SRC_IN);
