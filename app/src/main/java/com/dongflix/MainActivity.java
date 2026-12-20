@@ -2805,17 +2805,16 @@ public class MainActivity extends AppCompatActivity {
 
 		LinearLayout root = new LinearLayout(this);
 		root.setOrientation(LinearLayout.VERTICAL);
-		root.setPadding((int) (14 * d), statusH + (int) (60 * d), (int) (14 * d), (int) (156 * d));
+		root.setPadding((int) (16 * d), statusH + (int) (12 * d), (int) (16 * d), (int) (156 * d));
 		root.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
 		LinearLayout topActionBar = new LinearLayout(this);
 		topActionBar.setOrientation(LinearLayout.HORIZONTAL);
 		topActionBar.setGravity(Gravity.CENTER_VERTICAL);
-		topActionBar.setBackgroundColor(Color.TRANSPARENT);
-		topActionBar.setPadding((int) (14 * d), statusH + (int) (10 * d), (int) (14 * d), 0);
-		FrameLayout.LayoutParams tabBarLp = new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP
+		LinearLayout.LayoutParams tabBarLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
+		tabBarLp.bottomMargin = (int) (12 * d);
 		topActionBar.setLayoutParams(tabBarLp);
 
 		LinearLayout premPill = new LinearLayout(this);
@@ -2901,6 +2900,7 @@ public class MainActivity extends AppCompatActivity {
 			pill.setOnClickListener(actionListeners[i]);
 			topActionBar.addView(pill);
 		}
+		root.addView(topActionBar);
 
 		LinearLayout profileCard = new LinearLayout(this);
 		profileCard.setOrientation(LinearLayout.VERTICAL);
@@ -3006,55 +3006,68 @@ public class MainActivity extends AppCompatActivity {
 		profileCard.addView(statsRow);
 		root.addView(profileCard);
 
-		// Card Donasi Pengembangan (dibawah Premium)
+		// Card Donasi Pengembangan (quiet dark neutral surface, off-white primary button)
 		LinearLayout donateBanner = new LinearLayout(this);
 		donateBanner.setOrientation(LinearLayout.HORIZONTAL);
 		donateBanner.setGravity(Gravity.CENTER_VERTICAL);
-		donateBanner.setPadding((int) (16 * d), (int) (13 * d), (int) (14 * d), (int) (13 * d));
+		donateBanner.setPadding((int) (16 * d), (int) (16 * d), (int) (16 * d), (int) (16 * d));
 		LinearLayout.LayoutParams donLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		donLp.topMargin = (int) (10 * d);
+		donLp.topMargin = (int) (12 * d);
 		donateBanner.setLayoutParams(donLp);
-		GradientDrawable donBg = new GradientDrawable(
-			GradientDrawable.Orientation.TL_BR,
-			new int[]{Color.parseColor("#131D30"), Color.parseColor("#101522")}
-		);
+		GradientDrawable donBg = new GradientDrawable();
+		donBg.setColor(Color.parseColor("#111318"));
 		donBg.setCornerRadius(16 * d);
+		donBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#14FFFFFF"));
 		donateBanner.setBackground(donBg);
 
+		FrameLayout donIconBox = new FrameLayout(this);
+		int donBoxSz = (int) (36 * d);
+		LinearLayout.LayoutParams donBoxLp = new LinearLayout.LayoutParams(donBoxSz, donBoxSz);
+		donBoxLp.rightMargin = (int) (12 * d);
+		donIconBox.setLayoutParams(donBoxLp);
+		GradientDrawable donBoxBg = new GradientDrawable();
+		donBoxBg.setColor(Color.parseColor("#12FFFFFF"));
+		donBoxBg.setCornerRadius(10 * d);
+		donIconBox.setBackground(donBoxBg);
+
 		ImageView donIcon = new ImageView(this);
-		LinearLayout.LayoutParams donIcLp = new LinearLayout.LayoutParams((int) (26 * d), (int) (26 * d));
-		donIcLp.rightMargin = (int) (12 * d);
-		donIcon.setLayoutParams(donIcLp);
+		donIcon.setLayoutParams(new FrameLayout.LayoutParams((int) (18 * d), (int) (18 * d), Gravity.CENTER));
 		donIcon.setImageResource(R.drawable.ic_donate);
-		donIcon.setColorFilter(Color.parseColor("#38BDF8"), PorterDuff.Mode.SRC_IN);
-		donateBanner.addView(donIcon);
+		donIcon.setColorFilter(Color.parseColor("#E2E8F0"), PorterDuff.Mode.SRC_IN);
+		donIconBox.addView(donIcon);
+		donateBanner.addView(donIconBox);
 
 		LinearLayout donCol = new LinearLayout(this);
 		donCol.setOrientation(LinearLayout.VERTICAL);
-		donCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		LinearLayout.LayoutParams donColLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+		donColLp.rightMargin = (int) (12 * d);
+		donCol.setLayoutParams(donColLp);
 		TextView tvDonTitle = new TextView(this);
-		tvDonTitle.setText("Donasi Pengembangan");
-		tvDonTitle.setTextColor(Color.WHITE);
+		tvDonTitle.setText("Dukung Dongflix");
+		tvDonTitle.setTextColor(Color.parseColor("#F8FAFC"));
 		tvDonTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
 		tvDonTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		donCol.addView(tvDonTitle);
 		TextView tvDonSub = new TextView(this);
-		tvDonSub.setText("Bantu aplikasi berkembang & dapat centang biru");
+		tvDonSub.setText("Bantu operasional & dapat lencana donatur");
 		tvDonSub.setTextColor(Color.parseColor("#94A3B8"));
 		tvDonSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
 		tvDonSub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		LinearLayout.LayoutParams donSubLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		donSubLp.topMargin = (int) (2 * d);
+		tvDonSub.setLayoutParams(donSubLp);
 		donCol.addView(tvDonSub);
 		donateBanner.addView(donCol);
 
 		TextView tvDonBtn = new TextView(this);
 		tvDonBtn.setText("Donasi");
-		tvDonBtn.setTextColor(Color.WHITE);
-		tvDonBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-		tvDonBtn.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		tvDonBtn.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
+		tvDonBtn.setTextColor(Color.parseColor("#0B0C10"));
+		tvDonBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tvDonBtn.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		tvDonBtn.setPadding((int) (14 * d), (int) (8 * d), (int) (14 * d), (int) (8 * d));
 		GradientDrawable donPillBg = new GradientDrawable();
-		donPillBg.setColor(Color.parseColor("#0095F6"));
-		donPillBg.setCornerRadius(999f);
+		donPillBg.setColor(Color.parseColor("#F8FAFC"));
+		donPillBg.setCornerRadius(10 * d);
 		tvDonBtn.setBackground(donPillBg);
 		donateBanner.addView(tvDonBtn);
 
@@ -3205,16 +3218,17 @@ public class MainActivity extends AppCompatActivity {
 		chkCardLp.topMargin = (int) (12 * d);
 		checkinCard.setLayoutParams(chkCardLp);
 		GradientDrawable chkBg = new GradientDrawable(
-			GradientDrawable.Orientation.TL_BR,
-			new int[]{Color.parseColor("#0F2A56"), Color.parseColor("#0D1B38"), Color.parseColor("#0B1120")}
+			GradientDrawable.Orientation.TOP_BOTTOM,
+			new int[]{Color.parseColor("#161B26"), Color.parseColor("#111318")}
 		);
-		chkBg.setCornerRadius(18 * d);
+		chkBg.setCornerRadius(16 * d);
+		chkBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#14FFFFFF"));
 		checkinCard.setBackground(chkBg);
 		checkinCard.setClipToOutline(true);
 
 		LinearLayout checkinInner = new LinearLayout(this);
 		checkinInner.setOrientation(LinearLayout.VERTICAL);
-		checkinInner.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (12 * d));
+		checkinInner.setPadding((int) (16 * d), (int) (16 * d), (int) (16 * d), (int) (12 * d));
 		checkinInner.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
 		LinearLayout chkMainRow = new LinearLayout(this);
@@ -3222,17 +3236,17 @@ public class MainActivity extends AppCompatActivity {
 		chkMainRow.setGravity(Gravity.CENTER_VERTICAL);
 
 		FrameLayout chkRingBox = new FrameLayout(this);
-		int chkRingPx = (int) (58 * d);
+		int chkRingPx = (int) (52 * d);
 		chkRingBox.setLayoutParams(new LinearLayout.LayoutParams(chkRingPx, chkRingPx));
-		checkinRingView = new CircularRingView(this, Color.parseColor("#33FFFFFF"), Color.parseColor("#38BDF8"), 5f * d);
+		checkinRingView = new CircularRingView(this, Color.parseColor("#232A38"), Color.parseColor("#38BDF8"), 4f * d);
 		checkinRingView.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 		chkRingBox.addView(checkinRingView);
 
 		tvCheckinStreak = new TextView(this);
 		tvCheckinStreak.setText("0/7");
-		tvCheckinStreak.setTextColor(Color.WHITE);
-		tvCheckinStreak.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-		tvCheckinStreak.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvCheckinStreak.setTextColor(Color.parseColor("#F8FAFC"));
+		tvCheckinStreak.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tvCheckinStreak.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
 		tvCheckinStreak.setGravity(Gravity.CENTER);
 		tvCheckinStreak.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
 		chkRingBox.addView(tvCheckinStreak);
@@ -3242,28 +3256,34 @@ public class MainActivity extends AppCompatActivity {
 		chkTextCol.setOrientation(LinearLayout.VERTICAL);
 		LinearLayout.LayoutParams ctcLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
 		ctcLp.leftMargin = (int) (12 * d);
-		ctcLp.rightMargin = (int) (8 * d);
+		ctcLp.rightMargin = (int) (12 * d);
 		chkTextCol.setLayoutParams(ctcLp);
 
 		TextView tvChkTitle = new TextView(this);
 		tvChkTitle.setText("Cek-in Harian");
-		tvChkTitle.setTextColor(Color.WHITE);
-		tvChkTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
+		tvChkTitle.setTextColor(Color.parseColor("#F8FAFC"));
+		tvChkTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
 		tvChkTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		chkTextCol.addView(tvChkTitle);
 
 		tvCheckinStatus = new TextView(this);
 		tvCheckinStatus.setText("Cek-in hari ini siap diklaim");
-		tvCheckinStatus.setTextColor(Color.parseColor("#BFDBFE"));
+		tvCheckinStatus.setTextColor(Color.parseColor("#94A3B8"));
 		tvCheckinStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
 		tvCheckinStatus.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		stLp.topMargin = (int) (2 * d);
+		tvCheckinStatus.setLayoutParams(stLp);
 		chkTextCol.addView(tvCheckinStatus);
 
 		tvCheckinReward = new TextView(this);
 		tvCheckinReward.setText("+100 EXP");
-		tvCheckinReward.setTextColor(Color.parseColor("#DBEAFE"));
+		tvCheckinReward.setTextColor(Color.parseColor("#E2E8F0"));
 		tvCheckinReward.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 		tvCheckinReward.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		LinearLayout.LayoutParams rwLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		rwLp.topMargin = (int) (2 * d);
+		tvCheckinReward.setLayoutParams(rwLp);
 		chkTextCol.addView(tvCheckinReward);
 
 		chkMainRow.addView(chkTextCol);
@@ -3342,30 +3362,36 @@ public class MainActivity extends AppCompatActivity {
 		timelineWrap.addView(daysRow);
 		checkinInner.addView(timelineWrap);
 
-		// Link "Buka event lainnya" di paling bawah kanan dalam kotak cek-in
+		// Hairline divider + "Buka event lainnya" footer link
+		View chkFooterDiv = new View(this);
+		LinearLayout.LayoutParams cfdLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) (1 * d)));
+		cfdLp.topMargin = (int) (14 * d);
+		cfdLp.bottomMargin = (int) (8 * d);
+		chkFooterDiv.setLayoutParams(cfdLp);
+		chkFooterDiv.setBackgroundColor(Color.parseColor("#12FFFFFF"));
+		checkinInner.addView(chkFooterDiv);
+
 		LinearLayout moreEventsRow = new LinearLayout(this);
 		moreEventsRow.setOrientation(LinearLayout.HORIZONTAL);
 		moreEventsRow.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-		LinearLayout.LayoutParams meLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		meLp.topMargin = (int) (10 * d);
-		moreEventsRow.setLayoutParams(meLp);
+		moreEventsRow.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
 		LinearLayout btnMoreEvents = new LinearLayout(this);
 		btnMoreEvents.setOrientation(LinearLayout.HORIZONTAL);
 		btnMoreEvents.setGravity(Gravity.CENTER_VERTICAL);
-		btnMoreEvents.setPadding((int) (6 * d), (int) (4 * d), (int) (2 * d), (int) (2 * d));
+		btnMoreEvents.setPadding((int) (4 * d), (int) (2 * d), 0, (int) (2 * d));
 		TextView tvMoreEv = new TextView(this);
 		tvMoreEv.setText("Buka event lainnya");
-		tvMoreEv.setTextColor(Color.parseColor("#93C5FD"));
+		tvMoreEv.setTextColor(Color.parseColor("#CBD5E1"));
 		tvMoreEv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 		tvMoreEv.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		btnMoreEvents.addView(tvMoreEv);
 		ImageView ivMoreEv = new ImageView(this);
 		LinearLayout.LayoutParams imLp = new LinearLayout.LayoutParams((int) (14 * d), (int) (14 * d));
-		imLp.leftMargin = (int) (3 * d);
+		imLp.leftMargin = (int) (4 * d);
 		ivMoreEv.setLayoutParams(imLp);
 		ivMoreEv.setImageResource(R.drawable.ic_chevron_right);
-		ivMoreEv.setColorFilter(Color.parseColor("#93C5FD"), PorterDuff.Mode.SRC_IN);
+		ivMoreEv.setColorFilter(Color.parseColor("#94A3B8"), PorterDuff.Mode.SRC_IN);
 		btnMoreEvents.addView(ivMoreEv);
 		btnMoreEvents.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
@@ -3378,11 +3404,7 @@ public class MainActivity extends AppCompatActivity {
 		checkinCard.addView(checkinInner);
 		root.addView(checkinCard);
 		accountScrollView.addView(root);
-		FrameLayout accountOverlay = new FrameLayout(this);
-		accountOverlay.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-		accountOverlay.addView(accountScrollView);
-		accountOverlay.addView(topActionBar);
-		profGroup.addView(accountOverlay);
+		profGroup.addView(accountScrollView);
 		refreshAccountUi();
 	}
 
@@ -4065,23 +4087,23 @@ public class MainActivity extends AppCompatActivity {
 				if (isClaimed) {
 					cBg.setColor(Color.parseColor("#38BDF8"));
 					icon.setVisibility(View.VISIBLE);
-					icon.setImageDrawable(createCheckIconDrawable(Color.parseColor("#0B1120")));
+					icon.setImageDrawable(createCheckIconDrawable(Color.parseColor("#0B0C10")));
 				} else if (i == todayIdx) {
-					cBg.setColor(Color.parseColor("#162B50"));
-					cBg.setStroke(Math.max(2, (int) (1.8f * d)), Color.WHITE);
+					cBg.setColor(Color.parseColor("#1E2430"));
+					cBg.setStroke(Math.max(2, (int) (1.5f * d)), Color.parseColor("#F8FAFC"));
 					icon.setVisibility(View.GONE);
 				} else if (i < todayIdx) {
-					cBg.setColor(Color.parseColor("#12203B"));
+					cBg.setColor(Color.parseColor("#1A1F2A"));
 					icon.setVisibility(View.VISIBLE);
-					icon.setImageDrawable(createCrossIconDrawable(Color.parseColor("#88CBD5E1")));
+					icon.setImageDrawable(createCrossIconDrawable(Color.parseColor("#64748B")));
 				} else if (i == 6) {
-					cBg.setColor(Color.parseColor("#12203B"));
-					cBg.setStroke(1, Color.parseColor("#44FFFFFF"));
+					cBg.setColor(Color.parseColor("#1A1F2A"));
+					cBg.setStroke(1, Color.parseColor("#2A3242"));
 					icon.setVisibility(View.VISIBLE);
-					icon.setImageDrawable(createGiftIconDrawable(Color.parseColor("#B3FFFFFF")));
+					icon.setImageDrawable(createGiftIconDrawable(Color.parseColor("#94A3B8")));
 				} else {
-					cBg.setColor(Color.parseColor("#12203B"));
-					cBg.setStroke(1, Color.parseColor("#33FFFFFF"));
+					cBg.setColor(Color.parseColor("#1A1F2A"));
+					cBg.setStroke(1, Color.parseColor("#222836"));
 					icon.setVisibility(View.GONE);
 				}
 				circle.setBackground(cBg);
@@ -4100,18 +4122,18 @@ public class MainActivity extends AppCompatActivity {
 		}
 		if (btnCheckinClaim != null && tvCheckinClaimLabel != null && ivCheckinClaimIcon != null) {
 			GradientDrawable cBtnBg = new GradientDrawable();
-			cBtnBg.setCornerRadius(1000f);
+			cBtnBg.setCornerRadius(10 * d);
 			if (claimedToday) {
-				cBtnBg.setColor(Color.parseColor("#26FFFFFF"));
-				tvCheckinClaimLabel.setText("DIKLAIM");
-				tvCheckinClaimLabel.setTextColor(Color.parseColor("#CBD5E1"));
-				ivCheckinClaimIcon.setImageDrawable(createCheckIconDrawable(Color.parseColor("#CBD5E1")));
+				cBtnBg.setColor(Color.parseColor("#14FFFFFF"));
+				tvCheckinClaimLabel.setText("Diklaim");
+				tvCheckinClaimLabel.setTextColor(Color.parseColor("#94A3B8"));
+				ivCheckinClaimIcon.setImageDrawable(createCheckIconDrawable(Color.parseColor("#94A3B8")));
 				btnCheckinClaim.setEnabled(false);
 			} else {
-				cBtnBg.setColor(Color.parseColor("#DBEAFE"));
-				tvCheckinClaimLabel.setText("KLAIM");
-				tvCheckinClaimLabel.setTextColor(Color.parseColor("#0B1120"));
-				ivCheckinClaimIcon.setImageDrawable(createCheckIconDrawable(Color.parseColor("#0B1120")));
+				cBtnBg.setColor(Color.parseColor("#F8FAFC"));
+				tvCheckinClaimLabel.setText("Klaim");
+				tvCheckinClaimLabel.setTextColor(Color.parseColor("#0B0C10"));
+				ivCheckinClaimIcon.setImageDrawable(createCheckIconDrawable(Color.parseColor("#0B0C10")));
 				btnCheckinClaim.setEnabled(true);
 			}
 			btnCheckinClaim.setBackground(cBtnBg);
