@@ -384,8 +384,8 @@ public class SettingsActivity extends AppCompatActivity {
 		accountCard.addView(buildRowItem(
 			icProfile,
 			"Detail Akun",
-			"Email, username, nama tampilan, dan hapus akun",
-			"Buka",
+			"Email, nama, username, dan hapus akun",
+			null,
 			Color.WHITE,
 			Color.parseColor("#38BDF8"),
 			d,
@@ -456,25 +456,6 @@ public class SettingsActivity extends AppCompatActivity {
 
 		appPrefsCard.addView(buildRowDivider(d));
 
-		tvCacheSizeValue = new TextView(this);
-		tvCacheSizeValue.setText(formatTotalCacheSize());
-		appPrefsCard.addView(buildValueRowItem(
-			android.R.drawable.ic_menu_delete,
-			"Hapus Cache",
-			"Bersihkan cache gambar & pemutar video",
-			tvCacheSizeValue,
-			d,
-			new View.OnClickListener() {
-				@Override public void onClick(View v) {
-					clearAppCache();
-					if (tvCacheSizeValue != null) tvCacheSizeValue.setText(formatTotalCacheSize());
-					DongflixToast.show(SettingsActivity.this, "Cache berhasil dibersihkan");
-				}
-			}
-		));
-
-		appPrefsCard.addView(buildRowDivider(d));
-
 		int icBannerHide = resolveDrawableRes(new String[]{"ic_image", "ic_chat"}, R.drawable.ic_chat);
 		boolean hideBanner = getPrefs().getBoolean(ThemeAccentHelper.KEY_HIDE_CHAT_BANNER, false);
 		appPrefsCard.addView(buildSwitchRowItem(
@@ -534,6 +515,47 @@ public class SettingsActivity extends AppCompatActivity {
 		));
 		body.addView(appPrefsCard);
 
+		// Cache & Seluler
+		body.addView(buildSectionLabel("Cache & Seluler", d, 18));
+		LinearLayout cacheCard = createSectionCard(d);
+
+		tvCacheSizeValue = new TextView(this);
+		tvCacheSizeValue.setText(formatTotalCacheSize());
+		cacheCard.addView(buildValueRowItem(
+			android.R.drawable.ic_menu_delete,
+			"Hapus Cache",
+			"Bersihkan cache gambar & pemutar video",
+			tvCacheSizeValue,
+			d,
+			new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					clearAppCache();
+					if (tvCacheSizeValue != null) tvCacheSizeValue.setText(formatTotalCacheSize());
+					DongflixToast.show(SettingsActivity.this, "Cache berhasil dibersihkan");
+				}
+			}
+		));
+
+		cacheCard.addView(buildRowDivider(d));
+
+		int icDataSaver = resolveDrawableRes(new String[]{"ic_server", "ic_download"}, R.drawable.ic_server);
+		boolean dataSaverEnabled = getPrefs().getBoolean("data_saver_enabled", false);
+		cacheCard.addView(buildSwitchRowItem(
+			icDataSaver,
+			"Penghemat Data",
+			"Kurangi pemakaian kuota data seluler saat memuat konten",
+			dataSaverEnabled,
+			d,
+			new CompoundButton.OnCheckedChangeListener() {
+				@Override
+				public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+					getPrefs().edit().putBoolean("data_saver_enabled", isChecked).apply();
+					DongflixToast.show(SettingsActivity.this, isChecked ? "Penghemat data diaktifkan" : "Penghemat data dinonaktifkan");
+				}
+			}
+		));
+		body.addView(cacheCard);
+
 		// Pembaruan Aplikasi
 		body.addView(buildSectionLabel("Pembaruan aplikasi", d, 18));
 		LinearLayout updateCard = createSectionCard(d);
@@ -555,31 +577,6 @@ public class SettingsActivity extends AppCompatActivity {
 			}
 		));
 		body.addView(updateCard);
-
-		// Sesi Akun
-		body.addView(buildSectionLabel("Sesi akun", d, 18));
-		LinearLayout sessionCard = createSectionCard(d);
-		int icLogout = resolveDrawableRes(new String[]{"ic_logout", "ic_exit_to_app"}, android.R.drawable.ic_lock_power_off);
-		sessionCard.addView(buildRowItem(
-			icLogout,
-			"Keluar Akun",
-			"Keluar dari sesi akun saat ini",
-			"Keluar",
-			Color.parseColor("#F87171"),
-			Color.parseColor("#F87171"),
-			d,
-			new View.OnClickListener() {
-				@Override
-				public void onClick(View v) {
-					FirebaseAuth.getInstance().signOut();
-					Intent loginIntent = new Intent(SettingsActivity.this, LoginActivity.class);
-					loginIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-					startActivity(loginIntent);
-					finish();
-				}
-			}
-		));
-		body.addView(sessionCard);
 
 		body.addView(buildSectionLabel("Komunitas Telegram", d, 18));
 		LinearLayout telegramCard = createSectionCard(d);
@@ -642,7 +639,18 @@ public class SettingsActivity extends AppCompatActivity {
 				public void onClick(View v) {
 					showInfoDialog(
 						"Kebijakan Privasi",
-						"Dongflix menghormati privasi pengguna. Data profil seperti nama, username, bio, dan foto profil digunakan untuk menampilkan identitas akun di dalam aplikasi serta menyinkronkan preferensi pengguna.\n\nKami tidak menjual data pribadi pengguna kepada pihak ketiga. Untuk permintaan terkait data akun, silakan hubungi " + SUPPORT_EMAIL + "."
+						"1. Data yang Kami Kumpulkan\n"
+							+ "Dongflix mengumpulkan data dasar akun yang Anda berikan saat mendaftar atau masuk, termasuk alamat email, nama tampilan, username, dan foto profil (jika ada). Kami juga menyimpan preferensi aplikasi seperti tema, kualitas video bawaan, serta riwayat tontonan dan daftar favorit untuk kenyamanan Anda lintas perangkat.\n\n"
+							+ "2. Penggunaan Informasi\n"
+							+ "Informasi tersebut digunakan semata-mata untuk mengoperasikan fitur akun, menampilkan identitas Anda pada komentar atau ruang obrolan komunitas, menjaga keamanan layanan, menyinkronkan progres tontonan, dan memberikan pembaruan penting terkait aplikasi.\n\n"
+							+ "3. Penyimpanan & Keamanan Data\n"
+							+ "Data akun disimpan pada layanan cloud yang terlindungi autentikasi. Kami menerapkan pembatasan akses serta berupaya meminimalkan penyimpanan data yang tidak diperlukan. Meski demikian, Anda tetap disarankan menjaga kerahasiaan kata sandi dan perangkat Anda.\n\n"
+							+ "4. Berbagi Data ke Pihak Ketiga\n"
+							+ "Dongflix tidak menjual, menyewakan, atau memperdagangkan data pribadi pengguna kepada pihak ketiga. Data hanya diproses melalui layanan infrastruktur pendukung aplikasi (seperti autentikasi dan penyimpanan basis data) sebatas kebutuhan teknis.\n\n"
+							+ "5. Hak & Penghapusan Data\n"
+							+ "Anda dapat meminta penghapusan akun langsung melalui menu Pengaturan > Akun > Detail Akun > Hapus Akun. Untuk pertanyaan atau permintaan terkait privasi lainnya, silakan hubungi kami di " + SUPPORT_EMAIL + ".\n\n"
+							+ "6. Perubahan Kebijakan\n"
+							+ "Kebijakan Privasi ini dapat diperbarui sewaktu-waktu seiring pengembangan fitur aplikasi. Versi terbaru akan selalu tersedia di dalam halaman ini."
 					);
 				}
 			}
@@ -663,7 +671,18 @@ public class SettingsActivity extends AppCompatActivity {
 				public void onClick(View v) {
 					showInfoDialog(
 						"Syarat & Ketentuan",
-						"Dengan menggunakan aplikasi Dongflix, Anda setuju untuk menggunakan layanan secara wajar, tidak menyalahgunakan fitur aplikasi, serta mematuhi ketentuan yang berlaku.\n\nKetersediaan fitur dan pembaruan aplikasi dapat berubah sewaktu-waktu untuk menjaga kualitas dan stabilitas layanan."
+						"1. Penerimaan Ketentuan\n"
+							+ "Dengan mengunduh, mengakses, atau menggunakan aplikasi Dongflix, Anda menyatakan telah membaca, memahami, dan menyetujui seluruh Syarat & Ketentuan ini.\n\n"
+							+ "2. Akun Pengguna\n"
+							+ "Anda bertanggung jawab penuh atas keamanan akun dan seluruh aktivitas yang terjadi melalui akun Anda. Dilarang menggunakan identitas palsu yang menyesatkan, mencoba mengakses akun pengguna lain, atau menyalahgunakan fitur aplikasi.\n\n"
+							+ "3. Aturan Komunitas & Konten\n"
+							+ "Saat berinteraksi di fitur komentar, obrolan langsung, atau unggahan komunitas, Anda dilarang mengirim konten yang mengandung ujaran kebencian, pelecehan, spam, tautan berbahaya, atau materi yang melanggar hukum yang berlaku. Kami berhak menghapus konten atau membatasi akun yang melanggar.\n\n"
+							+ "4. Ketersediaan Layanan\n"
+							+ "Dongflix berupaya menjaga kestabilan dan ketersediaan layanan, namun kami tidak menjamin layanan selalu bebas dari gangguan teknis, pemeliharaan terjadwal, atau perubahan ketersediaan konten sewaktu-waktu.\n\n"
+							+ "5. Pembatasan Tanggung Jawab\n"
+							+ "Aplikasi disediakan sebagaimana adanya. Dongflix tidak bertanggung jawab atas kerugian tidak langsung akibat gangguan jaringan, perangkat pengguna, atau tautan eksternal yang diakses melalui aplikasi.\n\n"
+							+ "6. Pembaruan Ketentuan\n"
+							+ "Syarat & Ketentuan dapat diperbarui sewaktu-waktu tanpa pemberitahuan terpisah. Dengan terus menggunakan aplikasi setelah perubahan diberlakukan, Anda dianggap menyetujui ketentuan terbaru. Hubungi " + SUPPORT_EMAIL + " jika membutuhkan bantuan."
 					);
 				}
 			}
@@ -698,6 +717,49 @@ public class SettingsActivity extends AppCompatActivity {
 		));
 
 		body.addView(aboutCard);
+
+		// Tombol Keluar terpisah di paling bawah tanpa label sesi akun
+		int icLogout = resolveDrawableRes(new String[]{"ic_logout", "ic_exit_to_app"}, android.R.drawable.ic_lock_power_off);
+		LinearLayout logoutBtn = new LinearLayout(this);
+		logoutBtn.setOrientation(LinearLayout.HORIZONTAL);
+		logoutBtn.setGravity(Gravity.CENTER);
+		LinearLayout.LayoutParams outLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (48 * d)
+		);
+		outLp.topMargin = (int) (20 * d);
+		logoutBtn.setLayoutParams(outLp);
+		GradientDrawable outBg = new GradientDrawable();
+		outBg.setColor(Color.parseColor("#26EF4444"));
+		outBg.setCornerRadius(14 * d);
+		outBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#40EF4444"));
+		logoutBtn.setBackground(outBg);
+
+		ImageView ivLogout = new ImageView(this);
+		LinearLayout.LayoutParams ivOutLp = new LinearLayout.LayoutParams((int) (18 * d), (int) (18 * d));
+		ivOutLp.rightMargin = (int) (8 * d);
+		ivLogout.setLayoutParams(ivOutLp);
+		ivLogout.setImageResource(icLogout);
+		ivLogout.setColorFilter(Color.parseColor("#FF4D4D"), PorterDuff.Mode.SRC_IN);
+		logoutBtn.addView(ivLogout);
+
+		TextView tvLogout = new TextView(this);
+		tvLogout.setText("Keluar");
+		tvLogout.setTextColor(Color.parseColor("#FF4D4D"));
+		tvLogout.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		tvLogout.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		logoutBtn.addView(tvLogout);
+
+		logoutBtn.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				FirebaseAuth.getInstance().signOut();
+				Intent loginIntent = new Intent(SettingsActivity.this, LoginActivity.class);
+				loginIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+				startActivity(loginIntent);
+				finish();
+			}
+		});
+		body.addView(logoutBtn);
 
 		scroll.addView(body);
 		pageRoot.addView(scroll);
@@ -812,43 +874,8 @@ public class SettingsActivity extends AppCompatActivity {
 		detailCard.addView(buildSheetInfoRow("Username", "@" + (TextUtils.isEmpty(username) ? "rulsz" : username), null, d, null));
 		detailCard.addView(buildRowDivider(d));
 		detailCard.addView(buildSheetInfoRow("Nama Tampilan", TextUtils.isEmpty(displayName) ? "-" : displayName, null, d, null));
-		detailCard.addView(buildRowDivider(d));
-		detailCard.addView(buildSheetInfoRow("Bingkai", TextUtils.isEmpty(avatarFrame) ? "Tanpa bingkai" : frameName, null, d, null));
-		detailCard.addView(buildRowDivider(d));
-		detailCard.addView(buildSheetInfoRow("Bio", TextUtils.isEmpty(bio) ? "Belum ada bio" : bio, null, d, null));
 
 		root.addView(detailCard);
-
-		// Tombol Ubah Profil
-		TextView btnEdit = new TextView(this);
-		btnEdit.setText("Ubah Profil");
-		btnEdit.setTextColor(Color.WHITE);
-		btnEdit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-		btnEdit.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		btnEdit.setGravity(Gravity.CENTER);
-		LinearLayout.LayoutParams edLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, (int) (46 * d)
-		);
-		edLp.topMargin = (int) (14 * d);
-		btnEdit.setLayoutParams(edLp);
-		GradientDrawable edBg = new GradientDrawable();
-		edBg.setColor(Color.parseColor("#2563EB"));
-		edBg.setCornerRadius(14 * d);
-		btnEdit.setBackground(edBg);
-		btnEdit.setOnClickListener(new View.OnClickListener() {
-			@Override
-			public void onClick(View v) {
-				sheet.dismiss();
-				Intent intent = new Intent(SettingsActivity.this, EditProfileActivity.class);
-				intent.putExtra("name", displayName);
-				intent.putExtra("username", username);
-				intent.putExtra("bio", bio);
-				intent.putExtra("photoURL", photoUrl);
-				intent.putExtra("avatarFrame", avatarFrame);
-				startActivityForResult(intent, REQ_EDIT_PROFILE);
-			}
-		});
-		root.addView(btnEdit);
 
 		// Tombol Hapus Akun
 		TextView btnDelete = new TextView(this);
