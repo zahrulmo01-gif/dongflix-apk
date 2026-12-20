@@ -303,6 +303,7 @@ public class MainActivity extends AppCompatActivity {
 			loadFeedPosts();
 			DongflixNotificationHelper.attachUnreadBadgeAndSystemPush(this, btnTopNotif);
 			UpdateCheckerDialog.checkForUpdate(this);
+			scheduleDonatePosterPopup();
 		} else {
 			MaintenanceGuard.markBlockedOnCreate(this);
 		}
@@ -311,6 +312,110 @@ public class MainActivity extends AppCompatActivity {
 
 	private String pendingOpenFliixPostId = "";
 	private String pendingOpenStoryEmail = "";
+	private boolean hasShownDonatePromoDialog = false;
+
+	private void scheduleDonatePosterPopup() {
+		if (hasShownDonatePromoDialog || isOfflineMode) return;
+		new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+			@Override
+			public void run() {
+				if (isFinishing() || isDestroyed() || isOfflineMode || MaintenanceGuard.isMaintenance() || hasShownDonatePromoDialog) {
+					return;
+				}
+				hasShownDonatePromoDialog = true;
+				showDonatePosterPopup();
+			}
+		}, 450L);
+	}
+
+	private void showDonatePosterPopup() {
+		final float d = getResources().getDisplayMetrics().density;
+		final android.app.Dialog dialog = new android.app.Dialog(this);
+		dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+		dialog.setCancelable(true);
+		dialog.setCanceledOnTouchOutside(true);
+
+		androidx.cardview.widget.CardView card = new androidx.cardview.widget.CardView(this);
+		card.setRadius(18 * d);
+		card.setCardElevation(0f);
+		card.setCardBackgroundColor(Color.TRANSPARENT);
+		card.setLayoutParams(new ViewGroup.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+
+		FrameLayout box = new FrameLayout(this);
+		box.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+
+		ImageView ivPoster = new ImageView(this);
+		ivPoster.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+		ivPoster.setAdjustViewBounds(true);
+		ivPoster.setScaleType(ImageView.ScaleType.FIT_CENTER);
+		ivPoster.setImageResource(R.drawable.poster_donasi_popup);
+		ivPoster.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				dialog.dismiss();
+				FirebaseUser fu = FirebaseAuth.getInstance().getCurrentUser();
+				if (fu == null) {
+					DongflixToast.show(MainActivity.this, "Silakan masuk akun terlebih dahulu untuk berdonasi");
+					return;
+				}
+				String email = fu.getEmail() != null ? fu.getEmail() : currentUserEmail;
+				String uKey = (currentUserKey != null && !currentUserKey.isEmpty())
+					? currentUserKey
+					: (!email.isEmpty() ? email.toLowerCase(Locale.US).trim().replace(".", ",") : fu.getUid());
+				DonationActivity.open(MainActivity.this, uKey, currentDisplayName, email);
+			}
+		});
+		box.addView(ivPoster);
+
+		TextView btnClose = new TextView(this);
+		btnClose.setText("✕");
+		btnClose.setTextColor(Color.WHITE);
+		btnClose.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		btnClose.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+		btnClose.setGravity(Gravity.CENTER);
+		int closeSz = (int) (34 * d);
+		FrameLayout.LayoutParams closeLp = new FrameLayout.LayoutParams(closeSz, closeSz, Gravity.TOP | Gravity.END);
+		closeLp.topMargin = (int) (12 * d);
+		closeLp.rightMargin = (int) (12 * d);
+		btnClose.setLayoutParams(closeLp);
+		GradientDrawable closeBg = new GradientDrawable();
+		closeBg.setShape(GradientDrawable.OVAL);
+		closeBg.setColor(Color.parseColor("#A60F172A"));
+		closeBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#33FFFFFF"));
+		btnClose.setBackground(closeBg);
+		btnClose.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				dialog.dismiss();
+			}
+		});
+		box.addView(btnClose);
+
+		card.addView(box);
+		dialog.setContentView(card);
+		android.view.Window win = dialog.getWindow();
+		if (win != null) {
+			win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+			win.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+			win.setDimAmount(0.65f);
+			int screenW = getResources().getDisplayMetrics().widthPixels;
+			win.setLayout(Math.min((int) (320 * d), screenW - (int) (48 * d)), ViewGroup.LayoutParams.WRAP_CONTENT);
+		}
+		card.setAlpha(0f);
+		card.setScaleX(0.94f);
+		card.setScaleY(0.94f);
+		try {
+			dialog.show();
+			card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(200L)
+				.setInterpolator(new DecelerateInterpolator()).start();
+		} catch (Throwable ignored) {}
+	}
 
 	@Override
 	protected void onNewIntent(Intent intent) {
