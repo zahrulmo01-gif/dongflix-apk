@@ -27,6 +27,7 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.CompoundButton;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -52,6 +53,12 @@ import java.util.Queue;
 public class SettingsActivity extends AppCompatActivity {
 
 	private static final int REQ_EDIT_PROFILE = 405;
+	private static final int REQ_PICK_DONGHUA_BANNER = 406;
+	private static final String ADMIN_EMAIL = "zahrulms01@gmail.com";
+	private static final String CLOUDINARY_CLOUD_NAME = "pqyvpk17";
+	private static final String CLOUDINARY_UPLOAD_PRESET = "dongflix";
+	private static final String CLOUDINARY_UPLOAD_URL =
+		"https://api.cloudinary.com/v1_1/" + CLOUDINARY_CLOUD_NAME + "/image/upload";
 	private static final String FIREBASE_DB_URL =
 		"https://donghu-91808-default-rtdb.asia-southeast1.firebasedatabase.app";
 	private static final String RAW_UPDATE_JSON_URL =
@@ -101,6 +108,14 @@ public class SettingsActivity extends AppCompatActivity {
 	private TextView tvQualityValue;
 	private TextView tvCacheSizeValue;
 	private LinearLayout settingsBody;
+	private TextView adminSectionLabel;
+	private LinearLayout adminSectionCard;
+	private SwitchCompat swAdminMaintenance;
+	private boolean suppressMaintenanceToggle = false;
+	private TextView tvAdminApkUrlValue;
+	private String currentAdminApkUrl = "";
+	private EditText activeBannerUrlInput;
+	private TextView activeUploadBannerBtn;
 
 	@Override
 	protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -134,6 +149,8 @@ public class SettingsActivity extends AppCompatActivity {
 			loadLatestProfileFromFirebase();
 			refreshSummaryTexts();
 			setResult(RESULT_OK);
+		} else if (requestCode == REQ_PICK_DONGHUA_BANNER && resultCode == RESULT_OK && data != null && data.getData() != null) {
+			uploadBannerUriToCloudinary(data.getData());
 		}
 	}
 
@@ -272,8 +289,14 @@ public class SettingsActivity extends AppCompatActivity {
 					}
 					isDonaturUser = Boolean.TRUE.equals(snap.child("isDonatur").getValue(Boolean.class));
 					Object statusObj = snap.child("status").getValue();
-					isAdminUser = statusObj != null && "admin".equalsIgnoreCase(statusObj.toString().trim());
+					isAdminUser = (statusObj != null && "admin".equalsIgnoreCase(statusObj.toString().trim()))
+						|| ADMIN_EMAIL.equalsIgnoreCase(email);
+					MaintenanceGuard.setAdminBypass(isAdminUser);
 					refreshSummaryTexts();
+					refreshAdminSectionVisibility();
+					if (isAdminUser) {
+						loadAdminSettingsFromFirebase();
+					}
 				}
 
 				@Override
@@ -553,6 +576,77 @@ public class SettingsActivity extends AppCompatActivity {
 			}
 		));
 		body.addView(updateCard);
+
+		// Panel Admin (khusus akun Admin)
+		adminSectionLabel = buildSectionLabel("Admin", d, 18);
+		adminSectionLabel.setVisibility(View.GONE);
+		body.addView(adminSectionLabel);
+
+		adminSectionCard = createSectionCard(d);
+		adminSectionCard.setVisibility(View.GONE);
+		int icAdminLock = resolveDrawableRes(new String[]{"ic_lock"}, R.drawable.ic_lock);
+		int icAdminLink = resolveDrawableRes(new String[]{"ic_download"}, R.drawable.ic_download);
+		int icAdminEdit = resolveDrawableRes(new String[]{"ic_edit_profile_pen", "ic_palette"}, R.drawable.ic_palette);
+
+		LinearLayout maintenanceRow = buildSwitchRowItem(
+			icAdminLock,
+			"Mode Maintenance",
+			"Tutup akses aplikasi sementara untuk semua pengguna",
+			MaintenanceGuard.isMaintenance(),
+			d,
+			new CompoundButton.OnCheckedChangeListener() {
+				@Override
+				public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+					if (suppressMaintenanceToggle) return;
+					saveAdminMaintenanceToFirebase(isChecked);
+				}
+			}
+		);
+		for (int i = 0; i < maintenanceRow.getChildCount(); i++) {
+			if (maintenanceRow.getChildAt(i) instanceof SwitchCompat) {
+				swAdminMaintenance = (SwitchCompat) maintenanceRow.getChildAt(i);
+				break;
+			}
+		}
+		adminSectionCard.addView(maintenanceRow);
+		adminSectionCard.addView(buildRowDivider(d));
+
+		tvAdminApkUrlValue = new TextView(this);
+		tvAdminApkUrlValue.setText("Belum diatur");
+		tvAdminApkUrlValue.setMaxLines(1);
+		tvAdminApkUrlValue.setEllipsize(TextUtils.TruncateAt.END);
+		tvAdminApkUrlValue.setMaxWidth((int) (130 * d));
+		adminSectionCard.addView(buildValueRowItem(
+			icAdminLink,
+			"Link APK / Update",
+			"Atur tautan unduhan APK terbaru atau JSON update",
+			tvAdminApkUrlValue,
+			d,
+			new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					showEditApkLinkDialog();
+				}
+			}
+		));
+		adminSectionCard.addView(buildRowDivider(d));
+
+		adminSectionCard.addView(buildRowItem(
+			icAdminEdit,
+			"Edit Detail Donghua Manual",
+			"Ubah judul, sinopsis, cover & banner (Cloudinary)",
+			"Buka",
+			Color.WHITE,
+			Color.parseColor("#94A3B8"),
+			d,
+			new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					showEditDonghuaManualDialog();
+				}
+			}
+		));
+		body.addView(adminSectionCard);
 
 		body.addView(buildSectionLabel("Komunitas Telegram", d, 18));
 		LinearLayout telegramCard = createSectionCard(d);
@@ -1932,5 +2026,600 @@ public class SettingsActivity extends AppCompatActivity {
 		if (tvQualityValue != null) {
 			tvQualityValue.setText(getSavedDefaultQuality());
 		}
+	}
+
+	private void refreshAdminSectionVisibility() {
+		int vis = isAdminUser ? View.VISIBLE : View.GONE;
+		if (adminSectionLabel != null) adminSectionLabel.setVisibility(vis);
+		if (adminSectionCard != null) adminSectionCard.setVisibility(vis);
+	}
+
+	private void loadAdminSettingsFromFirebase() {
+		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("settings")
+			.addListenerForSingleValueEvent(new ValueEventListener() {
+				@Override
+				public void onDataChange(@NonNull DataSnapshot snapshot) {
+					if (isFinishing() || isDestroyed()) return;
+					Object mVal = snapshot.child("maintenance").getValue();
+					boolean enabled = Boolean.TRUE.equals(mVal)
+						|| (mVal instanceof String && "true".equalsIgnoreCase(((String) mVal).trim()));
+					if (swAdminMaintenance != null) {
+						suppressMaintenanceToggle = true;
+						swAdminMaintenance.setChecked(enabled);
+						suppressMaintenanceToggle = false;
+					}
+					Object apkObj = snapshot.child("apk_url").getValue();
+					currentAdminApkUrl = apkObj != null ? apkObj.toString().trim() : "";
+					if (tvAdminApkUrlValue != null) {
+						tvAdminApkUrlValue.setText(currentAdminApkUrl.isEmpty() ? "Belum diatur" : currentAdminApkUrl);
+					}
+				}
+
+				@Override
+				public void onCancelled(@NonNull DatabaseError error) {}
+			});
+	}
+
+	private void saveAdminMaintenanceToFirebase(final boolean enabled) {
+		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("settings")
+			.child("maintenance")
+			.setValue(enabled)
+			.addOnCompleteListener(new OnCompleteListener<Void>() {
+				@Override
+				public void onComplete(@NonNull Task<Void> task) {
+					if (isFinishing() || isDestroyed()) return;
+					if (task.isSuccessful()) {
+						DongflixToast.show(SettingsActivity.this,
+							enabled ? "Mode maintenance diaktifkan" : "Mode maintenance dinonaktifkan");
+					} else {
+						DongflixToast.show(SettingsActivity.this, "Gagal menyimpan status maintenance");
+					}
+				}
+			});
+	}
+
+	private EditText buildAdminInputField(String hint, String initialText, int maxLines, float d) {
+		EditText et = new EditText(this);
+		et.setHint(hint);
+		et.setHintTextColor(Color.parseColor("#64748B"));
+		et.setTextColor(Color.WHITE);
+		et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		et.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		et.setText(initialText != null ? initialText : "");
+		et.setPadding((int) (12 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
+		if (maxLines <= 1) {
+			et.setSingleLine(true);
+		} else {
+			et.setSingleLine(false);
+			et.setMinLines(2);
+			et.setMaxLines(maxLines);
+			et.setGravity(Gravity.TOP | Gravity.START);
+		}
+		GradientDrawable bg = new GradientDrawable();
+		bg.setColor(Color.parseColor("#181B22"));
+		bg.setCornerRadius(10 * d);
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1FFFFFFF"));
+		et.setBackground(bg);
+		return et;
+	}
+
+	private TextView buildAdminLabel(String text, float d) {
+		TextView tv = new TextView(this);
+		tv.setText(text);
+		tv.setTextColor(Color.parseColor("#CBD5E1"));
+		tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		tv.setTypeface(FontHelper.getMedium(this), Typeface.NORMAL);
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		lp.topMargin = (int) (12 * d);
+		lp.bottomMargin = (int) (6 * d);
+		tv.setLayoutParams(lp);
+		return tv;
+	}
+
+	private void showEditApkLinkDialog() {
+		float d = getResources().getDisplayMetrics().density;
+		final Dialog dialog = new Dialog(this);
+		dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+		LinearLayout root = new LinearLayout(this);
+		root.setOrientation(LinearLayout.VERTICAL);
+		root.setPadding((int) (20 * d), (int) (20 * d), (int) (20 * d), (int) (18 * d));
+		GradientDrawable rootBg = new GradientDrawable();
+		rootBg.setColor(Color.parseColor("#12141A"));
+		rootBg.setCornerRadius(16 * d);
+		rootBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1AFFFFFF"));
+		root.setBackground(rootBg);
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText("Link APK / Update");
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f);
+		tvTitle.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+		root.addView(tvTitle);
+
+		TextView tvHint = new TextView(this);
+		tvHint.setText("Isi tautan langsung APK (.apk) atau URL update JSON. Kosongkan untuk kembali ke bawaan.");
+		tvHint.setTextColor(Color.parseColor("#94A3B8"));
+		tvHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		hLp.topMargin = (int) (6 * d);
+		hLp.bottomMargin = (int) (12 * d);
+		tvHint.setLayoutParams(hLp);
+		root.addView(tvHint);
+
+		final EditText etUrl = buildAdminInputField("https://.../Dongflix.apk", currentAdminApkUrl, 2, d);
+		root.addView(etUrl);
+
+		LinearLayout btnRow = new LinearLayout(this);
+		btnRow.setOrientation(LinearLayout.HORIZONTAL);
+		LinearLayout.LayoutParams brLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		brLp.topMargin = (int) (16 * d);
+		btnRow.setLayoutParams(brLp);
+
+		TextView btnCancel = new TextView(this);
+		btnCancel.setText("Batal");
+		btnCancel.setTextColor(Color.parseColor("#CBD5E1"));
+		btnCancel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		btnCancel.setGravity(Gravity.CENTER);
+		btnCancel.setPadding(0, (int) (11 * d), 0, (int) (11 * d));
+		LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+		cLp.rightMargin = (int) (8 * d);
+		btnCancel.setLayoutParams(cLp);
+		GradientDrawable cBg = new GradientDrawable();
+		cBg.setColor(Color.parseColor("#1D222D"));
+		cBg.setCornerRadius(10 * d);
+		btnCancel.setBackground(cBg);
+		btnCancel.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { dialog.dismiss(); }
+		});
+
+		TextView btnSave = new TextView(this);
+		btnSave.setText("Simpan");
+		btnSave.setTextColor(Color.WHITE);
+		btnSave.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		btnSave.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+		btnSave.setGravity(Gravity.CENTER);
+		btnSave.setPadding(0, (int) (11 * d), 0, (int) (11 * d));
+		btnSave.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		GradientDrawable sBg = new GradientDrawable();
+		sBg.setColor(ThemeAccentHelper.getPrimaryColor(this));
+		sBg.setCornerRadius(10 * d);
+		btnSave.setBackground(sBg);
+		btnSave.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				final String val = etUrl.getText() != null ? etUrl.getText().toString().trim() : "";
+				FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+					.getReference("settings")
+					.child("apk_url")
+					.setValue(val)
+					.addOnCompleteListener(new OnCompleteListener<Void>() {
+						@Override
+						public void onComplete(@NonNull Task<Void> task) {
+							if (isFinishing() || isDestroyed()) return;
+							if (task.isSuccessful()) {
+								currentAdminApkUrl = val;
+								if (tvAdminApkUrlValue != null) {
+									tvAdminApkUrlValue.setText(val.isEmpty() ? "Belum diatur" : val);
+								}
+								DongflixToast.show(SettingsActivity.this, "Link APK disimpan");
+								dialog.dismiss();
+							} else {
+								DongflixToast.show(SettingsActivity.this, "Gagal menyimpan link APK");
+							}
+						}
+					});
+			}
+		});
+
+		btnRow.addView(btnCancel);
+		btnRow.addView(btnSave);
+		root.addView(btnRow);
+
+		dialog.setContentView(root);
+		Window win = dialog.getWindow();
+		if (win != null) {
+			win.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+			int screenW = getResources().getDisplayMetrics().widthPixels;
+			win.setLayout(Math.min((int) (360 * d), screenW - (int) (32 * d)), ViewGroup.LayoutParams.WRAP_CONTENT);
+		}
+		dialog.show();
+	}
+
+	private void showEditDonghuaManualDialog() {
+		final float d = getResources().getDisplayMetrics().density;
+		final Dialog dialog = new Dialog(this);
+		dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+		ScrollView scroll = new ScrollView(this);
+		scroll.setVerticalScrollBarEnabled(false);
+
+		LinearLayout root = new LinearLayout(this);
+		root.setOrientation(LinearLayout.VERTICAL);
+		root.setPadding((int) (20 * d), (int) (20 * d), (int) (20 * d), (int) (18 * d));
+		GradientDrawable rootBg = new GradientDrawable();
+		rootBg.setColor(Color.parseColor("#12141A"));
+		rootBg.setCornerRadius(16 * d);
+		rootBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1AFFFFFF"));
+		root.setBackground(rootBg);
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText("Edit Detail Donghua Manual");
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f);
+		tvTitle.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+		root.addView(tvTitle);
+
+		root.addView(buildAdminLabel("Slug Donghua", d));
+		LinearLayout slugRow = new LinearLayout(this);
+		slugRow.setOrientation(LinearLayout.HORIZONTAL);
+		slugRow.setGravity(Gravity.CENTER_VERTICAL);
+
+		String initialSlug = DongflixPlayerManager.getInstance().activeSlug;
+		final EditText etSlug = buildAdminInputField("contoh: battle-through-the-heavens-season-5", initialSlug, 1, d);
+		LinearLayout.LayoutParams slLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+		slLp.rightMargin = (int) (8 * d);
+		etSlug.setLayoutParams(slLp);
+
+		TextView btnLoadSlug = new TextView(this);
+		btnLoadSlug.setText("Muat");
+		btnLoadSlug.setTextColor(Color.WHITE);
+		btnLoadSlug.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		btnLoadSlug.setTypeface(FontHelper.getMedium(this), Typeface.NORMAL);
+		btnLoadSlug.setPadding((int) (14 * d), (int) (10 * d), (int) (14 * d), (int) (10 * d));
+		GradientDrawable loadBg = new GradientDrawable();
+		loadBg.setColor(Color.parseColor("#1D222D"));
+		loadBg.setCornerRadius(10 * d);
+		btnLoadSlug.setBackground(loadBg);
+		slugRow.addView(etSlug);
+		slugRow.addView(btnLoadSlug);
+		root.addView(slugRow);
+
+		root.addView(buildAdminLabel("Judul", d));
+		final EditText etJudul = buildAdminInputField("Judul donghua", "", 1, d);
+		root.addView(etJudul);
+
+		root.addView(buildAdminLabel("Status", d));
+		final EditText etStatus = buildAdminInputField("Ongoing / Completed", "", 1, d);
+		root.addView(etStatus);
+
+		root.addView(buildAdminLabel("Sinopsis", d));
+		final EditText etSinopsis = buildAdminInputField("Sinopsis donghua", "", 4, d);
+		root.addView(etSinopsis);
+
+		root.addView(buildAdminLabel("URL Cover", d));
+		final EditText etCover = buildAdminInputField("https://...", "", 1, d);
+		root.addView(etCover);
+
+		root.addView(buildAdminLabel("URL Banner", d));
+		LinearLayout bannerRow = new LinearLayout(this);
+		bannerRow.setOrientation(LinearLayout.HORIZONTAL);
+		bannerRow.setGravity(Gravity.CENTER_VERTICAL);
+
+		final EditText etBanner = buildAdminInputField("https://res.cloudinary.com/...", "", 1, d);
+		LinearLayout.LayoutParams bnLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+		bnLp.rightMargin = (int) (8 * d);
+		etBanner.setLayoutParams(bnLp);
+		activeBannerUrlInput = etBanner;
+
+		TextView btnUploadBanner = new TextView(this);
+		btnUploadBanner.setText("Upload");
+		btnUploadBanner.setTextColor(Color.WHITE);
+		btnUploadBanner.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		btnUploadBanner.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+		btnUploadBanner.setPadding((int) (14 * d), (int) (10 * d), (int) (14 * d), (int) (10 * d));
+		GradientDrawable upBg = new GradientDrawable();
+		upBg.setColor(ThemeAccentHelper.getPrimaryColor(this));
+		upBg.setCornerRadius(10 * d);
+		btnUploadBanner.setBackground(upBg);
+		activeUploadBannerBtn = btnUploadBanner;
+
+		btnUploadBanner.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+				pick.setType("image/*");
+				startActivityForResult(Intent.createChooser(pick, "Pilih gambar banner"), REQ_PICK_DONGHUA_BANNER);
+			}
+		});
+		bannerRow.addView(etBanner);
+		bannerRow.addView(btnUploadBanner);
+		root.addView(bannerRow);
+
+		final Runnable loadSlugAction = new Runnable() {
+			@Override
+			public void run() {
+				final String rawSlug = etSlug.getText() != null ? etSlug.getText().toString().trim() : "";
+				if (rawSlug.isEmpty()) {
+					DongflixToast.show(SettingsActivity.this, "Masukkan slug donghua terlebih dahulu");
+					return;
+				}
+				// Isi default dari cache katalog lokal jika tersedia
+				String cachedJson = DongflixPlayerManager.getInstance().cachedAllCatalogJson;
+				if (cachedJson != null && !cachedJson.isEmpty()) {
+					try {
+						org.json.JSONArray arr = new org.json.JSONArray(cachedJson);
+						for (int i = 0; i < arr.length(); i++) {
+							org.json.JSONObject obj = arr.optJSONObject(i);
+							if (obj != null && rawSlug.equalsIgnoreCase(obj.optString("slug", ""))) {
+								etJudul.setText(obj.optString("title", ""));
+								etStatus.setText(obj.optString("status", ""));
+								etSinopsis.setText(obj.optString("synopsis", ""));
+								etCover.setText(obj.optString("cover", ""));
+								break;
+							}
+						}
+					} catch (Throwable ignored) {}
+				}
+				FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+					.getReference("donghua_overrides")
+					.child(sanitizeDonghuaSlugKey(rawSlug))
+					.addListenerForSingleValueEvent(new ValueEventListener() {
+						@Override
+						public void onDataChange(@NonNull DataSnapshot snapshot) {
+							if (isFinishing() || isDestroyed() || !snapshot.exists()) return;
+							String t = safeSnapString(snapshot.child("title").getValue());
+							String st = safeSnapString(snapshot.child("status").getValue());
+							String sy = safeSnapString(snapshot.child("synopsis").getValue());
+							String cov = safeSnapString(snapshot.child("cover").getValue());
+							String ban = safeSnapString(snapshot.child("banner").getValue());
+							if (!t.isEmpty()) etJudul.setText(t);
+							if (!st.isEmpty()) etStatus.setText(st);
+							if (!sy.isEmpty()) etSinopsis.setText(sy);
+							if (!cov.isEmpty()) etCover.setText(cov);
+							if (!ban.isEmpty()) etBanner.setText(ban);
+						}
+
+						@Override
+						public void onCancelled(@NonNull DatabaseError error) {}
+					});
+			}
+		};
+
+		btnLoadSlug.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { loadSlugAction.run(); }
+		});
+		if (!TextUtils.isEmpty(initialSlug)) {
+			loadSlugAction.run();
+		}
+
+		LinearLayout btnRow = new LinearLayout(this);
+		btnRow.setOrientation(LinearLayout.HORIZONTAL);
+		LinearLayout.LayoutParams brLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		brLp.topMargin = (int) (18 * d);
+		btnRow.setLayoutParams(brLp);
+
+		TextView btnReset = new TextView(this);
+		btnReset.setText("Reset");
+		btnReset.setTextColor(Color.parseColor("#FCA5A5"));
+		btnReset.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		btnReset.setGravity(Gravity.CENTER);
+		btnReset.setPadding(0, (int) (11 * d), 0, (int) (11 * d));
+		LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+		rLp.rightMargin = (int) (8 * d);
+		btnReset.setLayoutParams(rLp);
+		GradientDrawable rBg = new GradientDrawable();
+		rBg.setColor(Color.parseColor("#2A181B"));
+		rBg.setCornerRadius(10 * d);
+		btnReset.setBackground(rBg);
+		btnReset.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				String rawSlug = etSlug.getText() != null ? etSlug.getText().toString().trim() : "";
+				if (rawSlug.isEmpty()) {
+					dialog.dismiss();
+					return;
+				}
+				FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+					.getReference("donghua_overrides")
+					.child(sanitizeDonghuaSlugKey(rawSlug))
+					.removeValue()
+					.addOnCompleteListener(new OnCompleteListener<Void>() {
+						@Override
+						public void onComplete(@NonNull Task<Void> task) {
+							if (isFinishing() || isDestroyed()) return;
+							DongflixToast.show(SettingsActivity.this,
+								task.isSuccessful() ? "Override donghua dihapus" : "Gagal menghapus override");
+							if (task.isSuccessful()) dialog.dismiss();
+						}
+					});
+			}
+		});
+
+		TextView btnSave = new TextView(this);
+		btnSave.setText("Simpan");
+		btnSave.setTextColor(Color.WHITE);
+		btnSave.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		btnSave.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+		btnSave.setGravity(Gravity.CENTER);
+		btnSave.setPadding(0, (int) (11 * d), 0, (int) (11 * d));
+		btnSave.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f));
+		GradientDrawable sBg = new GradientDrawable();
+		sBg.setColor(ThemeAccentHelper.getPrimaryColor(this));
+		sBg.setCornerRadius(10 * d);
+		btnSave.setBackground(sBg);
+		btnSave.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				String rawSlug = etSlug.getText() != null ? etSlug.getText().toString().trim() : "";
+				if (rawSlug.isEmpty()) {
+					DongflixToast.show(SettingsActivity.this, "Slug donghua wajib diisi");
+					return;
+				}
+				java.util.HashMap<String, Object> payload = new java.util.HashMap<>();
+				payload.put("slug", rawSlug);
+				payload.put("title", etJudul.getText() != null ? etJudul.getText().toString().trim() : "");
+				payload.put("status", etStatus.getText() != null ? etStatus.getText().toString().trim() : "");
+				payload.put("synopsis", etSinopsis.getText() != null ? etSinopsis.getText().toString().trim() : "");
+				payload.put("cover", etCover.getText() != null ? etCover.getText().toString().trim() : "");
+				payload.put("banner", etBanner.getText() != null ? etBanner.getText().toString().trim() : "");
+				payload.put("updatedAt", System.currentTimeMillis());
+
+				FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+					.getReference("donghua_overrides")
+					.child(sanitizeDonghuaSlugKey(rawSlug))
+					.setValue(payload)
+					.addOnCompleteListener(new OnCompleteListener<Void>() {
+						@Override
+						public void onComplete(@NonNull Task<Void> task) {
+							if (isFinishing() || isDestroyed()) return;
+							if (task.isSuccessful()) {
+								DongflixToast.show(SettingsActivity.this, "Detail donghua disimpan");
+								dialog.dismiss();
+							} else {
+								DongflixToast.show(SettingsActivity.this, "Gagal menyimpan detail donghua");
+							}
+						}
+					});
+			}
+		});
+
+		btnRow.addView(btnReset);
+		btnRow.addView(btnSave);
+		root.addView(btnRow);
+
+		scroll.addView(root);
+		dialog.setContentView(scroll);
+		dialog.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
+			@Override
+			public void onDismiss(android.content.DialogInterface dIf) {
+				activeBannerUrlInput = null;
+				activeUploadBannerBtn = null;
+			}
+		});
+		Window win = dialog.getWindow();
+		if (win != null) {
+			win.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+			int screenW = getResources().getDisplayMetrics().widthPixels;
+			win.setLayout(Math.min((int) (380 * d), screenW - (int) (24 * d)), ViewGroup.LayoutParams.WRAP_CONTENT);
+		}
+		dialog.show();
+	}
+
+	private String sanitizeDonghuaSlugKey(String slug) {
+		if (slug == null) return "";
+		return slug.trim().replace(".", "_").replace("#", "_").replace("$", "_")
+			.replace("[", "_").replace("]", "_").replace("/", "_");
+	}
+
+	private String safeSnapString(Object val) {
+		return val != null ? val.toString().trim() : "";
+	}
+
+	private void uploadBannerUriToCloudinary(final Uri uri) {
+		if (uri == null) return;
+		if (activeUploadBannerBtn != null) {
+			activeUploadBannerBtn.setEnabled(false);
+			activeUploadBannerBtn.setText("...");
+		}
+		new Thread(new Runnable() {
+			@Override
+			public void run() {
+				java.net.HttpURLConnection conn = null;
+				String boundary = "----DongflixBanner" + System.currentTimeMillis();
+				String lineEnd = "\r\n";
+				String twoHyphens = "--";
+				try {
+					java.io.InputStream in = getContentResolver().openInputStream(uri);
+					if (in == null) throw new Exception("Gagal membaca gambar");
+					java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+					byte[] buf = new byte[8192];
+					int n;
+					while ((n = in.read(buf)) != -1) baos.write(buf, 0, n);
+					in.close();
+					byte[] fileBytes = baos.toByteArray();
+
+					String mime = getContentResolver().getType(uri);
+					if (mime == null || mime.trim().isEmpty()) mime = "image/jpeg";
+					String ext = mime.contains("png") ? "png" : (mime.contains("gif") ? "gif" : "jpg");
+
+					java.net.URL url = new java.net.URL(CLOUDINARY_UPLOAD_URL);
+					conn = (java.net.HttpURLConnection) url.openConnection();
+					conn.setDoInput(true);
+					conn.setDoOutput(true);
+					conn.setUseCaches(false);
+					conn.setRequestMethod("POST");
+					conn.setConnectTimeout(15000);
+					conn.setReadTimeout(25000);
+					conn.setRequestProperty("Connection", "Keep-Alive");
+					conn.setRequestProperty("Content-Type", "multipart/form-data;boundary=" + boundary);
+
+					java.io.DataOutputStream dos = new java.io.DataOutputStream(conn.getOutputStream());
+					dos.writeBytes(twoHyphens + boundary + lineEnd);
+					dos.writeBytes("Content-Disposition: form-data; name=\"upload_preset\"" + lineEnd + lineEnd);
+					dos.writeBytes(CLOUDINARY_UPLOAD_PRESET + lineEnd);
+
+					dos.writeBytes(twoHyphens + boundary + lineEnd);
+					dos.writeBytes("Content-Disposition: form-data; name=\"file\"; filename=\"banner." + ext + "\"" + lineEnd);
+					dos.writeBytes("Content-Type: " + mime + lineEnd + lineEnd);
+					dos.write(fileBytes);
+					dos.writeBytes(lineEnd);
+
+					dos.writeBytes(twoHyphens + boundary + twoHyphens + lineEnd);
+					dos.flush();
+					dos.close();
+
+					int status = conn.getResponseCode();
+					java.io.InputStream respIs = (status >= 200 && status < 300)
+						? conn.getInputStream() : conn.getErrorStream();
+					StringBuilder sb = new StringBuilder();
+					if (respIs != null) {
+						java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(respIs));
+						String line;
+						while ((line = br.readLine()) != null) sb.append(line);
+						br.close();
+					}
+					if (status < 200 || status >= 300) {
+						throw new Exception("HTTP " + status);
+					}
+					org.json.JSONObject json = new org.json.JSONObject(sb.toString());
+					String secureUrl = json.optString("secure_url", json.optString("url", "")).trim();
+					if (secureUrl.startsWith("http://")) {
+						secureUrl = secureUrl.replace("http://", "https://");
+					}
+					if (secureUrl.isEmpty()) throw new Exception("URL kosong");
+
+					final String finalUrl = secureUrl;
+					runOnUiThread(new Runnable() {
+						@Override
+						public void run() {
+							if (isFinishing() || isDestroyed()) return;
+							if (activeUploadBannerBtn != null) {
+								activeUploadBannerBtn.setEnabled(true);
+								activeUploadBannerBtn.setText("Upload");
+							}
+							if (activeBannerUrlInput != null) {
+								activeBannerUrlInput.setText(finalUrl);
+							}
+							DongflixToast.show(SettingsActivity.this, "Banner berhasil diunggah ke Cloudinary");
+						}
+					});
+				} catch (final Exception e) {
+					runOnUiThread(new Runnable() {
+						@Override
+						public void run() {
+							if (isFinishing() || isDestroyed()) return;
+							if (activeUploadBannerBtn != null) {
+								activeUploadBannerBtn.setEnabled(true);
+								activeUploadBannerBtn.setText("Upload");
+							}
+							DongflixToast.show(SettingsActivity.this, "Gagal upload banner: " + e.getMessage());
+						}
+					});
+				} finally {
+					if (conn != null) conn.disconnect();
+				}
+			}
+		}).start();
 	}
 }

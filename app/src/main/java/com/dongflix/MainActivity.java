@@ -1849,12 +1849,14 @@ public class MainActivity extends AppCompatActivity {
 		inactiveDot.setCornerRadius(100f);
 
 		if (pos == 0) {
-			String firstCover = normalizeCoverUrl(safeStr(listMap.get(0), "cover", ""));
+			String firstBanner = normalizeCoverUrl(safeStr(listMap.get(0), "banner", ""));
+			String firstCover = !firstBanner.isEmpty() ? firstBanner : normalizeCoverUrl(safeStr(listMap.get(0), "cover", ""));
 			loadBlurredHeroCover(firstCover);
 		} else {
 			HashMap<String, Object> item = listMap.get(pos - 1);
 			currentHeroItem = item;
-			String heroCover = normalizeCoverUrl(safeStr(item, "cover", ""));
+			String heroBanner = normalizeCoverUrl(safeStr(item, "banner", ""));
+			String heroCover = !heroBanner.isEmpty() ? heroBanner : normalizeCoverUrl(safeStr(item, "cover", ""));
 			loadBlurredHeroCover(heroCover);
 		}
 
@@ -2209,7 +2211,8 @@ public class MainActivity extends AppCompatActivity {
 			float d = v.getResources().getDisplayMetrics().density;
 			HashMap<String, Object> item = listMap.get(realPos);
 			final String heroSlug = safeStr(item, "slug", "");
-			String heroCover = normalizeCoverUrl(safeStr(item, "cover", ""));
+			String heroBanner = normalizeCoverUrl(safeStr(item, "banner", ""));
+			String heroCover = !heroBanner.isEmpty() ? heroBanner : normalizeCoverUrl(safeStr(item, "cover", ""));
 
 			final ImageView img = v.findViewById(R.id.img_hero_item_banner);
 			ViewGroup heroCard = v.findViewById(R.id.hero_item_card);
@@ -5518,6 +5521,7 @@ public class MainActivity extends AppCompatActivity {
 				populateCategorizedSections();
 				sortAndRenderPopularSections();
 				renderJelajahiGrid();
+				applyDonghuaOverridesFromFirebase();
 				applyOutfitFontsWithoutBold();
 			}
 			@Override
@@ -5527,6 +5531,52 @@ public class MainActivity extends AppCompatActivity {
 				hideRefreshIndicator();
 			}
 		};
+	}
+
+	private void applyDonghuaOverridesFromFirebase() {
+		if (fullCatalogList == null || fullCatalogList.isEmpty()) return;
+		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("donghua_overrides")
+			.addListenerForSingleValueEvent(new ValueEventListener() {
+				@Override
+				public void onDataChange(@NonNull DataSnapshot snapshot) {
+					if (isFinishing() || isDestroyed() || !snapshot.exists()) return;
+					boolean changed = false;
+					for (HashMap<String, Object> item : fullCatalogList) {
+						if (item == null) continue;
+						String slug = safeStr(item, "slug", "");
+						if (slug.isEmpty()) continue;
+						String safeKey = slug.trim().replace(".", "_").replace("#", "_").replace("$", "_")
+							.replace("[", "_").replace("]", "_").replace("/", "_");
+						DataSnapshot ov = snapshot.child(safeKey);
+						if (!ov.exists()) continue;
+						String t = ov.child("title").getValue() != null ? ov.child("title").getValue().toString().trim() : "";
+						String st = ov.child("status").getValue() != null ? ov.child("status").getValue().toString().trim() : "";
+						String sy = ov.child("synopsis").getValue() != null ? ov.child("synopsis").getValue().toString().trim() : "";
+						String cov = ov.child("cover").getValue() != null ? ov.child("cover").getValue().toString().trim() : "";
+						String ban = ov.child("banner").getValue() != null ? ov.child("banner").getValue().toString().trim() : "";
+						if (!t.isEmpty()) { item.put("title", t); changed = true; }
+						if (!st.isEmpty()) { item.put("status", st); changed = true; }
+						if (!sy.isEmpty()) { item.put("synopsis", sy); changed = true; }
+						if (!cov.isEmpty()) { item.put("cover", cov); changed = true; }
+						if (!ban.isEmpty()) { item.put("banner", ban); changed = true; }
+					}
+					if (changed) {
+						if (gridview1 != null) {
+							gridview1.setAdapter(new Gridview1Adapter(listMap));
+							setGridViewHeightBasedOnChildren(gridview1, 3);
+						}
+						if (heroSliderAdapter != null) heroSliderAdapter.notifyDataSetChanged();
+						if (recyclerSearchList != null) recyclerSearchList.setAdapter(new ListPopularAdapter(listMap));
+						bindSectionLikePopularToday(recyclerPopular, listMap);
+						bindSectionLikePopularToday(recyclerPopularDongflix, listMap);
+						populateCategorizedSections();
+						sortAndRenderPopularSections();
+						if (activeNavTabIndex == 1) renderJelajahiGrid();
+					}
+				}
+				@Override public void onCancelled(@NonNull DatabaseError error) {}
+			});
 	}
 
 	private void initializeLogic() {

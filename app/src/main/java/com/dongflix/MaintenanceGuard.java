@@ -36,6 +36,7 @@ public final class MaintenanceGuard {
 
 	private static boolean installed = false;
 	private static boolean isMaintenance = false;
+	private static boolean adminBypass = false;
 	private static WeakReference<Activity> currentActivityRef = new WeakReference<>(null);
 	private static WeakReference<Activity> blockedActivityRef = new WeakReference<>(null);
 	private static WeakReference<Dialog> activeDialogRef = new WeakReference<>(null);
@@ -43,7 +44,14 @@ public final class MaintenanceGuard {
 	private MaintenanceGuard() {}
 
 	public static boolean isMaintenance() {
-		return isMaintenance;
+		return isMaintenance && !adminBypass;
+	}
+
+	public static void setAdminBypass(boolean bypass) {
+		adminBypass = bypass;
+		if (bypass) {
+			dismissDialog();
+		}
 	}
 
 	public static void markBlockedOnCreate(@NonNull Activity activity) {
@@ -64,7 +72,7 @@ public final class MaintenanceGuard {
 			public void onActivityResumed(@NonNull Activity activity) {
 				if (activity instanceof CrashLogActivity || activity instanceof SplashActivity) return;
 				currentActivityRef = new WeakReference<>(activity);
-				if (isMaintenance) {
+				if (isMaintenance && !(adminBypass && activity instanceof SettingsActivity)) {
 					showDialog(activity);
 				} else {
 					dismissDialog();
@@ -108,7 +116,8 @@ public final class MaintenanceGuard {
 							.edit().putBoolean(PREF_ENABLED, enabled).apply();
 						Activity act = currentActivityRef.get();
 						if (enabled) {
-							if (act != null && !act.isFinishing() && !act.isDestroyed()) {
+							if (act != null && !act.isFinishing() && !act.isDestroyed()
+								&& !(adminBypass && act instanceof SettingsActivity)) {
 								showDialog(act);
 							}
 						} else {
