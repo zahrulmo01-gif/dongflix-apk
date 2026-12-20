@@ -672,7 +672,7 @@ public class FliixUploadActivity extends AppCompatActivity {
 			}
 			@Override public void onError(String message) {}
 		});
-		FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users").limitToLast(80)
+		FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users").limitToLast(40)
 			.addListenerForSingleValueEvent(new ValueEventListener() {
 				@Override public void onDataChange(@NonNull DataSnapshot snap) {
 					if (isFinishing() || isDestroyed()) return;

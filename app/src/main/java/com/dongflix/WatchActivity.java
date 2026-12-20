@@ -2703,21 +2703,26 @@ public class WatchActivity extends AppCompatActivity {
 		return email != null && !email.trim().isEmpty() && ADMIN_EMAIL.equalsIgnoreCase(email.trim());
 	}
 
-	private void loadUsersAndStickersFromFirebase() {
-		DatabaseReference rootDb = FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference();
+	private final java.util.HashSet<String> pendingUserProfileKeys = new java.util.HashSet<>();
+	private final java.util.HashSet<String> missingUserProfileKeys = new java.util.HashSet<>();
 
-		rootDb.child("users").addListenerForSingleValueEvent(new ValueEventListener() {
-			@Override
-			public void onDataChange(@NonNull DataSnapshot snap) {
-				if (isFinishing() || isDestroyed() || !snap.exists()) return;
-				userProfileMap.clear();
-				allUsersDirectory.clear();
-				Set<String> seenKeys = new HashSet<>();
-
-				for (DataSnapshot child : snap.getChildren()) {
-					String key = child.getKey();
-					if (key == null) continue;
-
+	private void ensureUserProfileLoaded(final String rawKey) {
+		if (rawKey == null || rawKey.trim().isEmpty()) return;
+		final String key = rawKey.trim();
+		if (userProfileMap.containsKey(key) || pendingUserProfileKeys.contains(key) || missingUserProfileKeys.contains(key)) {
+			return;
+		}
+		pendingUserProfileKeys.add(key);
+		FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users").child(key)
+			.addListenerForSingleValueEvent(new ValueEventListener() {
+				@Override
+				public void onDataChange(@NonNull DataSnapshot child) {
+					pendingUserProfileKeys.remove(key);
+					if (isFinishing() || isDestroyed()) return;
+					if (!child.exists()) {
+						missingUserProfileKeys.add(key);
+						return;
+					}
 					String email = child.child("email").getValue() != null ? child.child("email").getValue().toString().trim() : "";
 					String username = child.child("username").getValue() != null ? child.child("username").getValue().toString().trim() : "";
 					String name = child.child("name").getValue() != null ? child.child("name").getValue().toString().trim() : "";
@@ -2743,27 +2748,29 @@ public class WatchActivity extends AppCompatActivity {
 					profile.put("nameColor", child.child("nameColor").getValue() != null ? child.child("nameColor").getValue().toString().trim() : "");
 
 					userProfileMap.put(key, profile);
-					if (!email.isEmpty()) {
-						userProfileMap.put(email.toLowerCase(Locale.US).replace(".", ","), profile);
-					}
+					if (!email.isEmpty()) userProfileMap.put(email.toLowerCase(Locale.US).replace(".", ","), profile);
 					String uidVal = child.child("uid").getValue() != null ? child.child("uid").getValue().toString().trim() : "";
-					if (!uidVal.isEmpty()) {
-						userProfileMap.put(uidVal, profile);
-					}
+					if (!uidVal.isEmpty()) userProfileMap.put(uidVal, profile);
 
-					String dedupKey = fallbackUser.toLowerCase(Locale.US);
-					if (!dedupKey.isEmpty() && seenKeys.add(dedupKey)) {
-						allUsersDirectory.add(profile);
+					if (activeCommentSheetAdapter != null) {
+						activeCommentSheetAdapter.notifyDataSetChanged();
 					}
 				}
 
-				if (activeCommentSheetAdapter != null) {
-					activeCommentSheetAdapter.notifyDataSetChanged();
+				@Override
+				public void onCancelled(@NonNull DatabaseError error) {
+					pendingUserProfileKeys.remove(key);
 				}
-			}
+			});
+	}
 
-			@Override public void onCancelled(@NonNull DatabaseError error) {}
-		});
+	private void loadUsersAndStickersFromFirebase() {
+		DatabaseReference rootDb = FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference();
+		FirebaseUser curU = FirebaseAuth.getInstance().getCurrentUser();
+		if (curU != null) {
+			String curKey = sanitizeUserKey(curU.getEmail(), curU.getUid());
+			if (!curKey.isEmpty()) ensureUserProfileLoaded(curKey);
+		}
 
 		stickerList.clear();
 		Collections.addAll(stickerList, DEFAULT_STICKERS);
@@ -2803,6 +2810,9 @@ public class WatchActivity extends AppCompatActivity {
 		}
 		if (uid != null && !uid.trim().isEmpty() && userProfileMap.containsKey(uid.trim())) {
 			return userProfileMap.get(uid.trim());
+		}
+		if (!key.isEmpty()) {
+			ensureUserProfileLoaded(key);
 		}
 		HashMap<String, String> fallback = new HashMap<>();
 		String derived = (email != null && email.contains("@")) ? email.substring(0, email.indexOf("@")) : "User";
@@ -3594,7 +3604,7 @@ public class WatchActivity extends AppCompatActivity {
 			@Override public void onCancelled(@NonNull DatabaseError error) {}
 		};
 
-		commentsRef.limitToLast(100).addValueEventListener(commentsListener);
+		commentsRef.limitToLast(50).addValueEventListener(commentsListener);
 		refreshCommentLikesFromSupabase(cleanKey);
 	}
 

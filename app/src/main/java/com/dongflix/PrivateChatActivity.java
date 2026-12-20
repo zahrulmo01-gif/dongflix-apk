@@ -882,7 +882,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 	private void loadFirebaseUsersList() {
 		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
 			.getReference("users")
-			.limitToFirst(200)
+			.limitToFirst(40)
 			.addListenerForSingleValueEvent(new ValueEventListener() {
 				@Override public void onDataChange(@NonNull DataSnapshot snap) {
 					if (isFinishing() || isDestroyed()) return;

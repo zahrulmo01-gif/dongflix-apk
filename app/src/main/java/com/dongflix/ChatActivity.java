@@ -119,8 +119,16 @@ public class ChatActivity extends AppCompatActivity {
 	private static final int ICON_REPORT = 4;
 	private static final int ICON_DELETE = 5;
 
-	private static final int MAX_VISIBLE_MESSAGES = 25;
+	private static final int CHAT_PAGE_SIZE = 20;
 	private static final long FAST_TIMEOUT_MS = 2500L;
+	private int currentChatLimit = CHAT_PAGE_SIZE;
+	private boolean isLoadingOlderChat = false;
+	private boolean hasMoreOlderChat = true;
+	private boolean preserveScrollOnNextRender = false;
+	private int scrollPrevHeight = 0;
+	private View olderLoadingRow;
+	private final java.util.HashSet<String> pendingUserProfileKeys = new java.util.HashSet<>();
+	private final java.util.HashSet<String> missingUserProfileKeys = new java.util.HashSet<>();
 
 	private static final String[] DEFAULT_STICKERS = {
 		"https://cdn-icons-png.flaticon.com/128/9408/9408175.png",
@@ -689,6 +697,15 @@ public class ChatActivity extends AppCompatActivity {
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 		chatScrollView.addView(messagesContainer);
+		chatScrollView.getViewTreeObserver().addOnScrollChangedListener(new android.view.ViewTreeObserver.OnScrollChangedListener() {
+			@Override
+			public void onScrollChanged() {
+				if (chatScrollView == null || isChatLoading || isLoadingOlderChat || !hasMoreOlderChat) return;
+				if (chatScrollView.getScrollY() <= 0 && latestMessages.size() >= currentChatLimit) {
+					loadOlderMessages();
+				}
+			}
+		});
 		chatRoot.addView(chatScrollView);
 
 		headerOverlayWrapper = new FrameLayout(this);
@@ -1284,56 +1301,61 @@ public class ChatActivity extends AppCompatActivity {
 	}
 
 	private void startListeningUsersRealtime() {
-		usersListener = new ValueEventListener() {
+		if (currentUser != null) {
+			String myKey = resolveNotifUserKey(currentUser.getUid(), currentUser.getEmail());
+			if (!myKey.isEmpty()) loadUserProfileIfNeeded(myKey);
+		}
+	}
+
+	private void loadUserProfileIfNeeded(final String rawKey) {
+		if (rawKey == null || rawKey.trim().isEmpty()) return;
+		final String key = rawKey.trim();
+		if (liveUsersMap.containsKey(key) || pendingUserProfileKeys.contains(key) || missingUserProfileKeys.contains(key)) {
+			return;
+		}
+		pendingUserProfileKeys.add(key);
+		usersRef.child(key).addListenerForSingleValueEvent(new ValueEventListener() {
 			@Override
-			public void onDataChange(@NonNull DataSnapshot snapshot) {
+			public void onDataChange(@NonNull DataSnapshot child) {
+				pendingUserProfileKeys.remove(key);
 				if (isFinishing() || isDestroyed()) return;
-				liveUsersMap.clear();
-				allUsersList.clear();
-
-				if (snapshot.exists()) {
-					for (DataSnapshot child : snapshot.getChildren()) {
-						String nodeKey = child.getKey();
-						if (nodeKey == null || !(child.getValue() instanceof Map)) continue;
-
-						HashMap<String, Object> uMap = new HashMap<>();
-						for (Map.Entry<?, ?> e : ((Map<?, ?>) child.getValue()).entrySet()) {
-							if (e.getKey() != null) uMap.put(e.getKey().toString(), e.getValue());
-						}
-
-						String rawPhoto = uMap.get("photoURL") != null ? uMap.get("photoURL").toString() : "";
-						uMap.put("photoURL", normalizeAvatarSource(rawPhoto));
-						String rawFrame = uMap.get("avatarFrame") != null ? uMap.get("avatarFrame").toString().trim() : "";
-						uMap.put("avatarFrame", rawFrame);
-						String rawBanner = uMap.get("bannerUrl") != null ? uMap.get("bannerUrl").toString().trim()
-							: (uMap.get("bannerURL") != null ? uMap.get("bannerURL").toString().trim() : "");
-						uMap.put("bannerUrl", rawBanner);
-						uMap.put("_userId", nodeKey);
-
-						liveUsersMap.put(nodeKey, uMap);
-
-						String email = uMap.get("email") != null ? uMap.get("email").toString().trim().toLowerCase(Locale.US) : "";
-						if (!email.isEmpty()) {
-							liveUsersMap.put(resolveUserKeyFromEmail(email), uMap);
-						}
-						String uid = uMap.get("uid") != null ? uMap.get("uid").toString().trim() : "";
-						if (!uid.isEmpty()) {
-							liveUsersMap.put(uid, uMap);
-						}
-
-						allUsersList.add(uMap);
-					}
+				if (!child.exists() || !(child.getValue() instanceof Map)) {
+					missingUserProfileKeys.add(key);
+					return;
 				}
+				HashMap<String, Object> uMap = new HashMap<>();
+				for (Map.Entry<?, ?> e : ((Map<?, ?>) child.getValue()).entrySet()) {
+					if (e.getKey() != null) uMap.put(e.getKey().toString(), e.getValue());
+				}
+				String rawPhoto = uMap.get("photoURL") != null ? uMap.get("photoURL").toString() : "";
+				uMap.put("photoURL", normalizeAvatarSource(rawPhoto));
+				String rawFrame = uMap.get("avatarFrame") != null ? uMap.get("avatarFrame").toString().trim() : "";
+				uMap.put("avatarFrame", rawFrame);
+				String rawBanner = uMap.get("bannerUrl") != null ? uMap.get("bannerUrl").toString().trim()
+					: (uMap.get("bannerURL") != null ? uMap.get("bannerURL").toString().trim() : "");
+				uMap.put("bannerUrl", rawBanner);
+				uMap.put("_userId", key);
 
+				liveUsersMap.put(key, uMap);
+				String email = uMap.get("email") != null ? uMap.get("email").toString().trim().toLowerCase(Locale.US) : "";
+				if (!email.isEmpty()) liveUsersMap.put(resolveUserKeyFromEmail(email), uMap);
+				String uid = uMap.get("uid") != null ? uMap.get("uid").toString().trim() : "";
+				if (!uid.isEmpty()) liveUsersMap.put(uid, uMap);
+
+				allUsersList.add(uMap);
 				bindHeaderProfileAvatar();
 				if (!latestMessages.isEmpty()) {
+					preserveScrollOnNextRender = true;
+					scrollPrevHeight = messagesContainer != null ? messagesContainer.getHeight() : 0;
 					renderMessages(latestMessages);
 				}
 			}
 
-			@Override public void onCancelled(@NonNull DatabaseError error) {}
-		};
-		usersRef.addListenerForSingleValueEvent(usersListener);
+			@Override
+			public void onCancelled(@NonNull DatabaseError error) {
+				pendingUserProfileKeys.remove(key);
+			}
+		});
 	}
 
 	private void bindHeaderProfileAvatar() {
@@ -1984,13 +2006,19 @@ public class ChatActivity extends AppCompatActivity {
 	}
 
 	private void startListeningMessages() {
+		if (chatListener != null) {
+			try { liveChatRef.removeEventListener(chatListener); } catch (Throwable ignored) {}
+		}
 		chatListener = new ValueEventListener() {
 			@Override
 			public void onDataChange(@NonNull DataSnapshot snapshot) {
 				if (isFinishing() || isDestroyed()) return;
 				clearFastLoadTimeout();
 				isChatLoading = false;
+				isLoadingOlderChat = false;
+				hideOlderLoadingRow();
 				stopChatShimmer();
+				hasMoreOlderChat = snapshot.getChildrenCount() >= currentChatLimit;
 				renderSnapshotMessages(snapshot);
 			}
 
@@ -1998,10 +2026,51 @@ public class ChatActivity extends AppCompatActivity {
 			public void onCancelled(@NonNull DatabaseError error) {
 				clearFastLoadTimeout();
 				isChatLoading = false;
+				isLoadingOlderChat = false;
+				hideOlderLoadingRow();
 				stopChatShimmer();
 			}
 		};
-		liveChatRef.limitToLast(MAX_VISIBLE_MESSAGES).addValueEventListener(chatListener);
+		liveChatRef.limitToLast(currentChatLimit).addValueEventListener(chatListener);
+	}
+
+	private void loadOlderMessages() {
+		if (isLoadingOlderChat || !hasMoreOlderChat || messagesContainer == null) return;
+		isLoadingOlderChat = true;
+		preserveScrollOnNextRender = true;
+		scrollPrevHeight = messagesContainer.getHeight();
+		showOlderLoadingRow();
+		currentChatLimit += CHAT_PAGE_SIZE;
+		startListeningMessages();
+	}
+
+	private void showOlderLoadingRow() {
+		if (messagesContainer == null || olderLoadingRow != null) return;
+		float d = getResources().getDisplayMetrics().density;
+		LinearLayout row = new LinearLayout(this);
+		row.setOrientation(LinearLayout.HORIZONTAL);
+		row.setGravity(Gravity.CENTER);
+		row.setPadding((int) (12 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
+		android.widget.ProgressBar pb = new android.widget.ProgressBar(this);
+		LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams((int) (18 * d), (int) (18 * d));
+		pbLp.rightMargin = (int) (8 * d);
+		pb.setLayoutParams(pbLp);
+		row.addView(pb);
+		TextView tv = new TextView(this);
+		tv.setText("Memuat chat...");
+		tv.setTextColor(Color.parseColor("#94A3B8"));
+		tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		styleText(tv);
+		row.addView(tv);
+		olderLoadingRow = row;
+		messagesContainer.addView(row, 0);
+	}
+
+	private void hideOlderLoadingRow() {
+		if (messagesContainer != null && olderLoadingRow != null) {
+			messagesContainer.removeView(olderLoadingRow);
+		}
+		olderLoadingRow = null;
 	}
 
 	private void renderSnapshotMessages(@NonNull DataSnapshot snapshot) {
@@ -2025,8 +2094,8 @@ public class ChatActivity extends AppCompatActivity {
 				return Long.compare(parseLongVal(a.get("timestamp")), parseLongVal(b.get("timestamp")));
 			}
 		});
-		if (msgList.size() > MAX_VISIBLE_MESSAGES) {
-			msgList = new ArrayList<>(msgList.subList(msgList.size() - MAX_VISIBLE_MESSAGES, msgList.size()));
+		if (msgList.size() > currentChatLimit) {
+			msgList = new ArrayList<>(msgList.subList(msgList.size() - currentChatLimit, msgList.size()));
 		}
 		latestMessages = new ArrayList<>(msgList);
 		if (isTestModeActive && !localTestMessages.isEmpty()) {
@@ -2116,6 +2185,9 @@ public class ChatActivity extends AppCompatActivity {
 			final String senderNotifKey = resolveNotifUserKey(uid, email);
 
 			HashMap<String, Object> liveProf = findUserProfile(uid, email);
+			if (liveProf == null && !senderNotifKey.isEmpty()) {
+				loadUserProfileIfNeeded(senderNotifKey);
+			}
 
 			final String authorName = (liveProf != null && liveProf.get("name") != null && !liveProf.get("name").toString().trim().isEmpty())
 				? liveProf.get("name").toString().trim()
@@ -2481,10 +2553,18 @@ public class ChatActivity extends AppCompatActivity {
 			messagesContainer.addView(itemOuterFrame);
 		}
 
+		final boolean shouldPreserve = preserveScrollOnNextRender;
+		final int prevH = scrollPrevHeight;
+		preserveScrollOnNextRender = false;
 		chatScrollView.post(new Runnable() {
 			@Override
 			public void run() {
-				chatScrollView.fullScroll(View.FOCUS_DOWN);
+				if (shouldPreserve && messagesContainer != null) {
+					int diff = Math.max(0, messagesContainer.getHeight() - prevH);
+					chatScrollView.scrollTo(0, diff);
+				} else {
+					chatScrollView.fullScroll(View.FOCUS_DOWN);
+				}
 			}
 		});
 	}

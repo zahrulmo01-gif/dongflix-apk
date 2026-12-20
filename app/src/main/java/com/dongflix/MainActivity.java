@@ -8398,7 +8398,7 @@ public class MainActivity extends AppCompatActivity {
 				}
 				FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users")
 					.orderByChild("exp")
-					.limitToLast(120)
+					.limitToLast(40)
 					.addListenerForSingleValueEvent(new ValueEventListener() {
 						@Override public void onDataChange(@NonNull DataSnapshot snapshot) {
 							cachedMentionUsers.clear();
@@ -10779,7 +10779,7 @@ public class MainActivity extends AppCompatActivity {
 
 		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
 			.getReference("users")
-			.limitToFirst(150)
+			.limitToFirst(40)
 			.addListenerForSingleValueEvent(new ValueEventListener() {
 				@Override public void onDataChange(@NonNull DataSnapshot snap) {
 					if (isFinishing() || isDestroyed()) return;
