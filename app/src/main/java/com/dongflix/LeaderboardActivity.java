@@ -393,7 +393,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 			return;
 		}
 		DatabaseReference usersRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users");
-		usersRef.orderByChild("exp").limitToLast(50).addListenerForSingleValueEvent(new ValueEventListener() {
+		usersRef.addListenerForSingleValueEvent(new ValueEventListener() {
 			@Override
 			public void onDataChange(@NonNull DataSnapshot snapshot) {
 				if (isFinishing() || isDestroyed()) return;

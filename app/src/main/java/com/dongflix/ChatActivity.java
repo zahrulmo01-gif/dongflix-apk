@@ -121,7 +121,6 @@ public class ChatActivity extends AppCompatActivity {
 
 	private static final int CHAT_PAGE_SIZE = 20;
 	private static final long FAST_TIMEOUT_MS = 2500L;
-	private int currentChatLimit = CHAT_PAGE_SIZE;
 	private boolean initialBottomScrollDone = false;
 	private boolean isLoadingOlderChat = false;
 	private boolean hasMoreOlderChat = true;
@@ -129,7 +128,9 @@ public class ChatActivity extends AppCompatActivity {
 	private boolean restoreExactScrollY = false;
 	private int scrollPrevHeight = 0;
 	private int scrollPrevY = 0;
+	private long lastLoadOlderAtMs = 0L;
 	private View olderLoadingRow;
+	private final java.util.LinkedHashMap<String, HashMap<String, Object>> olderMessagesMap = new java.util.LinkedHashMap<>();
 	private final java.util.HashSet<String> pendingUserProfileKeys = new java.util.HashSet<>();
 	private final java.util.HashSet<String> missingUserProfileKeys = new java.util.HashSet<>();
 
@@ -705,8 +706,9 @@ public class ChatActivity extends AppCompatActivity {
 			public void onScrollChanged() {
 				if (chatScrollView == null || messagesContainer == null) return;
 				if (!initialBottomScrollDone || isChatLoading || isLoadingOlderChat || !hasMoreOlderChat) return;
+				if (System.currentTimeMillis() - lastLoadOlderAtMs < 800L) return;
 				if (messagesContainer.getHeight() <= chatScrollView.getHeight()) return;
-				if (chatScrollView.getScrollY() <= 0 && latestMessages.size() >= currentChatLimit) {
+				if (chatScrollView.getScrollY() <= 0 && latestMessages.size() >= CHAT_PAGE_SIZE) {
 					loadOlderMessages();
 				}
 			}
@@ -2022,10 +2024,11 @@ public class ChatActivity extends AppCompatActivity {
 				if (isFinishing() || isDestroyed()) return;
 				clearFastLoadTimeout();
 				isChatLoading = false;
-				isLoadingOlderChat = false;
-				hideOlderLoadingRow();
 				stopChatShimmer();
-				hasMoreOlderChat = snapshot.getChildrenCount() >= currentChatLimit;
+				if (!olderMessagesMap.isEmpty()) {
+					restoreExactScrollY = initialBottomScrollDone;
+					scrollPrevY = chatScrollView != null ? chatScrollView.getScrollY() : 0;
+				}
 				renderSnapshotMessages(snapshot);
 			}
 
@@ -2033,23 +2036,77 @@ public class ChatActivity extends AppCompatActivity {
 			public void onCancelled(@NonNull DatabaseError error) {
 				clearFastLoadTimeout();
 				isChatLoading = false;
-				isLoadingOlderChat = false;
-				hideOlderLoadingRow();
 				stopChatShimmer();
 			}
 		};
-		liveChatRef.limitToLast(currentChatLimit).addValueEventListener(chatListener);
+		liveChatRef.limitToLast(CHAT_PAGE_SIZE).addValueEventListener(chatListener);
 	}
 
 	private void loadOlderMessages() {
-		if (isLoadingOlderChat || !hasMoreOlderChat || messagesContainer == null) return;
+		if (isLoadingOlderChat || !hasMoreOlderChat || messagesContainer == null || latestMessages.isEmpty()) return;
+		final String oldestKey = latestMessages.get(0).get("_id") != null
+			? latestMessages.get(0).get("_id").toString() : "";
+		if (oldestKey.isEmpty()) {
+			hasMoreOlderChat = false;
+			return;
+		}
 		isLoadingOlderChat = true;
-		restoreScrollTopByHeightDiff = true;
-		restoreExactScrollY = false;
-		scrollPrevHeight = messagesContainer.getHeight();
+		lastLoadOlderAtMs = System.currentTimeMillis();
 		showOlderLoadingRow();
-		currentChatLimit += CHAT_PAGE_SIZE;
-		startListeningMessages();
+
+		liveChatRef.orderByKey().endAt(oldestKey).limitToLast(CHAT_PAGE_SIZE + 1)
+			.addListenerForSingleValueEvent(new ValueEventListener() {
+				@Override
+				public void onDataChange(@NonNull DataSnapshot snapshot) {
+					if (isFinishing() || isDestroyed()) return;
+					hideOlderLoadingRow();
+					int added = 0;
+					for (DataSnapshot child : snapshot.getChildren()) {
+						String id = child.getKey();
+						if (id == null || id.equals(oldestKey) || olderMessagesMap.containsKey(id)) continue;
+						Object raw = child.getValue();
+						if (raw instanceof Map) {
+							HashMap<String, Object> m = new HashMap<>();
+							for (Map.Entry<?, ?> e : ((Map<?, ?>) raw).entrySet()) {
+								if (e.getKey() != null) m.put(e.getKey().toString(), e.getValue());
+							}
+							m.put("_id", id);
+							olderMessagesMap.put(id, m);
+							added++;
+						}
+					}
+					if (added == 0 || snapshot.getChildrenCount() <= 1) {
+						hasMoreOlderChat = false;
+						isLoadingOlderChat = false;
+						return;
+					}
+					hasMoreOlderChat = added >= CHAT_PAGE_SIZE;
+					java.util.LinkedHashMap<String, HashMap<String, Object>> merged = new java.util.LinkedHashMap<>(olderMessagesMap);
+					for (HashMap<String, Object> cur : latestMessages) {
+						String id = cur.get("_id") != null ? cur.get("_id").toString() : "";
+						if (!id.isEmpty()) merged.put(id, cur);
+					}
+					List<HashMap<String, Object>> combined = new ArrayList<>(merged.values());
+					Collections.sort(combined, new Comparator<HashMap<String, Object>>() {
+						@Override
+						public int compare(HashMap<String, Object> a, HashMap<String, Object> b) {
+							return Long.compare(parseLongVal(a.get("timestamp")), parseLongVal(b.get("timestamp")));
+						}
+					});
+					latestMessages = combined;
+					scrollPrevHeight = messagesContainer.getHeight();
+					restoreScrollTopByHeightDiff = true;
+					restoreExactScrollY = false;
+					isLoadingOlderChat = false;
+					renderMessages(latestMessages);
+				}
+
+				@Override
+				public void onCancelled(@NonNull DatabaseError error) {
+					isLoadingOlderChat = false;
+					hideOlderLoadingRow();
+				}
+			});
 	}
 
 	private void showOlderLoadingRow() {
@@ -2082,29 +2139,28 @@ public class ChatActivity extends AppCompatActivity {
 	}
 
 	private void renderSnapshotMessages(@NonNull DataSnapshot snapshot) {
-		List<HashMap<String, Object>> msgList = new ArrayList<>();
+		java.util.LinkedHashMap<String, HashMap<String, Object>> merged = new java.util.LinkedHashMap<>(olderMessagesMap);
 		if (snapshot.exists()) {
 			for (DataSnapshot child : snapshot.getChildren()) {
+				String id = child.getKey();
 				Object raw = child.getValue();
-				if (raw instanceof Map) {
+				if (id != null && raw instanceof Map) {
 					HashMap<String, Object> m = new HashMap<>();
 					for (Map.Entry<?, ?> e : ((Map<?, ?>) raw).entrySet()) {
 						if (e.getKey() != null) m.put(e.getKey().toString(), e.getValue());
 					}
-					m.put("_id", child.getKey());
-					msgList.add(m);
+					m.put("_id", id);
+					merged.put(id, m);
 				}
 			}
 		}
+		List<HashMap<String, Object>> msgList = new ArrayList<>(merged.values());
 		Collections.sort(msgList, new Comparator<HashMap<String, Object>>() {
 			@Override
 			public int compare(HashMap<String, Object> a, HashMap<String, Object> b) {
 				return Long.compare(parseLongVal(a.get("timestamp")), parseLongVal(b.get("timestamp")));
 			}
 		});
-		if (msgList.size() > currentChatLimit) {
-			msgList = new ArrayList<>(msgList.subList(msgList.size() - currentChatLimit, msgList.size()));
-		}
 		latestMessages = new ArrayList<>(msgList);
 		if (isTestModeActive && !localTestMessages.isEmpty()) {
 			List<HashMap<String, Object>> combined = new ArrayList<>(msgList);
