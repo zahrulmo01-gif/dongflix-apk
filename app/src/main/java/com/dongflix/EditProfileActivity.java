@@ -978,6 +978,10 @@ public class EditProfileActivity extends AppCompatActivity {
 					currentNameColor = hex;
 					if (userNodeRef != null) {
 						userNodeRef.child("nameColor").setValue(hex);
+						if (currentUserKey != null && !currentUserKey.isEmpty()) {
+							FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+								.getReference("users_public").child(currentUserKey).child("nameColor").setValue(hex);
+						}
 						setResult(RESULT_OK);
 					}
 					bindAllProfileFields();
@@ -1121,8 +1125,10 @@ public class EditProfileActivity extends AppCompatActivity {
 
 	private void saveProfileFieldToFirebase(final String fieldKey, final String value) {
 		if (userNodeRef == null) return;
+		final String safeValue = (value != null && ("photoURL".equals(fieldKey) || "bannerUrl".equals(fieldKey) || "bannerURL".equals(fieldKey)) && value.trim().startsWith("data:image"))
+			? "" : value;
 		Map<String, Object> updates = new HashMap<>();
-		updates.put(fieldKey, value);
+		updates.put(fieldKey, safeValue);
 		updates.put("email", currentEmail);
 
 		userNodeRef.updateChildren(updates).addOnCompleteListener(new OnCompleteListener<Void>() {
@@ -1130,12 +1136,20 @@ public class EditProfileActivity extends AppCompatActivity {
 			public void onComplete(@NonNull Task<Void> task) {
 				if (isFinishing() || isDestroyed()) return;
 				if (task.isSuccessful()) {
-					if ("name".equals(fieldKey)) currentName = value;
-					else if ("username".equals(fieldKey)) currentUsername = value;
-					else if ("bio".equals(fieldKey)) currentBio = value;
-					else if ("photoURL".equals(fieldKey)) currentPhotoUrl = value;
-					else if ("bannerUrl".equals(fieldKey)) currentBannerUrl = value;
-					else if ("avatarFrame".equals(fieldKey)) currentFrameUrl = value;
+					if (currentUserKey != null && !currentUserKey.isEmpty()
+						&& ("name".equals(fieldKey) || "username".equals(fieldKey)
+							|| "photoURL".equals(fieldKey) || "bannerUrl".equals(fieldKey)
+							|| "bannerURL".equals(fieldKey) || "avatarFrame".equals(fieldKey)
+							|| "status".equals(fieldKey) || "nameColor".equals(fieldKey))) {
+						FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+							.getReference("users_public").child(currentUserKey).child(fieldKey).setValue(safeValue);
+					}
+					if ("name".equals(fieldKey)) currentName = safeValue;
+					else if ("username".equals(fieldKey)) currentUsername = safeValue;
+					else if ("bio".equals(fieldKey)) currentBio = safeValue;
+					else if ("photoURL".equals(fieldKey)) currentPhotoUrl = safeValue;
+					else if ("bannerUrl".equals(fieldKey)) currentBannerUrl = safeValue;
+					else if ("avatarFrame".equals(fieldKey)) currentFrameUrl = safeValue;
 
 					bindAllProfileFields();
 					setResult(RESULT_OK);

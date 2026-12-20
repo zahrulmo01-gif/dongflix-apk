@@ -3429,7 +3429,13 @@ public class ChatActivity extends AppCompatActivity {
 				return com.google.firebase.database.Transaction.success(currentData);
 			}
 			@Override
-			public void onComplete(DatabaseError error, boolean committed, DataSnapshot currentData) {}
+			public void onComplete(DatabaseError error, boolean committed, DataSnapshot currentData) {
+				if (committed && currentData != null) {
+					FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+						.getReference("users_public").child(key).child("exp")
+						.setValue(parseLongVal(currentData.child("exp").getValue()));
+				}
+			}
 		});
 	}
 

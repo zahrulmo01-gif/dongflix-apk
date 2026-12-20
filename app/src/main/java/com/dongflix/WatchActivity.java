@@ -2685,6 +2685,8 @@ public class WatchActivity extends AppCompatActivity {
 			public void onComplete(DatabaseError error, boolean committed, DataSnapshot currentData) {
 				if (committed && currentData != null) {
 					long updatedExp = parseLongSafe(currentData.child("exp").getValue(), 0L);
+					FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+						.getReference("users_public").child(key).child("exp").setValue(updatedExp);
 					HashMap<String, String> prof = userProfileMap.get(key);
 					if (prof != null) {
 						prof.put("exp", String.valueOf(updatedExp));
