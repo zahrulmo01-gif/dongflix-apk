@@ -864,16 +864,16 @@ public class MainActivity extends AppCompatActivity {
 	private int mapSlotToNavTab(int slot) {
 		if (slot == 0) return 0; // Beranda
 		if (slot == 1) return 1; // Jelajahi
-		if (slot == 2) return 2; // Pustaka
-		if (slot == 3) return 4; // Feed (di sebelah kiri Akun)
+		if (slot == 2) return 4; // Fliix
+		if (slot == 3) return 2; // Pustaka (di sebelah kiri Akun)
 		return 3; // Akun
 	}
 
 	private int mapNavTabToSlot(int tabIdx) {
 		if (tabIdx == 0) return 0;
 		if (tabIdx == 1) return 1;
-		if (tabIdx == 2) return 2;
-		if (tabIdx == 4) return 3;
+		if (tabIdx == 4) return 2;
+		if (tabIdx == 2) return 3;
 		return 4;
 	}
 

@@ -66,6 +66,7 @@ import org.json.JSONObject;
 public class QrisDonationHelper {
 
 	public static final int REQ_PICK_DONATION_PROOF = 790;
+	public static String activeOrderId = "";
 	public static final String MERCHANT_DISPLAY_NAME = "RZ CELL - TELECOMMUNICATION";
 	public static final String MERCHANT_NMID = "ID1026659735785";
 	private static final int MAX_OCR_DIMENSION = 1800;
@@ -612,11 +613,16 @@ public class QrisDonationHelper {
 		final String dateStr = new SimpleDateFormat("dd MMM yyyy, HH:mm", new Locale("id", "ID")).format(new Date(now));
 
 		final DatabaseReference userRef = FirebaseDatabase.getInstance().getReference("users").child(userKey);
-		DatabaseReference donationItemRef = userRef.child("donations").push();
+		final String existingOrderId = activeOrderId != null ? activeOrderId.trim() : "";
+		activeOrderId = "";
+		DatabaseReference donationItemRef = !existingOrderId.isEmpty()
+			? userRef.child("donations").child(existingOrderId)
+			: userRef.child("donations").push();
 		String donationId = donationItemRef.getKey() != null ? donationItemRef.getKey() : String.valueOf(now);
 
 		Map<String, Object> record = new HashMap<>();
 		record.put("id", donationId);
+		record.put("orderId", donationId);
 		record.put("nominal", nominal);
 		record.put("timestamp", now);
 		record.put("status", status);
@@ -628,7 +634,7 @@ public class QrisDonationHelper {
 		record.put("merchantMatched", check.merchantMatched);
 		record.put("nominalMatched", check.nominalMatched);
 		record.put("dateMatched", check.dateMatched);
-		donationItemRef.setValue(record);
+		donationItemRef.updateChildren(record);
 		if ("pending".equals(status)) {
 			Map<String, Object> pendingEntry = new HashMap<>();
 			pendingEntry.put("userKey", userKey);

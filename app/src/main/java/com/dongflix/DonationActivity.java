@@ -1225,7 +1225,7 @@ public class DonationActivity extends AppCompatActivity {
 	private void createPendingDonationAndOpenReceipt() {
 		long now = System.currentTimeMillis();
 		currentOrderId = String.valueOf(now % 1000000L);
-		currentExpiresAt = now + (3L * 60L * 60L * 1000L);
+		currentExpiresAt = now + (24L * 60L * 60L * 1000L);
 
 		if (userKey != null && !userKey.trim().isEmpty()) {
 			HashMap<String, Object> pending = new HashMap<>();
@@ -1245,7 +1245,7 @@ public class DonationActivity extends AppCompatActivity {
 	private void openReceiptView(String orderId, long nominal, long expiresAt) {
 		currentOrderId = orderId;
 		selectedNominal = nominal;
-		currentExpiresAt = expiresAt > 0 ? expiresAt : (System.currentTimeMillis() + 3L * 60L * 60L * 1000L);
+		currentExpiresAt = expiresAt > 0 ? expiresAt : (System.currentTimeMillis() + 24L * 60L * 60L * 1000L);
 		updateQrCode();
 		if (tvDetailTotal != null) tvDetailTotal.setText(QrisDonationHelper.formatRupiah(selectedNominal));
 		if (tvDetailAmountRow != null) tvDetailAmountRow.setText(QrisDonationHelper.formatRupiah(selectedNominal));
@@ -1734,6 +1734,7 @@ public class DonationActivity extends AppCompatActivity {
 			}
 			if (uploadProgress != null) uploadProgress.setVisibility(View.VISIBLE);
 			if (tvUploadLabel != null) tvUploadLabel.setText("Memverifikasi...");
+			QrisDonationHelper.activeOrderId = currentOrderId;
 			QrisDonationHelper.processDonationReceipt(
 				this, imgUri, userKey, displayName, userEmail, selectedNominal,
 				new QrisDonationHelper.VerificationCallback() {
