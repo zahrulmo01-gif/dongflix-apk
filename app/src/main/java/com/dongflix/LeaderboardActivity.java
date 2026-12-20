@@ -551,19 +551,34 @@ public class LeaderboardActivity extends AppCompatActivity {
 		final String[] options = new String[]{"EXP", "Watch", "Donasi"};
 		for (final String opt : options) {
 			boolean selected = opt.equals(activeMetric);
-			TextView tvOpt = new TextView(this);
-			tvOpt.setText(selected ? "✓  " + opt : "    " + opt);
-			tvOpt.setTextColor(selected ? Color.parseColor("#38BDF8") : Color.WHITE);
-			tvOpt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-			tvOpt.setTypeface(getOutfitTypeface(), selected ? Typeface.NORMAL : Typeface.NORMAL);
-			tvOpt.setPadding((int) (12 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
+			LinearLayout row = new LinearLayout(this);
+			row.setOrientation(LinearLayout.HORIZONTAL);
+			row.setGravity(Gravity.CENTER_VERTICAL);
+			row.setPadding((int) (12 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
 			if (selected) {
 				GradientDrawable selBg = new GradientDrawable();
 				selBg.setColor(Color.parseColor("#1A38BDF8"));
 				selBg.setCornerRadius(10 * d);
-				tvOpt.setBackground(selBg);
+				row.setBackground(selBg);
 			}
-			tvOpt.setOnClickListener(new View.OnClickListener() {
+
+			TextView tvOpt = new TextView(this);
+			tvOpt.setText(opt);
+			tvOpt.setTextColor(selected ? Color.parseColor("#38BDF8") : Color.WHITE);
+			tvOpt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+			tvOpt.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			tvOpt.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+			row.addView(tvOpt);
+
+			if (selected) {
+				ImageView ivCheck = new ImageView(this);
+				ivCheck.setLayoutParams(new LinearLayout.LayoutParams((int) (16 * d), (int) (16 * d)));
+				ivCheck.setImageResource(R.drawable.ic_check);
+				ivCheck.setColorFilter(Color.parseColor("#38BDF8"), PorterDuff.Mode.SRC_IN);
+				row.addView(ivCheck);
+			}
+
+			row.setOnClickListener(new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
 					activeMetric = opt;
@@ -572,7 +587,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 					popup.dismiss();
 				}
 			});
-			menuLayout.addView(tvOpt);
+			menuLayout.addView(row);
 		}
 		popup.showAsDropDown(anchor, 0, (int) (6 * d));
 	}

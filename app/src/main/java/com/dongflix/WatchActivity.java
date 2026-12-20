@@ -1681,13 +1681,20 @@ public class WatchActivity extends AppCompatActivity {
 						cBg.setShape(GradientDrawable.OVAL);
 						cBg.setColor(Color.parseColor("#38BDF8"));
 						badge.setBackground(cBg);
-						badge.setText("✓");
-						badge.setTextColor(Color.parseColor("#111318"));
+						badge.setText("");
+						Drawable ck = getResources().getDrawable(R.drawable.ic_check).mutate();
+						ck.setColorFilter(Color.parseColor("#111318"), PorterDuff.Mode.SRC_IN);
+						int sz = (int) (12 * d);
+						ck.setBounds(0, 0, sz, sz);
+						badge.setCompoundDrawables(ck, null, null, null);
+						badge.setPadding((int) (3 * d), 0, 0, 0);
 					} else {
 						GradientDrawable cBg = new GradientDrawable();
 						cBg.setShape(GradientDrawable.OVAL);
 						cBg.setColor(Color.parseColor("#1E222B"));
 						badge.setBackground(cBg);
+						badge.setCompoundDrawables(null, null, null, null);
+						badge.setPadding(0, 0, 0, 0);
 						badge.setText("");
 					}
 				}
@@ -3192,12 +3199,11 @@ public class WatchActivity extends AppCompatActivity {
 					row.addView(tvOpt);
 
 					if (active) {
-						TextView tvCheck = new TextView(WatchActivity.this);
-						tvCheck.setText("✓");
-						tvCheck.setTextColor(Color.parseColor("#38BDF8"));
-						tvCheck.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-						tvCheck.setTypeface(FontHelper.getBold(WatchActivity.this));
-						row.addView(tvCheck);
+						ImageView ivCheck = new ImageView(WatchActivity.this);
+						ivCheck.setLayoutParams(new LinearLayout.LayoutParams((int) (16 * d), (int) (16 * d)));
+						ivCheck.setImageResource(R.drawable.ic_check);
+						ivCheck.setColorFilter(Color.parseColor("#38BDF8"), PorterDuff.Mode.SRC_IN);
+						row.addView(ivCheck);
 					}
 
 					row.setOnClickListener(new View.OnClickListener() {
@@ -5741,6 +5747,8 @@ public class WatchActivity extends AppCompatActivity {
 					playerHandler.removeCallbacks(progressLoop);
 					playerHandler.post(progressLoop);
 				}
+				attachBufferingListenerToPlayer(mediaPlayer);
+				resetControlsTimer();
 			} catch (Exception ignored) {}
 		}
 	}
@@ -6508,19 +6516,18 @@ public class WatchActivity extends AppCompatActivity {
 			itemRow.addView(tvName);
 
 			if (isSelected) {
-				TextView checkCircle = new TextView(this);
-				LinearLayout.LayoutParams checkLp = new LinearLayout.LayoutParams((int)(20 * d), (int)(20 * d));
-				checkCircle.setLayoutParams(checkLp);
-				checkCircle.setGravity(Gravity.CENTER);
-				checkCircle.setText("✓");
-				checkCircle.setTextColor(Color.parseColor("#111318"));
-				checkCircle.setTextSize(11f);
-				checkCircle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-
+				FrameLayout checkCircle = new FrameLayout(this);
+				checkCircle.setLayoutParams(new LinearLayout.LayoutParams((int)(20 * d), (int)(20 * d)));
 				GradientDrawable circleBg = new GradientDrawable();
 				circleBg.setShape(GradientDrawable.OVAL);
 				circleBg.setColor(Color.parseColor("#38BDF8"));
 				checkCircle.setBackground(circleBg);
+
+				ImageView ivCheck = new ImageView(this);
+				ivCheck.setLayoutParams(new FrameLayout.LayoutParams((int)(13 * d), (int)(13 * d), Gravity.CENTER));
+				ivCheck.setImageResource(R.drawable.ic_check);
+				ivCheck.setColorFilter(Color.parseColor("#111318"), PorterDuff.Mode.SRC_IN);
+				checkCircle.addView(ivCheck);
 
 				itemRow.addView(checkCircle);
 			}
@@ -7135,6 +7142,8 @@ public class WatchActivity extends AppCompatActivity {
 				playerHandler.removeCallbacks(progressLoop);
 				playerHandler.post(progressLoop);
 			}
+			attachBufferingListenerToPlayer(mediaPlayer);
+			resetControlsTimer();
 			return;
 		}
 		if (incomingSlug != null && !incomingSlug.trim().isEmpty() && !incomingSlug.trim().equals(currentSlug)) {
@@ -7508,6 +7517,38 @@ public class WatchActivity extends AppCompatActivity {
 		} else {
 			btnQuality.setText(activeRes);
 		}
+	}
+
+	private void applyBufferPercentToSeekBars(MediaPlayer mp, int percent) {
+		if (mp == null || percent < 0) return;
+		try {
+			int duration = mp.getDuration();
+			if (duration > 0 && playerSeekBar != null) {
+				int cacheMillis = (int) ((duration * (long) percent) / 100L);
+				playerSeekBar.setSecondaryProgress(cacheMillis);
+				playerSeekBar.invalidate();
+			}
+			if (miniVideoProgressBar != null) {
+				miniVideoProgressBar.setSecondaryProgress(percent * 10);
+				miniVideoProgressBar.invalidate();
+			}
+		} catch (Exception ignored) {}
+	}
+
+	private void attachBufferingListenerToPlayer(final MediaPlayer mp) {
+		if (mp == null) return;
+		int savedPct = DongflixPlayerManager.getInstance().lastBufferPercent;
+		if (savedPct > 0) {
+			applyBufferPercentToSeekBars(mp, savedPct);
+		}
+		mp.setOnBufferingUpdateListener(new MediaPlayer.OnBufferingUpdateListener() {
+			@Override
+			public void onBufferingUpdate(MediaPlayer player, int percent) {
+				if (isFinishing() || isDestroyed() || player != mediaPlayer) return;
+				DongflixPlayerManager.getInstance().lastBufferPercent = percent;
+				applyBufferPercentToSeekBars(player, percent);
+			}
+		});
 	}
 
 	public void resetControlsTimer() {
@@ -7953,24 +7994,8 @@ public class WatchActivity extends AppCompatActivity {
 						}
 					});
 
-					mpInstance.setOnBufferingUpdateListener(new MediaPlayer.OnBufferingUpdateListener() {
-						@Override
-						public void onBufferingUpdate(MediaPlayer mp, int percent) {
-							if (playToken != extractionRequestToken) return;
-							try {
-								int duration = mp.getDuration();
-								if (duration > 0 && playerSeekBar != null) {
-									int cacheMillis = (int) ((duration * (long) percent) / 100);
-									playerSeekBar.setSecondaryProgress(cacheMillis);
-									playerSeekBar.invalidate();
-								}
-								if (miniVideoProgressBar != null) {
-									miniVideoProgressBar.setSecondaryProgress(percent * 10);
-									miniVideoProgressBar.invalidate();
-								}
-							} catch (Exception ignored) {}
-						}
-					});
+					DongflixPlayerManager.getInstance().lastBufferPercent = 0;
+					attachBufferingListenerToPlayer(mpInstance);
 
 					mpInstance.setOnInfoListener(new MediaPlayer.OnInfoListener() {
 						@Override

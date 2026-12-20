@@ -66,6 +66,7 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 	private TextView tvRecentCount;
 	private LinearLayout recentListContainer;
 	private RecyclerView rvBaruTayang;
+	private RecyclerView rvDonghuaPopuler;
 	private ShimmerHelper shimmerHelper;
 
 	private ArrayList<HashMap<String, Object>> catalogList = new ArrayList<>();
@@ -410,6 +411,37 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 		rvBaruTayang.setNestedScrollingEnabled(false);
 		discContent.addView(rvBaruTayang);
 
+		// 5. Donghua Populer (di bawah Baru Tayang)
+		LinearLayout popHead = new LinearLayout(this);
+		popHead.setOrientation(LinearLayout.HORIZONTAL);
+		popHead.setGravity(Gravity.CENTER_VERTICAL);
+		LinearLayout.LayoutParams phLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		phLp.topMargin = (int) (22 * d);
+		phLp.bottomMargin = (int) (10 * d);
+		popHead.setLayoutParams(phLp);
+
+		TextView tvPopTitle = new TextView(this);
+		tvPopTitle.setText("Donghua Populer");
+		tvPopTitle.setTextColor(Color.WHITE);
+		tvPopTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
+		tvPopTitle.setTypeface(outfitFont, Typeface.BOLD);
+		popHead.addView(tvPopTitle);
+
+		TextView tvPopSub = new TextView(this);
+		tvPopSub.setText("  paling banyak ditonton");
+		tvPopSub.setTextColor(Color.parseColor("#64748B"));
+		tvPopSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tvPopSub.setTypeface(outfitFont, Typeface.NORMAL);
+		popHead.addView(tvPopSub);
+		discContent.addView(popHead);
+
+		rvDonghuaPopuler = new RecyclerView(this);
+		rvDonghuaPopuler.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
+		rvDonghuaPopuler.setNestedScrollingEnabled(false);
+		discContent.addView(rvDonghuaPopuler);
+
 		discoveryScroll.addView(discContent);
 		root.addView(discoveryScroll);
 
@@ -534,6 +566,7 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 			}
 		} catch (Exception ignored) {}
 		bindBaruTayang();
+		bindDonghuaPopuler();
 		refreshSearchState();
 	}
 
@@ -543,6 +576,32 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 			catalogList.subList(0, Math.min(14, catalogList.size()))
 		);
 		rvBaruTayang.setAdapter(new DonghuaCardAdapter(slice, true, false));
+	}
+
+	private void bindDonghuaPopuler() {
+		if (rvDonghuaPopuler == null) return;
+		ArrayList<HashMap<String, Object>> pop = new ArrayList<>(catalogList);
+		Collections.sort(pop, new java.util.Comparator<HashMap<String, Object>>() {
+			@Override public int compare(HashMap<String, Object> a, HashMap<String, Object> b) {
+				long vA = parseSearchNum(a != null ? a.get("views") : null);
+				long vB = parseSearchNum(b != null ? b.get("views") : null);
+				return Long.compare(vB, vA);
+			}
+		});
+		final ArrayList<HashMap<String, Object>> slice = new ArrayList<>(
+			pop.subList(0, Math.min(14, pop.size()))
+		);
+		rvDonghuaPopuler.setAdapter(new DonghuaCardAdapter(slice, true, false));
+	}
+
+	private long parseSearchNum(Object o) {
+		if (o == null) return 0L;
+		try {
+			String s = String.valueOf(o).replaceAll("[^0-9]", "");
+			return s.isEmpty() ? 0L : Long.parseLong(s);
+		} catch (Exception e) {
+			return 0L;
+		}
 	}
 
 	private void refreshSearchState() {
@@ -936,7 +995,7 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 
 			holder.itemView.setOnClickListener(new View.OnClickListener() {
 				@Override public void onClick(View v) {
-					if (saveQueryOnClick && inputSearch.getText() != null) {
+					if (saveQueryOnClick && inputSearch != null && inputSearch.getText() != null) {
 						String q = inputSearch.getText().toString().trim();
 						if (!q.isEmpty()) addRecentQuery(q);
 					}

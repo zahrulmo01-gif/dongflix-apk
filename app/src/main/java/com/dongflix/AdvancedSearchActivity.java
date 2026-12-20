@@ -338,10 +338,45 @@ public class AdvancedSearchActivity extends AppCompatActivity {
 		pbLoadMore.setVisibility(View.GONE);
 		scrollContent.addView(pbLoadMore);
 
+		FrameLayout scrollWrap = new FrameLayout(this);
+		scrollWrap.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+		));
+		scrollView.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+		));
+
+		final FrameLayout btnOnTop = new FrameLayout(this);
+		int topSz = (int) (44 * d);
+		FrameLayout.LayoutParams otLp = new FrameLayout.LayoutParams(topSz, topSz, Gravity.BOTTOM | Gravity.END);
+		otLp.setMargins(0, 0, (int) (18 * d), (int) (22 * d));
+		btnOnTop.setLayoutParams(otLp);
+		GradientDrawable otBg = new GradientDrawable();
+		otBg.setShape(GradientDrawable.OVAL);
+		otBg.setColor(accentColor);
+		otBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#33FFFFFF"));
+		btnOnTop.setBackground(otBg);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			btnOnTop.setElevation(8f * d);
+		}
+		ImageView ivUp = new ImageView(this);
+		ivUp.setLayoutParams(new FrameLayout.LayoutParams((int) (18 * d), (int) (18 * d), Gravity.CENTER));
+		ivUp.setImageResource(R.drawable.ic_back_arrow);
+		ivUp.setRotation(90f);
+		ivUp.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+		btnOnTop.addView(ivUp);
+		btnOnTop.setVisibility(View.GONE);
+		btnOnTop.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				scrollView.smoothScrollTo(0, 0);
+			}
+		});
+
 		scrollView.addView(scrollContent);
 		scrollView.setOnScrollChangeListener(new NestedScrollView.OnScrollChangeListener() {
 			@Override
 			public void onScrollChange(NestedScrollView v, int scrollX, int scrollY, int oldScrollX, int oldScrollY) {
+				btnOnTop.setVisibility(scrollY > (int) (260 * d) ? View.VISIBLE : View.GONE);
 				if (scrollY <= oldScrollY || isLoadingMore) return;
 				if (visibleLimit >= filteredList.size()) return;
 				View child = v.getChildAt(0);
@@ -351,7 +386,9 @@ public class AdvancedSearchActivity extends AppCompatActivity {
 			}
 		});
 
-		root.addView(scrollView);
+		scrollWrap.addView(scrollView);
+		scrollWrap.addView(btnOnTop);
+		root.addView(scrollWrap);
 		setContentView(root);
 		refreshAllChipVisuals();
 	}

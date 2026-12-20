@@ -1690,30 +1690,45 @@ public class SettingsActivity extends AppCompatActivity {
 		int accent = ThemeAccentHelper.getPrimaryColor(this);
 		for (final String opt : options) {
 			boolean isSel = opt.equalsIgnoreCase(activeOption);
-			TextView tvOpt = new TextView(this);
-			tvOpt.setText(isSel ? (opt + "  ✓") : opt);
-			tvOpt.setTextColor(isSel ? Color.WHITE : Color.parseColor("#CBD5E1"));
-			tvOpt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-			tvOpt.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-			tvOpt.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
+			LinearLayout optRow = new LinearLayout(this);
+			optRow.setOrientation(LinearLayout.HORIZONTAL);
+			optRow.setGravity(Gravity.CENTER_VERTICAL);
+			optRow.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
 			GradientDrawable optBg = new GradientDrawable();
 			optBg.setCornerRadius(14 * d);
 			optBg.setColor(isSel ? Color.argb(45, Color.red(accent), Color.green(accent), Color.blue(accent)) : Color.parseColor("#181C26"));
 			if (isSel) optBg.setStroke(Math.max(1, (int) (1 * d)), accent);
-			tvOpt.setBackground(optBg);
+			optRow.setBackground(optBg);
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 			);
 			lp.bottomMargin = (int) (8 * d);
-			tvOpt.setLayoutParams(lp);
-			tvOpt.setOnClickListener(new View.OnClickListener() {
+			optRow.setLayoutParams(lp);
+
+			TextView tvOpt = new TextView(this);
+			tvOpt.setText(opt);
+			tvOpt.setTextColor(isSel ? Color.WHITE : Color.parseColor("#CBD5E1"));
+			tvOpt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+			tvOpt.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			tvOpt.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+			optRow.addView(tvOpt);
+
+			if (isSel) {
+				ImageView ivCheck = new ImageView(this);
+				ivCheck.setLayoutParams(new LinearLayout.LayoutParams((int) (18 * d), (int) (18 * d)));
+				ivCheck.setImageResource(R.drawable.ic_check);
+				ivCheck.setColorFilter(accent, PorterDuff.Mode.SRC_IN);
+				optRow.addView(ivCheck);
+			}
+
+			optRow.setOnClickListener(new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
 					sheet.dismiss();
 					listener.onPick(opt);
 				}
 			});
-			root.addView(tvOpt);
+			root.addView(optRow);
 		}
 
 		sheet.setContentView(root);
@@ -1847,11 +1862,11 @@ public class SettingsActivity extends AppCompatActivity {
 			row.addView(tvName);
 
 			if (isSel) {
-				TextView tvActive = new TextView(this);
-				tvActive.setText("✓");
-				tvActive.setTextColor(accent);
-				tvActive.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-				row.addView(tvActive);
+				ImageView ivCheck = new ImageView(this);
+				ivCheck.setLayoutParams(new LinearLayout.LayoutParams((int) (18 * d), (int) (18 * d)));
+				ivCheck.setImageResource(R.drawable.ic_check);
+				ivCheck.setColorFilter(accent, PorterDuff.Mode.SRC_IN);
+				row.addView(ivCheck);
 			} else if (isLocked) {
 				ImageView ivLock = new ImageView(this);
 				ivLock.setImageResource(android.R.drawable.ic_lock_lock);

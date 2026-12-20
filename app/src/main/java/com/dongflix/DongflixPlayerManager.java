@@ -54,6 +54,7 @@ public class DongflixPlayerManager {
 	public boolean userPausedMiniPlayer = false;
 	public int anchorPlaybackPosMs = -1;
 	public long anchorElapsedMs = 0L;
+	public int lastBufferPercent = 0;
 	private TextureView sharedMiniTexture;
 	private Surface sharedMiniSurface;
 	private android.support.v4.media.session.MediaSessionCompat mediaSession;
