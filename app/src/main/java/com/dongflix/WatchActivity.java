@@ -3160,6 +3160,8 @@ public class WatchActivity extends AppCompatActivity {
 		}
 
 		sheet.setContentView(root);
+		View bs = sheet.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+		if (bs != null) bs.setBackgroundColor(Color.TRANSPARENT);
 		sheet.show();
 	}
 
@@ -5772,6 +5774,8 @@ public class WatchActivity extends AppCompatActivity {
 			}
 			refreshDownloadButtonForCurrentEpisode();
 		} else if (localFilePath != null && !localFilePath.trim().isEmpty()) {
+			// Hentikan miniplayer aktif saat memutar video mode offline
+			mgr.stopAndCloseEverything(this);
 			isResumingFromMiniPlayer = false;
 			initialEpisodeStarted = true;
 			detailTitle = (localTitle != null && !localTitle.trim().isEmpty()) ? localTitle.trim() : "Video Offline";
@@ -5781,6 +5785,8 @@ public class WatchActivity extends AppCompatActivity {
 			}
 			if (textJudul != null) textJudul.setText(detailTitle);
 			currentPlayingUrl = localFilePath.trim();
+			final int savedOfflinePos = getSharedPreferences("dongflix_offline_progress", MODE_PRIVATE)
+				.getInt("pos_" + currentPlayingUrl, 0);
 			View postRoot = playerTextureView != null ? playerTextureView : rootWatchView;
 			if (postRoot != null) {
 				postRoot.post(new Runnable() {
@@ -5796,7 +5802,7 @@ public class WatchActivity extends AppCompatActivity {
 						if (btnFullscreenEpisodes != null && isFullscreenOnly) {
 							btnFullscreenEpisodes.setVisibility(View.GONE);
 						}
-						playVideoUrl(currentPlayingUrl, 0);
+						playVideoUrl(currentPlayingUrl, savedOfflinePos);
 					}
 				});
 			}
@@ -7113,8 +7119,36 @@ public class WatchActivity extends AppCompatActivity {
 		);
 	}
 
+	private boolean isOfflineLocalPlayback() {
+		String lp = getIntent() != null ? getIntent().getStringExtra("local_file_path") : null;
+		return (getIntent() != null && getIntent().getBooleanExtra("fullscreen_only", false))
+			|| (lp != null && !lp.trim().isEmpty());
+	}
+
+	private void saveOfflineProgressIfNeeded() {
+		if (!isOfflineLocalPlayback() || mediaPlayer == null || currentPlayingUrl == null || currentPlayingUrl.isEmpty()) return;
+		try {
+			int pos = mediaPlayer.getCurrentPosition();
+			int dur = mediaPlayer.getDuration();
+			if (pos > 0) {
+				int toSave = (dur > 0 && pos >= dur - 5000) ? 0 : pos;
+				getSharedPreferences("dongflix_offline_progress", MODE_PRIVATE)
+					.edit()
+					.putInt("pos_" + currentPlayingUrl, toSave)
+					.putInt("dur_" + currentPlayingUrl, Math.max(0, dur))
+					.apply();
+			}
+		} catch (Exception ignored) {}
+	}
+
 	private void minimizeToMiniPlayer() {
 		clearCommentInputFocus();
+		if (isOfflineLocalPlayback()) {
+			saveOfflineProgressIfNeeded();
+			DongflixPlayerManager.getInstance().stopAndCloseEverything(this);
+			finish();
+			return;
+		}
 		if (!getSharedPreferences("dongflix_prefs", MODE_PRIVATE).getBoolean("mini_player_enabled", true)) {
 			DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
 		mgr.cachedDetailSlug = currentSlug;
@@ -7149,6 +7183,7 @@ public class WatchActivity extends AppCompatActivity {
 			mgr.cachedEpisodeList = new ArrayList<>(episodeList);
 		}
 		if (mediaPlayer != null) {
+			saveOfflineProgressIfNeeded();
 			try {
 				saveWatchHistoryToFirebase(mediaPlayer.getCurrentPosition(), mediaPlayer.getDuration(), true);
 			} catch (Exception ignored) {}
@@ -7318,6 +7353,7 @@ public class WatchActivity extends AppCompatActivity {
 	@Override
 	public void onUserLeaveHint() {
 		super.onUserLeaveHint();
+		if (isOfflineLocalPlayback()) return;
 		boolean pipEnabled = getSharedPreferences("dongflix_prefs", MODE_PRIVATE).getBoolean("pip_enabled", false);
 		if (pipEnabled
 				&& Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
@@ -7412,6 +7448,7 @@ public class WatchActivity extends AppCompatActivity {
 			mgr.cachedEpisodeList = new ArrayList<>(episodeList);
 		}
 		if (mediaPlayer != null) {
+			saveOfflineProgressIfNeeded();
 			try {
 				saveWatchHistoryToFirebase(mediaPlayer.getCurrentPosition(), mediaPlayer.getDuration(), true);
 			} catch (Exception ignored) {}
@@ -9755,6 +9792,12 @@ public class WatchActivity extends AppCompatActivity {
 			btnBack.setOnClickListener(new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
+					if (isOfflineLocalPlayback()) {
+						saveOfflineProgressIfNeeded();
+						DongflixPlayerManager.getInstance().stopAndCloseEverything(WatchActivity.this);
+						finish();
+						return;
+					}
 					if (isFullscreen) {
 						toggleFullscreen();
 					} else {

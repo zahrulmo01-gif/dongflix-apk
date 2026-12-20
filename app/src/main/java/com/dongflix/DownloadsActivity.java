@@ -533,6 +533,7 @@ public class DownloadsActivity extends AppCompatActivity {
 			refreshDownloads();
 			return;
 		}
+		DongflixPlayerManager.getInstance().stopAndCloseEverything(this);
 		Intent intent = new Intent(this, WatchActivity.class);
 		intent.putExtra("local_file_path", filePath);
 		intent.putExtra("local_title", title);
@@ -770,7 +771,14 @@ public class DownloadsActivity extends AppCompatActivity {
 				TextView tvEpNum = holder.itemView.findViewWithTag("ep_num");
 				TextView tvSz = holder.itemView.findViewWithTag("ep_sz");
 				if (tvEpNum != null) tvEpNum.setText(epLabel);
-				if (tvSz != null) tvSz.setText(safeStr(ep, "size_mb", ""));
+				String pathForProg = safeStr(ep, "file_path", "");
+				int savedPos = !pathForProg.isEmpty()
+					? getSharedPreferences("dongflix_offline_progress", MODE_PRIVATE).getInt("pos_" + pathForProg, 0) : 0;
+				String subTxt = safeStr(ep, "size_mb", "");
+				if (savedPos >= 60000) {
+					subTxt = (savedPos / 60000) + " mnt • " + subTxt;
+				}
+				if (tvSz != null) tvSz.setText(subTxt);
 
 				boolean isSel = epSelMode[0] && selectedEpIndices.contains(pos);
 				GradientDrawable tBg = new GradientDrawable();
@@ -821,6 +829,8 @@ public class DownloadsActivity extends AppCompatActivity {
 		root.addView(rvEps);
 
 		dialog.setContentView(root);
+		View bs = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+		if (bs != null) bs.setBackgroundColor(Color.TRANSPARENT);
 		dialog.show();
 	}
 
