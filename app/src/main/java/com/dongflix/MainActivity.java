@@ -212,10 +212,15 @@ public class MainActivity extends AppCompatActivity {
 	// Pustaka UI
 	private TextView tabPustakaRiwayat, tabPustakaDaftarku, tabPustakaUnduhan;
 	private TextView textPustakaCountBadge;
+	private LinearLayout pustakaSearchBar;
+	private EditText inputPustakaSearch;
+	private TextView tvPustakaSortLabel;
+	private String pustakaSearchQuery = "";
+	private int pustakaSortMode = 0;
 	private LinearLayout layoutPustakaEmptyState;
 	private TextView textPustakaEmptyTitle, textPustakaEmptyDesc;
 	private RecyclerView recyclerPustakaList;
-	private int activePustakaTab = 0;
+	private int activePustakaTab = 1;
 	// Akun UI
 	private AvatarDecorationView accountPageDecorView;
 	private ScrollView accountScrollView;
@@ -2946,51 +2951,126 @@ public class MainActivity extends AppCompatActivity {
 		LinearLayout root = new LinearLayout(this);
 		root.setOrientation(LinearLayout.VERTICAL);
 		root.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-		root.setPadding((int) (12 * d), statusH + (int) (12 * d), (int) (12 * d), 0);
+		root.setPadding((int) (16 * d), statusH + (int) (12 * d), (int) (16 * d), 0);
+
 		LinearLayout headerRow = new LinearLayout(this);
 		headerRow.setOrientation(LinearLayout.HORIZONTAL);
 		headerRow.setGravity(Gravity.CENTER_VERTICAL);
-		headerRow.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+		LinearLayout.LayoutParams hrLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		hrLp.bottomMargin = (int) (10 * d);
+		headerRow.setLayoutParams(hrLp);
+
 		TextView tvTitle = new TextView(this);
-		applyTwoToneSectionTitle(tvTitle, "Pustaka Saya");
+		tvTitle.setText("Pustaka");
 		tvTitle.setTextColor(Color.WHITE);
 		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
 		tvTitle.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
 		tvTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-		textPustakaCountBadge = new TextView(this);
-		textPustakaCountBadge.setText("0 item");
-		textPustakaCountBadge.setTextColor(Color.parseColor("#94A3B8"));
-		textPustakaCountBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-		textPustakaCountBadge.setTypeface(FontHelper.getMedium(this), Typeface.NORMAL);
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-			textPustakaCountBadge.setFontFeatureSettings("tnum");
-		}
-		textPustakaCountBadge.setPadding((int) (10 * d), (int) (5 * d), (int) (10 * d), (int) (5 * d));
-		GradientDrawable badgeBg = new GradientDrawable();
-		badgeBg.setColor(Color.parseColor("#141720"));
-		badgeBg.setCornerRadius(100f);
-		textPustakaCountBadge.setBackground(badgeBg);
 		headerRow.addView(tvTitle);
-		headerRow.addView(textPustakaCountBadge);
+
+		LinearLayout pillsRow = new LinearLayout(this);
+		pillsRow.setOrientation(LinearLayout.HORIZONTAL);
+		pillsRow.setGravity(Gravity.CENTER_VERTICAL);
+
+		LinearLayout pillSearch = buildPustakaHeaderPill(R.drawable.ic_search, "Cari", d);
+		pillSearch.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				if (pustakaSearchBar == null) return;
+				boolean show = pustakaSearchBar.getVisibility() != View.VISIBLE;
+				pustakaSearchBar.setVisibility(show ? View.VISIBLE : View.GONE);
+				if (show && inputPustakaSearch != null) {
+					inputPustakaSearch.requestFocus();
+				} else {
+					pustakaSearchQuery = "";
+					if (inputPustakaSearch != null) inputPustakaSearch.setText("");
+					hideKeyboard();
+					renderActivePustakaTab();
+				}
+			}
+		});
+
+		LinearLayout pillSort = buildPustakaHeaderPill(R.drawable.ic_sort, "Urut", d);
+		tvPustakaSortLabel = pillSort.findViewWithTag("pill_label");
+		pillSort.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				pustakaSortMode = (pustakaSortMode + 1) % 3;
+				if (tvPustakaSortLabel != null) {
+					if (pustakaSortMode == 1) tvPustakaSortLabel.setText("A-Z");
+					else if (pustakaSortMode == 2) tvPustakaSortLabel.setText("Z-A");
+					else tvPustakaSortLabel.setText("Urut");
+				}
+				renderActivePustakaTab();
+			}
+		});
+
+		LinearLayout pillDownload = buildPustakaHeaderPill(R.drawable.ic_download, null, d);
+		if (pillDownload.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+			((LinearLayout.LayoutParams) pillDownload.getLayoutParams()).rightMargin = 0;
+		}
+		pillDownload.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				startActivity(new Intent(MainActivity.this, DownloadsActivity.class));
+			}
+		});
+
+		pillsRow.addView(pillSearch);
+		pillsRow.addView(pillSort);
+		pillsRow.addView(pillDownload);
+		headerRow.addView(pillsRow);
 		root.addView(headerRow);
-		LinearLayout tabsPillContainer = new LinearLayout(this);
-		tabsPillContainer.setOrientation(LinearLayout.HORIZONTAL);
-		tabsPillContainer.setPadding((int) (4 * d), (int) (4 * d), (int) (4 * d), (int) (4 * d));
-		LinearLayout.LayoutParams tabsLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (44 * d));
-		tabsLp.topMargin = (int) (14 * d);
-		tabsLp.bottomMargin = (int) (8 * d);
-		tabsPillContainer.setLayoutParams(tabsLp);
-		GradientDrawable containerBg = new GradientDrawable();
-		containerBg.setColor(Color.parseColor("#141720"));
-		containerBg.setCornerRadius(100f);
-		tabsPillContainer.setBackground(containerBg);
-		tabPustakaRiwayat = buildPustakaPillTab("Riwayat", 0);
-		tabPustakaDaftarku = buildPustakaPillTab("Daftarku", 1);
-		tabPustakaUnduhan = buildPustakaPillTab("Unduhan", 2);
-		tabsPillContainer.addView(tabPustakaRiwayat);
-		tabsPillContainer.addView(tabPustakaDaftarku);
-		tabsPillContainer.addView(tabPustakaUnduhan);
-		root.addView(tabsPillContainer);
+
+		pustakaSearchBar = new LinearLayout(this);
+		pustakaSearchBar.setOrientation(LinearLayout.HORIZONTAL);
+		pustakaSearchBar.setGravity(Gravity.CENTER_VERTICAL);
+		pustakaSearchBar.setPadding((int) (12 * d), 0, (int) (12 * d), 0);
+		LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (42 * d)
+		);
+		sbLp.bottomMargin = (int) (10 * d);
+		pustakaSearchBar.setLayoutParams(sbLp);
+		GradientDrawable sbBg = new GradientDrawable();
+		sbBg.setColor(Color.parseColor("#141720"));
+		sbBg.setCornerRadius(12 * d);
+		sbBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#14FFFFFF"));
+		pustakaSearchBar.setBackground(sbBg);
+		pustakaSearchBar.setVisibility(View.GONE);
+
+		ImageView ivSbIcon = new ImageView(this);
+		LinearLayout.LayoutParams sbiLp = new LinearLayout.LayoutParams((int) (16 * d), (int) (16 * d));
+		sbiLp.rightMargin = (int) (8 * d);
+		ivSbIcon.setLayoutParams(sbiLp);
+		ivSbIcon.setImageResource(R.drawable.ic_search);
+		ivSbIcon.setColorFilter(Color.parseColor("#94A3B8"), PorterDuff.Mode.SRC_IN);
+
+		inputPustakaSearch = new EditText(this);
+		inputPustakaSearch.setHint("Cari di pustaka...");
+		inputPustakaSearch.setHintTextColor(Color.parseColor("#64748B"));
+		inputPustakaSearch.setTextColor(Color.WHITE);
+		inputPustakaSearch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		inputPustakaSearch.setBackgroundColor(Color.TRANSPARENT);
+		inputPustakaSearch.setSingleLine(true);
+		inputPustakaSearch.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+		inputPustakaSearch.addTextChangedListener(new TextWatcher() {
+			@Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+			@Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+				pustakaSearchQuery = s != null ? s.toString().trim() : "";
+				renderActivePustakaTab();
+			}
+			@Override public void afterTextChanged(Editable s) {}
+		});
+
+		pustakaSearchBar.addView(ivSbIcon);
+		pustakaSearchBar.addView(inputPustakaSearch);
+		root.addView(pustakaSearchBar);
+		tabPustakaRiwayat = null;
+		tabPustakaDaftarku = null;
+		tabPustakaUnduhan = null;
+		textPustakaCountBadge = null;
 		layoutPustakaEmptyState = new LinearLayout(this);
 		layoutPustakaEmptyState.setOrientation(LinearLayout.VERTICAL);
 		layoutPustakaEmptyState.setGravity(Gravity.CENTER);
@@ -3021,7 +3101,45 @@ public class MainActivity extends AppCompatActivity {
 		attachRecyclerScrollListener(recyclerPustakaList);
 		root.addView(recyclerPustakaList);
 		favGroup.addView(root);
-		updatePustakaTabVisual(activePustakaTab);
+	}
+
+	private LinearLayout buildPustakaHeaderPill(int iconRes, String label, float d) {
+		LinearLayout pill = new LinearLayout(this);
+		pill.setOrientation(LinearLayout.HORIZONTAL);
+		pill.setGravity(Gravity.CENTER);
+		boolean iconOnly = (label == null || label.isEmpty());
+		int hPad = iconOnly ? (int) (10 * d) : (int) (11 * d);
+		pill.setPadding(hPad, 0, hPad, 0);
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, (int) (34 * d)
+		);
+		lp.rightMargin = (int) (6 * d);
+		pill.setLayoutParams(lp);
+		GradientDrawable bg = new GradientDrawable();
+		bg.setColor(Color.parseColor("#141720"));
+		bg.setCornerRadius(999f);
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#14FFFFFF"));
+		pill.setBackground(bg);
+
+		ImageView iv = new ImageView(this);
+		int iconSz = (int) (15 * d);
+		LinearLayout.LayoutParams ivLp = new LinearLayout.LayoutParams(iconSz, iconSz);
+		if (!iconOnly) ivLp.rightMargin = (int) (5 * d);
+		iv.setLayoutParams(ivLp);
+		iv.setImageResource(iconRes);
+		iv.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+		pill.addView(iv);
+
+		if (!iconOnly) {
+			TextView tv = new TextView(this);
+			tv.setText(label);
+			tv.setTextColor(Color.WHITE);
+			tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+			tv.setTypeface(FontHelper.getMedium(this), Typeface.NORMAL);
+			tv.setTag("pill_label");
+			pill.addView(tv);
+		}
+		return pill;
 	}
 
 	private TextView buildPustakaPillTab(String label, final int tabIndex) {
@@ -4639,14 +4757,14 @@ public class MainActivity extends AppCompatActivity {
 		String emptyTitle;
 		String emptyDesc;
 		if (activePustakaTab == 0) {
-			activeData = historyList != null ? historyList : new ArrayList<HashMap<String, Object>>();
+			activeData = historyList != null ? new ArrayList<>(historyList) : new ArrayList<HashMap<String, Object>>();
 			sectionLabel = "Terakhir Ditonton";
 			emptyTitle = "Belum ada riwayat tontonan";
 			emptyDesc = "Episode yang kamu tonton akan muncul di sini.";
 		} else if (activePustakaTab == 1) {
 			activeData = getMergedFavoritesList();
 			sectionLabel = "Daftar Tersimpan";
-			emptyTitle = "Daftarku masih kosong";
+			emptyTitle = "Pustaka masih kosong";
 			emptyDesc = "Simpan donghua favoritmu untuk ditonton nanti.";
 		} else {
 			loadLocalDownloads();
@@ -4654,6 +4772,27 @@ public class MainActivity extends AppCompatActivity {
 			sectionLabel = "Unduhan & Video Offline";
 			emptyTitle = "Belum ada unduhan";
 			emptyDesc = "Video yang kamu unduh akan tersimpan di sini.";
+		}
+		if (!pustakaSearchQuery.isEmpty()) {
+			String q = pustakaSearchQuery.toLowerCase(Locale.US);
+			ArrayList<HashMap<String, Object>> filtered = new ArrayList<>();
+			for (HashMap<String, Object> item : activeData) {
+				if (item != null && cleanText(safeStr(item, "title", "")).toLowerCase(Locale.US).contains(q)) {
+					filtered.add(item);
+				}
+			}
+			activeData = filtered;
+		}
+		if (pustakaSortMode == 1 || pustakaSortMode == 2) {
+			final boolean asc = (pustakaSortMode == 1);
+			Collections.sort(activeData, new Comparator<HashMap<String, Object>>() {
+				@Override
+				public int compare(HashMap<String, Object> a, HashMap<String, Object> b) {
+					String ta = cleanText(safeStr(a, "title", "")).toLowerCase(Locale.US);
+					String tb = cleanText(safeStr(b, "title", "")).toLowerCase(Locale.US);
+					return asc ? ta.compareTo(tb) : tb.compareTo(ta);
+				}
+			});
 		}
 		if (textPustakaCountBadge != null) textPustakaCountBadge.setText(activeData.size() + " item");
 		if (activeData.isEmpty()) {
