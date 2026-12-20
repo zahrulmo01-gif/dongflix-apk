@@ -119,18 +119,11 @@ public class ChatActivity extends AppCompatActivity {
 	private static final int ICON_REPORT = 4;
 	private static final int ICON_DELETE = 5;
 
-	private static final int CHAT_PAGE_SIZE = 20;
+	private static final int CHAT_PAGE_SIZE = 30;
 	private static final long FAST_TIMEOUT_MS = 2500L;
 	private boolean initialBottomScrollDone = false;
-	private boolean isLoadingOlderChat = false;
-	private boolean hasMoreOlderChat = true;
-	private boolean restoreScrollTopByHeightDiff = false;
 	private boolean restoreExactScrollY = false;
-	private int scrollPrevHeight = 0;
 	private int scrollPrevY = 0;
-	private long lastLoadOlderAtMs = 0L;
-	private View olderLoadingRow;
-	private final java.util.LinkedHashMap<String, HashMap<String, Object>> olderMessagesMap = new java.util.LinkedHashMap<>();
 	private final java.util.HashSet<String> pendingUserProfileKeys = new java.util.HashSet<>();
 	private final java.util.HashSet<String> missingUserProfileKeys = new java.util.HashSet<>();
 
@@ -701,18 +694,6 @@ public class ChatActivity extends AppCompatActivity {
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 		chatScrollView.addView(messagesContainer);
-		chatScrollView.getViewTreeObserver().addOnScrollChangedListener(new android.view.ViewTreeObserver.OnScrollChangedListener() {
-			@Override
-			public void onScrollChanged() {
-				if (chatScrollView == null || messagesContainer == null) return;
-				if (!initialBottomScrollDone || isChatLoading || isLoadingOlderChat || !hasMoreOlderChat) return;
-				if (System.currentTimeMillis() - lastLoadOlderAtMs < 800L) return;
-				if (messagesContainer.getHeight() <= chatScrollView.getHeight()) return;
-				if (chatScrollView.getScrollY() <= 0 && latestMessages.size() >= CHAT_PAGE_SIZE) {
-					loadOlderMessages();
-				}
-			}
-		});
 		chatRoot.addView(chatScrollView);
 
 		headerOverlayWrapper = new FrameLayout(this);
@@ -2025,10 +2006,6 @@ public class ChatActivity extends AppCompatActivity {
 				clearFastLoadTimeout();
 				isChatLoading = false;
 				stopChatShimmer();
-				if (!olderMessagesMap.isEmpty()) {
-					restoreExactScrollY = initialBottomScrollDone;
-					scrollPrevY = chatScrollView != null ? chatScrollView.getScrollY() : 0;
-				}
 				renderSnapshotMessages(snapshot);
 			}
 
@@ -2042,104 +2019,8 @@ public class ChatActivity extends AppCompatActivity {
 		liveChatRef.limitToLast(CHAT_PAGE_SIZE).addValueEventListener(chatListener);
 	}
 
-	private void loadOlderMessages() {
-		if (isLoadingOlderChat || !hasMoreOlderChat || messagesContainer == null || latestMessages.isEmpty()) return;
-		final String oldestKey = latestMessages.get(0).get("_id") != null
-			? latestMessages.get(0).get("_id").toString() : "";
-		if (oldestKey.isEmpty()) {
-			hasMoreOlderChat = false;
-			return;
-		}
-		isLoadingOlderChat = true;
-		lastLoadOlderAtMs = System.currentTimeMillis();
-		showOlderLoadingRow();
-
-		liveChatRef.orderByKey().endAt(oldestKey).limitToLast(CHAT_PAGE_SIZE + 1)
-			.addListenerForSingleValueEvent(new ValueEventListener() {
-				@Override
-				public void onDataChange(@NonNull DataSnapshot snapshot) {
-					if (isFinishing() || isDestroyed()) return;
-					hideOlderLoadingRow();
-					int added = 0;
-					for (DataSnapshot child : snapshot.getChildren()) {
-						String id = child.getKey();
-						if (id == null || id.equals(oldestKey) || olderMessagesMap.containsKey(id)) continue;
-						Object raw = child.getValue();
-						if (raw instanceof Map) {
-							HashMap<String, Object> m = new HashMap<>();
-							for (Map.Entry<?, ?> e : ((Map<?, ?>) raw).entrySet()) {
-								if (e.getKey() != null) m.put(e.getKey().toString(), e.getValue());
-							}
-							m.put("_id", id);
-							olderMessagesMap.put(id, m);
-							added++;
-						}
-					}
-					if (added == 0 || snapshot.getChildrenCount() <= 1) {
-						hasMoreOlderChat = false;
-						isLoadingOlderChat = false;
-						return;
-					}
-					hasMoreOlderChat = added >= CHAT_PAGE_SIZE;
-					java.util.LinkedHashMap<String, HashMap<String, Object>> merged = new java.util.LinkedHashMap<>(olderMessagesMap);
-					for (HashMap<String, Object> cur : latestMessages) {
-						String id = cur.get("_id") != null ? cur.get("_id").toString() : "";
-						if (!id.isEmpty()) merged.put(id, cur);
-					}
-					List<HashMap<String, Object>> combined = new ArrayList<>(merged.values());
-					Collections.sort(combined, new Comparator<HashMap<String, Object>>() {
-						@Override
-						public int compare(HashMap<String, Object> a, HashMap<String, Object> b) {
-							return Long.compare(parseLongVal(a.get("timestamp")), parseLongVal(b.get("timestamp")));
-						}
-					});
-					latestMessages = combined;
-					scrollPrevHeight = messagesContainer.getHeight();
-					restoreScrollTopByHeightDiff = true;
-					restoreExactScrollY = false;
-					isLoadingOlderChat = false;
-					renderMessages(latestMessages);
-				}
-
-				@Override
-				public void onCancelled(@NonNull DatabaseError error) {
-					isLoadingOlderChat = false;
-					hideOlderLoadingRow();
-				}
-			});
-	}
-
-	private void showOlderLoadingRow() {
-		if (messagesContainer == null || olderLoadingRow != null) return;
-		float d = getResources().getDisplayMetrics().density;
-		LinearLayout row = new LinearLayout(this);
-		row.setOrientation(LinearLayout.HORIZONTAL);
-		row.setGravity(Gravity.CENTER);
-		row.setPadding((int) (12 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
-		android.widget.ProgressBar pb = new android.widget.ProgressBar(this);
-		LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams((int) (18 * d), (int) (18 * d));
-		pbLp.rightMargin = (int) (8 * d);
-		pb.setLayoutParams(pbLp);
-		row.addView(pb);
-		TextView tv = new TextView(this);
-		tv.setText("Memuat chat...");
-		tv.setTextColor(Color.parseColor("#94A3B8"));
-		tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-		styleText(tv);
-		row.addView(tv);
-		olderLoadingRow = row;
-		messagesContainer.addView(row, 0);
-	}
-
-	private void hideOlderLoadingRow() {
-		if (messagesContainer != null && olderLoadingRow != null) {
-			messagesContainer.removeView(olderLoadingRow);
-		}
-		olderLoadingRow = null;
-	}
-
 	private void renderSnapshotMessages(@NonNull DataSnapshot snapshot) {
-		java.util.LinkedHashMap<String, HashMap<String, Object>> merged = new java.util.LinkedHashMap<>(olderMessagesMap);
+		List<HashMap<String, Object>> msgList = new ArrayList<>();
 		if (snapshot.exists()) {
 			for (DataSnapshot child : snapshot.getChildren()) {
 				String id = child.getKey();
@@ -2150,17 +2031,19 @@ public class ChatActivity extends AppCompatActivity {
 						if (e.getKey() != null) m.put(e.getKey().toString(), e.getValue());
 					}
 					m.put("_id", id);
-					merged.put(id, m);
+					msgList.add(m);
 				}
 			}
 		}
-		List<HashMap<String, Object>> msgList = new ArrayList<>(merged.values());
 		Collections.sort(msgList, new Comparator<HashMap<String, Object>>() {
 			@Override
 			public int compare(HashMap<String, Object> a, HashMap<String, Object> b) {
 				return Long.compare(parseLongVal(a.get("timestamp")), parseLongVal(b.get("timestamp")));
 			}
 		});
+		if (msgList.size() > CHAT_PAGE_SIZE) {
+			msgList = new ArrayList<>(msgList.subList(msgList.size() - CHAT_PAGE_SIZE, msgList.size()));
+		}
 		latestMessages = new ArrayList<>(msgList);
 		if (isTestModeActive && !localTestMessages.isEmpty()) {
 			List<HashMap<String, Object>> combined = new ArrayList<>(msgList);
@@ -2617,19 +2500,13 @@ public class ChatActivity extends AppCompatActivity {
 			messagesContainer.addView(itemOuterFrame);
 		}
 
-		final boolean byHeightDiff = restoreScrollTopByHeightDiff;
 		final boolean byExactY = restoreExactScrollY;
-		final int prevH = scrollPrevHeight;
 		final int prevY = scrollPrevY;
-		restoreScrollTopByHeightDiff = false;
 		restoreExactScrollY = false;
 		chatScrollView.post(new Runnable() {
 			@Override
 			public void run() {
-				if (byHeightDiff && messagesContainer != null) {
-					int diff = Math.max(0, messagesContainer.getHeight() - prevH);
-					chatScrollView.scrollTo(0, Math.max(1, diff));
-				} else if (byExactY) {
+				if (byExactY) {
 					chatScrollView.scrollTo(0, prevY);
 				} else {
 					chatScrollView.fullScroll(View.FOCUS_DOWN);
