@@ -283,7 +283,7 @@ public class MainActivity extends AppCompatActivity {
 		loadLocalDownloads();
 		if (isOfflineMode) {
 			applyOfflineOnlyMode();
-		} else {
+		} else if (!MaintenanceGuard.isMaintenance()) {
 			loadLoggedInUserProfile(currentUser);
 			loadUserHistoryAndFavoritesFromFirebase(currentUser);
 			attachFirebasePopularityListeners();
@@ -293,6 +293,8 @@ public class MainActivity extends AppCompatActivity {
 			loadFeedPosts();
 			DongflixNotificationHelper.attachUnreadBadgeAndSystemPush(this, btnTopNotif);
 			UpdateCheckerDialog.checkForUpdate(this);
+		} else {
+			MaintenanceGuard.markBlockedOnCreate(this);
 		}
 		handleExternalFeedIntent(getIntent());
 	}

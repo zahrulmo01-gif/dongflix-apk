@@ -31,16 +31,30 @@ public final class MaintenanceGuard {
 	private static final String FIREBASE_DB_URL =
 		"https://donghu-91808-default-rtdb.asia-southeast1.firebasedatabase.app";
 
+	private static final String PREFS_NAME = "dongflix_maintenance";
+	private static final String PREF_ENABLED = "enabled";
+
 	private static boolean installed = false;
 	private static boolean isMaintenance = false;
 	private static WeakReference<Activity> currentActivityRef = new WeakReference<>(null);
+	private static WeakReference<Activity> blockedActivityRef = new WeakReference<>(null);
 	private static WeakReference<Dialog> activeDialogRef = new WeakReference<>(null);
 
 	private MaintenanceGuard() {}
 
-	public static void install(@NonNull Application app) {
+	public static boolean isMaintenance() {
+		return isMaintenance;
+	}
+
+	public static void markBlockedOnCreate(@NonNull Activity activity) {
+		blockedActivityRef = new WeakReference<>(activity);
+	}
+
+	public static void install(@NonNull final Application app) {
 		if (installed) return;
 		installed = true;
+		isMaintenance = app.getSharedPreferences(PREFS_NAME, Application.MODE_PRIVATE)
+			.getBoolean(PREF_ENABLED, false);
 
 		app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
 			@Override public void onActivityCreated(@NonNull Activity a, @Nullable Bundle b) {}
@@ -48,7 +62,7 @@ public final class MaintenanceGuard {
 
 			@Override
 			public void onActivityResumed(@NonNull Activity activity) {
-				if (activity instanceof CrashLogActivity) return;
+				if (activity instanceof CrashLogActivity || activity instanceof SplashActivity) return;
 				currentActivityRef = new WeakReference<>(activity);
 				if (isMaintenance) {
 					showDialog(activity);
@@ -90,6 +104,8 @@ public final class MaintenanceGuard {
 						boolean enabled = Boolean.TRUE.equals(val)
 							|| (val instanceof String && "true".equalsIgnoreCase(((String) val).trim()));
 						isMaintenance = enabled;
+						app.getSharedPreferences(PREFS_NAME, Application.MODE_PRIVATE)
+							.edit().putBoolean(PREF_ENABLED, enabled).apply();
 						Activity act = currentActivityRef.get();
 						if (enabled) {
 							if (act != null && !act.isFinishing() && !act.isDestroyed()) {
@@ -97,6 +113,11 @@ public final class MaintenanceGuard {
 							}
 						} else {
 							dismissDialog();
+							Activity blocked = blockedActivityRef.get();
+							blockedActivityRef.clear();
+							if (blocked != null && !blocked.isFinishing() && !blocked.isDestroyed()) {
+								blocked.recreate();
+							}
 						}
 					}
 
