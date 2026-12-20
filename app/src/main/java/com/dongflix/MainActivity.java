@@ -5599,6 +5599,7 @@ public class MainActivity extends AppCompatActivity {
 				populateCategorizedSections();
 				sortAndRenderPopularSections();
 				renderJelajahiGrid();
+				renderContinueWatchingCards();
 				applyOutfitFontsWithoutBold();
 			}
 			@Override
@@ -5708,6 +5709,15 @@ public class MainActivity extends AppCompatActivity {
 		navbarExpanded.post(new Runnable() {
 			@Override public void run() { snapPillToTab(activeNavTabIndex, false); }
 		});
+		navbarExpanded.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+			@Override
+			public void onLayoutChange(View v, int left, int top, int right, int bottom,
+					int oldLeft, int oldTop, int oldRight, int oldBottom) {
+				if ((right - left) > 0 && ((right - left) != (oldRight - oldLeft) || (liquidDragPill != null && liquidDragPill.getWidth() <= 0))) {
+					snapPillToTab(activeNavTabIndex, false);
+				}
+			}
+		});
 	}
 
 	private void snapPillToTab(int idx, boolean animate) {
@@ -5724,10 +5734,11 @@ public class MainActivity extends AppCompatActivity {
 		if (targetW <= 0 && navbarExpanded != null && navbarExpanded.getWidth() > 0) {
 			targetW = (navbarExpanded.getWidth() - (int) (12 * d)) / 5;
 		}
-		if (targetW <= 0) targetW = (int) (46 * d);
+		if (targetW <= 0) return;
+		int pillW = Math.max(targetW, (int) (54 * d));
 		ViewGroup.LayoutParams lp = liquidDragPill.getLayoutParams();
-		if (lp.width != targetW) {
-			lp.width = targetW;
+		if (lp.width != pillW) {
+			lp.width = pillW;
 			liquidDragPill.setLayoutParams(lp);
 		}
 		float tx = target.getLeft() > 0 ? Math.max(0f, target.getLeft() - (6 * d)) : (mapNavTabToSlot(idx) * targetW);
@@ -12371,6 +12382,30 @@ public class MainActivity extends AppCompatActivity {
 		}
 		@Override public int getItemCount() { return data.size(); }
 		class ViewHolder extends RecyclerView.ViewHolder { ViewHolder(@NonNull View v) { super(v); } }
+
+		private String resolveContinueWatchingImageUrl(HashMap<String, Object> item) {
+			if (item == null) return "";
+			String banner = normalizeCoverUrl(safeStr(item, "banner", ""));
+			if (banner.isEmpty()) banner = normalizeCoverUrl(safeStr(item, "bannerUrl", ""));
+			if (banner.isEmpty()) banner = normalizeCoverUrl(safeStr(item, "banner_url", ""));
+			if (!banner.isEmpty()) return banner;
+
+			String slug = safeStr(item, "slug", "");
+			if (!slug.isEmpty() && fullCatalogList != null) {
+				for (HashMap<String, Object> cat : fullCatalogList) {
+					if (cat != null && slug.equalsIgnoreCase(safeStr(cat, "slug", ""))) {
+						String catBanner = normalizeCoverUrl(safeStr(cat, "banner", ""));
+						if (catBanner.isEmpty()) catBanner = normalizeCoverUrl(safeStr(cat, "bannerUrl", ""));
+						if (catBanner.isEmpty()) catBanner = normalizeCoverUrl(safeStr(cat, "banner_url", ""));
+						if (!catBanner.isEmpty()) return catBanner;
+						break;
+					}
+				}
+			}
+			String cov = normalizeCoverUrl(safeStr(item, "cover", ""));
+			if (!cov.isEmpty()) return cov;
+			return normalizeCoverUrl(safeStr(item, "poster", ""));
+		}
 	}
 
 	public class ContinueWatchingAdapter extends RecyclerView.Adapter<ContinueWatchingAdapter.ViewHolder> {
@@ -12468,8 +12503,7 @@ public class MainActivity extends AppCompatActivity {
 			TextView tvEp = holder.itemView.findViewWithTag("ep");
 			final View barFill = holder.itemView.findViewWithTag("bar_fill");
 			String epRaw = safeStr(item, "episode", "1").trim();
-			String cov = normalizeCoverUrl(safeStr(item, "cover", ""));
-			if (cov.isEmpty()) cov = normalizeCoverUrl(safeStr(item, "poster", ""));
+			String cov = resolveContinueWatchingImageUrl(item);
 			if (tvRemaining != null) tvRemaining.setText(formatRemainingMinutesText(item));
 			if (tvTitle != null) tvTitle.setText(cleanText(safeStr(item, "title", "Donghua")));
 			if (tvEp != null) tvEp.setText(epRaw.toUpperCase(Locale.US).startsWith("EP") ? epRaw.toUpperCase(Locale.US) : "EP " + epRaw);
@@ -12507,6 +12541,30 @@ public class MainActivity extends AppCompatActivity {
 		}
 		@Override public int getItemCount() { return data.size(); }
 		class ViewHolder extends RecyclerView.ViewHolder { ViewHolder(@NonNull View v) { super(v); } }
+
+		private String resolveContinueWatchingImageUrl(HashMap<String, Object> item) {
+			if (item == null) return "";
+			String banner = normalizeCoverUrl(safeStr(item, "banner", ""));
+			if (banner.isEmpty()) banner = normalizeCoverUrl(safeStr(item, "bannerUrl", ""));
+			if (banner.isEmpty()) banner = normalizeCoverUrl(safeStr(item, "banner_url", ""));
+			if (!banner.isEmpty()) return banner;
+
+			String slug = safeStr(item, "slug", "");
+			if (!slug.isEmpty() && fullCatalogList != null) {
+				for (HashMap<String, Object> cat : fullCatalogList) {
+					if (cat != null && slug.equalsIgnoreCase(safeStr(cat, "slug", ""))) {
+						String catBanner = normalizeCoverUrl(safeStr(cat, "banner", ""));
+						if (catBanner.isEmpty()) catBanner = normalizeCoverUrl(safeStr(cat, "bannerUrl", ""));
+						if (catBanner.isEmpty()) catBanner = normalizeCoverUrl(safeStr(cat, "banner_url", ""));
+						if (!catBanner.isEmpty()) return catBanner;
+						break;
+					}
+				}
+			}
+			String cov = normalizeCoverUrl(safeStr(item, "cover", ""));
+			if (!cov.isEmpty()) return cov;
+			return normalizeCoverUrl(safeStr(item, "poster", ""));
+		}
 	}
 
 	public class HorizontalPosterAdapter extends RecyclerView.Adapter<HorizontalPosterAdapter.ViewHolder> {
