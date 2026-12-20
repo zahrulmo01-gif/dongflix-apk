@@ -4,12 +4,12 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:padding="6dp">
+    android:padding="4dp">
     <androidx.cardview.widget.CardView
         android:layout_width="match_parent"
-        android:layout_height="170dp"
+        android:layout_height="164dp"
         app:cardBackgroundColor="#12141A"
-        app:cardCornerRadius="13dp"
+        app:cardCornerRadius="12dp"
         app:cardElevation="0dp">
         <RelativeLayout
             android:layout_width="match_parent"
@@ -30,25 +30,26 @@
                 android:layout_height="wrap_content"
                 android:layout_alignParentBottom="true"
                 android:layout_margin="8dp"
-                android:fontFamily="@font/plus_jakarta_sans_semibold"
+                android:fontFamily="@font/plus_jakarta_sans_medium"
                 android:fontFeatureSettings="tnum"
                 android:maxLines="1"
                 android:ellipsize="end"
                 android:text="Eps 1"
-                android:textColor="#FFFFFF"
-                android:textSize="11.5sp" />
+                android:textColor="#EDEDED"
+                android:textSize="11sp" />
         </RelativeLayout>
     </androidx.cardview.widget.CardView>
     <TextView
         android:id="@+id/text_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:fontFamily="@font/plus_jakarta_sans_semibold"
-        android:lineSpacingMultiplier="1.15"
+        android:layout_marginTop="8dp"
+        android:fontFamily="@font/plus_jakarta_sans_medium"
+        android:lineSpacingMultiplier="1.2"
         android:text="Judul Anime"
-        android:textColor="#FFFFFF"
-        android:textSize="13sp"
+        android:textColor="#EDEDED"
+        android:textSize="12.5sp"
+        android:minLines="2"
         android:maxLines="2"
         android:ellipsize="end" />
 </LinearLayout>

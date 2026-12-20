@@ -7,16 +7,16 @@
     android:layout_height="wrap_content"
     android:orientation="horizontal"
     android:paddingLeft="16dp"
-    android:paddingRight="12dp"
-    android:paddingTop="2dp"
-    android:paddingBottom="10dp">
+    android:paddingRight="16dp"
+    android:paddingTop="4dp"
+    android:paddingBottom="12dp">
 
     <androidx.cardview.widget.CardView
-        android:layout_width="130dp"
-        android:layout_height="180dp"
+        android:layout_width="124dp"
+        android:layout_height="176dp"
         app:cardCornerRadius="12dp"
         app:cardElevation="0dp"
-        app:cardBackgroundColor="#111111">
+        app:cardBackgroundColor="#12141A">
 
         <ImageView
             android:id="@+id/img_popular_cover"
@@ -27,17 +27,18 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="180dp"
-        android:layout_marginLeft="14dp"
+        android:layout_height="176dp"
+        android:layout_marginLeft="16dp"
         android:orientation="vertical">
 
         <TextView
             android:id="@+id/text_popular_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="#FFFFFF"
+            android:fontFamily="@font/plus_jakarta_sans_semibold"
+            android:lineSpacingMultiplier="1.2"
+            android:textColor="#EDEDED"
             android:textSize="16sp"
-            android:textStyle="bold"
             android:maxLines="2"
             android:ellipsize="end" />
 
@@ -46,10 +47,10 @@
             android:id="@+id/text_popular_desc"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textColor="#94A3B8"
-            android:textSize="12sp"
-            android:lineSpacingExtra="2dp"
+            android:layout_marginTop="8dp"
+            android:textColor="#A1A1AA"
+            android:textSize="12.5sp"
+            android:lineSpacingMultiplier="1.35"
             android:maxLines="4"
             android:ellipsize="end" />
 
@@ -62,8 +63,9 @@
             android:id="@+id/text_popular_genre"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="#3B82F6"
-            android:textSize="11sp"
+            android:fontFamily="@font/plus_jakarta_sans_medium"
+            android:textColor="#A1A1AA"
+            android:textSize="11.5sp"
             android:maxLines="1"
             android:ellipsize="end" />
 
@@ -71,10 +73,12 @@
             android:id="@+id/text_popular_status"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:paddingHorizontal="10dp"
+            android:layout_marginTop="8dp"
+            android:fontFamily="@font/plus_jakarta_sans_medium"
+            android:fontFeatureSettings="tnum"
+            android:paddingHorizontal="8dp"
             android:paddingVertical="4dp"
-            android:textColor="#CBD5E1"
+            android:textColor="#D4D4D8"
             android:textSize="11sp" />
     </LinearLayout>
 </LinearLayout>

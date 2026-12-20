@@ -9,10 +9,10 @@
 
     <androidx.cardview.widget.CardView
         android:layout_width="match_parent"
-        android:layout_height="165dp"
-        app:cardCornerRadius="10dp"
+        android:layout_height="164dp"
+        app:cardCornerRadius="12dp"
         app:cardElevation="0dp"
-        app:cardBackgroundColor="#111111">
+        app:cardBackgroundColor="#12141A">
 
         <RelativeLayout
             android:layout_width="match_parent"
@@ -27,7 +27,7 @@
             <View
                 android:id="@+id/view2"
                 android:layout_width="match_parent"
-                android:layout_height="55dp"
+                android:layout_height="56dp"
                 android:layout_alignParentBottom="true" />
 
             <TextView
@@ -35,9 +35,10 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_margin="8dp"
+                android:fontFamily="@font/plus_jakarta_sans_medium"
                 android:paddingHorizontal="8dp"
-                android:paddingVertical="3dp"
-                android:textColor="#FFFFFF"
+                android:paddingVertical="4dp"
+                android:textColor="#EDEDED"
                 android:textSize="10sp" />
 
             <TextView
@@ -45,10 +46,12 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_alignParentBottom="true"
+                android:fontFamily="@font/plus_jakarta_sans_medium"
+                android:fontFeatureSettings="tnum"
                 android:paddingLeft="8dp"
                 android:paddingRight="8dp"
                 android:paddingBottom="8dp"
-                android:textColor="#FFFFFF"
+                android:textColor="#EDEDED"
                 android:textSize="11sp"
                 android:maxLines="1"
                 android:ellipsize="end" />
@@ -58,11 +61,13 @@
     <TextView
         android:id="@+id/text_title"
         android:layout_width="match_parent"
-        android:layout_height="36dp"
-        android:layout_marginTop="6dp"
-        android:textColor="#FFFFFF"
-        android:textSize="12sp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:fontFamily="@font/plus_jakarta_sans_medium"
+        android:minLines="2"
+        android:textColor="#EDEDED"
+        android:textSize="12.5sp"
         android:maxLines="2"
         android:ellipsize="end"
-        android:lineSpacingExtra="2dp" />
+        android:lineSpacingMultiplier="1.2" />
 </LinearLayout>
