@@ -57,8 +57,6 @@ public class UpdateCheckerDialog {
 
 	public static final String DEFAULT_RAW_UPDATE_URL =
 		"https://raw.githubusercontent.com/zahrulmo01-gif/dongflixapk/main/update-apk.json";
-	private static final String FIREBASE_DB_URL =
-		"https://donghu-91808-default-rtdb.asia-southeast1.firebasedatabase.app";
 
 	private static final ExecutorService IO_EXECUTOR = Executors.newCachedThreadPool();
 	private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
@@ -114,19 +112,8 @@ public class UpdateCheckerDialog {
 			@Override
 			public void run() {
 				try {
-					String remoteApkUrl = fetchFirebaseApkUrlSync();
-					String effectiveJsonUrl = finalUrl;
-					if (!TextUtils.isEmpty(remoteApkUrl)
-						&& remoteApkUrl.toLowerCase(Locale.US).contains(".json")
-						&& TextUtils.isEmpty(rawUrl)) {
-						effectiveJsonUrl = forceShowForTest ? appendCacheBuster(remoteApkUrl) : remoteApkUrl;
-					}
-					String rawJson = fetchTextFromUrl(effectiveJsonUrl);
+					String rawJson = fetchTextFromUrl(finalUrl);
 					final UpdateInfo info = parseUpdateJson(rawJson);
-					if (info != null && !TextUtils.isEmpty(remoteApkUrl)
-						&& !remoteApkUrl.toLowerCase(Locale.US).contains(".json")) {
-						info.linkup = remoteApkUrl;
-					}
 					MAIN_HANDLER.post(new Runnable() {
 						@Override
 						public void run() {
@@ -190,32 +177,6 @@ public class UpdateCheckerDialog {
 	private static String appendCacheBuster(String url) {
 		String sep = url.contains("?") ? "&" : "?";
 		return url + sep + "t=" + System.currentTimeMillis();
-	}
-
-	private static String fetchFirebaseApkUrlSync() {
-		final String[] result = {""};
-		final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
-		try {
-			com.google.firebase.database.FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-				.getReference("settings")
-				.child("apk_url")
-				.addListenerForSingleValueEvent(new com.google.firebase.database.ValueEventListener() {
-					@Override
-					public void onDataChange(com.google.firebase.database.DataSnapshot snapshot) {
-						if (snapshot != null && snapshot.getValue() != null) {
-							result[0] = snapshot.getValue().toString().trim();
-						}
-						latch.countDown();
-					}
-
-					@Override
-					public void onCancelled(com.google.firebase.database.DatabaseError error) {
-						latch.countDown();
-					}
-				});
-			latch.await(2500L, java.util.concurrent.TimeUnit.MILLISECONDS);
-		} catch (Throwable ignored) {}
-		return result[0];
 	}
 
 	private static String fetchTextFromUrl(String rawUrl) throws Exception {

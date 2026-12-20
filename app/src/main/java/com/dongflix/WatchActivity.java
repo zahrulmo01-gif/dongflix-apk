@@ -5320,51 +5320,7 @@ public class WatchActivity extends AppCompatActivity {
 			}
 		}
 		applyOutfitToAllViews();
-		applyDonghuaOverrideFromFirebase(targetSlug);
 		checkStopShimmerIfDone();
-	}
-
-	private void applyDonghuaOverrideFromFirebase(final String slug) {
-		if (slug == null || slug.trim().isEmpty()) return;
-		String safeKey = slug.trim().replace(".", "_").replace("#", "_").replace("$", "_")
-			.replace("[", "_").replace("]", "_").replace("/", "_");
-		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-			.getReference("donghua_overrides")
-			.child(safeKey)
-			.addListenerForSingleValueEvent(new ValueEventListener() {
-				@Override
-				public void onDataChange(@NonNull DataSnapshot snapshot) {
-					if (isFinishing() || isDestroyed() || !snapshot.exists()) return;
-					String t = snapshot.child("title").getValue() != null ? snapshot.child("title").getValue().toString().trim() : "";
-					String st = snapshot.child("status").getValue() != null ? snapshot.child("status").getValue().toString().trim() : "";
-					String sy = snapshot.child("synopsis").getValue() != null ? snapshot.child("synopsis").getValue().toString().trim() : "";
-					String cov = snapshot.child("cover").getValue() != null ? snapshot.child("cover").getValue().toString().trim() : "";
-					if (!t.isEmpty()) {
-						detailTitle = t;
-						if (textJudul != null) textJudul.setText(detailTitle);
-					}
-					if (!st.isEmpty()) {
-						detailStatus = st;
-						if (textRating != null) textRating.setText(detailStatus);
-					}
-					if (!sy.isEmpty()) {
-						detailSynopsis = cleanSynopsisText(sy);
-					}
-					if (!cov.isEmpty()) {
-						detailCover = cov;
-						if (imagePoster != null && !isFinishing() && !isDestroyed()) {
-							Glide.with(getApplicationContext()).load(Uri.parse(detailCover)).circleCrop().into(imagePoster);
-						}
-					}
-					DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
-					mgr.activeTitle = detailTitle;
-					mgr.activeCoverUrl = detailCover;
-					mgr.cachedDetailTitle = detailTitle;
-					mgr.cachedDetailCover = detailCover;
-					mgr.cachedDetailSynopsis = detailSynopsis;
-				}
-				@Override public void onCancelled(@NonNull DatabaseError error) {}
-			});
 	}
 
 	private Set<String> extractKeywords(String text) {
