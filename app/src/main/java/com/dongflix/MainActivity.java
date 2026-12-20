@@ -213,9 +213,17 @@ public class MainActivity extends AppCompatActivity {
 	private TextView tabPustakaRiwayat, tabPustakaDaftarku, tabPustakaUnduhan;
 	private TextView tvPustakaTitle;
 	private TextView textPustakaCountBadge;
+	private LinearLayout pustakaHeaderRow;
+	private LinearLayout pustakaPillsRow;
 	private LinearLayout pustakaSearchBar;
 	private EditText inputPustakaSearch;
 	private TextView tvPustakaSortLabel;
+	private LinearLayout pustakaSelectionBar;
+	private TextView tvPustakaSelectedCount;
+	private boolean isPustakaSearchOpen = false;
+	private boolean isPustakaSelectionMode = false;
+	private final Set<String> selectedPustakaSlugs = new HashSet<>();
+	private final ArrayList<HashMap<String, Object>> currentPustakaDisplayItems = new ArrayList<>();
 	private String pustakaSearchQuery = "";
 	private int pustakaSortMode = 0;
 	private LinearLayout layoutPustakaEmptyState;
@@ -694,7 +702,7 @@ public class MainActivity extends AppCompatActivity {
 			View v = queue.poll();
 			if (v instanceof TextView) {
 				TextView tv = (TextView) v;
-				if (tv == tvPustakaTitle) {
+				if (tv == tvPustakaTitle || tv == tvPustakaSelectedCount) {
 					tv.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
 					continue;
 				}
@@ -2964,14 +2972,14 @@ public class MainActivity extends AppCompatActivity {
 		root.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 		root.setPadding((int) (16 * d), statusH + (int) (12 * d), (int) (16 * d), 0);
 
-		LinearLayout headerRow = new LinearLayout(this);
-		headerRow.setOrientation(LinearLayout.HORIZONTAL);
-		headerRow.setGravity(Gravity.CENTER_VERTICAL);
+		pustakaHeaderRow = new LinearLayout(this);
+		pustakaHeaderRow.setOrientation(LinearLayout.HORIZONTAL);
+		pustakaHeaderRow.setGravity(Gravity.CENTER_VERTICAL);
 		LinearLayout.LayoutParams hrLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (44 * d)
 		);
 		hrLp.bottomMargin = (int) (10 * d);
-		headerRow.setLayoutParams(hrLp);
+		pustakaHeaderRow.setLayoutParams(hrLp);
 
 		tvPustakaTitle = new TextView(this);
 		tvPustakaTitle.setText("Pustaka");
@@ -2979,27 +2987,17 @@ public class MainActivity extends AppCompatActivity {
 		tvPustakaTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
 		tvPustakaTitle.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
 		tvPustakaTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-		headerRow.addView(tvPustakaTitle);
+		pustakaHeaderRow.addView(tvPustakaTitle);
 
-		LinearLayout pillsRow = new LinearLayout(this);
-		pillsRow.setOrientation(LinearLayout.HORIZONTAL);
-		pillsRow.setGravity(Gravity.CENTER_VERTICAL);
+		pustakaPillsRow = new LinearLayout(this);
+		pustakaPillsRow.setOrientation(LinearLayout.HORIZONTAL);
+		pustakaPillsRow.setGravity(Gravity.CENTER_VERTICAL);
 
 		LinearLayout pillSearch = buildPustakaHeaderPill(R.drawable.ic_search, "Cari", d);
 		pillSearch.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
-				if (pustakaSearchBar == null) return;
-				boolean show = pustakaSearchBar.getVisibility() != View.VISIBLE;
-				pustakaSearchBar.setVisibility(show ? View.VISIBLE : View.GONE);
-				if (show && inputPustakaSearch != null) {
-					inputPustakaSearch.requestFocus();
-				} else {
-					pustakaSearchQuery = "";
-					if (inputPustakaSearch != null) inputPustakaSearch.setText("");
-					hideKeyboard();
-					renderActivePustakaTab();
-				}
+				setPustakaSearchOpen(true);
 			}
 		});
 
@@ -3029,30 +3027,27 @@ public class MainActivity extends AppCompatActivity {
 			}
 		});
 
-		pillsRow.addView(pillSearch);
-		pillsRow.addView(pillSort);
-		pillsRow.addView(pillDownload);
-		headerRow.addView(pillsRow);
-		root.addView(headerRow);
+		pustakaPillsRow.addView(pillSearch);
+		pustakaPillsRow.addView(pillSort);
+		pustakaPillsRow.addView(pillDownload);
+		pustakaHeaderRow.addView(pustakaPillsRow);
 
 		pustakaSearchBar = new LinearLayout(this);
 		pustakaSearchBar.setOrientation(LinearLayout.HORIZONTAL);
 		pustakaSearchBar.setGravity(Gravity.CENTER_VERTICAL);
-		pustakaSearchBar.setPadding((int) (12 * d), 0, (int) (12 * d), 0);
-		LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, (int) (42 * d)
-		);
-		sbLp.bottomMargin = (int) (10 * d);
-		pustakaSearchBar.setLayoutParams(sbLp);
+		pustakaSearchBar.setPadding((int) (14 * d), 0, (int) (10 * d), 0);
+		pustakaSearchBar.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (40 * d)
+		));
 		GradientDrawable sbBg = new GradientDrawable();
 		sbBg.setColor(Color.parseColor("#141720"));
-		sbBg.setCornerRadius(12 * d);
-		sbBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#14FFFFFF"));
+		sbBg.setCornerRadius(999f);
+		sbBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1FFFFFFF"));
 		pustakaSearchBar.setBackground(sbBg);
 		pustakaSearchBar.setVisibility(View.GONE);
 
 		ImageView ivSbIcon = new ImageView(this);
-		LinearLayout.LayoutParams sbiLp = new LinearLayout.LayoutParams((int) (16 * d), (int) (16 * d));
+		LinearLayout.LayoutParams sbiLp = new LinearLayout.LayoutParams((int) (17 * d), (int) (17 * d));
 		sbiLp.rightMargin = (int) (8 * d);
 		ivSbIcon.setLayoutParams(sbiLp);
 		ivSbIcon.setImageResource(R.drawable.ic_search);
@@ -3081,7 +3076,7 @@ public class MainActivity extends AppCompatActivity {
 		btnCloseSearch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 		btnCloseSearch.setGravity(Gravity.CENTER);
 		LinearLayout.LayoutParams csLp = new LinearLayout.LayoutParams((int) (28 * d), (int) (28 * d));
-		csLp.leftMargin = (int) (8 * d);
+		csLp.leftMargin = (int) (6 * d);
 		btnCloseSearch.setLayoutParams(csLp);
 		GradientDrawable csBg = new GradientDrawable();
 		csBg.setShape(GradientDrawable.OVAL);
@@ -3090,18 +3085,68 @@ public class MainActivity extends AppCompatActivity {
 		btnCloseSearch.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
-				pustakaSearchQuery = "";
-				if (inputPustakaSearch != null) inputPustakaSearch.setText("");
-				if (pustakaSearchBar != null) pustakaSearchBar.setVisibility(View.GONE);
-				hideKeyboard();
-				renderActivePustakaTab();
+				setPustakaSearchOpen(false);
 			}
 		});
 
 		pustakaSearchBar.addView(ivSbIcon);
 		pustakaSearchBar.addView(inputPustakaSearch);
 		pustakaSearchBar.addView(btnCloseSearch);
-		root.addView(pustakaSearchBar);
+		pustakaHeaderRow.addView(pustakaSearchBar);
+
+		pustakaSelectionBar = new LinearLayout(this);
+		pustakaSelectionBar.setOrientation(LinearLayout.HORIZONTAL);
+		pustakaSelectionBar.setGravity(Gravity.CENTER_VERTICAL);
+		pustakaSelectionBar.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (40 * d)
+		));
+		pustakaSelectionBar.setVisibility(View.GONE);
+
+		TextView btnCloseSelection = new TextView(this);
+		btnCloseSelection.setText("✕");
+		btnCloseSelection.setTextColor(Color.WHITE);
+		btnCloseSelection.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		btnCloseSelection.setGravity(Gravity.CENTER);
+		LinearLayout.LayoutParams cselLp = new LinearLayout.LayoutParams((int) (36 * d), (int) (36 * d));
+		cselLp.rightMargin = (int) (10 * d);
+		btnCloseSelection.setLayoutParams(cselLp);
+		GradientDrawable cselBg = new GradientDrawable();
+		cselBg.setShape(GradientDrawable.OVAL);
+		cselBg.setColor(Color.parseColor("#141720"));
+		btnCloseSelection.setBackground(cselBg);
+		btnCloseSelection.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { exitPustakaSelectionMode(); }
+		});
+
+		tvPustakaSelectedCount = new TextView(this);
+		tvPustakaSelectedCount.setText("0 dipilih");
+		tvPustakaSelectedCount.setTextColor(Color.WHITE);
+		tvPustakaSelectedCount.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
+		tvPustakaSelectedCount.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		tvPustakaSelectedCount.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+		FrameLayout btnDeleteSelected = new FrameLayout(this);
+		LinearLayout.LayoutParams delLp = new LinearLayout.LayoutParams((int) (40 * d), (int) (40 * d));
+		btnDeleteSelected.setLayoutParams(delLp);
+		GradientDrawable delBg = new GradientDrawable();
+		delBg.setShape(GradientDrawable.OVAL);
+		delBg.setColor(Color.parseColor("#2A181B"));
+		btnDeleteSelected.setBackground(delBg);
+		ImageView ivDel = new ImageView(this);
+		ivDel.setLayoutParams(new FrameLayout.LayoutParams((int) (18 * d), (int) (18 * d), Gravity.CENTER));
+		ivDel.setImageResource(R.drawable.ic_delete);
+		ivDel.setColorFilter(Color.parseColor("#FCA5A5"), PorterDuff.Mode.SRC_IN);
+		btnDeleteSelected.addView(ivDel);
+		btnDeleteSelected.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { deleteSelectedPustakaItems(); }
+		});
+
+		pustakaSelectionBar.addView(btnCloseSelection);
+		pustakaSelectionBar.addView(tvPustakaSelectedCount);
+		pustakaSelectionBar.addView(btnDeleteSelected);
+		pustakaHeaderRow.addView(pustakaSelectionBar);
+
+		root.addView(pustakaHeaderRow);
 		tabPustakaRiwayat = null;
 		tabPustakaDaftarku = null;
 		tabPustakaUnduhan = null;
@@ -3175,6 +3220,106 @@ public class MainActivity extends AppCompatActivity {
 			pill.addView(tv);
 		}
 		return pill;
+	}
+
+	private void setPustakaSearchOpen(boolean open) {
+		isPustakaSearchOpen = open;
+		if (pustakaHeaderRow != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+			android.transition.AutoTransition tr = new android.transition.AutoTransition();
+			tr.setDuration(220L);
+			android.transition.TransitionManager.beginDelayedTransition(pustakaHeaderRow, tr);
+		}
+		if (open) {
+			if (tvPustakaTitle != null) tvPustakaTitle.setVisibility(View.GONE);
+			if (pustakaPillsRow != null) pustakaPillsRow.setVisibility(View.GONE);
+			if (pustakaSelectionBar != null) pustakaSelectionBar.setVisibility(View.GONE);
+			if (pustakaSearchBar != null) pustakaSearchBar.setVisibility(View.VISIBLE);
+			if (inputPustakaSearch != null) {
+				inputPustakaSearch.requestFocus();
+				android.view.inputmethod.InputMethodManager imm =
+					(android.view.inputmethod.InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+				if (imm != null) imm.showSoftInput(inputPustakaSearch, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+			}
+		} else {
+			pustakaSearchQuery = "";
+			if (inputPustakaSearch != null) inputPustakaSearch.setText("");
+			if (pustakaSearchBar != null) pustakaSearchBar.setVisibility(View.GONE);
+			if (!isPustakaSelectionMode) {
+				if (tvPustakaTitle != null) tvPustakaTitle.setVisibility(View.VISIBLE);
+				if (pustakaPillsRow != null) pustakaPillsRow.setVisibility(View.VISIBLE);
+			}
+			hideKeyboard();
+			renderActivePustakaTab();
+		}
+	}
+
+	private void enterPustakaSelectionMode(String firstSlug) {
+		isPustakaSelectionMode = true;
+		if (isPustakaSearchOpen) setPustakaSearchOpen(false);
+		selectedPustakaSlugs.clear();
+		if (firstSlug != null && !firstSlug.isEmpty()) selectedPustakaSlugs.add(firstSlug);
+		updatePustakaSelectionHeader();
+		if (recyclerPustakaList != null && recyclerPustakaList.getAdapter() != null) {
+			recyclerPustakaList.getAdapter().notifyDataSetChanged();
+		}
+	}
+
+	private void exitPustakaSelectionMode() {
+		isPustakaSelectionMode = false;
+		selectedPustakaSlugs.clear();
+		updatePustakaSelectionHeader();
+		if (recyclerPustakaList != null && recyclerPustakaList.getAdapter() != null) {
+			recyclerPustakaList.getAdapter().notifyDataSetChanged();
+		}
+	}
+
+	private void updatePustakaSelectionHeader() {
+		if (pustakaHeaderRow != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+			android.transition.AutoTransition tr = new android.transition.AutoTransition();
+			tr.setDuration(180L);
+			android.transition.TransitionManager.beginDelayedTransition(pustakaHeaderRow, tr);
+		}
+		if (isPustakaSelectionMode) {
+			if (tvPustakaTitle != null) tvPustakaTitle.setVisibility(View.GONE);
+			if (pustakaPillsRow != null) pustakaPillsRow.setVisibility(View.GONE);
+			if (pustakaSearchBar != null) pustakaSearchBar.setVisibility(View.GONE);
+			if (pustakaSelectionBar != null) pustakaSelectionBar.setVisibility(View.VISIBLE);
+			if (tvPustakaSelectedCount != null) {
+				tvPustakaSelectedCount.setText(selectedPustakaSlugs.size() + " dipilih");
+			}
+		} else {
+			if (pustakaSelectionBar != null) pustakaSelectionBar.setVisibility(View.GONE);
+			if (!isPustakaSearchOpen) {
+				if (tvPustakaTitle != null) tvPustakaTitle.setVisibility(View.VISIBLE);
+				if (pustakaPillsRow != null) pustakaPillsRow.setVisibility(View.VISIBLE);
+			}
+		}
+	}
+
+	private void deleteSelectedPustakaItems() {
+		if (selectedPustakaSlugs.isEmpty()) {
+			exitPustakaSelectionMode();
+			return;
+		}
+		ArrayList<HashMap<String, Object>> toRemove = new ArrayList<>();
+		for (HashMap<String, Object> item : currentPustakaDisplayItems) {
+			if (item == null) continue;
+			String slug = safeStr(item, "slug", "");
+			if (!slug.isEmpty() && selectedPustakaSlugs.contains(slug)) {
+				toRemove.add(item);
+			}
+		}
+		for (HashMap<String, Object> item : toRemove) {
+			removePustakaItem(activePustakaTab, item);
+		}
+		int deletedCount = toRemove.size();
+		isPustakaSelectionMode = false;
+		selectedPustakaSlugs.clear();
+		updatePustakaSelectionHeader();
+		renderActivePustakaTab();
+		if (deletedCount > 0) {
+			DongflixToast.show(this, deletedCount + " item dihapus dari Pustaka");
+		}
 	}
 
 	private TextView buildPustakaPillTab(String label, final int tabIndex) {
@@ -4831,6 +4976,7 @@ public class MainActivity extends AppCompatActivity {
 		}
 		if (textPustakaCountBadge != null) textPustakaCountBadge.setText(activeData.size() + " item");
 		if (activeData.isEmpty()) {
+			currentPustakaDisplayItems.clear();
 			if (layoutPustakaEmptyState != null) {
 				layoutPustakaEmptyState.setVisibility(View.VISIBLE);
 				if (textPustakaEmptyTitle != null) textPustakaEmptyTitle.setText(emptyTitle);
@@ -4838,6 +4984,8 @@ public class MainActivity extends AppCompatActivity {
 			}
 			recyclerPustakaList.setVisibility(View.GONE);
 		} else {
+			currentPustakaDisplayItems.clear();
+			currentPustakaDisplayItems.addAll(activeData);
 			if (layoutPustakaEmptyState != null) layoutPustakaEmptyState.setVisibility(View.GONE);
 			recyclerPustakaList.setVisibility(View.VISIBLE);
 			recyclerPustakaList.setAdapter(new PustakaListAdapter(activeData, activePustakaTab, sectionLabel));
@@ -5992,7 +6140,7 @@ public class MainActivity extends AppCompatActivity {
 			@Override
 			public void onLayoutChange(View v, int left, int top, int right, int bottom,
 					int oldLeft, int oldTop, int oldRight, int oldBottom) {
-				if ((right - left) > 0 && ((right - left) != (oldRight - oldLeft) || (liquidDragPill != null && liquidDragPill.getWidth() <= 0))) {
+				if ((right - left) > 0 && (right - left) != (oldRight - oldLeft)) {
 					snapPillToTab(activeNavTabIndex, false);
 				}
 			}
@@ -6021,6 +6169,7 @@ public class MainActivity extends AppCompatActivity {
 			liquidDragPill.setLayoutParams(lp);
 		}
 		float tx = target.getLeft() > 0 ? Math.max(0f, target.getLeft() - (6 * d)) : (mapNavTabToSlot(idx) * targetW);
+		liquidDragPill.animate().cancel();
 		if (animate) {
 			liquidDragPill.animate().translationX(tx).setInterpolator(new DecelerateInterpolator()).setDuration(180).start();
 		} else {
@@ -6029,13 +6178,6 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void selectNavTabByIndex(int idx, boolean animatePill) {
-		activeNavTabIndex = idx;
-		if (idx != 4) {
-			pauseAllFeedReelsVideos();
-		}
-		if (idx <= 4) {
-			snapPillToTab(idx, animatePill);
-		}
 		View[] pages = {
 			findViewById(R.id.main_scroll_view),
 			findViewById(R.id.layout_jelajahi),
@@ -6044,6 +6186,17 @@ public class MainActivity extends AppCompatActivity {
 			findViewById(R.id.layout_feed),
 			findViewById(R.id.layout_search)
 		};
+		if (idx == activeNavTabIndex && idx >= 0 && idx < pages.length && idx != 5
+			&& pages[idx] != null && pages[idx].getVisibility() == View.VISIBLE) {
+			return;
+		}
+		activeNavTabIndex = idx;
+		if (idx != 4) {
+			pauseAllFeedReelsVideos();
+		}
+		if (idx <= 4) {
+			snapPillToTab(idx, animatePill);
+		}
 		for (View p : pages) {
 			if (p != null) {
 				p.animate().cancel();
@@ -7720,6 +7873,106 @@ public class MainActivity extends AppCompatActivity {
 		tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
 		pill.addView(tv);
 		return pill;
+	}
+
+	private void setPustakaSearchOpen(boolean open) {
+		isPustakaSearchOpen = open;
+		if (pustakaHeaderRow != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+			android.transition.AutoTransition tr = new android.transition.AutoTransition();
+			tr.setDuration(220L);
+			android.transition.TransitionManager.beginDelayedTransition(pustakaHeaderRow, tr);
+		}
+		if (open) {
+			if (tvPustakaTitle != null) tvPustakaTitle.setVisibility(View.GONE);
+			if (pustakaPillsRow != null) pustakaPillsRow.setVisibility(View.GONE);
+			if (pustakaSelectionBar != null) pustakaSelectionBar.setVisibility(View.GONE);
+			if (pustakaSearchBar != null) pustakaSearchBar.setVisibility(View.VISIBLE);
+			if (inputPustakaSearch != null) {
+				inputPustakaSearch.requestFocus();
+				android.view.inputmethod.InputMethodManager imm =
+					(android.view.inputmethod.InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+				if (imm != null) imm.showSoftInput(inputPustakaSearch, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+			}
+		} else {
+			pustakaSearchQuery = "";
+			if (inputPustakaSearch != null) inputPustakaSearch.setText("");
+			if (pustakaSearchBar != null) pustakaSearchBar.setVisibility(View.GONE);
+			if (!isPustakaSelectionMode) {
+				if (tvPustakaTitle != null) tvPustakaTitle.setVisibility(View.VISIBLE);
+				if (pustakaPillsRow != null) pustakaPillsRow.setVisibility(View.VISIBLE);
+			}
+			hideKeyboard();
+			renderActivePustakaTab();
+		}
+	}
+
+	private void enterPustakaSelectionMode(String firstSlug) {
+		isPustakaSelectionMode = true;
+		if (isPustakaSearchOpen) setPustakaSearchOpen(false);
+		selectedPustakaSlugs.clear();
+		if (firstSlug != null && !firstSlug.isEmpty()) selectedPustakaSlugs.add(firstSlug);
+		updatePustakaSelectionHeader();
+		if (recyclerPustakaList != null && recyclerPustakaList.getAdapter() != null) {
+			recyclerPustakaList.getAdapter().notifyDataSetChanged();
+		}
+	}
+
+	private void exitPustakaSelectionMode() {
+		isPustakaSelectionMode = false;
+		selectedPustakaSlugs.clear();
+		updatePustakaSelectionHeader();
+		if (recyclerPustakaList != null && recyclerPustakaList.getAdapter() != null) {
+			recyclerPustakaList.getAdapter().notifyDataSetChanged();
+		}
+	}
+
+	private void updatePustakaSelectionHeader() {
+		if (pustakaHeaderRow != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+			android.transition.AutoTransition tr = new android.transition.AutoTransition();
+			tr.setDuration(180L);
+			android.transition.TransitionManager.beginDelayedTransition(pustakaHeaderRow, tr);
+		}
+		if (isPustakaSelectionMode) {
+			if (tvPustakaTitle != null) tvPustakaTitle.setVisibility(View.GONE);
+			if (pustakaPillsRow != null) pustakaPillsRow.setVisibility(View.GONE);
+			if (pustakaSearchBar != null) pustakaSearchBar.setVisibility(View.GONE);
+			if (pustakaSelectionBar != null) pustakaSelectionBar.setVisibility(View.VISIBLE);
+			if (tvPustakaSelectedCount != null) {
+				tvPustakaSelectedCount.setText(selectedPustakaSlugs.size() + " dipilih");
+			}
+		} else {
+			if (pustakaSelectionBar != null) pustakaSelectionBar.setVisibility(View.GONE);
+			if (!isPustakaSearchOpen) {
+				if (tvPustakaTitle != null) tvPustakaTitle.setVisibility(View.VISIBLE);
+				if (pustakaPillsRow != null) pustakaPillsRow.setVisibility(View.VISIBLE);
+			}
+		}
+	}
+
+	private void deleteSelectedPustakaItems() {
+		if (selectedPustakaSlugs.isEmpty()) {
+			exitPustakaSelectionMode();
+			return;
+		}
+		ArrayList<HashMap<String, Object>> toRemove = new ArrayList<>();
+		for (HashMap<String, Object> item : currentPustakaDisplayItems) {
+			if (item == null) continue;
+			String slug = safeStr(item, "slug", "");
+			if (!slug.isEmpty() && selectedPustakaSlugs.contains(slug)) {
+				toRemove.add(item);
+			}
+		}
+		for (HashMap<String, Object> item : toRemove) {
+			removePustakaItem(activePustakaTab, item);
+		}
+		int deletedCount = toRemove.size();
+		isPustakaSelectionMode = false;
+		selectedPustakaSlugs.clear();
+		updatePustakaSelectionHeader();
+		renderActivePustakaTab();
+		if (deletedCount > 0) {
+			DongflixToast.show(this, deletedCount + " item dihapus dari Pustaka");
+		}
 	}
 
 	private FrameLayout createStorySendButton(float d, boolean translucent) {
@@ -13063,14 +13316,48 @@ public class MainActivity extends AppCompatActivity {
 				if (imgCover != null && !cov.isEmpty() && !isFinishing() && !isDestroyed()) {
 					Glide.with(MainActivity.this).load(Uri.parse(cov)).into(imgCover);
 				}
+				final String slug = safeStr(item, "slug", "");
+				boolean isSel = isPustakaSelectionMode && !slug.isEmpty() && selectedPustakaSlugs.contains(slug);
+				float d = v.getResources().getDisplayMetrics().density;
+				if (isSel) {
+					GradientDrawable selBg = new GradientDrawable();
+					selBg.setColor(Color.parseColor("#1A3B82F6"));
+					selBg.setCornerRadius(12 * d);
+					selBg.setStroke(Math.max(2, (int) (2 * d)), ThemeAccentHelper.getPrimaryColor(MainActivity.this));
+					v.setBackground(selBg);
+				} else {
+					v.setBackgroundColor(Color.TRANSPARENT);
+				}
 				v.setOnClickListener(new View.OnClickListener() {
-					@Override public void onClick(View view) { openWatchBySlug(safeStr(item, "slug", "")); }
+					@Override
+					public void onClick(View view) {
+						if (isPustakaSelectionMode) {
+							if (!slug.isEmpty()) {
+								if (selectedPustakaSlugs.contains(slug)) selectedPustakaSlugs.remove(slug);
+								else selectedPustakaSlugs.add(slug);
+								if (selectedPustakaSlugs.isEmpty()) {
+									exitPustakaSelectionMode();
+								} else {
+									updatePustakaSelectionHeader();
+									notifyDataSetChanged();
+								}
+							}
+							return;
+						}
+						openWatchBySlug(slug);
+					}
 				});
 				v.setOnLongClickListener(new View.OnLongClickListener() {
 					@Override
 					public boolean onLongClick(View view) {
-						removePustakaItem(mode, item);
-						DongflixToast.show(MainActivity.this, "Dihapus dari Pustaka");
+						if (!isPustakaSelectionMode) {
+							enterPustakaSelectionMode(slug);
+						} else if (!slug.isEmpty()) {
+							if (selectedPustakaSlugs.contains(slug)) selectedPustakaSlugs.remove(slug);
+							else selectedPustakaSlugs.add(slug);
+							updatePustakaSelectionHeader();
+							notifyDataSetChanged();
+						}
 						return true;
 					}
 				});
@@ -13188,6 +13475,14 @@ public class MainActivity extends AppCompatActivity {
 
 	@Override
 	public void onBackPressed() {
+		if (activeNavTabIndex == 2 && isPustakaSelectionMode) {
+			exitPustakaSelectionMode();
+			return;
+		}
+		if (activeNavTabIndex == 2 && isPustakaSearchOpen) {
+			setPustakaSearchOpen(false);
+			return;
+		}
 		if (!isOfflineMode && activeNavTabIndex != 0) {
 			selectNavTabByIndex(0, true);
 			return;
