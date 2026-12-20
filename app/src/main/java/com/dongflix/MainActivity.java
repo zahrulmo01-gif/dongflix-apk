@@ -56,6 +56,11 @@ public class MainActivity extends AppCompatActivity {
 	private long currentTodayExp = 0L;
 	private String currentTodayExpDate = "";
 	private final Set<String> checkedInDates = new HashSet<>();
+	private final Set<Integer> claimedStreakBonuses = new HashSet<>();
+	private int currentWeekStreakCount = 0;
+	private final TextView[] checkinBonusBtns = new TextView[3];
+	private static final int[] CHECKIN_BONUS_DAYS = {3, 5, 7};
+	private static final long[] CHECKIN_BONUS_EXPS = {300L, 600L, 1000L};
 	private boolean isClaimingCheckin = false;
 	private ArrayList<HashMap<String, Object>> listMap = new ArrayList<>();
 	private ArrayList<HashMap<String, Object>> fullCatalogList = new ArrayList<>();
@@ -1056,6 +1061,15 @@ public class MainActivity extends AppCompatActivity {
 					for (DataSnapshot dSnap : daysSnap.getChildren()) {
 						if (dSnap.getKey() != null && Boolean.TRUE.equals(dSnap.getValue(Boolean.class))) {
 							checkedInDates.add(dSnap.getKey());
+						}
+					}
+				}
+				claimedStreakBonuses.clear();
+				DataSnapshot bonusSnap = snap.child("checkin").child("bonus").child(getCurrentCheckinWeekKey());
+				if (bonusSnap.exists()) {
+					for (int dayTarget : CHECKIN_BONUS_DAYS) {
+						if (Boolean.TRUE.equals(bonusSnap.child(String.valueOf(dayTarget)).getValue(Boolean.class))) {
+							claimedStreakBonuses.add(dayTarget);
 						}
 					}
 				}
@@ -3225,7 +3239,7 @@ public class MainActivity extends AppCompatActivity {
 		checkinCard.setLayoutParams(chkCardLp);
 		GradientDrawable chkBg = new GradientDrawable(
 			GradientDrawable.Orientation.TL_BR,
-			new int[]{Color.parseColor("#8E1E0A"), Color.parseColor("#4C1208"), Color.parseColor("#1D0B08")}
+			new int[]{Color.parseColor("#0F2A56"), Color.parseColor("#0D1B38"), Color.parseColor("#0B1120")}
 		);
 		chkBg.setCornerRadius(18 * d);
 		checkinCard.setBackground(chkBg);
@@ -3233,7 +3247,7 @@ public class MainActivity extends AppCompatActivity {
 
 		LinearLayout checkinInner = new LinearLayout(this);
 		checkinInner.setOrientation(LinearLayout.VERTICAL);
-		checkinInner.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (14 * d));
+		checkinInner.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (12 * d));
 		checkinInner.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
 		LinearLayout chkMainRow = new LinearLayout(this);
@@ -3243,7 +3257,7 @@ public class MainActivity extends AppCompatActivity {
 		FrameLayout chkRingBox = new FrameLayout(this);
 		int chkRingPx = (int) (58 * d);
 		chkRingBox.setLayoutParams(new LinearLayout.LayoutParams(chkRingPx, chkRingPx));
-		checkinRingView = new CircularRingView(this, Color.parseColor("#40FFFFFF"), Color.parseColor("#FF5722"), 5f * d);
+		checkinRingView = new CircularRingView(this, Color.parseColor("#33FFFFFF"), Color.parseColor("#38BDF8"), 5f * d);
 		checkinRingView.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 		chkRingBox.addView(checkinRingView);
 
@@ -3264,51 +3278,23 @@ public class MainActivity extends AppCompatActivity {
 		ctcLp.rightMargin = (int) (8 * d);
 		chkTextCol.setLayoutParams(ctcLp);
 
-		LinearLayout eventBadge = new LinearLayout(this);
-		eventBadge.setOrientation(LinearLayout.HORIZONTAL);
-		eventBadge.setGravity(Gravity.CENTER_VERTICAL);
-		eventBadge.setPadding((int) (8 * d), (int) (3 * d), (int) (9 * d), (int) (3 * d));
-		eventBadge.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-		GradientDrawable evBg = new GradientDrawable();
-		evBg.setColor(Color.parseColor("#2AFFFFFF"));
-		evBg.setCornerRadius(1000f);
-		eventBadge.setBackground(evBg);
-
-		ImageView ivEvSparkle = new ImageView(this);
-		LinearLayout.LayoutParams evSpLp = new LinearLayout.LayoutParams((int) (11 * d), (int) (11 * d));
-		evSpLp.rightMargin = (int) (5 * d);
-		ivEvSparkle.setLayoutParams(evSpLp);
-		ivEvSparkle.setImageDrawable(createSparkleIconDrawable(Color.WHITE));
-		eventBadge.addView(ivEvSparkle);
-
-		TextView tvEvLabel = new TextView(this);
-		tvEvLabel.setText("EVENT MINGGUAN");
-		tvEvLabel.setTextColor(Color.WHITE);
-		tvEvLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
-		tvEvLabel.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		eventBadge.addView(tvEvLabel);
-		chkTextCol.addView(eventBadge);
-
 		TextView tvChkTitle = new TextView(this);
 		tvChkTitle.setText("Cek-in Harian");
 		tvChkTitle.setTextColor(Color.WHITE);
 		tvChkTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
 		tvChkTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		LinearLayout.LayoutParams ctLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		ctLp.topMargin = (int) (5 * d);
-		tvChkTitle.setLayoutParams(ctLp);
 		chkTextCol.addView(tvChkTitle);
 
 		tvCheckinStatus = new TextView(this);
 		tvCheckinStatus.setText("Cek-in hari ini siap diklaim");
-		tvCheckinStatus.setTextColor(Color.parseColor("#FDE2DA"));
+		tvCheckinStatus.setTextColor(Color.parseColor("#BFDBFE"));
 		tvCheckinStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
 		tvCheckinStatus.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		chkTextCol.addView(tvCheckinStatus);
 
 		TextView tvChkReward = new TextView(this);
 		tvChkReward.setText("+100 EXP");
-		tvChkReward.setTextColor(Color.parseColor("#FFE4DC"));
+		tvChkReward.setTextColor(Color.parseColor("#DBEAFE"));
 		tvChkReward.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 		tvChkReward.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		chkTextCol.addView(tvChkReward);
@@ -3389,75 +3375,70 @@ public class MainActivity extends AppCompatActivity {
 		timelineWrap.addView(daysRow);
 		checkinInner.addView(timelineWrap);
 
-		checkinCard.addView(checkinInner);
-		root.addView(checkinCard);
+		// Bonus streak cek-in: 3 hari (+300), 5 hari (+600), 7 hari (+1000)
+		LinearLayout bonusRow = new LinearLayout(this);
+		bonusRow.setOrientation(LinearLayout.HORIZONTAL);
+		LinearLayout.LayoutParams bonusRowLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		bonusRowLp.topMargin = (int) (12 * d);
+		bonusRow.setLayoutParams(bonusRowLp);
+		for (int i = 0; i < CHECKIN_BONUS_DAYS.length; i++) {
+			final int targetDay = CHECKIN_BONUS_DAYS[i];
+			final long bonusExp = CHECKIN_BONUS_EXPS[i];
+			TextView chip = new TextView(this);
+			chip.setText(targetDay + " hari • +" + bonusExp);
+			chip.setTextColor(Color.parseColor("#CBD5E1"));
+			chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+			chip.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			chip.setGravity(Gravity.CENTER);
+			chip.setPadding((int) (6 * d), (int) (7 * d), (int) (6 * d), (int) (7 * d));
+			LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+			if (i < CHECKIN_BONUS_DAYS.length - 1) cLp.rightMargin = (int) (6 * d);
+			chip.setLayoutParams(cLp);
+			chip.setOnClickListener(new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					claimCheckinBonus(targetDay, bonusExp);
+				}
+			});
+			checkinBonusBtns[i] = chip;
+			bonusRow.addView(chip);
+		}
+		checkinInner.addView(bonusRow);
 
-		// Card Event Harian (bisa dibuka ke DailyEventActivity)
-		LinearLayout dailyEventBanner = new LinearLayout(this);
-		dailyEventBanner.setOrientation(LinearLayout.HORIZONTAL);
-		dailyEventBanner.setGravity(Gravity.CENTER_VERTICAL);
-		dailyEventBanner.setPadding((int) (16 * d), (int) (13 * d), (int) (14 * d), (int) (13 * d));
-		LinearLayout.LayoutParams deLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		deLp.topMargin = (int) (10 * d);
-		dailyEventBanner.setLayoutParams(deLp);
-		GradientDrawable deBg = new GradientDrawable(
-			GradientDrawable.Orientation.TL_BR,
-			new int[]{Color.parseColor("#182238"), Color.parseColor("#13161F")}
-		);
-		deBg.setCornerRadius(16 * d);
-		dailyEventBanner.setBackground(deBg);
+		// Link "Buka event lainnya" di paling bawah kanan dalam kotak cek-in
+		LinearLayout moreEventsRow = new LinearLayout(this);
+		moreEventsRow.setOrientation(LinearLayout.HORIZONTAL);
+		moreEventsRow.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+		LinearLayout.LayoutParams meLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		meLp.topMargin = (int) (10 * d);
+		moreEventsRow.setLayoutParams(meLp);
 
-		FrameLayout deIconBox = new FrameLayout(this);
-		int deBoxPx = (int) (36 * d);
-		LinearLayout.LayoutParams deIcBoxLp = new LinearLayout.LayoutParams(deBoxPx, deBoxPx);
-		deIcBoxLp.rightMargin = (int) (12 * d);
-		deIconBox.setLayoutParams(deIcBoxLp);
-		GradientDrawable deIcBg = new GradientDrawable();
-		deIcBg.setShape(GradientDrawable.OVAL);
-		deIcBg.setColor(Color.parseColor("#1F38BDF8"));
-		deIconBox.setBackground(deIcBg);
-		ImageView deIcon = new ImageView(this);
-		deIcon.setLayoutParams(new FrameLayout.LayoutParams((int) (18 * d), (int) (18 * d), Gravity.CENTER));
-		deIcon.setImageDrawable(createSparkleIconDrawable(Color.parseColor("#38BDF8")));
-		deIconBox.addView(deIcon);
-		dailyEventBanner.addView(deIconBox);
-
-		LinearLayout deCol = new LinearLayout(this);
-		deCol.setOrientation(LinearLayout.VERTICAL);
-		deCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-		TextView tvDeTitle = new TextView(this);
-		tvDeTitle.setText("Event Harian");
-		tvDeTitle.setTextColor(Color.WHITE);
-		tvDeTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-		tvDeTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		deCol.addView(tvDeTitle);
-		TextView tvDeSub = new TextView(this);
-		tvDeSub.setText("Selesaikan misi harian & dapatkan hingga 3.500 EXP");
-		tvDeSub.setTextColor(Color.parseColor("#94A3B8"));
-		tvDeSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-		tvDeSub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		deCol.addView(tvDeSub);
-		dailyEventBanner.addView(deCol);
-
-		TextView tvDeBtn = new TextView(this);
-		tvDeBtn.setText("Buka");
-		tvDeBtn.setTextColor(Color.WHITE);
-		tvDeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-		tvDeBtn.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		tvDeBtn.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
-		GradientDrawable dePillBg = new GradientDrawable();
-		dePillBg.setColor(Color.parseColor("#0095F6"));
-		dePillBg.setCornerRadius(999f);
-		tvDeBtn.setBackground(dePillBg);
-		dailyEventBanner.addView(tvDeBtn);
-
-		dailyEventBanner.setOnClickListener(new View.OnClickListener() {
-			@Override
-			public void onClick(View v) {
+		LinearLayout btnMoreEvents = new LinearLayout(this);
+		btnMoreEvents.setOrientation(LinearLayout.HORIZONTAL);
+		btnMoreEvents.setGravity(Gravity.CENTER_VERTICAL);
+		btnMoreEvents.setPadding((int) (6 * d), (int) (4 * d), (int) (2 * d), (int) (2 * d));
+		TextView tvMoreEv = new TextView(this);
+		tvMoreEv.setText("Buka event lainnya");
+		tvMoreEv.setTextColor(Color.parseColor("#93C5FD"));
+		tvMoreEv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		tvMoreEv.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		btnMoreEvents.addView(tvMoreEv);
+		ImageView ivMoreEv = new ImageView(this);
+		LinearLayout.LayoutParams imLp = new LinearLayout.LayoutParams((int) (14 * d), (int) (14 * d));
+		imLp.leftMargin = (int) (3 * d);
+		ivMoreEv.setLayoutParams(imLp);
+		ivMoreEv.setImageResource(R.drawable.ic_chevron_right);
+		ivMoreEv.setColorFilter(Color.parseColor("#93C5FD"), PorterDuff.Mode.SRC_IN);
+		btnMoreEvents.addView(ivMoreEv);
+		btnMoreEvents.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
 				startActivity(new Intent(MainActivity.this, DailyEventActivity.class));
 			}
 		});
-		root.addView(dailyEventBanner);
+		moreEventsRow.addView(btnMoreEvents);
+		checkinInner.addView(moreEventsRow);
+
+		checkinCard.addView(checkinInner);
+		root.addView(checkinCard);
 		accountScrollView.addView(root);
 		profGroup.addView(accountScrollView);
 		refreshAccountUi();
@@ -3733,6 +3714,44 @@ public class MainActivity extends AppCompatActivity {
 
 		isClaimingCheckin = false;
 		DongflixToast.show(this, "Cek-in berhasil! +100 EXP");
+	}
+
+	private String getCurrentCheckinWeekKey() {
+		Calendar cal = Calendar.getInstance();
+		int dow = cal.get(Calendar.DAY_OF_WEEK);
+		int offsetToMonday = (dow == Calendar.SUNDAY) ? -6 : (Calendar.MONDAY - dow);
+		cal.add(Calendar.DAY_OF_MONTH, offsetToMonday);
+		return new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.getTime());
+	}
+
+	private void claimCheckinBonus(int targetDay, long bonusExp) {
+		FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+		if (user == null || currentUserKey.isEmpty()) return;
+		if (claimedStreakBonuses.contains(targetDay)) {
+			DongflixToast.show(this, "Bonus " + targetDay + " hari sudah diklaim");
+			return;
+		}
+		if (currentWeekStreakCount < targetDay) {
+			DongflixToast.show(this, "Cek-in " + targetDay + " hari minggu ini untuk klaim +" + bonusExp + " EXP");
+			return;
+		}
+		String todayStr = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+		claimedStreakBonuses.add(targetDay);
+		long newExp = currentUserExp + bonusExp;
+		long newTodayExp = todayStr.equals(currentTodayExpDate) ? (currentTodayExp + bonusExp) : bonusExp;
+		currentUserExp = newExp;
+		currentTodayExp = newTodayExp;
+		currentTodayExpDate = todayStr;
+		refreshAccountUi();
+
+		DatabaseReference userNode = FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users").child(currentUserKey);
+		Map<String, Object> updates = new HashMap<>();
+		updates.put("exp", newExp);
+		updates.put("expToday", newTodayExp);
+		updates.put("expTodayDate", todayStr);
+		updates.put("checkin/bonus/" + getCurrentCheckinWeekKey() + "/" + targetDay, true);
+		userNode.updateChildren(updates);
+		DongflixToast.show(this, "Bonus cek-in " + targetDay + " hari! +" + bonusExp + " EXP");
 	}
 
 	private static class CircularRingView extends View {
@@ -4011,35 +4030,60 @@ public class MainActivity extends AppCompatActivity {
 				GradientDrawable cBg = new GradientDrawable();
 				cBg.setShape(GradientDrawable.OVAL);
 				if (isClaimed) {
-					cBg.setColor(Color.parseColor("#FF5722"));
+					cBg.setColor(Color.parseColor("#38BDF8"));
 					icon.setVisibility(View.VISIBLE);
-					icon.setImageDrawable(createCheckIconDrawable(Color.parseColor("#1D0B08")));
+					icon.setImageDrawable(createCheckIconDrawable(Color.parseColor("#0B1120")));
 				} else if (i == todayIdx) {
-					cBg.setColor(Color.parseColor("#2A100B"));
+					cBg.setColor(Color.parseColor("#162B50"));
 					cBg.setStroke(Math.max(2, (int) (1.8f * d)), Color.WHITE);
 					icon.setVisibility(View.GONE);
 				} else if (i < todayIdx) {
-					cBg.setColor(Color.parseColor("#2B110B"));
+					cBg.setColor(Color.parseColor("#12203B"));
 					icon.setVisibility(View.VISIBLE);
 					icon.setImageDrawable(createCrossIconDrawable(Color.parseColor("#88CBD5E1")));
 				} else if (i == 6) {
-					cBg.setColor(Color.parseColor("#2B110B"));
+					cBg.setColor(Color.parseColor("#12203B"));
 					cBg.setStroke(1, Color.parseColor("#44FFFFFF"));
 					icon.setVisibility(View.VISIBLE);
 					icon.setImageDrawable(createGiftIconDrawable(Color.parseColor("#B3FFFFFF")));
 				} else {
-					cBg.setColor(Color.parseColor("#2B110B"));
+					cBg.setColor(Color.parseColor("#12203B"));
 					cBg.setStroke(1, Color.parseColor("#33FFFFFF"));
 					icon.setVisibility(View.GONE);
 				}
 				circle.setBackground(cBg);
 			}
 		}
+		currentWeekStreakCount = weekStreakCount;
 		boolean claimedToday = checkedInDates.contains(todayStr);
 		if (tvCheckinStreak != null) tvCheckinStreak.setText(weekStreakCount + "/7");
 		if (checkinRingView != null) checkinRingView.setProgress(weekStreakCount / 7f);
 		if (tvCheckinStatus != null) {
 			tvCheckinStatus.setText(claimedToday ? "Cek-in hari ini sudah diklaim" : "Cek-in hari ini siap diklaim");
+		}
+		for (int i = 0; i < CHECKIN_BONUS_DAYS.length; i++) {
+			TextView chip = checkinBonusBtns[i];
+			if (chip == null) continue;
+			int targetDay = CHECKIN_BONUS_DAYS[i];
+			long bonusExp = CHECKIN_BONUS_EXPS[i];
+			boolean claimed = claimedStreakBonuses.contains(targetDay);
+			boolean ready = !claimed && weekStreakCount >= targetDay;
+			GradientDrawable chBg = new GradientDrawable();
+			chBg.setCornerRadius(10 * d);
+			if (claimed) {
+				chBg.setColor(Color.parseColor("#1AFFFFFF"));
+				chip.setText(targetDay + "h ✓");
+				chip.setTextColor(Color.parseColor("#94A3B8"));
+			} else if (ready) {
+				chBg.setColor(Color.parseColor("#38BDF8"));
+				chip.setText("Klaim +" + bonusExp);
+				chip.setTextColor(Color.parseColor("#0B1120"));
+			} else {
+				chBg.setColor(Color.parseColor("#142645"));
+				chip.setText(targetDay + "h • +" + bonusExp);
+				chip.setTextColor(Color.parseColor("#CBD5E1"));
+			}
+			chip.setBackground(chBg);
 		}
 		if (btnCheckinClaim != null && tvCheckinClaimLabel != null && ivCheckinClaimIcon != null) {
 			GradientDrawable cBtnBg = new GradientDrawable();
@@ -4051,10 +4095,10 @@ public class MainActivity extends AppCompatActivity {
 				ivCheckinClaimIcon.setImageDrawable(createCheckIconDrawable(Color.parseColor("#CBD5E1")));
 				btnCheckinClaim.setEnabled(false);
 			} else {
-				cBtnBg.setColor(Color.parseColor("#FFE4DC"));
+				cBtnBg.setColor(Color.parseColor("#DBEAFE"));
 				tvCheckinClaimLabel.setText("KLAIM");
-				tvCheckinClaimLabel.setTextColor(Color.parseColor("#1D0B08"));
-				ivCheckinClaimIcon.setImageDrawable(createCheckIconDrawable(Color.parseColor("#1D0B08")));
+				tvCheckinClaimLabel.setTextColor(Color.parseColor("#0B1120"));
+				ivCheckinClaimIcon.setImageDrawable(createCheckIconDrawable(Color.parseColor("#0B1120")));
 				btnCheckinClaim.setEnabled(true);
 			}
 			btnCheckinClaim.setBackground(cBtnBg);
