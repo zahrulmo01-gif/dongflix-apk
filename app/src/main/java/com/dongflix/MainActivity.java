@@ -58,6 +58,7 @@ public class MainActivity extends AppCompatActivity {
 	private final Set<String> checkedInDates = new HashSet<>();
 	private int currentWeekStreakCount = 0;
 	private TextView tvCheckinReward;
+	private FireProgressBarView levelFireProgressBar;
 	private boolean isClaimingCheckin = false;
 	private ArrayList<HashMap<String, Object>> listMap = new ArrayList<>();
 	private ArrayList<HashMap<String, Object>> fullCatalogList = new ArrayList<>();
@@ -3080,15 +3081,15 @@ public class MainActivity extends AppCompatActivity {
 		levelCard.setLayoutParams(lvlCardLp);
 		GradientDrawable lvlCardBg = new GradientDrawable(
 			GradientDrawable.Orientation.TL_BR,
-			new int[]{Color.parseColor("#211C10"), Color.parseColor("#151411"), Color.parseColor("#13161F")}
+			new int[]{Color.parseColor("#6B2414"), Color.parseColor("#2A1B1E"), Color.parseColor("#181C26")}
 		);
-		lvlCardBg.setCornerRadius(18 * d);
+		lvlCardBg.setCornerRadius(20 * d);
 		levelCard.setBackground(lvlCardBg);
 		levelCard.setClipToOutline(true);
 
 		LinearLayout levelInner = new LinearLayout(this);
 		levelInner.setOrientation(LinearLayout.VERTICAL);
-		levelInner.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (16 * d));
+		levelInner.setPadding((int) (18 * d), (int) (16 * d), (int) (18 * d), (int) (16 * d));
 		levelInner.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
 		LinearLayout lvlTopRow = new LinearLayout(this);
@@ -3096,34 +3097,11 @@ public class MainActivity extends AppCompatActivity {
 		lvlTopRow.setGravity(Gravity.CENTER_VERTICAL);
 
 		TextView tvLvlHeading = new TextView(this);
-		tvLvlHeading.setText("Level kamu");
-		tvLvlHeading.setTextColor(Color.parseColor("#E5D7B2"));
-		tvLvlHeading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-		tvLvlHeading.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvLvlHeading.setText("Level Kamu");
+		tvLvlHeading.setTextColor(Color.parseColor("#FF5722"));
+		tvLvlHeading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
+		tvLvlHeading.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
 		lvlTopRow.addView(tvLvlHeading);
-
-		tvAccountRoleBadge = new TextView(this);
-		tvAccountRoleBadge.setText(currentUserRole);
-		tvAccountRoleBadge.setTextColor(Color.parseColor("#CBD5E1"));
-		tvAccountRoleBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
-		tvAccountRoleBadge.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		tvAccountRoleBadge.setPadding((int) (9 * d), (int) (2 * d), (int) (9 * d), (int) (2 * d));
-		LinearLayout.LayoutParams roleLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		roleLp.leftMargin = (int) (8 * d);
-		tvAccountRoleBadge.setLayoutParams(roleLp);
-		GradientDrawable roleBadgeBg = new GradientDrawable();
-		roleBadgeBg.setColor(Color.parseColor("#242833"));
-		roleBadgeBg.setCornerRadius(6 * d);
-		tvAccountRoleBadge.setBackground(roleBadgeBg);
-		lvlTopRow.addView(tvAccountRoleBadge);
-
-		ivAccountLevelCrown = new ShimmerIconView(this);
-		LinearLayout.LayoutParams lvlCrownLp = new LinearLayout.LayoutParams((int) (18 * d), (int) (18 * d));
-		lvlCrownLp.leftMargin = (int) (8 * d);
-		ivAccountLevelCrown.setLayoutParams(lvlCrownLp);
-		ivAccountLevelCrown.setImageResource(R.drawable.ic_crown_admin);
-		ivAccountLevelCrown.setVisibility("Admin".equalsIgnoreCase(currentUserRole) ? View.VISIBLE : View.GONE);
-		lvlTopRow.addView(ivAccountLevelCrown);
 
 		View lvlSpacer = new View(this);
 		lvlSpacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
@@ -3132,25 +3110,28 @@ public class MainActivity extends AppCompatActivity {
 		LinearLayout btnOpenLeaderboard = new LinearLayout(this);
 		btnOpenLeaderboard.setOrientation(LinearLayout.HORIZONTAL);
 		btnOpenLeaderboard.setGravity(Gravity.CENTER_VERTICAL);
-		btnOpenLeaderboard.setPadding((int) (11 * d), (int) (5 * d), (int) (9 * d), (int) (5 * d));
+		btnOpenLeaderboard.setPadding((int) (10 * d), (int) (5 * d), (int) (8 * d), (int) (5 * d));
+		LinearLayout.LayoutParams lbBtnLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		lbBtnLp.rightMargin = (int) (8 * d);
+		btnOpenLeaderboard.setLayoutParams(lbBtnLp);
 		GradientDrawable lbPillBg = new GradientDrawable();
-		lbPillBg.setColor(Color.parseColor("#2B2415"));
+		lbPillBg.setColor(Color.parseColor("#26FFFFFF"));
 		lbPillBg.setCornerRadius(1000f);
 		btnOpenLeaderboard.setBackground(lbPillBg);
 
 		TextView tvLbBtn = new TextView(this);
-		tvLbBtn.setText("Lihat Leaderboard");
-		tvLbBtn.setTextColor(Color.parseColor("#E5C77B"));
+		tvLbBtn.setText("Leaderboard");
+		tvLbBtn.setTextColor(Color.WHITE);
 		tvLbBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
 		tvLbBtn.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		btnOpenLeaderboard.addView(tvLbBtn);
 
 		ImageView ivLbChev = new ImageView(this);
-		LinearLayout.LayoutParams lbChevLp = new LinearLayout.LayoutParams((int) (13 * d), (int) (13 * d));
-		lbChevLp.leftMargin = (int) (3 * d);
+		LinearLayout.LayoutParams lbChevLp = new LinearLayout.LayoutParams((int) (12 * d), (int) (12 * d));
+		lbChevLp.leftMargin = (int) (2 * d);
 		ivLbChev.setLayoutParams(lbChevLp);
 		ivLbChev.setImageResource(R.drawable.ic_chevron_right);
-		ivLbChev.setColorFilter(Color.parseColor("#E5C77B"), PorterDuff.Mode.SRC_IN);
+		ivLbChev.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
 		btnOpenLeaderboard.addView(ivLbChev);
 		btnOpenLeaderboard.setOnClickListener(new View.OnClickListener() {
 			@Override
@@ -3159,63 +3140,61 @@ public class MainActivity extends AppCompatActivity {
 			}
 		});
 		lvlTopRow.addView(btnOpenLeaderboard);
+
+		tvAccountLevelNum = new TextView(this);
+		tvAccountLevelNum.setText("LV 1");
+		tvAccountLevelNum.setTextColor(Color.WHITE);
+		tvAccountLevelNum.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tvAccountLevelNum.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		tvAccountLevelNum.setPadding((int) (12 * d), (int) (5 * d), (int) (12 * d), (int) (5 * d));
+		GradientDrawable lvPillBg = new GradientDrawable();
+		lvPillBg.setColor(Color.parseColor("#33FFFFFF"));
+		lvPillBg.setCornerRadius(1000f);
+		tvAccountLevelNum.setBackground(lvPillBg);
+		lvlTopRow.addView(tvAccountLevelNum);
+
 		levelInner.addView(lvlTopRow);
 
-		LinearLayout lvlMainRow = new LinearLayout(this);
-		lvlMainRow.setOrientation(LinearLayout.HORIZONTAL);
-		lvlMainRow.setGravity(Gravity.CENTER_VERTICAL);
-		LinearLayout.LayoutParams lvlMainLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		lvlMainLp.topMargin = (int) (14 * d);
-		lvlMainRow.setLayoutParams(lvlMainLp);
+		LinearLayout expBigRow = new LinearLayout(this);
+		expBigRow.setOrientation(LinearLayout.HORIZONTAL);
+		expBigRow.setGravity(Gravity.BOTTOM);
+		LinearLayout.LayoutParams ebLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		ebLp.topMargin = (int) (10 * d);
+		expBigRow.setLayoutParams(ebLp);
 
-		FrameLayout levelRingBox = new FrameLayout(this);
-		int ringPx = (int) (60 * d);
-		levelRingBox.setLayoutParams(new LinearLayout.LayoutParams(ringPx, ringPx));
-		levelRingView = new CircularRingView(this, Color.parseColor("#2F2818"), Color.parseColor("#D4AF37"), 5f * d);
-		levelRingView.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-		levelRingBox.addView(levelRingView);
-
-		LinearLayout levelCenterCol = new LinearLayout(this);
-		levelCenterCol.setOrientation(LinearLayout.VERTICAL);
-		levelCenterCol.setGravity(Gravity.CENTER);
-		levelCenterCol.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
-		TextView tvLvCap = new TextView(this);
-		tvLvCap.setText("LV");
-		tvLvCap.setTextColor(Color.parseColor("#BFA874"));
-		tvLvCap.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f);
-		tvLvCap.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		tvAccountLevelNum = new TextView(this);
-		tvAccountLevelNum.setText("1");
-		tvAccountLevelNum.setTextColor(Color.WHITE);
-		tvAccountLevelNum.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f);
-		tvAccountLevelNum.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		levelCenterCol.addView(tvLvCap);
-		levelCenterCol.addView(tvAccountLevelNum);
-		levelRingBox.addView(levelCenterCol);
-		lvlMainRow.addView(levelRingBox);
-
-		LinearLayout lvlTextCol = new LinearLayout(this);
-		lvlTextCol.setOrientation(LinearLayout.VERTICAL);
-		LinearLayout.LayoutParams ltcLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-		ltcLp.leftMargin = (int) (14 * d);
-		lvlTextCol.setLayoutParams(ltcLp);
 		tvAccountLevelTitle = new TextView(this);
-		tvAccountLevelTitle.setText("Kumpulkan EXP");
+		tvAccountLevelTitle.setText("0");
 		tvAccountLevelTitle.setTextColor(Color.WHITE);
-		tvAccountLevelTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
-		tvAccountLevelTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvAccountLevelTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f);
+		tvAccountLevelTitle.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		expBigRow.addView(tvAccountLevelTitle);
+
+		TextView tvExpMax = new TextView(this);
+		tvExpMax.setText(" / 1.000 EXP");
+		tvExpMax.setTextColor(Color.parseColor("#CBD5E1"));
+		tvExpMax.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+		tvExpMax.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		LinearLayout.LayoutParams emLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		emLp.bottomMargin = (int) (4 * d);
+		tvExpMax.setLayoutParams(emLp);
+		expBigRow.addView(tvExpMax);
+		levelInner.addView(expBigRow);
+
+		levelFireProgressBar = new FireProgressBarView(this);
+		LinearLayout.LayoutParams fpLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (28 * d));
+		fpLp.topMargin = (int) (2 * d);
+		levelFireProgressBar.setLayoutParams(fpLp);
+		levelInner.addView(levelFireProgressBar);
+
 		tvAccountExpProgressLabel = new TextView(this);
-		tvAccountExpProgressLabel.setText("1000 XP lagi - 0%");
-		tvAccountExpProgressLabel.setTextColor(Color.parseColor("#BFA874"));
-		tvAccountExpProgressLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tvAccountExpProgressLabel.setText("1.000 EXP lagi ke Level 2");
+		tvAccountExpProgressLabel.setTextColor(Color.parseColor("#CBD5E1"));
+		tvAccountExpProgressLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
 		tvAccountExpProgressLabel.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		LinearLayout.LayoutParams pLblLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		pLblLp.topMargin = (int) (3 * d);
+		pLblLp.topMargin = (int) (4 * d);
 		tvAccountExpProgressLabel.setLayoutParams(pLblLp);
-		lvlTextCol.addView(tvAccountLevelTitle);
-		lvlTextCol.addView(tvAccountExpProgressLabel);
-		lvlMainRow.addView(lvlTextCol);
-		levelInner.addView(lvlMainRow);
+		levelInner.addView(tvAccountExpProgressLabel);
 
 		levelCard.addView(levelInner);
 		root.addView(levelCard);
@@ -3688,6 +3667,122 @@ public class MainActivity extends AppCompatActivity {
 		DongflixToast.show(this, "Cek-in hari ke-" + dayNum + " berhasil! +" + rewardExp + " EXP");
 	}
 
+	private static class FireProgressBarView extends View {
+		private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final Paint sparkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final RectF barRect = new RectF();
+		private final float[] sparkX = new float[10];
+		private final float[] sparkY = new float[10];
+		private final float[] sparkVy = new float[10];
+		private final float[] sparkLife = new float[10];
+		private final float[] sparkSize = new float[10];
+		private final java.util.Random rng = new java.util.Random();
+		private float progress = 0f;
+		private int lastW = 0;
+		private boolean animating = false;
+		private float flickerPhase = 0f;
+
+		FireProgressBarView(Context ctx) {
+			super(ctx);
+			trackPaint.setStyle(Paint.Style.FILL);
+			trackPaint.setColor(Color.parseColor("#40FFFFFF"));
+			fillPaint.setStyle(Paint.Style.FILL);
+			glowPaint.setStyle(Paint.Style.FILL);
+			sparkPaint.setStyle(Paint.Style.FILL);
+			for (int i = 0; i < sparkLife.length; i++) {
+				sparkLife[i] = rng.nextFloat();
+				resetSpark(i, 0f, 14f);
+			}
+		}
+
+		void setProgress(float ratio) {
+			this.progress = Math.max(0f, Math.min(1f, ratio));
+			invalidate();
+		}
+
+		private void resetSpark(int i, float tipX, float centerY) {
+			float d = getResources().getDisplayMetrics().density;
+			sparkX[i] = tipX + (rng.nextFloat() - 0.5f) * 14f * d;
+			sparkY[i] = centerY + (rng.nextFloat() - 0.5f) * 6f * d;
+			sparkVy[i] = (0.35f + rng.nextFloat() * 0.7f) * d;
+			sparkSize[i] = (1.3f + rng.nextFloat() * 2.2f) * d;
+			sparkLife[i] = 0.5f + rng.nextFloat() * 0.5f;
+		}
+
+		@Override
+		protected void onAttachedToWindow() {
+			super.onAttachedToWindow();
+			animating = true;
+			postInvalidateOnAnimation();
+		}
+
+		@Override
+		protected void onDetachedFromWindow() {
+			animating = false;
+			super.onDetachedFromWindow();
+		}
+
+		@Override
+		protected void onDraw(Canvas canvas) {
+			super.onDraw(canvas);
+			int w = getWidth();
+			int h = getHeight();
+			if (w <= 0 || h <= 0) return;
+			float d = getResources().getDisplayMetrics().density;
+			float barH = 8f * d;
+			float cy = h * 0.55f;
+			float r = barH / 2f;
+
+			barRect.set(0f, cy - r, w, cy + r);
+			canvas.drawRoundRect(barRect, r, r, trackPaint);
+
+			float minOrb = 8f * d;
+			float fillW = Math.max(minOrb, w * progress);
+			if (w != lastW) {
+				lastW = w;
+				fillPaint.setShader(new android.graphics.LinearGradient(
+					0f, 0f, w, 0f,
+					new int[]{Color.parseColor("#FF3D00"), Color.parseColor("#FF8A00"), Color.parseColor("#FFD600")},
+					null, android.graphics.Shader.TileMode.CLAMP
+				));
+			}
+			barRect.set(0f, cy - r, Math.min(w, fillW), cy + r);
+			canvas.drawRoundRect(barRect, r, r, fillPaint);
+
+			// Fiery glowing orb at the tip
+			float tipX = Math.max(r, Math.min(w - r, fillW - r * 0.5f));
+			flickerPhase += 0.18f;
+			float pulse = 1f + 0.14f * (float) Math.sin(flickerPhase);
+			glowPaint.setColor(Color.argb(95, 255, 69, 0));
+			canvas.drawCircle(tipX, cy, 10f * d * pulse, glowPaint);
+			glowPaint.setColor(Color.argb(180, 255, 110, 0));
+			canvas.drawCircle(tipX, cy, 6f * d * pulse, glowPaint);
+			glowPaint.setColor(Color.argb(245, 255, 224, 102));
+			canvas.drawCircle(tipX, cy, 3.2f * d, glowPaint);
+
+			// Rising animated fire sparks
+			for (int i = 0; i < sparkLife.length; i++) {
+				sparkY[i] -= sparkVy[i];
+				sparkX[i] += (float) Math.sin(flickerPhase + i) * 0.35f * d;
+				sparkLife[i] -= 0.025f;
+				if (sparkLife[i] <= 0f || sparkY[i] < 0f) {
+					resetSpark(i, tipX, cy);
+				}
+				int alpha = (int) Math.max(0f, Math.min(255f, sparkLife[i] * 255f));
+				sparkPaint.setColor(i % 2 == 0
+					? Color.argb(alpha, 255, 145, 0)
+					: Color.argb(alpha, 255, 87, 34));
+				canvas.drawCircle(sparkX[i], sparkY[i], sparkSize[i] * sparkLife[i], sparkPaint);
+			}
+
+			if (animating) {
+				postInvalidateOnAnimation();
+			}
+		}
+	}
+
 	private static class CircularRingView extends View {
 		private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final Paint progressPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -3931,11 +4026,15 @@ public class MainActivity extends AppCompatActivity {
 		if (ivAccountVerified != null) {
 			ivAccountVerified.setVisibility(currentUserIsDonatur ? View.VISIBLE : View.GONE);
 		}
-		if (tvAccountLevelNum != null) tvAccountLevelNum.setText(String.valueOf(level));
-		if (levelRingView != null) levelRingView.setProgress(expInLevel / 1000f);
-		if (tvAccountLevelTitle != null) tvAccountLevelTitle.setText("Kumpulkan EXP");
+		if (tvAccountLevelNum != null) tvAccountLevelNum.setText("LV " + level);
+		if (levelFireProgressBar != null) levelFireProgressBar.setProgress(expInLevel / 1000f);
+		if (tvAccountLevelTitle != null) {
+			tvAccountLevelTitle.setText(String.format(new Locale("id", "ID"), "%,d", expInLevel));
+		}
 		if (tvAccountExpProgressLabel != null) {
-			tvAccountExpProgressLabel.setText(expRemaining + " XP lagi - " + percent + "%");
+			tvAccountExpProgressLabel.setText(
+				String.format(new Locale("id", "ID"), "%,d EXP lagi ke Level %d", expRemaining, level + 1)
+			);
 		}
 		if (tvAccountExpPercent != null) tvAccountExpPercent.setText(percent + "%");
 
