@@ -74,7 +74,7 @@ public class DonationActivity extends AppCompatActivity {
 	private TextView tabRiwayat;
 	private View donasiTabContent;
 	private View riwayatTabContent;
-	private View bottomBar;
+	private LinearLayout bottomBar;
 
 	// Form views
 	private EditText inputNominal;
