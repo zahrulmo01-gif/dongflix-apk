@@ -3044,17 +3044,123 @@ public class WatchActivity extends AppCompatActivity {
 			return;
 		}
 
-		DongflixToast.show(this, "Unduhan berjalan di latar belakang");
-		DongflixDownloadManager.getInstance().startDownload(
-			this,
-			getCurrentTitleForDownload(),
-			getCurrentEpisodeLabelForDownload(),
-			currentPlayingUrl.trim(),
-			currentSlug,
-			currentStreamReferer,
-			dmSessionCookie
+		// Tampilkan dialog pilih resolusi sebelum mengunduh (simpan juga judul & thumbnail)
+		final ArrayList<String> dlLabels = new ArrayList<>();
+		final ArrayList<String> dlUrls = new ArrayList<>();
+		if (qualityNames != null && qualityUrls != null && !qualityNames.isEmpty() && qualityNames.size() == qualityUrls.size()) {
+			for (int i = 0; i < qualityNames.size(); i++) {
+				String qn = qualityNames.get(i) != null ? qualityNames.get(i).trim() : "";
+				String qu = qualityUrls.get(i) != null ? qualityUrls.get(i).trim() : "";
+				if (qu.isEmpty() || "Auto".equalsIgnoreCase(qn)) continue;
+				dlLabels.add(qn);
+				dlUrls.add(qu);
+			}
+		}
+		if (dlUrls.isEmpty()) {
+			String curLabel = (qualityNames != null && selectedQualityIndex >= 0 && selectedQualityIndex < qualityNames.size())
+				? qualityNames.get(selectedQualityIndex) : "Kualitas Saat Ini";
+			dlLabels.add(curLabel);
+			dlUrls.add(currentPlayingUrl.trim());
+		}
+
+		final BottomSheetDialog sheet = new BottomSheetDialog(this);
+		float d = getResources().getDisplayMetrics().density;
+		int accent = ThemeAccentHelper.getPrimaryColor(this);
+
+		LinearLayout root = new LinearLayout(this);
+		root.setOrientation(LinearLayout.VERTICAL);
+		root.setPadding((int) (18 * d), (int) (14 * d), (int) (18 * d), (int) (24 * d));
+		GradientDrawable bg = new GradientDrawable();
+		bg.setColor(Color.parseColor("#11141C"));
+		bg.setCornerRadii(new float[]{22 * d, 22 * d, 22 * d, 22 * d, 0, 0, 0, 0});
+		root.setBackground(bg);
+
+		View handle = new View(this);
+		LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams((int) (40 * d), (int) (4 * d));
+		hLp.gravity = Gravity.CENTER_HORIZONTAL;
+		hLp.bottomMargin = (int) (14 * d);
+		handle.setLayoutParams(hLp);
+		GradientDrawable hBg = new GradientDrawable();
+		hBg.setColor(Color.parseColor("#334155"));
+		hBg.setCornerRadius(999f);
+		handle.setBackground(hBg);
+		root.addView(handle);
+
+		TextView tvHead = new TextView(this);
+		tvHead.setText("Pilih Resolusi Unduhan");
+		tvHead.setTextColor(Color.WHITE);
+		tvHead.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f);
+		tvHead.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		root.addView(tvHead);
+
+		TextView tvSub = new TextView(this);
+		tvSub.setText(getCurrentTitleForDownload() + " • " + getCurrentEpisodeLabelForDownload());
+		tvSub.setTextColor(Color.parseColor("#94A3B8"));
+		tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
-		refreshDownloadButtonForCurrentEpisode();
+		subLp.topMargin = (int) (4 * d);
+		subLp.bottomMargin = (int) (14 * d);
+		tvSub.setLayoutParams(subLp);
+		root.addView(tvSub);
+
+		for (int i = 0; i < dlLabels.size(); i++) {
+			final String resLabel = dlLabels.get(i);
+			final String resUrl = dlUrls.get(i);
+			LinearLayout opt = new LinearLayout(this);
+			opt.setOrientation(LinearLayout.HORIZONTAL);
+			opt.setGravity(Gravity.CENTER_VERTICAL);
+			opt.setPadding((int) (14 * d), (int) (13 * d), (int) (14 * d), (int) (13 * d));
+			LinearLayout.LayoutParams oLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			oLp.bottomMargin = (int) (8 * d);
+			opt.setLayoutParams(oLp);
+			GradientDrawable oBg = new GradientDrawable();
+			oBg.setColor(Color.parseColor("#181C26"));
+			oBg.setCornerRadius(12 * d);
+			oBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#14FFFFFF"));
+			opt.setBackground(oBg);
+
+			ImageView ivDl = new ImageView(this);
+			LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams((int) (18 * d), (int) (18 * d));
+			icLp.rightMargin = (int) (12 * d);
+			ivDl.setLayoutParams(icLp);
+			ivDl.setImageResource(R.drawable.ic_download);
+			ivDl.setColorFilter(accent, PorterDuff.Mode.SRC_IN);
+
+			TextView tvRes = new TextView(this);
+			tvRes.setText(resLabel);
+			tvRes.setTextColor(Color.WHITE);
+			tvRes.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+			tvRes.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+			tvRes.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+			opt.addView(ivDl);
+			opt.addView(tvRes);
+			opt.setOnClickListener(new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					sheet.dismiss();
+					DongflixToast.show(WatchActivity.this, "Mengunduh (" + resLabel + ") di latar belakang");
+					DongflixDownloadManager.getInstance().startDownload(
+						WatchActivity.this,
+						getCurrentTitleForDownload(),
+						getCurrentEpisodeLabelForDownload(),
+						resUrl,
+						currentSlug,
+						currentStreamReferer,
+						dmSessionCookie,
+						detailCover
+					);
+					refreshDownloadButtonForCurrentEpisode();
+				}
+			});
+			root.addView(opt);
+		}
+
+		sheet.setContentView(root);
+		sheet.show();
 	}
 
 	private void applyShapeRipple(View v, float cornerRadiusDp, int fillColor, int strokeColor) {

@@ -1241,7 +1241,7 @@ public class MainActivity extends AppCompatActivity {
 			return;
 		}
 		float d = getResources().getDisplayMetrics().density;
-		float thresholdPx = 85 * d;
+		float thresholdPx = 76 * d;
 		switch (event.getActionMasked()) {
 			case MotionEvent.ACTION_DOWN:
 				pullStartX = event.getRawX();
@@ -1252,21 +1252,25 @@ public class MainActivity extends AppCompatActivity {
 				if (!isPullingFromTop) break;
 				if (!isActivePageAtTop()) {
 					isPullingFromTop = false;
-					if (pullRefreshIndicator != null) {
-						pullRefreshIndicator.setTranslationY(0f);
-						pullRefreshIndicator.setVisibility(View.GONE);
-					}
+					animateHidePullIndicator();
 					break;
 				}
 				float deltaX = event.getRawX() - pullStartX;
 				float deltaY = event.getRawY() - pullStartY;
-				if (deltaY > (16 * d) && deltaY > (Math.abs(deltaX) * 1.3f) && pullRefreshIndicator != null) {
-					float pullDist = deltaY - (16 * d);
+				if (deltaY > (14 * d) && deltaY > (Math.abs(deltaX) * 1.25f) && pullRefreshIndicator != null) {
+					float pullDist = deltaY - (14 * d);
+					float ratio = Math.max(0f, Math.min(1f, pullDist / Math.max(1f, thresholdPx - (14 * d))));
+					float eased = 1f - (float) Math.pow(1f - ratio, 2.0);
+					pullRefreshIndicator.animate().cancel();
 					pullRefreshIndicator.setVisibility(View.VISIBLE);
-					pullRefreshIndicator.setTranslationY(Math.min(36 * d, pullDist * 0.35f));
+					pullRefreshIndicator.setAlpha(Math.max(0.25f, eased));
+					float sc = 0.72f + (0.28f * eased);
+					pullRefreshIndicator.setScaleX(sc);
+					pullRefreshIndicator.setScaleY(sc);
+					pullRefreshIndicator.setTranslationY(Math.min(54 * d, pullDist * 0.44f));
 					if (imgPullRefreshIcon != null) {
 						imgPullRefreshIcon.setVisibility(View.VISIBLE);
-						imgPullRefreshIcon.setRotation(Math.min(180f, pullDist * 1.6f));
+						imgPullRefreshIcon.setRotation(ratio * 240f);
 					}
 					if (pullRefreshSpinner != null) pullRefreshSpinner.setVisibility(View.GONE);
 				}
@@ -1276,19 +1280,41 @@ public class MainActivity extends AppCompatActivity {
 				if (isPullingFromTop && isActivePageAtTop()) {
 					float upDeltaX = event.getRawX() - pullStartX;
 					float upDeltaY = event.getRawY() - pullStartY;
-					if (upDeltaY >= thresholdPx && upDeltaY > (Math.abs(upDeltaX) * 1.3f)) {
+					if (upDeltaY >= thresholdPx && upDeltaY > (Math.abs(upDeltaX) * 1.25f)) {
 						triggerActiveTabRefresh();
-					} else if (pullRefreshIndicator != null) {
-						pullRefreshIndicator.setTranslationY(0f);
-						pullRefreshIndicator.setVisibility(View.GONE);
+					} else {
+						animateHidePullIndicator();
 					}
-				} else if (pullRefreshIndicator != null) {
-					pullRefreshIndicator.setTranslationY(0f);
-					pullRefreshIndicator.setVisibility(View.GONE);
+				} else {
+					animateHidePullIndicator();
 				}
 				isPullingFromTop = false;
 				break;
 		}
+	}
+
+	private void animateHidePullIndicator() {
+		if (pullRefreshIndicator == null) return;
+		pullRefreshIndicator.animate().cancel();
+		if (pullRefreshIndicator.getVisibility() != View.VISIBLE) return;
+		pullRefreshIndicator.animate()
+			.translationY(0f)
+			.alpha(0f)
+			.scaleX(0.7f)
+			.scaleY(0.7f)
+			.setDuration(200L)
+			.setInterpolator(new android.view.animation.DecelerateInterpolator())
+			.withEndAction(new Runnable() {
+				@Override public void run() {
+					if (pullRefreshIndicator != null && !isRefreshingCatalog) {
+						pullRefreshIndicator.setVisibility(View.GONE);
+						pullRefreshIndicator.setAlpha(1f);
+						pullRefreshIndicator.setScaleX(1f);
+						pullRefreshIndicator.setScaleY(1f);
+					}
+				}
+			})
+			.start();
 	}
 
 	private void setupPullToRefresh() {
@@ -1296,12 +1322,14 @@ public class MainActivity extends AppCompatActivity {
 		int statusH = 0;
 		int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
 		if (resId > 0) statusH = getResources().getDimensionPixelSize(resId);
+		int accent = ThemeAccentHelper.getPrimaryColor(this);
 		if (pullRefreshIndicator != null) {
 			GradientDrawable pillBg = new GradientDrawable();
 			pillBg.setShape(GradientDrawable.OVAL);
-			pillBg.setColor(Color.parseColor("#111318"));
+			pillBg.setColor(Color.parseColor("#141824"));
+			pillBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#2AFFFFFF"));
 			pullRefreshIndicator.setBackground(pillBg);
-			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) pullRefreshIndicator.setElevation(20f);
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) pullRefreshIndicator.setElevation(24f);
 			if (pullRefreshIndicator.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
 				ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) pullRefreshIndicator.getLayoutParams();
 				lp.topMargin = statusH + (int) (12 * d);
@@ -1310,9 +1338,9 @@ public class MainActivity extends AppCompatActivity {
 			pullRefreshIndicator.bringToFront();
 		}
 		if (pullRefreshSpinner != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-			pullRefreshSpinner.setIndeterminateTintList(ColorStateList.valueOf(Color.WHITE));
+			pullRefreshSpinner.setIndeterminateTintList(ColorStateList.valueOf(accent));
 		}
-		if (imgPullRefreshIcon != null) imgPullRefreshIcon.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+		if (imgPullRefreshIcon != null) imgPullRefreshIcon.setColorFilter(accent, PorterDuff.Mode.SRC_IN);
 	}
 
 	private void triggerActiveTabRefresh() {
@@ -1323,16 +1351,29 @@ public class MainActivity extends AppCompatActivity {
 		}
 	}
 
-	private void triggerPustakaRefresh() {
-		if (isRefreshingCatalog) return;
-		isRefreshingCatalog = true;
+	private void showRefreshingPill() {
+		float d = getResources().getDisplayMetrics().density;
 		if (pullRefreshIndicator != null) {
-			pullRefreshIndicator.setTranslationY(0f);
+			pullRefreshIndicator.animate().cancel();
 			pullRefreshIndicator.setVisibility(View.VISIBLE);
 			pullRefreshIndicator.bringToFront();
+			pullRefreshIndicator.animate()
+				.translationY(38f * d)
+				.alpha(1f)
+				.scaleX(1f)
+				.scaleY(1f)
+				.setDuration(220L)
+				.setInterpolator(new android.view.animation.DecelerateInterpolator())
+				.start();
 		}
 		if (imgPullRefreshIcon != null) imgPullRefreshIcon.setVisibility(View.GONE);
 		if (pullRefreshSpinner != null) pullRefreshSpinner.setVisibility(View.VISIBLE);
+	}
+
+	private void triggerPustakaRefresh() {
+		if (isRefreshingCatalog) return;
+		isRefreshingCatalog = true;
+		showRefreshingPill();
 		loadLocalDownloads();
 		FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
 		if (user != null) {
@@ -1348,7 +1389,7 @@ public class MainActivity extends AppCompatActivity {
 						hideRefreshIndicator();
 					}
 				}
-			}, 650);
+			}, 700L);
 		} else {
 			hideRefreshIndicator();
 		}
@@ -1357,15 +1398,18 @@ public class MainActivity extends AppCompatActivity {
 	private void triggerCatalogRefresh() {
 		if (isRefreshingCatalog) return;
 		isRefreshingCatalog = true;
-		if (pullRefreshIndicator != null) {
-			pullRefreshIndicator.setTranslationY(0f);
-			pullRefreshIndicator.setVisibility(View.VISIBLE);
-			pullRefreshIndicator.bringToFront();
-		}
-		if (imgPullRefreshIcon != null) imgPullRefreshIcon.setVisibility(View.GONE);
-		if (pullRefreshSpinner != null) pullRefreshSpinner.setVisibility(View.VISIBLE);
+		showRefreshingPill();
 		if (dongflix_req != null && _dongflix_req_request_listener != null) {
 			dongflix_req.startRequestNetwork("GET", CATALOG_URL, "", _dongflix_req_request_listener);
+			if (pullRefreshIndicator != null) {
+				pullRefreshIndicator.postDelayed(new Runnable() {
+					@Override public void run() {
+						if (!isFinishing() && !isDestroyed() && isRefreshingCatalog) {
+							hideRefreshIndicator();
+						}
+					}
+				}, 8000L);
+			}
 		} else {
 			hideRefreshIndicator();
 		}
@@ -1374,11 +1418,31 @@ public class MainActivity extends AppCompatActivity {
 	private void hideRefreshIndicator() {
 		isRefreshingCatalog = false;
 		if (pullRefreshIndicator != null) {
-			pullRefreshIndicator.setTranslationY(0f);
-			pullRefreshIndicator.setVisibility(View.GONE);
+			pullRefreshIndicator.animate().cancel();
+			pullRefreshIndicator.animate()
+				.translationY(0f)
+				.alpha(0f)
+				.scaleX(0.65f)
+				.scaleY(0.65f)
+				.setDuration(240L)
+				.setInterpolator(new android.view.animation.DecelerateInterpolator())
+				.withEndAction(new Runnable() {
+					@Override public void run() {
+						if (pullRefreshIndicator != null) {
+							pullRefreshIndicator.setVisibility(View.GONE);
+							pullRefreshIndicator.setAlpha(1f);
+							pullRefreshIndicator.setScaleX(1f);
+							pullRefreshIndicator.setScaleY(1f);
+						}
+						if (pullRefreshSpinner != null) pullRefreshSpinner.setVisibility(View.GONE);
+						if (imgPullRefreshIcon != null) imgPullRefreshIcon.setVisibility(View.VISIBLE);
+					}
+				})
+				.start();
+		} else {
+			if (pullRefreshSpinner != null) pullRefreshSpinner.setVisibility(View.GONE);
+			if (imgPullRefreshIcon != null) imgPullRefreshIcon.setVisibility(View.VISIBLE);
 		}
-		if (pullRefreshSpinner != null) pullRefreshSpinner.setVisibility(View.GONE);
-		if (imgPullRefreshIcon != null) imgPullRefreshIcon.setVisibility(View.VISIBLE);
 	}
 
 	private static final ArrayList<HeroLeaderEntry> sHeroLbCache = new ArrayList<>();

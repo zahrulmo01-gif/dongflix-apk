@@ -2,6 +2,7 @@ package com.dongflix;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.ConnectivityManager;
@@ -44,6 +45,13 @@ public class SplashActivity extends AppCompatActivity {
 
 		animView = findViewById(R.id.splash_anim_view);
 		TextView tvStatus = findViewById(R.id.text_splash_status);
+		TextView tvVersion = findViewById(R.id.text_splash_version);
+		if (tvVersion != null) {
+			tvVersion.setTypeface(FontHelper.getRegular(this), Typeface.NORMAL);
+			tvVersion.setText(resolveAppVersionText());
+			tvVersion.setAlpha(0f);
+			tvVersion.animate().alpha(1f).setStartDelay(950L).setDuration(550L).start();
+		}
 
 		final boolean isOnline = isNetworkAvailable();
 		if (!isOnline && tvStatus != null) {
@@ -63,7 +71,7 @@ public class SplashActivity extends AppCompatActivity {
 			public void run() {
 				if (isFinishing() || isDestroyed()) return;
 				if (!isOnline) {
-					Intent offlineIntent = new Intent(SplashActivity.this, MainActivity.class);
+					Intent offlineIntent = new Intent(SplashActivity.this, DownloadsActivity.class);
 					offlineIntent.putExtra("offline_mode", true);
 					startActivity(offlineIntent);
 					overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
@@ -96,6 +104,17 @@ public class SplashActivity extends AppCompatActivity {
 			}
 		} catch (Exception e) {
 			return false;
+		}
+	}
+
+	private String resolveAppVersionText() {
+		try {
+			PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+			String vName = info.versionName != null ? info.versionName : "6.0";
+			int vCode = info.versionCode;
+			return "V" + vName + " (" + vCode + ")";
+		} catch (Exception e) {
+			return "V6.0";
 		}
 	}
 

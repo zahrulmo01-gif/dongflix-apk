@@ -118,6 +118,19 @@ public class DongflixDownloadManager {
 		final String referer,
 		final String cookie
 	) {
+		startDownload(context, title, episode, streamUrl, slug, referer, cookie, "");
+	}
+
+	public void startDownload(
+		final Context context,
+		final String title,
+		final String episode,
+		final String streamUrl,
+		final String slug,
+		final String referer,
+		final String cookie,
+		final String coverUrl
+	) {
 		if (context == null || streamUrl == null || streamUrl.trim().isEmpty()) return;
 		final Context appCtx = context.getApplicationContext();
 		final String safeTitle = (title == null || title.trim().isEmpty()) ? "Donghua" : title.trim();
@@ -156,6 +169,7 @@ public class DongflixDownloadManager {
 		task.put("slug", safeSlug);
 		task.put("title", safeTitle);
 		task.put("episode", safeEp);
+		task.put("cover", coverUrl != null ? coverUrl.trim() : "");
 		task.put("url", cleanUrl);
 		task.put("file_path", targetFile.getAbsolutePath());
 		task.put("downloaded", 0L);
