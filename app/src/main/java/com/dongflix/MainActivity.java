@@ -56,11 +56,8 @@ public class MainActivity extends AppCompatActivity {
 	private long currentTodayExp = 0L;
 	private String currentTodayExpDate = "";
 	private final Set<String> checkedInDates = new HashSet<>();
-	private final Set<Integer> claimedStreakBonuses = new HashSet<>();
 	private int currentWeekStreakCount = 0;
-	private final TextView[] checkinBonusBtns = new TextView[3];
-	private static final int[] CHECKIN_BONUS_DAYS = {3, 5, 7};
-	private static final long[] CHECKIN_BONUS_EXPS = {300L, 600L, 1000L};
+	private TextView tvCheckinReward;
 	private boolean isClaimingCheckin = false;
 	private ArrayList<HashMap<String, Object>> listMap = new ArrayList<>();
 	private ArrayList<HashMap<String, Object>> fullCatalogList = new ArrayList<>();
@@ -1061,15 +1058,6 @@ public class MainActivity extends AppCompatActivity {
 					for (DataSnapshot dSnap : daysSnap.getChildren()) {
 						if (dSnap.getKey() != null && Boolean.TRUE.equals(dSnap.getValue(Boolean.class))) {
 							checkedInDates.add(dSnap.getKey());
-						}
-					}
-				}
-				claimedStreakBonuses.clear();
-				DataSnapshot bonusSnap = snap.child("checkin").child("bonus").child(getCurrentCheckinWeekKey());
-				if (bonusSnap.exists()) {
-					for (int dayTarget : CHECKIN_BONUS_DAYS) {
-						if (Boolean.TRUE.equals(bonusSnap.child(String.valueOf(dayTarget)).getValue(Boolean.class))) {
-							claimedStreakBonuses.add(dayTarget);
 						}
 					}
 				}
@@ -2816,16 +2804,17 @@ public class MainActivity extends AppCompatActivity {
 
 		LinearLayout root = new LinearLayout(this);
 		root.setOrientation(LinearLayout.VERTICAL);
-		root.setPadding((int) (14 * d), statusH + (int) (14 * d), (int) (14 * d), (int) (156 * d));
+		root.setPadding((int) (14 * d), statusH + (int) (60 * d), (int) (14 * d), (int) (156 * d));
 		root.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
 		LinearLayout topActionBar = new LinearLayout(this);
 		topActionBar.setOrientation(LinearLayout.HORIZONTAL);
 		topActionBar.setGravity(Gravity.CENTER_VERTICAL);
-		LinearLayout.LayoutParams tabBarLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		topActionBar.setBackgroundColor(Color.TRANSPARENT);
+		topActionBar.setPadding((int) (14 * d), statusH + (int) (10 * d), (int) (14 * d), 0);
+		FrameLayout.LayoutParams tabBarLp = new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP
 		);
-		tabBarLp.bottomMargin = (int) (10 * d);
 		topActionBar.setLayoutParams(tabBarLp);
 
 		LinearLayout premPill = new LinearLayout(this);
@@ -2911,7 +2900,6 @@ public class MainActivity extends AppCompatActivity {
 			pill.setOnClickListener(actionListeners[i]);
 			topActionBar.addView(pill);
 		}
-		root.addView(topActionBar);
 
 		LinearLayout profileCard = new LinearLayout(this);
 		profileCard.setOrientation(LinearLayout.VERTICAL);
@@ -3292,12 +3280,12 @@ public class MainActivity extends AppCompatActivity {
 		tvCheckinStatus.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		chkTextCol.addView(tvCheckinStatus);
 
-		TextView tvChkReward = new TextView(this);
-		tvChkReward.setText("+100 EXP");
-		tvChkReward.setTextColor(Color.parseColor("#DBEAFE"));
-		tvChkReward.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-		tvChkReward.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		chkTextCol.addView(tvChkReward);
+		tvCheckinReward = new TextView(this);
+		tvCheckinReward.setText("+100 EXP");
+		tvCheckinReward.setTextColor(Color.parseColor("#DBEAFE"));
+		tvCheckinReward.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		tvCheckinReward.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		chkTextCol.addView(tvCheckinReward);
 
 		chkMainRow.addView(chkTextCol);
 
@@ -3375,35 +3363,6 @@ public class MainActivity extends AppCompatActivity {
 		timelineWrap.addView(daysRow);
 		checkinInner.addView(timelineWrap);
 
-		// Bonus streak cek-in: 3 hari (+300), 5 hari (+600), 7 hari (+1000)
-		LinearLayout bonusRow = new LinearLayout(this);
-		bonusRow.setOrientation(LinearLayout.HORIZONTAL);
-		LinearLayout.LayoutParams bonusRowLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		bonusRowLp.topMargin = (int) (12 * d);
-		bonusRow.setLayoutParams(bonusRowLp);
-		for (int i = 0; i < CHECKIN_BONUS_DAYS.length; i++) {
-			final int targetDay = CHECKIN_BONUS_DAYS[i];
-			final long bonusExp = CHECKIN_BONUS_EXPS[i];
-			TextView chip = new TextView(this);
-			chip.setText(targetDay + " hari • +" + bonusExp);
-			chip.setTextColor(Color.parseColor("#CBD5E1"));
-			chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
-			chip.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-			chip.setGravity(Gravity.CENTER);
-			chip.setPadding((int) (6 * d), (int) (7 * d), (int) (6 * d), (int) (7 * d));
-			LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-			if (i < CHECKIN_BONUS_DAYS.length - 1) cLp.rightMargin = (int) (6 * d);
-			chip.setLayoutParams(cLp);
-			chip.setOnClickListener(new View.OnClickListener() {
-				@Override public void onClick(View v) {
-					claimCheckinBonus(targetDay, bonusExp);
-				}
-			});
-			checkinBonusBtns[i] = chip;
-			bonusRow.addView(chip);
-		}
-		checkinInner.addView(bonusRow);
-
 		// Link "Buka event lainnya" di paling bawah kanan dalam kotak cek-in
 		LinearLayout moreEventsRow = new LinearLayout(this);
 		moreEventsRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -3440,7 +3399,11 @@ public class MainActivity extends AppCompatActivity {
 		checkinCard.addView(checkinInner);
 		root.addView(checkinCard);
 		accountScrollView.addView(root);
-		profGroup.addView(accountScrollView);
+		FrameLayout accountOverlay = new FrameLayout(this);
+		accountOverlay.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		accountOverlay.addView(accountScrollView);
+		accountOverlay.addView(topActionBar);
+		profGroup.addView(accountOverlay);
 		refreshAccountUi();
 	}
 
@@ -3685,6 +3648,13 @@ public class MainActivity extends AppCompatActivity {
 		return row;
 	}
 
+	private long getCheckinRewardForDay(int dayNumber) {
+		if (dayNumber == 3) return 300L;
+		if (dayNumber == 5) return 600L;
+		if (dayNumber == 7) return 1000L;
+		return 100L;
+	}
+
 	private void claimDailyCheckin() {
 		if (isClaimingCheckin) return;
 		FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
@@ -3695,9 +3665,11 @@ public class MainActivity extends AppCompatActivity {
 			return;
 		}
 		isClaimingCheckin = true;
+		int dayNum = Math.min(7, currentWeekStreakCount + 1);
+		long rewardExp = getCheckinRewardForDay(dayNum);
 		checkedInDates.add(todayStr);
-		long newExp = currentUserExp + 100L;
-		long newTodayExp = todayStr.equals(currentTodayExpDate) ? (currentTodayExp + 100L) : 100L;
+		long newExp = currentUserExp + rewardExp;
+		long newTodayExp = todayStr.equals(currentTodayExpDate) ? (currentTodayExp + rewardExp) : rewardExp;
 		currentUserExp = newExp;
 		currentTodayExp = newTodayExp;
 		currentTodayExpDate = todayStr;
@@ -3713,45 +3685,7 @@ public class MainActivity extends AppCompatActivity {
 		userNode.updateChildren(updates);
 
 		isClaimingCheckin = false;
-		DongflixToast.show(this, "Cek-in berhasil! +100 EXP");
-	}
-
-	private String getCurrentCheckinWeekKey() {
-		Calendar cal = Calendar.getInstance();
-		int dow = cal.get(Calendar.DAY_OF_WEEK);
-		int offsetToMonday = (dow == Calendar.SUNDAY) ? -6 : (Calendar.MONDAY - dow);
-		cal.add(Calendar.DAY_OF_MONTH, offsetToMonday);
-		return new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.getTime());
-	}
-
-	private void claimCheckinBonus(int targetDay, long bonusExp) {
-		FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
-		if (user == null || currentUserKey.isEmpty()) return;
-		if (claimedStreakBonuses.contains(targetDay)) {
-			DongflixToast.show(this, "Bonus " + targetDay + " hari sudah diklaim");
-			return;
-		}
-		if (currentWeekStreakCount < targetDay) {
-			DongflixToast.show(this, "Cek-in " + targetDay + " hari minggu ini untuk klaim +" + bonusExp + " EXP");
-			return;
-		}
-		String todayStr = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
-		claimedStreakBonuses.add(targetDay);
-		long newExp = currentUserExp + bonusExp;
-		long newTodayExp = todayStr.equals(currentTodayExpDate) ? (currentTodayExp + bonusExp) : bonusExp;
-		currentUserExp = newExp;
-		currentTodayExp = newTodayExp;
-		currentTodayExpDate = todayStr;
-		refreshAccountUi();
-
-		DatabaseReference userNode = FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users").child(currentUserKey);
-		Map<String, Object> updates = new HashMap<>();
-		updates.put("exp", newExp);
-		updates.put("expToday", newTodayExp);
-		updates.put("expTodayDate", todayStr);
-		updates.put("checkin/bonus/" + getCurrentCheckinWeekKey() + "/" + targetDay, true);
-		userNode.updateChildren(updates);
-		DongflixToast.show(this, "Bonus cek-in " + targetDay + " hari! +" + bonusExp + " EXP");
+		DongflixToast.show(this, "Cek-in hari ke-" + dayNum + " berhasil! +" + rewardExp + " EXP");
 	}
 
 	private static class CircularRingView extends View {
@@ -4061,29 +3995,9 @@ public class MainActivity extends AppCompatActivity {
 		if (tvCheckinStatus != null) {
 			tvCheckinStatus.setText(claimedToday ? "Cek-in hari ini sudah diklaim" : "Cek-in hari ini siap diklaim");
 		}
-		for (int i = 0; i < CHECKIN_BONUS_DAYS.length; i++) {
-			TextView chip = checkinBonusBtns[i];
-			if (chip == null) continue;
-			int targetDay = CHECKIN_BONUS_DAYS[i];
-			long bonusExp = CHECKIN_BONUS_EXPS[i];
-			boolean claimed = claimedStreakBonuses.contains(targetDay);
-			boolean ready = !claimed && weekStreakCount >= targetDay;
-			GradientDrawable chBg = new GradientDrawable();
-			chBg.setCornerRadius(10 * d);
-			if (claimed) {
-				chBg.setColor(Color.parseColor("#1AFFFFFF"));
-				chip.setText(targetDay + "h ✓");
-				chip.setTextColor(Color.parseColor("#94A3B8"));
-			} else if (ready) {
-				chBg.setColor(Color.parseColor("#38BDF8"));
-				chip.setText("Klaim +" + bonusExp);
-				chip.setTextColor(Color.parseColor("#0B1120"));
-			} else {
-				chBg.setColor(Color.parseColor("#142645"));
-				chip.setText(targetDay + "h • +" + bonusExp);
-				chip.setTextColor(Color.parseColor("#CBD5E1"));
-			}
-			chip.setBackground(chBg);
+		if (tvCheckinReward != null) {
+			int displayDay = claimedToday ? Math.max(1, weekStreakCount) : Math.min(7, weekStreakCount + 1);
+			tvCheckinReward.setText("+" + getCheckinRewardForDay(displayDay) + " EXP");
 		}
 		if (btnCheckinClaim != null && tvCheckinClaimLabel != null && ivCheckinClaimIcon != null) {
 			GradientDrawable cBtnBg = new GradientDrawable();
