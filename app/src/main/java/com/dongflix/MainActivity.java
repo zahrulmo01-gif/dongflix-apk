@@ -157,7 +157,7 @@ public class MainActivity extends AppCompatActivity {
 	private LinearLayout heroLeaderboardCard;
 	private final Handler heroLbAutoHandler = new Handler(Looper.getMainLooper());
 	private Runnable heroLbAutoRunnable;
-	private HorizontalScrollView heroLbScrollView;
+	private int heroLbSlideIndex = 0;
 	private RecyclerView recyclerHeroSlider;
 	private PagerSnapHelper heroSnapHelper;
 	private HeroSliderAdapter heroSliderAdapter;
@@ -165,7 +165,7 @@ public class MainActivity extends AppCompatActivity {
 	private final ArrayList<HeroLeaderEntry> heroLbEntries = new ArrayList<>();
 	private static class HeroLeaderEntry {
 		String key, name, photoUrl, frameUrl, nameColor;
-		long exp, watchMs;
+		long exp, watchMs, donaturNominal;
 		boolean isAdmin, isDonatur;
 	}
 	private float heroSwipeStartY = 0f;
@@ -1283,6 +1283,7 @@ public class MainActivity extends AppCompatActivity {
 							e.nameColor = userSnap.child("nameColor").getValue() != null ? userSnap.child("nameColor").getValue().toString().trim() : "";
 							e.exp = parseLongSafe(userSnap.child("exp").getValue());
 							e.watchMs = parseLongSafe(userSnap.child("watchTotalMs").getValue());
+							e.donaturNominal = parseLongSafe(userSnap.child("donaturNominal").getValue());
 							heroLbEntries.add(e);
 						}
 						sHeroLbCache.clear();
@@ -1423,8 +1424,9 @@ public class MainActivity extends AppCompatActivity {
 		float d = getResources().getDisplayMetrics().density;
 
 		heroLeaderboardCard = new LinearLayout(this);
-		heroLeaderboardCard.setOrientation(LinearLayout.VERTICAL);
-		heroLeaderboardCard.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (14 * d));
+		heroLeaderboardCard.setOrientation(LinearLayout.HORIZONTAL);
+		heroLeaderboardCard.setGravity(Gravity.CENTER_VERTICAL);
+		heroLeaderboardCard.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
 		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
@@ -1447,36 +1449,24 @@ public class MainActivity extends AppCompatActivity {
 			@Override
 			public void run() {
 				if (isFinishing() || isDestroyed()) return;
-				if (heroLbScrollView != null && heroLbScrollView.getChildCount() > 0) {
-					int maxScroll = heroLbScrollView.getChildAt(0).getWidth() - heroLbScrollView.getWidth();
-					if (maxScroll > 0) {
-						int nextX = heroLbScrollView.getScrollX() + (int) (140 * getResources().getDisplayMetrics().density);
-						if (nextX >= maxScroll) {
-							heroLbMetric = "EXP".equals(heroLbMetric) ? "Watch" : "EXP";
-							renderHeroLeaderboardCard();
-						} else {
-							heroLbScrollView.smoothScrollTo(nextX, 0);
-						}
-					} else {
-						heroLbMetric = "EXP".equals(heroLbMetric) ? "Watch" : "EXP";
-						renderHeroLeaderboardCard();
-					}
-				}
-				heroLbAutoHandler.postDelayed(this, 3500L);
+				heroLbSlideIndex = (heroLbSlideIndex + 1) % 3;
+				renderHeroLeaderboardCard();
+				heroLbAutoHandler.postDelayed(this, 4000L);
 			}
 		};
-		heroLbAutoHandler.postDelayed(heroLbAutoRunnable, 3500L);
+		heroLbAutoHandler.postDelayed(heroLbAutoRunnable, 4000L);
 	}
 
 	private String formatCompactHeroScore(HeroLeaderEntry e) {
-		if ("Watch".equals(heroLbMetric)) {
+		if (heroLbSlideIndex == 1) {
 			long mins = Math.max(0L, e.watchMs / 60000L);
+			if (mins >= 60L) return (mins / 60L) + "j " + (mins % 60L) + "m";
 			return mins + " mnt";
 		}
-		if (e.exp >= 1000L) {
-			return String.format(Locale.US, "%.1frb", e.exp / 1000.0).replace(".", ",");
+		if (heroLbSlideIndex == 2) {
+			return "Rp" + String.format(new Locale("id", "ID"), "%,d", Math.max(0L, e.donaturNominal));
 		}
-		return String.valueOf(e.exp);
+		return String.format(new Locale("id", "ID"), "%,d", Math.max(0L, e.exp)) + " EXP";
 	}
 
 	private void renderHeroLeaderboardCard() {
@@ -1485,175 +1475,209 @@ public class MainActivity extends AppCompatActivity {
 		heroLeaderboardCard.removeAllViews();
 		float d = getResources().getDisplayMetrics().density;
 
-		LinearLayout topRow = new LinearLayout(this);
-		topRow.setOrientation(LinearLayout.HORIZONTAL);
-		topRow.setGravity(Gravity.CENTER_VERTICAL);
-		LinearLayout.LayoutParams trLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		trLp.bottomMargin = (int) (8 * d);
-		topRow.setLayoutParams(trLp);
+		final String[] slideTitles = {"Top EXP", "Top Nonton", "Top Donasi"};
 
-		LinearLayout titleBtn = new LinearLayout(this);
-		titleBtn.setOrientation(LinearLayout.VERTICAL);
-		titleBtn.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		// Left column: ALL TIME + title + Lihat semua pill
+		LinearLayout leftCol = new LinearLayout(this);
+		leftCol.setOrientation(LinearLayout.VERTICAL);
+		leftCol.setGravity(Gravity.CENTER_VERTICAL);
+		LinearLayout.LayoutParams lcLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.37f);
+		lcLp.rightMargin = (int) (8 * d);
+		leftCol.setLayoutParams(lcLp);
+
 		TextView tvScope = new TextView(this);
 		tvScope.setText("ALL TIME");
 		tvScope.setTextColor(Color.parseColor("#94A3B8"));
-		tvScope.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+		tvScope.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
 		tvScope.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		titleBtn.addView(tvScope);
+		leftCol.addView(tvScope);
+
 		TextView tvTitle = new TextView(this);
-		tvTitle.setText("Watch".equals(heroLbMetric) ? "Top Nonton" : "Top EXP");
+		tvTitle.setText(slideTitles[heroLbSlideIndex % 3]);
 		tvTitle.setTextColor(Color.WHITE);
 		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
 		tvTitle.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
-		titleBtn.addView(tvTitle);
-		titleBtn.setOnClickListener(new View.OnClickListener() {
-			@Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, LeaderboardActivity.class)); }
-		});
-		topRow.addView(titleBtn);
+		LinearLayout.LayoutParams ttLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		ttLp.topMargin = (int) (1 * d);
+		tvTitle.setLayoutParams(ttLp);
+		leftCol.addView(tvTitle);
 
 		LinearLayout btnSeeAll = new LinearLayout(this);
 		btnSeeAll.setOrientation(LinearLayout.HORIZONTAL);
 		btnSeeAll.setGravity(Gravity.CENTER_VERTICAL);
-		btnSeeAll.setPadding((int) (12 * d), (int) (6 * d), (int) (10 * d), (int) (6 * d));
+		btnSeeAll.setPadding((int) (11 * d), (int) (6 * d), (int) (9 * d), (int) (6 * d));
+		LinearLayout.LayoutParams saLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		saLp.topMargin = (int) (10 * d);
+		btnSeeAll.setLayoutParams(saLp);
 		GradientDrawable saBg = new GradientDrawable();
 		saBg.setColor(Color.parseColor("#1E2430"));
 		saBg.setCornerRadius(999f);
 		btnSeeAll.setBackground(saBg);
+
 		TextView tvSa = new TextView(this);
 		tvSa.setText("Lihat semua");
 		tvSa.setTextColor(Color.parseColor("#F8FAFC"));
-		tvSa.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+		tvSa.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
 		tvSa.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		btnSeeAll.addView(tvSa);
+
 		ImageView ivArrow = new ImageView(this);
-		LinearLayout.LayoutParams arLp = new LinearLayout.LayoutParams((int) (13 * d), (int) (13 * d));
-		arLp.leftMargin = (int) (3 * d);
+		LinearLayout.LayoutParams arLp = new LinearLayout.LayoutParams((int) (12 * d), (int) (12 * d));
+		arLp.leftMargin = (int) (2 * d);
 		ivArrow.setLayoutParams(arLp);
 		ivArrow.setImageResource(R.drawable.ic_chevron_right);
 		ivArrow.setColorFilter(Color.parseColor("#CBD5E1"), PorterDuff.Mode.SRC_IN);
 		btnSeeAll.addView(ivArrow);
+
 		btnSeeAll.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, LeaderboardActivity.class)); }
 		});
-		topRow.addView(btnSeeAll);
-		heroLeaderboardCard.addView(topRow);
+		leftCol.addView(btnSeeAll);
+		heroLeaderboardCard.addView(leftCol);
+
+		// Right column: 3 indicator dots + Top 3 podium (#2 - #1 - #3)
+		LinearLayout rightCol = new LinearLayout(this);
+		rightCol.setOrientation(LinearLayout.VERTICAL);
+		rightCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.63f));
+
+		LinearLayout dotsRow = new LinearLayout(this);
+		dotsRow.setOrientation(LinearLayout.HORIZONTAL);
+		dotsRow.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+		LinearLayout.LayoutParams drLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		drLp.bottomMargin = (int) (6 * d);
+		dotsRow.setLayoutParams(drLp);
+		for (int i = 0; i < 3; i++) {
+			final int targetSlide = i;
+			boolean active = (i == heroLbSlideIndex);
+			View dot = new View(this);
+			LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(
+				(int) ((active ? 18 : 5) * d), (int) (5 * d)
+			);
+			if (i < 2) dLp.rightMargin = (int) (4 * d);
+			dot.setLayoutParams(dLp);
+			GradientDrawable dotBg = new GradientDrawable();
+			dotBg.setCornerRadius(100f);
+			dotBg.setColor(active ? Color.parseColor("#F8FAFC") : Color.parseColor("#475569"));
+			dot.setBackground(dotBg);
+			dot.setOnClickListener(new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					heroLbSlideIndex = targetSlide;
+					renderHeroLeaderboardCard();
+					startLeaderboardAutoScroll();
+				}
+			});
+			dotsRow.addView(dot);
+		}
+		rightCol.addView(dotsRow);
 
 		ArrayList<HeroLeaderEntry> sorted = new ArrayList<>(heroLbEntries);
 		Collections.sort(sorted, new Comparator<HeroLeaderEntry>() {
 			@Override
 			public int compare(HeroLeaderEntry a, HeroLeaderEntry b) {
-				long sa = "Watch".equals(heroLbMetric) ? a.watchMs : a.exp;
-				long sb = "Watch".equals(heroLbMetric) ? b.watchMs : b.exp;
+				long sa = heroLbSlideIndex == 1 ? a.watchMs : (heroLbSlideIndex == 2 ? a.donaturNominal : a.exp);
+				long sb = heroLbSlideIndex == 1 ? b.watchMs : (heroLbSlideIndex == 2 ? b.donaturNominal : b.exp);
 				return Long.compare(sb, sa);
 			}
 		});
 
 		if (sorted.isEmpty()) {
 			TextView tvWait = new TextView(this);
-			tvWait.setText("Memuat peringkat...");
+			tvWait.setText("Memuat...");
 			tvWait.setTextColor(Color.parseColor("#94A3B8"));
-			tvWait.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+			tvWait.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
 			tvWait.setGravity(Gravity.CENTER);
-			tvWait.setPadding(0, (int) (46 * d), 0, (int) (46 * d));
-			heroLeaderboardCard.addView(tvWait);
+			tvWait.setPadding(0, (int) (20 * d), 0, (int) (20 * d));
+			rightCol.addView(tvWait);
+			heroLeaderboardCard.addView(rightCol);
 			return;
 		}
 
 		LinearLayout podiumRow = new LinearLayout(this);
 		podiumRow.setOrientation(LinearLayout.HORIZONTAL);
 		podiumRow.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-		LinearLayout.LayoutParams prLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		prLp.bottomMargin = (int) (10 * d);
-		podiumRow.setLayoutParams(prLp);
+		podiumRow.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-		if (sorted.size() >= 2) podiumRow.addView(buildHeroPodiumCell(sorted.get(1), 2, 46, d));
-		podiumRow.addView(buildHeroPodiumCell(sorted.get(0), 1, 62, d));
-		if (sorted.size() >= 3) podiumRow.addView(buildHeroPodiumCell(sorted.get(2), 3, 46, d));
-		heroLeaderboardCard.addView(podiumRow);
+		if (sorted.size() >= 2) podiumRow.addView(buildCompactTop3Cell(sorted.get(1), 2, d));
+		podiumRow.addView(buildCompactTop3Cell(sorted.get(0), 1, d));
+		if (sorted.size() >= 3) podiumRow.addView(buildCompactTop3Cell(sorted.get(2), 3, d));
+		rightCol.addView(podiumRow);
 
-		HorizontalScrollView hsv = new HorizontalScrollView(this);
-		hsv.setHorizontalScrollBarEnabled(false);
-		heroLbScrollView = hsv;
-		LinearLayout pillsRow = new LinearLayout(this);
-		pillsRow.setOrientation(LinearLayout.HORIZONTAL);
-		int maxPills = Math.min(8, sorted.size());
-		for (int i = 0; i < maxPills; i++) {
-			final HeroLeaderEntry item = sorted.get(i);
-			final int rank = i + 1;
-			LinearLayout pill = new LinearLayout(this);
-			pill.setOrientation(LinearLayout.HORIZONTAL);
-			pill.setGravity(Gravity.CENTER_VERTICAL);
-			pill.setPadding((int) (10 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
-			LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-			pLp.rightMargin = (int) (8 * d);
-			pill.setLayoutParams(pLp);
-			GradientDrawable pBg = new GradientDrawable();
-			pBg.setColor(Color.parseColor("#33181B22"));
-			pBg.setCornerRadius(999f);
-			pBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
-			pill.setBackground(pBg);
+		heroLeaderboardCard.addView(rightCol);
+	}
 
-			TextView tvR = new TextView(this);
-			tvR.setText("#" + rank);
-			tvR.setTextColor(rank == 1 ? Color.parseColor("#FBBF24") : Color.parseColor("#CBD5E1"));
-			tvR.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-			tvR.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-			pill.addView(tvR);
+	private LinearLayout buildCompactTop3Cell(final HeroLeaderEntry entry, int rank, float d) {
+		LinearLayout cell = new LinearLayout(this);
+		cell.setOrientation(LinearLayout.VERTICAL);
+		cell.setGravity(Gravity.CENTER_HORIZONTAL);
+		cell.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		cell.setPadding((int) (2 * d), 0, (int) (2 * d), 0);
 
-			AvatarDecorationView av = new AvatarDecorationView(this, 22, false);
-			LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-			aLp.leftMargin = (int) (6 * d);
-			aLp.rightMargin = (int) (6 * d);
-			av.setLayoutParams(aLp);
-			av.bind(item.photoUrl, item.name, item.frameUrl);
-			pill.addView(av);
+		int avDp = rank == 1 ? 42 : 34;
+		AvatarDecorationView av = new AvatarDecorationView(this, avDp, false);
+		av.bind(entry.photoUrl, entry.name, entry.frameUrl);
 
-			ShimmerTextView tvN = new ShimmerTextView(this);
-			tvN.setText(item.name);
-			tvN.setDefaultTextColor(Color.WHITE);
-			tvN.applyCustomNameColor(item.nameColor, item.isAdmin || item.isDonatur);
-			tvN.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-			tvN.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-			tvN.setMaxLines(1);
-			tvN.setEllipsize(TextUtils.TruncateAt.END);
-			tvN.setMaxWidth((int) (96 * d));
-			pill.addView(tvN);
+		FrameLayout avWrap = new FrameLayout(this);
+		avWrap.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+		avWrap.addView(av);
 
-			if (item.isAdmin) {
-				ShimmerIconView ivCr = new ShimmerIconView(this);
-				LinearLayout.LayoutParams crLp = new LinearLayout.LayoutParams((int) (13 * d), (int) (13 * d));
-				crLp.leftMargin = (int) (4 * d);
-				ivCr.setLayoutParams(crLp);
-				ivCr.setImageResource(R.drawable.ic_crown_admin);
-				pill.addView(ivCr);
-			}
-			if (item.isDonatur) {
-				ShimmerIconView ivVer = new ShimmerIconView(this);
-				LinearLayout.LayoutParams verLp = new LinearLayout.LayoutParams((int) (13 * d), (int) (13 * d));
-				verLp.leftMargin = (int) (4 * d);
-				ivVer.setLayoutParams(verLp);
-				ivVer.setImageResource(R.drawable.ic_verified_blue);
-				pill.addView(ivVer);
-			}
-
-			TextView tvS = new TextView(this);
-			tvS.setText("  " + formatCompactHeroScore(item));
-			tvS.setTextColor(Color.parseColor("#38BDF8"));
-			tvS.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-			tvS.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-			pill.addView(tvS);
-
-			pill.setOnClickListener(new View.OnClickListener() {
-				@Override
-				public void onClick(View v) {
-					ProfileActivity.open(MainActivity.this, item.key, item.name, item.photoUrl, "");
-				}
-			});
-			pillsRow.addView(pill);
+		TextView tvRank = new TextView(this);
+		tvRank.setText(String.valueOf(rank));
+		tvRank.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f);
+		tvRank.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		tvRank.setGravity(Gravity.CENTER);
+		int bSz = (int) (14 * d);
+		FrameLayout.LayoutParams rLp = new FrameLayout.LayoutParams(bSz, bSz, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+		tvRank.setLayoutParams(rLp);
+		GradientDrawable rBg = new GradientDrawable();
+		rBg.setShape(GradientDrawable.OVAL);
+		if (rank == 1) {
+			rBg.setColor(Color.parseColor("#F59E0B"));
+			tvRank.setTextColor(Color.parseColor("#0B0C10"));
+		} else if (rank == 2) {
+			rBg.setColor(Color.parseColor("#CBD5E1"));
+			tvRank.setTextColor(Color.parseColor("#0B0C10"));
+		} else {
+			rBg.setColor(Color.parseColor("#B45309"));
+			tvRank.setTextColor(Color.WHITE);
 		}
-		hsv.addView(pillsRow);
-		heroLeaderboardCard.addView(hsv);
+		tvRank.setBackground(rBg);
+		avWrap.addView(tvRank);
+		cell.addView(avWrap);
+
+		TextView tvName = new TextView(this);
+		tvName.setText(entry.name);
+		tvName.setTextColor(Color.WHITE);
+		tvName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+		tvName.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		tvName.setMaxLines(1);
+		tvName.setEllipsize(TextUtils.TruncateAt.END);
+		LinearLayout.LayoutParams nLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		nLp.topMargin = (int) (3 * d);
+		tvName.setLayoutParams(nLp);
+		cell.addView(tvName);
+
+		TextView tvScore = new TextView(this);
+		tvScore.setText(formatCompactHeroScore(entry));
+		tvScore.setTextColor(rank == 1 ? Color.parseColor("#FBBF24") : Color.parseColor("#CBD5E1"));
+		tvScore.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
+		tvScore.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvScore.setMaxLines(1);
+		tvScore.setPadding((int) (5 * d), (int) (2 * d), (int) (5 * d), (int) (2 * d));
+		LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		sLp.topMargin = (int) (2 * d);
+		tvScore.setLayoutParams(sLp);
+		GradientDrawable sBg = new GradientDrawable();
+		sBg.setColor(rank == 1 ? Color.parseColor("#2EF59E0B") : Color.parseColor("#1E2430"));
+		sBg.setCornerRadius(999f);
+		tvScore.setBackground(sBg);
+		cell.addView(tvScore);
+
+		cell.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				ProfileActivity.open(MainActivity.this, entry.key, entry.name, entry.photoUrl, "");
+			}
+		});
+		return cell;
 	}
 
 	private FrameLayout buildHeroPodiumCell(final HeroLeaderEntry entry, int rank, int avDp, float d) {
