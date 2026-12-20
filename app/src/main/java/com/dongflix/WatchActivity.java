@@ -4646,8 +4646,22 @@ public class WatchActivity extends AppCompatActivity {
 			}
 			if (ivSticker != null) {
 				if (!stickerUrl.isEmpty() && !isFinishing() && !isDestroyed()) {
+					float d = ivSticker.getResources().getDisplayMetrics().density;
+					final int radiusPx = Math.round(12 * d);
 					ivSticker.setVisibility(View.VISIBLE);
-					Glide.with(WatchActivity.this).load(Uri.parse(stickerUrl)).into(ivSticker);
+					if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+						ivSticker.setOutlineProvider(new android.view.ViewOutlineProvider() {
+							@Override
+							public void getOutline(View view, android.graphics.Outline outline) {
+								outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radiusPx);
+							}
+						});
+						ivSticker.setClipToOutline(true);
+					}
+					Glide.with(WatchActivity.this)
+						.load(Uri.parse(stickerUrl))
+						.transform(new com.bumptech.glide.load.resource.bitmap.RoundedCorners(radiusPx))
+						.into(ivSticker);
 				} else {
 					ivSticker.setVisibility(View.GONE);
 				}
@@ -4805,8 +4819,21 @@ public class WatchActivity extends AppCompatActivity {
 			ivS.setLayoutParams(sLp);
 			ivS.setScaleType(ImageView.ScaleType.FIT_CENTER);
 			if (!rSticker.isEmpty() && !isFinishing() && !isDestroyed()) {
+				final int rRadiusPx = Math.round(10 * d);
 				ivS.setVisibility(View.VISIBLE);
-				Glide.with(WatchActivity.this).load(Uri.parse(rSticker)).into(ivS);
+				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+					ivS.setOutlineProvider(new android.view.ViewOutlineProvider() {
+						@Override
+						public void getOutline(View view, android.graphics.Outline outline) {
+							outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), rRadiusPx);
+						}
+					});
+					ivS.setClipToOutline(true);
+				}
+				Glide.with(WatchActivity.this)
+					.load(Uri.parse(rSticker))
+					.transform(new com.bumptech.glide.load.resource.bitmap.RoundedCorners(rRadiusPx))
+					.into(ivS);
 			} else {
 				ivS.setVisibility(View.GONE);
 			}

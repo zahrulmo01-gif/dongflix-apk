@@ -4897,6 +4897,9 @@ public class MainActivity extends AppCompatActivity {
 		feedSoundPlayersByPos.clear();
 		if (!isChangingConfigurations()) {
 			FeedVideoCache.clearCache(this);
+			if (isFinishing()) {
+				DongflixPlayerManager.getInstance().stopAndCloseEverything(this);
+			}
 		}
 		super.onDestroy();
 	}
