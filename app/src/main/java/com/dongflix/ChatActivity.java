@@ -217,7 +217,7 @@ public class ChatActivity extends AppCompatActivity {
 
 		FirebaseDatabase db = FirebaseDatabase.getInstance(FIREBASE_DB_URL);
 		liveChatRef = db.getReference("live_chat");
-		usersRef = db.getReference("users");
+		usersRef = db.getReference("users_public");
 
 		loadTestModePrefs();
 		buildActivityLayout();
@@ -2683,6 +2683,8 @@ public class ChatActivity extends AppCompatActivity {
 		String photo = prof != null && prof.get("photoURL") != null
 			? normalizeAvatarSource(prof.get("photoURL").toString())
 			: "";
+		// Never copy base64 images into live_chat messages to prevent RTDB bandwidth spikes.
+		if (photo.startsWith("data:image")) photo = "";
 
 		String frame = prof != null && prof.get("avatarFrame") != null
 			? prof.get("avatarFrame").toString().trim()

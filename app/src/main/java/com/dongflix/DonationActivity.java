@@ -719,27 +719,27 @@ public class DonationActivity extends AppCompatActivity {
 	private void loadAdminPendingDonations() {
 		if (adminPendingSection == null || adminPendingList == null) return;
 		final float d = getResources().getDisplayMetrics().density;
-		FirebaseDatabase.getInstance().getReference("users")
+		FirebaseDatabase.getInstance().getReference("pending_donations")
 			.addListenerForSingleValueEvent(new ValueEventListener() {
 				@Override public void onDataChange(@NonNull DataSnapshot snapshot) {
 					if (isFinishing() || isDestroyed()) return;
 					adminPendingList.removeAllViews();
 					int pendingCount = 0;
 					SimpleDateFormat sdf = new SimpleDateFormat("dd MMM • HH:mm", new Locale("id", "ID"));
-					for (DataSnapshot uSnap : snapshot.getChildren()) {
-						final String uKey = uSnap.getKey();
-						if (uKey == null) continue;
-						String uName = uSnap.child("name").getValue() != null ? uSnap.child("name").getValue().toString().trim() : uKey.replace(",", ".");
-						String uEmail = uSnap.child("email").getValue() != null ? uSnap.child("email").getValue().toString().trim() : uKey.replace(",", ".");
-						for (DataSnapshot dSnap : uSnap.child("donations").getChildren()) {
-							final String donId = dSnap.getKey();
-							if (donId == null) continue;
-							String st = dSnap.child("status").getValue() != null ? dSnap.child("status").getValue().toString().trim() : "pending";
-							if (!"pending".equalsIgnoreCase(st)) continue;
-							final long nominal = parseLongSafe(dSnap.child("nominal").getValue());
-							long ts = parseLongSafe(dSnap.child("timestamp").getValue());
-							final String proofUrl = dSnap.child("proofUrl").getValue() != null ? dSnap.child("proofUrl").getValue().toString().trim() : "";
-							pendingCount++;
+					for (DataSnapshot dSnap : snapshot.getChildren()) {
+						final String pendingKey = dSnap.getKey();
+						if (pendingKey == null) continue;
+						String st = dSnap.child("status").getValue() != null ? dSnap.child("status").getValue().toString().trim() : "pending";
+						if (!"pending".equalsIgnoreCase(st)) continue;
+						final String uKey = dSnap.child("userKey").getValue() != null ? dSnap.child("userKey").getValue().toString().trim() : "";
+						final String donId = dSnap.child("donId").getValue() != null ? dSnap.child("donId").getValue().toString().trim() : "";
+						if (uKey.isEmpty() || donId.isEmpty()) continue;
+						String uName = dSnap.child("name").getValue() != null ? dSnap.child("name").getValue().toString().trim() : uKey.replace(",", ".");
+						String uEmail = dSnap.child("email").getValue() != null ? dSnap.child("email").getValue().toString().trim() : uKey.replace(",", ".");
+						final long nominal = parseLongSafe(dSnap.child("nominal").getValue());
+						long ts = parseLongSafe(dSnap.child("timestamp").getValue());
+						final String proofUrl = dSnap.child("proofUrl").getValue() != null ? dSnap.child("proofUrl").getValue().toString().trim() : "";
+						pendingCount++;
 
 							LinearLayout row = new LinearLayout(DonationActivity.this);
 							row.setOrientation(LinearLayout.VERTICAL);
@@ -801,6 +801,7 @@ public class DonationActivity extends AppCompatActivity {
 								@Override public void onClick(View v) {
 									FirebaseDatabase.getInstance().getReference("users").child(uKey)
 										.child("donations").child(donId).child("status").setValue("cancelled");
+									FirebaseDatabase.getInstance().getReference("pending_donations").child(pendingKey).removeValue();
 									DongflixToast.show(DonationActivity.this, "Donasi ditolak");
 									loadAdminPendingDonations();
 								}
@@ -822,6 +823,7 @@ public class DonationActivity extends AppCompatActivity {
 									final long nowMs = System.currentTimeMillis();
 									final DatabaseReference targetRef = FirebaseDatabase.getInstance().getReference("users").child(uKey);
 									targetRef.child("donations").child(donId).child("status").setValue("verified");
+									FirebaseDatabase.getInstance().getReference("pending_donations").child(pendingKey).removeValue();
 
 									Map<String, Object> updates = new HashMap<>();
 									updates.put("isDonatur", true);
@@ -856,8 +858,7 @@ public class DonationActivity extends AppCompatActivity {
 							});
 							btnRow.addView(btnApprove);
 							row.addView(btnRow);
-							adminPendingList.addView(row);
-						}
+						adminPendingList.addView(row);
 					}
 					if (pendingCount == 0) {
 						TextView tvNone = new TextView(DonationActivity.this);

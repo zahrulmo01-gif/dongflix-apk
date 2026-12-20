@@ -1,0 +1,119 @@
+{
+  "rules": {
+    "users": {
+      ".read": "auth != null",
+      ".indexOn": ["exp", "username", "email", "uid"],
+      "$userKey": {
+        ".write": "auth != null",
+        "history": {
+          ".indexOn": ["updatedAt"]
+        }
+      }
+    },
+    "users_public": {
+      ".read": true,
+      ".indexOn": ["exp", "username"],
+      "$userKey": {
+        ".write": "auth != null"
+      }
+    },
+    "users_private": {
+      "$userKey": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "user_history": {
+      "$userKey": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        ".indexOn": ["updatedAt"]
+      }
+    },
+    "user_favorites": {
+      "$userKey": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "user_comments": {
+      "$userKey": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        ".indexOn": ["timestamp"]
+      }
+    },
+    "pending_donations": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".indexOn": ["timestamp", "status"]
+    },
+    "comments": {
+      ".read": true,
+      "$slug": {
+        ".write": "auth != null",
+        ".indexOn": ["timestamp"]
+      }
+    },
+    "live_chat": {
+      ".read": true,
+      ".write": "auth != null",
+      ".indexOn": ["timestamp"]
+    },
+    "views_total": {
+      ".read": true,
+      ".write": "auth != null"
+    },
+    "views_daily": {
+      ".read": true,
+      "$date": {
+        ".write": "auth != null"
+      }
+    },
+    "media_stats": {
+      ".read": true,
+      "$slug": {
+        ".write": "auth != null"
+      }
+    },
+    "notifications": {
+      "$userKey": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        ".indexOn": ["timestamp"]
+      }
+    },
+    "stickers": {
+      ".read": true,
+      ".write": "auth != null"
+    },
+    "avatar_frames": {
+      ".read": true,
+      ".write": "auth != null"
+    },
+    "sounds": {
+      ".read": true,
+      ".write": "auth != null"
+    },
+    "settings": {
+      ".read": true,
+      ".write": "auth != null"
+    },
+    "donation_proofs": {
+      "user_files": {
+        "$userKey": {
+          "$fileKey": {
+            ".read": "auth != null",
+            ".write": "auth != null"
+          }
+        }
+      },
+      "hashes": {
+        "$hash": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        }
+      }
+    }
+  }
+}

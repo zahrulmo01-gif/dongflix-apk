@@ -415,22 +415,50 @@ public class QrisDonationHelper {
 		final byte[] imgBytes = readUriBytes(activity, imageUri);
 		final String fileHash = computeSha256(imgBytes);
 
-		FirebaseDatabase.getInstance().getReference("donation_proofs")
+		final DatabaseReference proofsRef = FirebaseDatabase.getInstance().getReference("donation_proofs");
+		final Runnable proceedCheckHash = new Runnable() {
+			@Override
+			public void run() {
+				if (fileHash.isEmpty()) {
+					runOcrAndSave(activity, imageUri, userKey, displayName, email, nominal, rawFileName, safeFileKey, fileHash, callback);
+					return;
+				}
+				proofsRef.child("hashes").child(fileHash)
+					.addListenerForSingleValueEvent(new ValueEventListener() {
+						@Override
+						public void onDataChange(@NonNull DataSnapshot snap) {
+							if (snap.exists()) {
+								callback.onResult(false, nominal, "duplicate", "Bukti transfer ini sudah pernah digunakan sebelumnya.");
+								return;
+							}
+							runOcrAndSave(activity, imageUri, userKey, displayName, email, nominal, rawFileName, safeFileKey, fileHash, callback);
+						}
+
+						@Override
+						public void onCancelled(@NonNull DatabaseError error) {
+							runOcrAndSave(activity, imageUri, userKey, displayName, email, nominal, rawFileName, safeFileKey, fileHash, callback);
+						}
+					});
+			}
+		};
+		if (safeFileKey.isEmpty()) {
+			proceedCheckHash.run();
+			return;
+		}
+		proofsRef.child("user_files").child(userKey).child(safeFileKey)
 			.addListenerForSingleValueEvent(new ValueEventListener() {
 				@Override
 				public void onDataChange(@NonNull DataSnapshot snapshot) {
-					boolean dupName = !safeFileKey.isEmpty() && snapshot.child("user_files").child(userKey).child(safeFileKey).exists();
-					boolean dupHash = !fileHash.isEmpty() && snapshot.child("hashes").child(fileHash).exists();
-					if (dupName || dupHash) {
+					if (snapshot.exists()) {
 						callback.onResult(false, nominal, "duplicate", "Bukti transfer ini sudah pernah digunakan sebelumnya.");
 						return;
 					}
-					runOcrAndSave(activity, imageUri, userKey, displayName, email, nominal, rawFileName, safeFileKey, fileHash, callback);
+					proceedCheckHash.run();
 				}
 
 				@Override
 				public void onCancelled(@NonNull DatabaseError error) {
-					runOcrAndSave(activity, imageUri, userKey, displayName, email, nominal, rawFileName, safeFileKey, fileHash, callback);
+					proceedCheckHash.run();
 				}
 			});
 	}
@@ -601,6 +629,19 @@ public class QrisDonationHelper {
 		record.put("nominalMatched", check.nominalMatched);
 		record.put("dateMatched", check.dateMatched);
 		donationItemRef.setValue(record);
+		if ("pending".equals(status)) {
+			Map<String, Object> pendingEntry = new HashMap<>();
+			pendingEntry.put("userKey", userKey);
+			pendingEntry.put("donId", donationId);
+			pendingEntry.put("name", displayName);
+			pendingEntry.put("email", email);
+			pendingEntry.put("nominal", nominal);
+			pendingEntry.put("timestamp", now);
+			pendingEntry.put("proofUrl", "");
+			pendingEntry.put("status", status);
+			FirebaseDatabase.getInstance().getReference("pending_donations")
+				.child(userKey + "__" + donationId).setValue(pendingEntry);
+		}
 
 		DatabaseReference proofsRef = FirebaseDatabase.getInstance().getReference("donation_proofs");
 		Map<String, Object> proofMeta = new HashMap<>();

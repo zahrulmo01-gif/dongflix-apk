@@ -1070,7 +1070,7 @@ public class EditProfileActivity extends AppCompatActivity {
 	private void loadAvailableFramesFromFirebase() {
 		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
 			.getReference("avatar_frames")
-			.addValueEventListener(new ValueEventListener() {
+			.addListenerForSingleValueEvent(new ValueEventListener() {
 				@Override
 				public void onDataChange(@NonNull DataSnapshot snap) {
 					if (isFinishing() || isDestroyed()) return;

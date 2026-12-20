@@ -227,7 +227,7 @@ public class FliixSearchActivity extends AppCompatActivity {
 			return;
 		}
 		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-			.getReference("users")
+			.getReference("users_public")
 			.orderByChild("exp")
 			.limitToLast(150)
 			.addListenerForSingleValueEvent(new ValueEventListener() {

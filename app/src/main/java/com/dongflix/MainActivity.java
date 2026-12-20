@@ -1255,7 +1255,7 @@ public class MainActivity extends AppCompatActivity {
 		}
 		try {
 			FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-				.getReference("users")
+				.getReference("users_public")
 				.orderByChild("exp")
 				.limitToLast(30)
 				.addListenerForSingleValueEvent(new ValueEventListener() {
@@ -3604,34 +3604,24 @@ public class MainActivity extends AppCompatActivity {
 			win.setLayout(Math.min((int) (360 * d), screenW - (int) (28 * d)), ViewGroup.LayoutParams.WRAP_CONTENT);
 		}
 		dialog.show();
-		FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("comments")
+		String myKey = !currentUserKey.isEmpty() ? currentUserKey : currentUserEmail.trim().toLowerCase(Locale.US).replace(".", ",");
+		FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("user_comments").child(myKey)
 			.addListenerForSingleValueEvent(new ValueEventListener() {
 				@Override
 				public void onDataChange(@NonNull DataSnapshot snap) {
 					if (isFinishing() || isDestroyed()) return;
 					ArrayList<HashMap<String, String>> mine = new ArrayList<>();
-					FirebaseUser curU = FirebaseAuth.getInstance().getCurrentUser();
-					String myUid = curU != null ? curU.getUid() : "";
 					if (snap.exists()) {
-						for (DataSnapshot slugSnap : snap.getChildren()) {
-							String slugKey = slugSnap.getKey() != null ? slugSnap.getKey() : "";
-							for (DataSnapshot itemSnap : slugSnap.getChildren()) {
-								Object v = itemSnap.getValue();
-								if (v instanceof Map) {
-									Map<?, ?> m = (Map<?, ?>) v;
-									String cEmail = m.get("email") != null ? m.get("email").toString().trim() : "";
-									String cUid = m.get("uid") != null ? m.get("uid").toString().trim() : "";
-									boolean match = (!currentUserEmail.isEmpty() && currentUserEmail.equalsIgnoreCase(cEmail))
-										|| (!myUid.isEmpty() && myUid.equals(cUid));
-									if (match) {
-										HashMap<String, String> entry = new HashMap<>();
-										entry.put("slug", slugKey);
-										entry.put("text", m.get("text") != null ? m.get("text").toString().trim() : "");
-										entry.put("stickerUrl", m.get("stickerUrl") != null ? m.get("stickerUrl").toString().trim() : "");
-										entry.put("ts", String.valueOf(parseLongSafe(m.get("timestamp"))));
-										mine.add(entry);
-									}
-								}
+						for (DataSnapshot itemSnap : snap.getChildren()) {
+							Object v = itemSnap.getValue();
+							if (v instanceof Map) {
+								Map<?, ?> m = (Map<?, ?>) v;
+								HashMap<String, String> entry = new HashMap<>();
+								entry.put("slug", m.get("slug") != null ? m.get("slug").toString().trim() : "");
+								entry.put("text", m.get("text") != null ? m.get("text").toString().trim() : "");
+								entry.put("stickerUrl", m.get("stickerUrl") != null ? m.get("stickerUrl").toString().trim() : "");
+								entry.put("ts", String.valueOf(parseLongSafe(m.get("timestamp"))));
+								mine.add(entry);
 							}
 						}
 					}
@@ -4971,7 +4961,7 @@ public class MainActivity extends AppCompatActivity {
 			FirebaseDatabase.getInstance(FIREBASE_DB_URL)
 				.getReference("live_chat")
 				.limitToLast(5)
-				.addValueEventListener(new ValueEventListener() {
+				.addListenerForSingleValueEvent(new ValueEventListener() {
 					@Override
 					public void onDataChange(@NonNull DataSnapshot snapshot) {
 						chatTickerMessages.clear();
@@ -6150,7 +6140,7 @@ public class MainActivity extends AppCompatActivity {
 	private void openUserProfileByUsername(final String username) {
 		if (username == null || username.trim().isEmpty()) return;
 		final String target = username.trim().toLowerCase(Locale.US);
-		FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users")
+		FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users_public")
 			.orderByChild("username").equalTo(target).limitToFirst(1)
 			.addListenerForSingleValueEvent(new ValueEventListener() {
 				@Override public void onDataChange(@NonNull DataSnapshot snapshot) {
@@ -8408,7 +8398,7 @@ public class MainActivity extends AppCompatActivity {
 					cachedMentionUsers.addAll(sMentionUsersCache);
 					return;
 				}
-				FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users")
+				FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users_public")
 					.orderByChild("exp")
 					.limitToLast(120)
 					.addListenerForSingleValueEvent(new ValueEventListener() {
@@ -10790,7 +10780,7 @@ public class MainActivity extends AppCompatActivity {
 		});
 
 		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-			.getReference("users")
+			.getReference("users_public")
 			.limitToFirst(150)
 			.addListenerForSingleValueEvent(new ValueEventListener() {
 				@Override public void onDataChange(@NonNull DataSnapshot snap) {

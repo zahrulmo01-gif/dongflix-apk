@@ -2708,7 +2708,7 @@ public class WatchActivity extends AppCompatActivity {
 	private void loadUsersAndStickersFromFirebase() {
 		DatabaseReference rootDb = FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference();
 
-		rootDb.child("users").addListenerForSingleValueEvent(new ValueEventListener() {
+		rootDb.child("users_public").addListenerForSingleValueEvent(new ValueEventListener() {
 			@Override
 			public void onDataChange(@NonNull DataSnapshot snap) {
 				if (isFinishing() || isDestroyed() || !snap.exists()) return;
@@ -3484,6 +3484,14 @@ public class WatchActivity extends AppCompatActivity {
 					.addOnCompleteListener(new OnCompleteListener<Void>() {
 						@Override public void onComplete(@NonNull Task<Void> task) {
 							if (task.isSuccessful()) {
+								String senderKey = !senderEmail.isEmpty() ? senderEmail.toLowerCase(Locale.US).replace(".", ",") : u.getUid();
+								Map<String, Object> idx = new HashMap<>();
+								idx.put("slug", cleanSlugKey);
+								idx.put("text", text);
+								idx.put("stickerUrl", stUrl);
+								idx.put("timestamp", nowTs);
+								FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("user_comments")
+									.child(senderKey).child(String.valueOf(nowTs)).setValue(idx);
 								dispatchCommentNotifications(text, stUrl, replyTargetKey, senderName, senderUsername, senderEmail, senderExp, isAdm, nowTs);
 							}
 						}

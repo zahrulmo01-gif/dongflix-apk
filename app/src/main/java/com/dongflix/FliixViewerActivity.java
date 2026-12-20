@@ -906,7 +906,7 @@ public class FliixViewerActivity extends AppCompatActivity {
 
 	private void openUserByUsername(String uname) {
 		final String target = uname.trim().toLowerCase(Locale.US);
-		FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users")
+		FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users_public")
 			.orderByChild("username").equalTo(target).limitToFirst(1)
 			.addListenerForSingleValueEvent(new ValueEventListener() {
 				@Override public void onDataChange(@NonNull DataSnapshot snapshot) {
