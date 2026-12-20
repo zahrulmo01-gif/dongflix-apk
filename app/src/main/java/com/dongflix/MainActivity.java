@@ -308,7 +308,6 @@ public class MainActivity extends AppCompatActivity {
 			loadFeedPosts();
 			DongflixNotificationHelper.attachUnreadBadgeAndSystemPush(this, btnTopNotif);
 			UpdateCheckerDialog.checkForUpdate(this);
-			scheduleDonatePosterPopup();
 		} else {
 			MaintenanceGuard.markBlockedOnCreate(this);
 		}
@@ -321,16 +320,24 @@ public class MainActivity extends AppCompatActivity {
 
 	private void scheduleDonatePosterPopup() {
 		if (hasShownDonatePromoDialog || isOfflineMode) return;
+		if (currentUserIsDonatur) {
+			SharedPreferences sp = getSharedPreferences("dongflix_prefs", MODE_PRIVATE);
+			if (sp.getBoolean("donate_poster_shown_donatur", false)) {
+				hasShownDonatePromoDialog = true;
+				return;
+			}
+			sp.edit().putBoolean("donate_poster_shown_donatur", true).apply();
+		}
+		hasShownDonatePromoDialog = true;
 		new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
 			@Override
 			public void run() {
-				if (isFinishing() || isDestroyed() || isOfflineMode || MaintenanceGuard.isMaintenance() || hasShownDonatePromoDialog) {
+				if (isFinishing() || isDestroyed() || isOfflineMode || MaintenanceGuard.isMaintenance()) {
 					return;
 				}
-				hasShownDonatePromoDialog = true;
 				showDonatePosterPopup();
 			}
-		}, 450L);
+		}, 250L);
 	}
 
 	private void showDonatePosterPopup() {
@@ -381,10 +388,10 @@ public class MainActivity extends AppCompatActivity {
 		TextView btnClose = new TextView(this);
 		btnClose.setText("✕");
 		btnClose.setTextColor(Color.WHITE);
-		btnClose.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		btnClose.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
 		btnClose.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
 		btnClose.setGravity(Gravity.CENTER);
-		int closeSz = (int) (34 * d);
+		int closeSz = (int) (40 * d);
 		FrameLayout.LayoutParams closeLp = new FrameLayout.LayoutParams(closeSz, closeSz, Gravity.TOP | Gravity.END);
 		closeLp.topMargin = (int) (12 * d);
 		closeLp.rightMargin = (int) (12 * d);
@@ -392,7 +399,6 @@ public class MainActivity extends AppCompatActivity {
 		GradientDrawable closeBg = new GradientDrawable();
 		closeBg.setShape(GradientDrawable.OVAL);
 		closeBg.setColor(Color.parseColor("#A60F172A"));
-		closeBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#33FFFFFF"));
 		btnClose.setBackground(closeBg);
 		btnClose.setOnClickListener(new View.OnClickListener() {
 			@Override
@@ -1181,6 +1187,7 @@ public class MainActivity extends AppCompatActivity {
 				applyCircularAvatar(imgUserAvatar, currentPhotoUrl);
 				syncNavbarProfileIcon();
 				refreshAccountUi();
+				scheduleDonatePosterPopup();
 			}
 			@Override
 			public void onCancelled(@NonNull DatabaseError error) {
@@ -2677,8 +2684,7 @@ public class MainActivity extends AppCompatActivity {
 			textContinueSeeAll.setOnClickListener(new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
-					activePustakaTab = 0;
-					selectNavTabByIndex(2, true);
+					startActivity(new Intent(MainActivity.this, HistoryActivity.class));
 				}
 			});
 		}
