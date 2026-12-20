@@ -392,11 +392,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 			renderLeaderboard();
 			return;
 		}
-		loadLeaderboardFromNode("users", true);
-	}
-
-	private void loadLeaderboardFromNode(final String nodeName, final boolean allowPublicFallback) {
-		DatabaseReference usersRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference(nodeName);
+		DatabaseReference usersRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users");
 		usersRef.orderByChild("exp").limitToLast(50).addListenerForSingleValueEvent(new ValueEventListener() {
 			@Override
 			public void onDataChange(@NonNull DataSnapshot snapshot) {
@@ -501,10 +497,6 @@ public class LeaderboardActivity extends AppCompatActivity {
 			@Override
 			public void onCancelled(@NonNull DatabaseError error) {
 				if (isFinishing() || isDestroyed()) return;
-				if (allowPublicFallback) {
-					loadLeaderboardFromNode("users_public", false);
-					return;
-				}
 				if (loadingBar != null) loadingBar.setVisibility(View.GONE);
 				if (tvEmptyState != null) {
 					tvEmptyState.setText("Gagal memuat leaderboard: " + error.getMessage());

@@ -1,26 +1,13 @@
 {
   "rules": {
     "users": {
-      ".read": "auth != null",
+      ".read": true,
       ".indexOn": ["exp", "username", "email", "uid"],
       "$userKey": {
         ".write": "auth != null",
         "history": {
           ".indexOn": ["updatedAt"]
         }
-      }
-    },
-    "users_public": {
-      ".read": true,
-      ".indexOn": ["exp", "username"],
-      "$userKey": {
-        ".write": "auth != null"
-      }
-    },
-    "users_private": {
-      "$userKey": {
-        ".read": "auth != null",
-        ".write": "auth != null"
       }
     },
     "user_history": {

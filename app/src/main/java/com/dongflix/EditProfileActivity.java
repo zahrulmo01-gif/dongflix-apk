@@ -978,10 +978,6 @@ public class EditProfileActivity extends AppCompatActivity {
 					currentNameColor = hex;
 					if (userNodeRef != null) {
 						userNodeRef.child("nameColor").setValue(hex);
-						if (currentUserKey != null && !currentUserKey.isEmpty()) {
-							FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-								.getReference("users_public").child(currentUserKey).child("nameColor").setValue(hex);
-						}
 						setResult(RESULT_OK);
 					}
 					bindAllProfileFields();
@@ -1136,14 +1132,6 @@ public class EditProfileActivity extends AppCompatActivity {
 			public void onComplete(@NonNull Task<Void> task) {
 				if (isFinishing() || isDestroyed()) return;
 				if (task.isSuccessful()) {
-					if (currentUserKey != null && !currentUserKey.isEmpty()
-						&& ("name".equals(fieldKey) || "username".equals(fieldKey)
-							|| "photoURL".equals(fieldKey) || "bannerUrl".equals(fieldKey)
-							|| "bannerURL".equals(fieldKey) || "avatarFrame".equals(fieldKey)
-							|| "status".equals(fieldKey) || "nameColor".equals(fieldKey))) {
-						FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-							.getReference("users_public").child(currentUserKey).child(fieldKey).setValue(safeValue);
-					}
 					if ("name".equals(fieldKey)) currentName = safeValue;
 					else if ("username".equals(fieldKey)) currentUsername = safeValue;
 					else if ("bio".equals(fieldKey)) currentBio = safeValue;

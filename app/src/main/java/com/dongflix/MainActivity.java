@@ -1257,7 +1257,7 @@ public class MainActivity extends AppCompatActivity {
 		}
 		try {
 			FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-				.getReference("users_public")
+				.getReference("users")
 				.orderByChild("exp")
 				.limitToLast(30)
 				.addListenerForSingleValueEvent(new ValueEventListener() {
@@ -6138,7 +6138,7 @@ public class MainActivity extends AppCompatActivity {
 	private void openUserProfileByUsername(final String username) {
 		if (username == null || username.trim().isEmpty()) return;
 		final String target = username.trim().toLowerCase(Locale.US);
-		FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users_public")
+		FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users")
 			.orderByChild("username").equalTo(target).limitToFirst(1)
 			.addListenerForSingleValueEvent(new ValueEventListener() {
 				@Override public void onDataChange(@NonNull DataSnapshot snapshot) {
@@ -8396,7 +8396,7 @@ public class MainActivity extends AppCompatActivity {
 					cachedMentionUsers.addAll(sMentionUsersCache);
 					return;
 				}
-				FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users_public")
+				FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users")
 					.orderByChild("exp")
 					.limitToLast(120)
 					.addListenerForSingleValueEvent(new ValueEventListener() {
@@ -10778,7 +10778,7 @@ public class MainActivity extends AppCompatActivity {
 		});
 
 		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-			.getReference("users_public")
+			.getReference("users")
 			.limitToFirst(150)
 			.addListenerForSingleValueEvent(new ValueEventListener() {
 				@Override public void onDataChange(@NonNull DataSnapshot snap) {

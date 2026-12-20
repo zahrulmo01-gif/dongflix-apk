@@ -150,8 +150,6 @@ public final class DailyEventHelper {
 					callback.onResult(false, "Misi belum selesai atau sudah diklaim hari ini", 0L);
 				} else {
 					long totalExp = snapshot != null ? parseLongSafe(snapshot.child("exp").getValue()) : 0L;
-					FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-						.getReference("users_public").child(uKey).child("exp").setValue(totalExp);
 					callback.onResult(true, "Berhasil klaim +" + expReward + " EXP!", totalExp);
 				}
 			}

@@ -217,7 +217,7 @@ public class ChatActivity extends AppCompatActivity {
 
 		FirebaseDatabase db = FirebaseDatabase.getInstance(FIREBASE_DB_URL);
 		liveChatRef = db.getReference("live_chat");
-		usersRef = db.getReference("users_public");
+		usersRef = db.getReference("users");
 
 		loadTestModePrefs();
 		buildActivityLayout();
@@ -3429,13 +3429,7 @@ public class ChatActivity extends AppCompatActivity {
 				return com.google.firebase.database.Transaction.success(currentData);
 			}
 			@Override
-			public void onComplete(DatabaseError error, boolean committed, DataSnapshot currentData) {
-				if (committed && currentData != null) {
-					FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-						.getReference("users_public").child(key).child("exp")
-						.setValue(parseLongVal(currentData.child("exp").getValue()));
-				}
-			}
+			public void onComplete(DatabaseError error, boolean committed, DataSnapshot currentData) {}
 		});
 	}
 

@@ -2683,8 +2683,6 @@ public class WatchActivity extends AppCompatActivity {
 			public void onComplete(DatabaseError error, boolean committed, DataSnapshot currentData) {
 				if (committed && currentData != null) {
 					long updatedExp = parseLongSafe(currentData.child("exp").getValue(), 0L);
-					FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-						.getReference("users_public").child(key).child("exp").setValue(updatedExp);
 					HashMap<String, String> prof = userProfileMap.get(key);
 					if (prof != null) {
 						prof.put("exp", String.valueOf(updatedExp));
@@ -2708,7 +2706,7 @@ public class WatchActivity extends AppCompatActivity {
 	private void loadUsersAndStickersFromFirebase() {
 		DatabaseReference rootDb = FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference();
 
-		rootDb.child("users_public").addListenerForSingleValueEvent(new ValueEventListener() {
+		rootDb.child("users").addListenerForSingleValueEvent(new ValueEventListener() {
 			@Override
 			public void onDataChange(@NonNull DataSnapshot snap) {
 				if (isFinishing() || isDestroyed() || !snap.exists()) return;
