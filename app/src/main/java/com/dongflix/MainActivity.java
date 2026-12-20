@@ -155,6 +155,9 @@ public class MainActivity extends AppCompatActivity {
 	private int heroAdapterPosition = -1;
 	private float heroSwipeStartX = 0f;
 	private LinearLayout heroLeaderboardCard;
+	private final Handler heroLbAutoHandler = new Handler(Looper.getMainLooper());
+	private Runnable heroLbAutoRunnable;
+	private HorizontalScrollView heroLbScrollView;
 	private RecyclerView recyclerHeroSlider;
 	private PagerSnapHelper heroSnapHelper;
 	private HeroSliderAdapter heroSliderAdapter;
@@ -787,9 +790,6 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private View getActiveHeroCardView() {
-		if (heroCurrentIndex == 0 && heroLeaderboardCard != null && heroLeaderboardCard.getVisibility() == View.VISIBLE) {
-			return heroLeaderboardCard;
-		}
 		return heroSliderCard;
 	}
 
@@ -1253,7 +1253,7 @@ public class MainActivity extends AppCompatActivity {
 		if (!sHeroLbCache.isEmpty() && (System.currentTimeMillis() - sHeroLbCachedAtMs) < FIREBASE_LIST_CACHE_TTL_MS) {
 			heroLbEntries.clear();
 			heroLbEntries.addAll(sHeroLbCache);
-			if (heroCurrentIndex == 0 && heroLeaderboardCard != null) {
+			if (heroLeaderboardCard != null) {
 				renderHeroLeaderboardCard();
 			}
 			return;
@@ -1288,7 +1288,7 @@ public class MainActivity extends AppCompatActivity {
 						sHeroLbCache.clear();
 						sHeroLbCache.addAll(heroLbEntries);
 						sHeroLbCachedAtMs = System.currentTimeMillis();
-						if (heroCurrentIndex == 0 && heroLeaderboardCard != null) {
+						if (heroLeaderboardCard != null) {
 							renderHeroLeaderboardCard();
 						}
 					}
@@ -1421,18 +1421,51 @@ public class MainActivity extends AppCompatActivity {
 	private void ensureHeroLeaderboardCard() {
 		if (heroLeaderboardCard != null) return;
 		float d = getResources().getDisplayMetrics().density;
-		int cardW = Math.max((int) (260 * d), getResources().getDisplayMetrics().widthPixels - (int) (32 * d));
 
 		heroLeaderboardCard = new LinearLayout(this);
 		heroLeaderboardCard.setOrientation(LinearLayout.VERTICAL);
-		heroLeaderboardCard.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
-		RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(cardW, (int) (228 * d));
+		heroLeaderboardCard.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (14 * d));
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		lp.leftMargin = (int) (16 * d);
+		lp.rightMargin = (int) (16 * d);
+		lp.topMargin = (int) (10 * d);
 		heroLeaderboardCard.setLayoutParams(lp);
 		GradientDrawable cardBg = new GradientDrawable();
-		cardBg.setColor(Color.parseColor("#B3111318"));
+		cardBg.setColor(Color.parseColor("#111318"));
 		cardBg.setCornerRadius(20 * d);
-		cardBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
+		cardBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#14FFFFFF"));
 		heroLeaderboardCard.setBackground(cardBg);
+	}
+
+	private void startLeaderboardAutoScroll() {
+		if (heroLbAutoRunnable != null) {
+			heroLbAutoHandler.removeCallbacks(heroLbAutoRunnable);
+		}
+		heroLbAutoRunnable = new Runnable() {
+			@Override
+			public void run() {
+				if (isFinishing() || isDestroyed()) return;
+				if (heroLbScrollView != null && heroLbScrollView.getChildCount() > 0) {
+					int maxScroll = heroLbScrollView.getChildAt(0).getWidth() - heroLbScrollView.getWidth();
+					if (maxScroll > 0) {
+						int nextX = heroLbScrollView.getScrollX() + (int) (140 * getResources().getDisplayMetrics().density);
+						if (nextX >= maxScroll) {
+							heroLbMetric = "EXP".equals(heroLbMetric) ? "Watch" : "EXP";
+							renderHeroLeaderboardCard();
+						} else {
+							heroLbScrollView.smoothScrollTo(nextX, 0);
+						}
+					} else {
+						heroLbMetric = "EXP".equals(heroLbMetric) ? "Watch" : "EXP";
+						renderHeroLeaderboardCard();
+					}
+				}
+				heroLbAutoHandler.postDelayed(this, 3500L);
+			}
+		};
+		heroLbAutoHandler.postDelayed(heroLbAutoRunnable, 3500L);
 	}
 
 	private String formatCompactHeroScore(HeroLeaderEntry e) {
@@ -1460,61 +1493,50 @@ public class MainActivity extends AppCompatActivity {
 		topRow.setLayoutParams(trLp);
 
 		LinearLayout titleBtn = new LinearLayout(this);
-		titleBtn.setOrientation(LinearLayout.HORIZONTAL);
-		titleBtn.setGravity(Gravity.CENTER_VERTICAL);
+		titleBtn.setOrientation(LinearLayout.VERTICAL);
 		titleBtn.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		TextView tvScope = new TextView(this);
+		tvScope.setText("ALL TIME");
+		tvScope.setTextColor(Color.parseColor("#94A3B8"));
+		tvScope.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+		tvScope.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		titleBtn.addView(tvScope);
 		TextView tvTitle = new TextView(this);
-		tvTitle.setText("Leaderboard");
+		tvTitle.setText("Watch".equals(heroLbMetric) ? "Top Nonton" : "Top EXP");
 		tvTitle.setTextColor(Color.WHITE);
 		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
-		tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvTitle.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
 		titleBtn.addView(tvTitle);
-		ImageView ivArrow = new ImageView(this);
-		LinearLayout.LayoutParams arLp = new LinearLayout.LayoutParams((int) (15 * d), (int) (15 * d));
-		arLp.leftMargin = (int) (4 * d);
-		ivArrow.setLayoutParams(arLp);
-		ivArrow.setImageResource(R.drawable.ic_chevron_right);
-		ivArrow.setColorFilter(Color.parseColor("#CBD5E1"));
-		titleBtn.addView(ivArrow);
 		titleBtn.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, LeaderboardActivity.class)); }
 		});
 		topRow.addView(titleBtn);
 
-		LinearLayout toggleCap = new LinearLayout(this);
-		toggleCap.setOrientation(LinearLayout.HORIZONTAL);
-		toggleCap.setPadding((int) (3 * d), (int) (3 * d), (int) (3 * d), (int) (3 * d));
-		GradientDrawable capBg = new GradientDrawable();
-		capBg.setColor(Color.parseColor("#24FFFFFF"));
-		capBg.setCornerRadius(999f);
-		toggleCap.setBackground(capBg);
-		final String[] mVals = {"EXP", "Watch"};
-		final String[] mLabels = {"EXP", "Nonton"};
-		for (int i = 0; i < 2; i++) {
-			final String mv = mVals[i];
-			boolean active = mv.equals(heroLbMetric);
-			TextView tvM = new TextView(this);
-			tvM.setText(mLabels[i]);
-			tvM.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-			tvM.setTypeface(getOutfitTypeface(), active ? Typeface.NORMAL : Typeface.NORMAL);
-			tvM.setTextColor(active ? Color.parseColor("#0B0C10") : Color.parseColor("#CBD5E1"));
-			tvM.setPadding((int) (12 * d), (int) (5 * d), (int) (12 * d), (int) (5 * d));
-			if (active) {
-				GradientDrawable mBg = new GradientDrawable();
-				mBg.setColor(Color.WHITE);
-				mBg.setCornerRadius(999f);
-				tvM.setBackground(mBg);
-			}
-			tvM.setOnClickListener(new View.OnClickListener() {
-				@Override
-				public void onClick(View v) {
-					heroLbMetric = mv;
-					renderHeroLeaderboardCard();
-				}
-			});
-			toggleCap.addView(tvM);
-		}
-		topRow.addView(toggleCap);
+		LinearLayout btnSeeAll = new LinearLayout(this);
+		btnSeeAll.setOrientation(LinearLayout.HORIZONTAL);
+		btnSeeAll.setGravity(Gravity.CENTER_VERTICAL);
+		btnSeeAll.setPadding((int) (12 * d), (int) (6 * d), (int) (10 * d), (int) (6 * d));
+		GradientDrawable saBg = new GradientDrawable();
+		saBg.setColor(Color.parseColor("#1E2430"));
+		saBg.setCornerRadius(999f);
+		btnSeeAll.setBackground(saBg);
+		TextView tvSa = new TextView(this);
+		tvSa.setText("Lihat semua");
+		tvSa.setTextColor(Color.parseColor("#F8FAFC"));
+		tvSa.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+		tvSa.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		btnSeeAll.addView(tvSa);
+		ImageView ivArrow = new ImageView(this);
+		LinearLayout.LayoutParams arLp = new LinearLayout.LayoutParams((int) (13 * d), (int) (13 * d));
+		arLp.leftMargin = (int) (3 * d);
+		ivArrow.setLayoutParams(arLp);
+		ivArrow.setImageResource(R.drawable.ic_chevron_right);
+		ivArrow.setColorFilter(Color.parseColor("#CBD5E1"), PorterDuff.Mode.SRC_IN);
+		btnSeeAll.addView(ivArrow);
+		btnSeeAll.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, LeaderboardActivity.class)); }
+		});
+		topRow.addView(btnSeeAll);
 		heroLeaderboardCard.addView(topRow);
 
 		ArrayList<HeroLeaderEntry> sorted = new ArrayList<>(heroLbEntries);
@@ -1552,6 +1574,7 @@ public class MainActivity extends AppCompatActivity {
 
 		HorizontalScrollView hsv = new HorizontalScrollView(this);
 		hsv.setHorizontalScrollBarEnabled(false);
+		heroLbScrollView = hsv;
 		LinearLayout pillsRow = new LinearLayout(this);
 		pillsRow.setOrientation(LinearLayout.HORIZONTAL);
 		int maxPills = Math.min(8, sorted.size());
@@ -1727,7 +1750,7 @@ public class MainActivity extends AppCompatActivity {
 
 	private int getHeroRealCount() {
 		if (listMap == null || listMap.isEmpty()) return 0;
-		return Math.min(5, listMap.size() + 1);
+		return Math.min(5, listMap.size());
 	}
 
 	private void applyHeroCarouselScale(RecyclerView rv) {
@@ -2026,9 +2049,7 @@ public class MainActivity extends AppCompatActivity {
 	public class HeroSliderAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 		@Override
 		public int getItemViewType(int position) {
-			int realCount = getHeroRealCount();
-			if (realCount <= 0) return 1;
-			return (position % realCount) == 0 ? 0 : 1;
+			return 1;
 		}
 
 		@Override
@@ -2042,18 +2063,6 @@ public class MainActivity extends AppCompatActivity {
 		@Override
 		public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
 			float d = parent.getResources().getDisplayMetrics().density;
-			if (viewType == 0) {
-				ensureHeroLeaderboardCard();
-				renderHeroLeaderboardCard();
-				FrameLayout wrap = new FrameLayout(parent.getContext());
-				wrap.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (228 * d)));
-				wrap.setPadding((int) (4 * d), 0, (int) (4 * d), 0);
-				if (heroLeaderboardCard.getParent() instanceof ViewGroup) {
-					((ViewGroup) heroLeaderboardCard.getParent()).removeView(heroLeaderboardCard);
-				}
-				wrap.addView(heroLeaderboardCard, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-				return new RecyclerView.ViewHolder(wrap) {};
-			}
 			View v = getLayoutInflater().inflate(R.layout.item_hero_slider, parent, false);
 			v.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (228 * d)));
 			return new RecyclerView.ViewHolder(v) {};
@@ -2063,24 +2072,11 @@ public class MainActivity extends AppCompatActivity {
 		public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
 			int realCount = getHeroRealCount();
 			int realPos = realCount > 0 ? (position % realCount) : 0;
-			if (realPos == 0) {
-				if (holder.itemView instanceof ViewGroup) {
-					ensureHeroLeaderboardCard();
-					if (heroLeaderboardCard.getParent() instanceof ViewGroup) {
-						((ViewGroup) heroLeaderboardCard.getParent()).removeView(heroLeaderboardCard);
-					}
-					((ViewGroup) holder.itemView).removeAllViews();
-					((ViewGroup) holder.itemView).addView(heroLeaderboardCard,
-						new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-				}
-				renderHeroLeaderboardCard();
-				return;
-			}
-			if (listMap == null || realPos - 1 >= listMap.size()) return;
+			if (listMap == null || realPos >= listMap.size()) return;
 			View v = holder.itemView;
 			applyGoogleSansRegularRecursive(v);
 			float d = v.getResources().getDisplayMetrics().density;
-			HashMap<String, Object> item = listMap.get(realPos - 1);
+			HashMap<String, Object> item = listMap.get(realPos);
 			final String heroSlug = safeStr(item, "slug", "");
 			String heroCover = normalizeCoverUrl(safeStr(item, "cover", ""));
 
@@ -2907,7 +2903,7 @@ public class MainActivity extends AppCompatActivity {
 		profileCard.setPadding((int) (16 * d), (int) (16 * d), (int) (16 * d), (int) (16 * d));
 		GradientDrawable profCardBg = new GradientDrawable();
 		profCardBg.setColor(Color.parseColor("#111318"));
-		profCardBg.setCornerRadius(18 * d);
+		profCardBg.setCornerRadius(22 * d);
 		profileCard.setBackground(profCardBg);
 
 		LinearLayout topRow = new LinearLayout(this);
@@ -3016,7 +3012,7 @@ public class MainActivity extends AppCompatActivity {
 		donateBanner.setLayoutParams(donLp);
 		GradientDrawable donBg = new GradientDrawable();
 		donBg.setColor(Color.parseColor("#111318"));
-		donBg.setCornerRadius(16 * d);
+		donBg.setCornerRadius(22 * d);
 		donBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#14FFFFFF"));
 		donateBanner.setBackground(donBg);
 
@@ -3096,7 +3092,7 @@ public class MainActivity extends AppCompatActivity {
 			GradientDrawable.Orientation.TL_BR,
 			new int[]{Color.parseColor("#6B2414"), Color.parseColor("#2A1B1E"), Color.parseColor("#181C26")}
 		);
-		lvlCardBg.setCornerRadius(20 * d);
+		lvlCardBg.setCornerRadius(22 * d);
 		levelCard.setBackground(lvlCardBg);
 		levelCard.setClipToOutline(true);
 
@@ -3221,7 +3217,7 @@ public class MainActivity extends AppCompatActivity {
 			GradientDrawable.Orientation.TOP_BOTTOM,
 			new int[]{Color.parseColor("#161B26"), Color.parseColor("#111318")}
 		);
-		chkBg.setCornerRadius(16 * d);
+		chkBg.setCornerRadius(22 * d);
 		chkBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#14FFFFFF"));
 		checkinCard.setBackground(chkBg);
 		checkinCard.setClipToOutline(true);
@@ -4958,6 +4954,18 @@ public class MainActivity extends AppCompatActivity {
 				startActivity(new Intent(MainActivity.this, ChatActivity.class));
 			}
 		});
+		// Mount leaderboard card right below Chat Global ticker and auto-scroll it
+		if (layoutChatTicker.getParent() instanceof ViewGroup) {
+			ViewGroup parent = (ViewGroup) layoutChatTicker.getParent();
+			int idx = parent.indexOfChild(layoutChatTicker);
+			ensureHeroLeaderboardCard();
+			if (heroLeaderboardCard.getParent() instanceof ViewGroup) {
+				((ViewGroup) heroLeaderboardCard.getParent()).removeView(heroLeaderboardCard);
+			}
+			parent.addView(heroLeaderboardCard, idx + 1);
+			renderHeroLeaderboardCard();
+			startLeaderboardAutoScroll();
+		}
 	}
 
 	private void attachGlobalChatTickerListener() {
