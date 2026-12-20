@@ -32,7 +32,10 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.TimeZone;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -82,6 +85,11 @@ public final class FeedStorageConfig {
 
 	public interface SupabasePostCallback {
 		void onSuccess();
+		void onError(String message);
+	}
+
+	public interface SupabaseCommentLikesCallback {
+		void onSuccess(Map<String, Set<String>> likesByCommentId);
 		void onError(String message);
 	}
 
@@ -1480,5 +1488,152 @@ public final class FeedStorageConfig {
 			sb.append(String.format(Locale.US, "%02x", b & 0xff));
 		}
 		return sb.toString();
+	}
+
+	public static void fetchCommentLikesFromSupabase(final String videoKey, final SupabaseCommentLikesCallback callback) {
+		if (!isSupabaseConfigured() || videoKey == null || videoKey.trim().isEmpty()) {
+			MAIN_HANDLER.post(new Runnable() {
+				@Override public void run() {
+					if (callback != null) callback.onSuccess(new HashMap<String, Set<String>>());
+				}
+			});
+			return;
+		}
+		IO_EXEC.execute(new Runnable() {
+			@Override
+			public void run() {
+				try {
+					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+					String urlStr = base + "/rest/v1/comment_likes?select=comment_id,user_key&video_key=eq."
+						+ URLEncoder.encode(videoKey.trim(), "UTF-8") + "&limit=1000";
+
+					HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+					conn.setRequestMethod("GET");
+					conn.setConnectTimeout(12000);
+					conn.setReadTimeout(12000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+
+					int code = conn.getResponseCode();
+					InputStream is = (code >= 200 && code < 300) ? conn.getInputStream() : conn.getErrorStream();
+					String raw = readStream(is);
+					conn.disconnect();
+
+					if (code >= 200 && code < 300) {
+						JSONArray arr = new JSONArray(raw);
+						final Map<String, Set<String>> result = new HashMap<>();
+						for (int i = 0; i < arr.length(); i++) {
+							JSONObject o = arr.optJSONObject(i);
+							if (o == null) continue;
+							String cid = o.optString("comment_id", "").trim();
+							String ukey = o.optString("user_key", "").trim();
+							if (cid.isEmpty() || ukey.isEmpty()) continue;
+							Set<String> set = result.get(cid);
+							if (set == null) {
+								set = new HashSet<>();
+								result.put(cid, set);
+							}
+							set.add(ukey);
+						}
+						MAIN_HANDLER.post(new Runnable() {
+							@Override public void run() {
+								if (callback != null) callback.onSuccess(result);
+							}
+						});
+					} else {
+						postErr("Supabase HTTP " + code);
+					}
+				} catch (Exception e) {
+					postErr(e.getMessage());
+				}
+			}
+
+			private void postErr(final String msg) {
+				MAIN_HANDLER.post(new Runnable() {
+					@Override public void run() {
+						if (callback != null) callback.onError(msg != null ? msg : "Gagal memuat like komentar");
+					}
+				});
+			}
+		});
+	}
+
+	public static void setCommentLikeInSupabase(
+		final String videoKey,
+		final String commentId,
+		final String userKey,
+		final boolean liked,
+		final SupabasePostCallback callback
+	) {
+		if (!isSupabaseConfigured() || videoKey == null || videoKey.trim().isEmpty()
+			|| commentId == null || commentId.trim().isEmpty()
+			|| userKey == null || userKey.trim().isEmpty()) {
+			MAIN_HANDLER.post(new Runnable() {
+				@Override public void run() {
+					if (callback != null) callback.onError("Parameter like komentar tidak lengkap");
+				}
+			});
+			return;
+		}
+		IO_EXEC.execute(new Runnable() {
+			@Override
+			public void run() {
+				try {
+					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+					HttpURLConnection conn;
+					if (liked) {
+						conn = (HttpURLConnection) new URL(base + "/rest/v1/comment_likes").openConnection();
+						conn.setRequestMethod("POST");
+						conn.setDoOutput(true);
+						conn.setRequestProperty("Content-Type", "application/json");
+						conn.setRequestProperty("Prefer", "resolution=ignore-duplicates,return=minimal");
+					} else {
+						String urlStr = base + "/rest/v1/comment_likes?video_key=eq." + URLEncoder.encode(videoKey.trim(), "UTF-8")
+							+ "&comment_id=eq." + URLEncoder.encode(commentId.trim(), "UTF-8")
+							+ "&user_key=eq." + URLEncoder.encode(userKey.trim(), "UTF-8");
+						conn = (HttpURLConnection) new URL(urlStr).openConnection();
+						conn.setRequestMethod("DELETE");
+					}
+					conn.setConnectTimeout(12000);
+					conn.setReadTimeout(12000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+
+					if (liked) {
+						JSONObject body = new JSONObject();
+						body.put("video_key", videoKey.trim());
+						body.put("comment_id", commentId.trim());
+						body.put("user_key", userKey.trim());
+						byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
+						OutputStream os = conn.getOutputStream();
+						os.write(payload);
+						os.flush();
+						os.close();
+					}
+
+					int code = conn.getResponseCode();
+					conn.disconnect();
+					if (code >= 200 && code < 300) {
+						MAIN_HANDLER.post(new Runnable() {
+							@Override public void run() {
+								if (callback != null) callback.onSuccess();
+							}
+						});
+					} else {
+						postErr("Supabase HTTP " + code);
+					}
+				} catch (Exception e) {
+					postErr(e.getMessage());
+				}
+			}
+
+			private void postErr(final String msg) {
+				MAIN_HANDLER.post(new Runnable() {
+					@Override public void run() {
+						if (callback != null) callback.onError(msg != null ? msg : "Gagal menyimpan like komentar");
+					}
+				});
+			}
+		});
 	}
 }

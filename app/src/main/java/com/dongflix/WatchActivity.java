@@ -283,6 +283,7 @@ public class WatchActivity extends AppCompatActivity {
 	private final List<HashMap<String, String>> allUsersDirectory = new ArrayList<>();
 	private final ArrayList<HashMap<String, Object>> mainCommentList = new ArrayList<>();
 	private final Map<String, List<HashMap<String, Object>>> repliesByParentMap = new HashMap<>();
+	private final Map<String, Set<String>> commentLikesByCommentId = new HashMap<>();
 	private final ArrayList<String> stickerList = new ArrayList<>();
 
 	private TikTokCommentAdapter activeCommentSheetAdapter;
@@ -3590,6 +3591,27 @@ public class WatchActivity extends AppCompatActivity {
 		};
 
 		commentsRef.limitToLast(100).addValueEventListener(commentsListener);
+		refreshCommentLikesFromSupabase(cleanKey);
+	}
+
+	private void refreshCommentLikesFromSupabase(final String videoKey) {
+		FeedStorageConfig.fetchCommentLikesFromSupabase(videoKey, new FeedStorageConfig.SupabaseCommentLikesCallback() {
+			@Override
+			public void onSuccess(Map<String, Set<String>> likesByCommentId) {
+				if (isFinishing() || isDestroyed()) return;
+				commentLikesByCommentId.clear();
+				if (likesByCommentId != null) {
+					commentLikesByCommentId.putAll(likesByCommentId);
+				}
+				if (activeCommentSheetAdapter != null) {
+					activeCommentSheetAdapter.notifyDataSetChanged();
+				}
+			}
+
+			@Override
+			public void onError(String message) {
+			}
+		});
 	}
 
 	private void detachCommentsListener() {
@@ -4576,7 +4598,122 @@ public class WatchActivity extends AppCompatActivity {
 
 			card.addView(avatarDecor);
 			card.addView(col);
+
+			LinearLayout likeBox = buildCommentLikeBox(parent.getContext(), d);
+			likeBox.setTag("like_box");
+			card.addView(likeBox);
 			return new ViewHolder(card);
+		}
+
+		private LinearLayout buildCommentLikeBox(Context ctx, float d) {
+			LinearLayout box = new LinearLayout(ctx);
+			box.setOrientation(LinearLayout.VERTICAL);
+			box.setGravity(Gravity.CENTER_HORIZONTAL);
+			box.setPadding((int) (8 * d), (int) (4 * d), (int) (4 * d), (int) (4 * d));
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			lp.leftMargin = (int) (4 * d);
+			box.setLayoutParams(lp);
+
+			ImageView ivLike = new ImageView(ctx);
+			ivLike.setLayoutParams(new LinearLayout.LayoutParams((int) (16 * d), (int) (16 * d)));
+			ivLike.setImageResource(R.drawable.ic_love_fill);
+			ivLike.setColorFilter(Color.parseColor("#64748B"), PorterDuff.Mode.SRC_IN);
+			ivLike.setTag("like_icon");
+
+			TextView tvCount = new TextView(ctx);
+			tvCount.setTextColor(Color.parseColor("#94A3B8"));
+			tvCount.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+			tvCount.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+				tvCount.setFontFeatureSettings("tnum");
+			}
+			LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			cLp.topMargin = (int) (2 * d);
+			tvCount.setLayoutParams(cLp);
+			tvCount.setTag("like_count");
+			tvCount.setVisibility(View.GONE);
+
+			box.addView(ivLike);
+			box.addView(tvCount);
+			return box;
+		}
+
+		private void bindCommentLikeBox(LinearLayout likeBox, final String commentId) {
+			if (likeBox == null || commentId == null || commentId.isEmpty()) return;
+			final ImageView ivLike = likeBox.findViewWithTag("like_icon");
+			final TextView tvCount = likeBox.findViewWithTag("like_count");
+			final FirebaseUser curUser = FirebaseAuth.getInstance().getCurrentUser();
+			final String myKey = curUser != null ? sanitizeUserKey(curUser.getEmail(), curUser.getUid()) : "";
+
+			Set<String> likers = commentLikesByCommentId.get(commentId);
+			int count = likers != null ? likers.size() : 0;
+			boolean liked = !myKey.isEmpty() && likers != null && likers.contains(myKey);
+			updateLikeVisual(ivLike, tvCount, liked, count);
+
+			likeBox.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					if (curUser == null || myKey.isEmpty()) {
+						DongflixToast.show(WatchActivity.this, "Login dulu untuk menyukai komentar");
+						return;
+					}
+					Set<String> set = commentLikesByCommentId.get(commentId);
+					if (set == null) {
+						set = new HashSet<>();
+						commentLikesByCommentId.put(commentId, set);
+					}
+					final boolean wasLiked = set.contains(myKey);
+					final boolean nowLiked = !wasLiked;
+					if (nowLiked) set.add(myKey);
+					else set.remove(myKey);
+					updateLikeVisual(ivLike, tvCount, nowLiked, set.size());
+					if (ivLike != null) {
+						ivLike.setScaleX(0.8f);
+						ivLike.setScaleY(0.8f);
+						ivLike.animate().scaleX(1f).scaleY(1f).setDuration(160).start();
+					}
+					final Set<String> targetSet = set;
+					FeedStorageConfig.setCommentLikeInSupabase(
+						getSanitizedSlugKey(),
+						commentId,
+						myKey,
+						nowLiked,
+						new FeedStorageConfig.SupabasePostCallback() {
+							@Override public void onSuccess() {}
+							@Override
+							public void onError(String message) {
+								if (isFinishing() || isDestroyed()) return;
+								if (wasLiked) targetSet.add(myKey);
+								else targetSet.remove(myKey);
+								updateLikeVisual(ivLike, tvCount, wasLiked, targetSet.size());
+								DongflixToast.show(WatchActivity.this, "Gagal menyimpan like");
+							}
+						}
+					);
+				}
+			});
+		}
+
+		private void updateLikeVisual(ImageView ivLike, TextView tvCount, boolean liked, int count) {
+			if (ivLike != null) {
+				ivLike.setColorFilter(
+					liked ? Color.parseColor("#EF4444") : Color.parseColor("#64748B"),
+					PorterDuff.Mode.SRC_IN
+				);
+			}
+			if (tvCount != null) {
+				if (count > 0) {
+					tvCount.setVisibility(View.VISIBLE);
+					tvCount.setText(String.valueOf(count));
+					tvCount.setTextColor(liked ? Color.parseColor("#EF4444") : Color.parseColor("#94A3B8"));
+				} else {
+					tvCount.setVisibility(View.GONE);
+				}
+			}
 		}
 
 		@Override
@@ -4646,7 +4783,6 @@ public class WatchActivity extends AppCompatActivity {
 			}
 			if (ivSticker != null) {
 				if (!stickerUrl.isEmpty() && !isFinishing() && !isDestroyed()) {
-					float d = ivSticker.getResources().getDisplayMetrics().density;
 					final int radiusPx = Math.round(12 * d);
 					ivSticker.setVisibility(View.VISIBLE);
 					if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -4669,6 +4805,9 @@ public class WatchActivity extends AppCompatActivity {
 			if (tvTime != null) {
 				tvTime.setText(formatRelativeOrDateTime(ts));
 			}
+
+			LinearLayout likeBox = holder.itemView.findViewWithTag("like_box");
+			bindCommentLikeBox(likeBox, commentId);
 
 			FirebaseUser curUser = FirebaseAuth.getInstance().getCurrentUser();
 			if (btnReply != null) {
@@ -4884,6 +5023,9 @@ public class WatchActivity extends AppCompatActivity {
 
 			row.addView(replyAvatarDecor);
 			row.addView(col);
+			LinearLayout rLikeBox = buildCommentLikeBox(ctx, d);
+			bindCommentLikeBox(rLikeBox, replyId);
+			row.addView(rLikeBox);
 			row.setOnLongClickListener(new View.OnLongClickListener() {
 				@Override
 				public boolean onLongClick(View v) {
