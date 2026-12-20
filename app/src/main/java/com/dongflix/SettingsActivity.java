@@ -356,30 +356,6 @@ public class SettingsActivity extends AppCompatActivity {
 		body.addView(buildSectionLabel("Akun", d, 8));
 		LinearLayout accountCard = createSectionCard(d);
 
-		LinearLayout summaryBox = new LinearLayout(this);
-		summaryBox.setOrientation(LinearLayout.VERTICAL);
-		summaryBox.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (12 * d));
-
-		tvProfileSummaryName = new TextView(this);
-		tvProfileSummaryName.setTextColor(Color.WHITE);
-		tvProfileSummaryName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-		tvProfileSummaryName.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-
-		tvProfileSummarySub = new TextView(this);
-		tvProfileSummarySub.setTextColor(Color.parseColor("#94A3B8"));
-		tvProfileSummarySub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-		tvProfileSummarySub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-		);
-		subLp.topMargin = (int) (2 * d);
-		tvProfileSummarySub.setLayoutParams(subLp);
-
-		summaryBox.addView(tvProfileSummaryName);
-		summaryBox.addView(tvProfileSummarySub);
-		accountCard.addView(summaryBox);
-		accountCard.addView(buildRowDivider(d));
-
 		int icProfile = resolveDrawableRes(new String[]{"ic_profile"}, R.drawable.ic_profile);
 		accountCard.addView(buildRowItem(
 			icProfile,
@@ -401,8 +377,8 @@ public class SettingsActivity extends AppCompatActivity {
 		// 2. Di bawahnya: Pengaturan Aplikasi -> Tema, Kualitas Default
 		body.addView(buildSectionLabel("Pengaturan aplikasi", d, 18));
 		LinearLayout appPrefsCard = createSectionCard(d);
-		int icTheme = R.drawable.ic_palette;
-		int icQuality = resolveDrawableRes(new String[]{"ic_server", "ic_sort"}, R.drawable.ic_server);
+		int icTheme = R.drawable.ic_set_theme;
+		int icQuality = R.drawable.ic_set_quality;
 
 		tvThemeValue = new TextView(this);
 		appPrefsCard.addView(buildValueRowItem(
@@ -421,7 +397,7 @@ public class SettingsActivity extends AppCompatActivity {
 
 		appPrefsCard.addView(buildRowDivider(d));
 
-		int icAppIcon = R.drawable.ic_app_grid;
+		int icAppIcon = R.drawable.ic_set_app_icon;
 		tvAppIconValue = new TextView(this);
 		appPrefsCard.addView(buildValueRowItem(
 			icAppIcon,
@@ -456,7 +432,7 @@ public class SettingsActivity extends AppCompatActivity {
 
 		appPrefsCard.addView(buildRowDivider(d));
 
-		int icBannerHide = resolveDrawableRes(new String[]{"ic_image", "ic_chat"}, R.drawable.ic_chat);
+		int icBannerHide = R.drawable.ic_set_banner_hide;
 		boolean hideBanner = getPrefs().getBoolean(ThemeAccentHelper.KEY_HIDE_CHAT_BANNER, false);
 		appPrefsCard.addView(buildSwitchRowItem(
 			icBannerHide,
@@ -475,7 +451,7 @@ public class SettingsActivity extends AppCompatActivity {
 
 		appPrefsCard.addView(buildRowDivider(d));
 
-		int icPip = resolveDrawableRes(new String[]{"ic_pip", "ic_fullscreen", "ic_play1"}, R.drawable.ic_fullscreen);
+		int icPip = R.drawable.ic_set_pip;
 		boolean pipEnabled = getPrefs().getBoolean("pip_enabled", false);
 		appPrefsCard.addView(buildSwitchRowItem(
 			icPip,
@@ -494,7 +470,7 @@ public class SettingsActivity extends AppCompatActivity {
 
 		appPrefsCard.addView(buildRowDivider(d));
 
-		int icMiniPlayer = resolveDrawableRes(new String[]{"ic_minimize", "ic_play", "ic_play1"}, R.drawable.ic_play1);
+		int icMiniPlayer = R.drawable.ic_set_mini_player;
 		boolean miniPlayerEnabled = getPrefs().getBoolean("mini_player_enabled", true);
 		appPrefsCard.addView(buildSwitchRowItem(
 			icMiniPlayer,
@@ -522,7 +498,7 @@ public class SettingsActivity extends AppCompatActivity {
 		tvCacheSizeValue = new TextView(this);
 		tvCacheSizeValue.setText(formatTotalCacheSize());
 		cacheCard.addView(buildValueRowItem(
-			android.R.drawable.ic_menu_delete,
+			R.drawable.ic_set_cache,
 			"Hapus Cache",
 			"Bersihkan cache gambar & pemutar video",
 			tvCacheSizeValue,
@@ -538,7 +514,7 @@ public class SettingsActivity extends AppCompatActivity {
 
 		cacheCard.addView(buildRowDivider(d));
 
-		int icDataSaver = resolveDrawableRes(new String[]{"ic_server", "ic_download"}, R.drawable.ic_server);
+		int icDataSaver = R.drawable.ic_set_data_saver;
 		boolean dataSaverEnabled = getPrefs().getBoolean("data_saver_enabled", false);
 		cacheCard.addView(buildSwitchRowItem(
 			icDataSaver,
@@ -580,8 +556,8 @@ public class SettingsActivity extends AppCompatActivity {
 
 		body.addView(buildSectionLabel("Komunitas Telegram", d, 18));
 		LinearLayout telegramCard = createSectionCard(d);
-		int icTeleChannel = resolveDrawableRes(new String[]{"ic_send", "ic_chat"}, R.drawable.ic_chat);
-		int icTeleGroup = resolveDrawableRes(new String[]{"ic_chat", "ic_profile"}, R.drawable.ic_chat);
+		int icTeleChannel = R.drawable.ic_set_telegram;
+		int icTeleGroup = R.drawable.ic_set_telegram;
 
 		telegramCard.addView(buildRowItem(
 			icTeleChannel,
@@ -621,10 +597,10 @@ public class SettingsActivity extends AppCompatActivity {
 		// Bagian paling bawah: Tentang Aplikasi
 		body.addView(buildSectionLabel("Tentang aplikasi", d, 18));
 		LinearLayout aboutCard = createSectionCard(d);
-		int icPrivacy = resolveDrawableRes(new String[]{"ic_lock"}, R.drawable.ic_lock);
-		int icTerms = resolveDrawableRes(new String[]{"ic_bookmark"}, R.drawable.ic_bookmark);
+		int icPrivacy = R.drawable.ic_set_privacy;
+		int icTerms = R.drawable.ic_set_terms;
 		int icContact = resolveDrawableRes(new String[]{"ic_chat"}, R.drawable.ic_chat);
-		int icVersion = android.R.drawable.ic_dialog_info;
+		int icVersion = R.drawable.ic_set_version;
 
 		aboutCard.addView(buildRowItem(
 			icPrivacy,
@@ -719,7 +695,7 @@ public class SettingsActivity extends AppCompatActivity {
 		body.addView(aboutCard);
 
 		// Tombol Keluar terpisah di paling bawah tanpa label sesi akun
-		int icLogout = resolveDrawableRes(new String[]{"ic_logout", "ic_exit_to_app"}, android.R.drawable.ic_lock_power_off);
+		int icLogout = R.drawable.ic_set_logout;
 		LinearLayout logoutBtn = new LinearLayout(this);
 		logoutBtn.setOrientation(LinearLayout.HORIZONTAL);
 		logoutBtn.setGravity(Gravity.CENTER);
@@ -731,7 +707,6 @@ public class SettingsActivity extends AppCompatActivity {
 		GradientDrawable outBg = new GradientDrawable();
 		outBg.setColor(Color.parseColor("#26EF4444"));
 		outBg.setCornerRadius(14 * d);
-		outBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#40EF4444"));
 		logoutBtn.setBackground(outBg);
 
 		ImageView ivLogout = new ImageView(this);
@@ -1413,14 +1388,11 @@ public class SettingsActivity extends AppCompatActivity {
 		col.addView(tvTitle);
 		col.addView(tvSub);
 
-		valueView.setTextColor(Color.parseColor("#38BDF8"));
-		valueView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		valueView.setTextColor(Color.parseColor("#94A3B8"));
+		valueView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
 		valueView.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		valueView.setPadding((int) (10 * d), (int) (4 * d), (int) (10 * d), (int) (4 * d));
-		GradientDrawable valBg = new GradientDrawable();
-		valBg.setColor(Color.parseColor("#1D2332"));
-		valBg.setCornerRadius(99 * d);
-		valueView.setBackground(valBg);
+		valueView.setPadding(0, 0, 0, 0);
+		valueView.setBackground(null);
 		LinearLayout.LayoutParams vLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
