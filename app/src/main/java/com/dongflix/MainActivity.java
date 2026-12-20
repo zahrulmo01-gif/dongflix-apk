@@ -3543,22 +3543,7 @@ public class MainActivity extends AppCompatActivity {
 			}
 		});
 
-		LinearLayout pillSort = buildPustakaHeaderPill(R.drawable.ic_sort, "Urut", d);
-		tvPustakaSortLabel = pillSort.findViewWithTag("pill_label");
-		pillSort.setOnClickListener(new View.OnClickListener() {
-			@Override
-			public void onClick(View v) {
-				pustakaSortMode = (pustakaSortMode + 1) % 3;
-				if (tvPustakaSortLabel != null) {
-					if (pustakaSortMode == 1) tvPustakaSortLabel.setText("A-Z");
-					else if (pustakaSortMode == 2) tvPustakaSortLabel.setText("Z-A");
-					else tvPustakaSortLabel.setText("Urut");
-				}
-				renderActivePustakaTab();
-			}
-		});
-
-		LinearLayout pillDownload = buildPustakaHeaderPill(R.drawable.ic_download, null, d);
+		LinearLayout pillDownload = buildPustakaHeaderPill(R.drawable.ic_download, "Unduhan", d);
 		if (pillDownload.getLayoutParams() instanceof LinearLayout.LayoutParams) {
 			((LinearLayout.LayoutParams) pillDownload.getLayoutParams()).rightMargin = 0;
 		}
@@ -3570,7 +3555,6 @@ public class MainActivity extends AppCompatActivity {
 		});
 
 		pustakaPillsRow.addView(pillSearch);
-		pustakaPillsRow.addView(pillSort);
 		pustakaPillsRow.addView(pillDownload);
 		pustakaHeaderRow.addView(pustakaPillsRow);
 
