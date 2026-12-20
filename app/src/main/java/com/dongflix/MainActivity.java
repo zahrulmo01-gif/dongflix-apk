@@ -1839,7 +1839,14 @@ public class MainActivity extends AppCompatActivity {
 		btnSeeAll.addView(ivArrow);
 
 		btnSeeAll.setOnClickListener(new View.OnClickListener() {
-			@Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, LeaderboardActivity.class)); }
+			@Override public void onClick(View v) {
+				Intent i = new Intent(MainActivity.this, LeaderboardActivity.class);
+				int mIdx = slideIdx % 3;
+				String metric = mIdx == 1 ? "Watch" : (mIdx == 2 ? "Donasi" : "EXP");
+				i.putExtra("metric", metric);
+				i.putExtra("period", 1); // All Time
+				startActivity(i);
+			}
 		});
 		leftCol.addView(btnSeeAll);
 		slide.addView(leftCol);
@@ -2912,6 +2919,44 @@ public class MainActivity extends AppCompatActivity {
 		jelajahiHeroDots.setLayoutParams(dotLp);
 		jelajahiContentContainer.addView(jelajahiHeroDots);
 
+		// Kolom pencarian di bawah slider Jelajahi -> buka DonghuaSearchActivity
+		LinearLayout jelajahiSearchBar = new LinearLayout(this);
+		jelajahiSearchBar.setOrientation(LinearLayout.HORIZONTAL);
+		jelajahiSearchBar.setGravity(Gravity.CENTER_VERTICAL);
+		jelajahiSearchBar.setPadding((int) (14 * d), 0, (int) (14 * d), 0);
+		LinearLayout.LayoutParams jsbLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (44 * d)
+		);
+		jsbLp.setMargins((int) (16 * d), 0, (int) (16 * d), (int) (14 * d));
+		jelajahiSearchBar.setLayoutParams(jsbLp);
+		GradientDrawable jsbBg = new GradientDrawable();
+		jsbBg.setColor(Color.parseColor("#141720"));
+		jsbBg.setCornerRadius(999f);
+		jsbBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1AFFFFFF"));
+		jelajahiSearchBar.setBackground(jsbBg);
+
+		ImageView ivJSearch = new ImageView(this);
+		LinearLayout.LayoutParams ijsLp = new LinearLayout.LayoutParams((int) (18 * d), (int) (18 * d));
+		ijsLp.rightMargin = (int) (10 * d);
+		ivJSearch.setLayoutParams(ijsLp);
+		ivJSearch.setImageResource(R.drawable.ic_search);
+		ivJSearch.setColorFilter(Color.parseColor("#94A3B8"), PorterDuff.Mode.SRC_IN);
+
+		TextView tvJSearch = new TextView(this);
+		tvJSearch.setText("Cari donghua...");
+		tvJSearch.setTextColor(Color.parseColor("#64748B"));
+		tvJSearch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		tvJSearch.setTypeface(FontHelper.getRegular(this), Typeface.NORMAL);
+
+		jelajahiSearchBar.addView(ivJSearch);
+		jelajahiSearchBar.addView(tvJSearch);
+		jelajahiSearchBar.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				startActivity(new Intent(MainActivity.this, DonghuaSearchActivity.class));
+			}
+		});
+		jelajahiContentContainer.addView(jelajahiSearchBar);
+
 		// Section: Paling Banyak Disukai (1 horizontal + 10 vertical)
 		jelajahiContentContainer.addView(buildJelajahiSectionTitle("Paling Banyak Disukai", d));
 		jelajahiLikedContainer = new LinearLayout(this);
@@ -3402,11 +3447,12 @@ public class MainActivity extends AppCompatActivity {
 		LinearLayout root = new LinearLayout(this);
 		root.setOrientation(LinearLayout.VERTICAL);
 		root.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-		root.setPadding((int) (16 * d), statusH + (int) (12 * d), (int) (16 * d), 0);
+		root.setPadding(0, statusH + (int) (12 * d), 0, 0);
 
 		pustakaHeaderRow = new LinearLayout(this);
 		pustakaHeaderRow.setOrientation(LinearLayout.HORIZONTAL);
 		pustakaHeaderRow.setGravity(Gravity.CENTER_VERTICAL);
+		pustakaHeaderRow.setPadding((int) (16 * d), 0, (int) (16 * d), 0);
 		LinearLayout.LayoutParams hrLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, (int) (44 * d)
 		);
@@ -3608,7 +3654,7 @@ public class MainActivity extends AppCompatActivity {
 		recyclerPustakaList = new RecyclerView(this);
 		recyclerPustakaList.setLayoutManager(new androidx.recyclerview.widget.GridLayoutManager(this, 3));
 		recyclerPustakaList.setClipToPadding(false);
-		recyclerPustakaList.setPadding(0, (int) (2 * d), 0, (int) (156 * d));
+		recyclerPustakaList.setPadding((int) (12 * d), (int) (2 * d), (int) (12 * d), (int) (156 * d));
 		recyclerPustakaList.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 		attachRecyclerScrollListener(recyclerPustakaList);
 		root.addView(recyclerPustakaList);

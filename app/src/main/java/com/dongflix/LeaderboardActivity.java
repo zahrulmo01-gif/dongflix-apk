@@ -97,6 +97,18 @@ public class LeaderboardActivity extends AppCompatActivity {
 			currentUserKey = curUser.getEmail().trim().toLowerCase(Locale.US).replace(".", ",");
 		}
 
+		Intent in = getIntent();
+		if (in != null) {
+			String m = in.getStringExtra("metric");
+			if ("EXP".equals(m) || "Watch".equals(m) || "Donasi".equals(m)) {
+				activeMetric = m;
+			}
+			int p = in.getIntExtra("period", -1);
+			if (p == 0 || p == 1) {
+				activePeriod = p;
+			}
+		}
+
 		float d = getResources().getDisplayMetrics().density;
 		int statusH = 0;
 		int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
@@ -168,7 +180,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 		btnMetricToggle.setBackground(metricBg);
 
 		tvMetricLabel = new TextView(this);
-		tvMetricLabel.setText("EXP");
+		tvMetricLabel.setText(activeMetric);
 		tvMetricLabel.setTextColor(Color.parseColor("#0B0C10"));
 		tvMetricLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 		tvMetricLabel.setTypeface(getOutfitTypeface(), Typeface.NORMAL);

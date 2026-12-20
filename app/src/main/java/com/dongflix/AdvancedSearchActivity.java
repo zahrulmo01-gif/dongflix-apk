@@ -8,6 +8,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
@@ -20,11 +22,13 @@ import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.cardview.widget.CardView;
+import androidx.core.widget.NestedScrollView;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.bumptech.glide.Glide;
@@ -55,6 +59,13 @@ public class AdvancedSearchActivity extends AppCompatActivity {
 	private LinearLayout layoutEmpty;
 	private LinearLayout skeletonView;
 	private SkeletonPlaceholderHelper skeletonHelper;
+	private ProgressBar pbLoadMore;
+	private final Handler pagingHandler = new Handler(Looper.getMainLooper());
+	private int visibleLimit = 15;
+	private boolean isLoadingMore = false;
+	private final ArrayList<HashMap<String, Object>> filteredList = new ArrayList<>();
+	private final ArrayList<HashMap<String, Object>> displayedList = new ArrayList<>();
+	private ResultAdapter resultAdapter;
 
 	private String activeYear = "Semua";
 	private String activeStatus = "Semua";
@@ -96,6 +107,7 @@ public class AdvancedSearchActivity extends AppCompatActivity {
 
 	@Override
 	protected void onDestroy() {
+		pagingHandler.removeCallbacksAndMessages(null);
 		if (skeletonHelper != null) skeletonHelper.stop();
 		super.onDestroy();
 	}
@@ -233,7 +245,22 @@ public class AdvancedSearchActivity extends AppCompatActivity {
 		searchBox.addView(ivFilter);
 		searchBox.addView(inputSearch);
 		searchBox.addView(btnClear);
-		root.addView(searchBox);
+
+		// Scrollable container: cari judul + tahun + genre + status + terbaru + grid hasil ikut ke-scroll bersama
+		NestedScrollView scrollView = new NestedScrollView(this);
+		scrollView.setFillViewport(true);
+		scrollView.setVerticalScrollBarEnabled(false);
+		scrollView.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+		));
+
+		LinearLayout scrollContent = new LinearLayout(this);
+		scrollContent.setOrientation(LinearLayout.VERTICAL);
+		scrollContent.setLayoutParams(new ViewGroup.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+
+		scrollContent.addView(searchBox);
 
 		// Filter rows
 		int nowYear = Calendar.getInstance().get(Calendar.YEAR);
@@ -242,14 +269,14 @@ public class AdvancedSearchActivity extends AppCompatActivity {
 		for (int i = 0; i <= 5; i++) {
 			years[i + 1] = String.valueOf(nowYear - i);
 		}
-		root.addView(buildChipRow("Tahun", years, yearChips, 0, d));
-		root.addView(buildChipRow("Genre", new String[]{
+		scrollContent.addView(buildChipRow("Tahun", years, yearChips, 0, d));
+		scrollContent.addView(buildChipRow("Genre", new String[]{
 			"Semua", "Action", "Cultivation", "Fantasy", "Adventure", "Romance", "Comedy", "Mystery", "Martial Arts"
 		}, genreChips, 1, d));
-		root.addView(buildChipRow("Status & Urut", new String[]{
+		scrollContent.addView(buildChipRow("Status & Urut", new String[]{
 			"Semua", "Ongoing", "Tamat"
 		}, statusChips, 2, d));
-		root.addView(buildChipRow(null, new String[]{
+		scrollContent.addView(buildChipRow(null, new String[]{
 			"Terbaru", "Populer", "Rating", "A-Z"
 		}, sortChips, 3, d));
 
@@ -259,30 +286,34 @@ public class AdvancedSearchActivity extends AppCompatActivity {
 		tvCount.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 		tvCount.setTypeface(FontHelper.getMedium(this), Typeface.NORMAL);
 		tvCount.setPadding((int) (16 * d), (int) (6 * d), (int) (16 * d), (int) (8 * d));
-		root.addView(tvCount);
+		scrollContent.addView(tvCount);
 
 		FrameLayout body = new FrameLayout(this);
-		body.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+		body.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
 
 		rvResults = new RecyclerView(this);
 		rvResults.setLayoutManager(new GridLayoutManager(this, 3));
+		rvResults.setNestedScrollingEnabled(false);
 		rvResults.setClipToPadding(false);
-		rvResults.setPadding((int) (12 * d), 0, (int) (12 * d), (int) (24 * d));
+		rvResults.setPadding((int) (12 * d), 0, (int) (12 * d), (int) (12 * d));
 		body.addView(rvResults, new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 
 		skeletonHelper = new SkeletonPlaceholderHelper();
 		skeletonView = skeletonHelper.createGridSkeleton(this, 3);
 		skeletonView.setPadding((int) (16 * d), (int) (4 * d), (int) (16 * d), (int) (16 * d));
 		body.addView(skeletonView, new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 		skeletonHelper.start();
 
 		layoutEmpty = new LinearLayout(this);
 		layoutEmpty.setOrientation(LinearLayout.VERTICAL);
 		layoutEmpty.setGravity(Gravity.CENTER);
+		layoutEmpty.setPadding(0, (int) (48 * d), 0, (int) (48 * d));
 		layoutEmpty.setVisibility(View.GONE);
 		TextView tvE = new TextView(this);
 		tvE.setText("Tidak ada donghua yang cocok.");
@@ -290,10 +321,37 @@ public class AdvancedSearchActivity extends AppCompatActivity {
 		tvE.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
 		layoutEmpty.addView(tvE);
 		body.addView(layoutEmpty, new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 
-		root.addView(body);
+		scrollContent.addView(body);
+
+		pbLoadMore = new ProgressBar(this);
+		LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams((int) (26 * d), (int) (26 * d));
+		pbLp.gravity = Gravity.CENTER_HORIZONTAL;
+		pbLp.topMargin = (int) (8 * d);
+		pbLp.bottomMargin = (int) (24 * d);
+		pbLoadMore.setLayoutParams(pbLp);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			pbLoadMore.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(accentColor));
+		}
+		pbLoadMore.setVisibility(View.GONE);
+		scrollContent.addView(pbLoadMore);
+
+		scrollView.addView(scrollContent);
+		scrollView.setOnScrollChangeListener(new NestedScrollView.OnScrollChangeListener() {
+			@Override
+			public void onScrollChange(NestedScrollView v, int scrollX, int scrollY, int oldScrollX, int oldScrollY) {
+				if (scrollY <= oldScrollY || isLoadingMore) return;
+				if (visibleLimit >= filteredList.size()) return;
+				View child = v.getChildAt(0);
+				if (child != null && scrollY >= (child.getMeasuredHeight() - v.getMeasuredHeight() - 250)) {
+					loadMoreResults();
+				}
+			}
+		});
+
+		root.addView(scrollView);
 		setContentView(root);
 		refreshAllChipVisuals();
 	}
@@ -479,10 +537,44 @@ public class AdvancedSearchActivity extends AppCompatActivity {
 			});
 		}
 
-		if (tvCount != null) tvCount.setText(out.size() + " judul ditemukan");
-		if (layoutEmpty != null) layoutEmpty.setVisibility(out.isEmpty() ? View.VISIBLE : View.GONE);
-		rvResults.setVisibility(out.isEmpty() ? View.GONE : View.VISIBLE);
-		rvResults.setAdapter(new ResultAdapter(out));
+		filteredList.clear();
+		filteredList.addAll(out);
+		visibleLimit = 15;
+		isLoadingMore = false;
+		pagingHandler.removeCallbacksAndMessages(null);
+		if (pbLoadMore != null) pbLoadMore.setVisibility(View.GONE);
+		if (tvCount != null) tvCount.setText(filteredList.size() + " judul ditemukan");
+		if (layoutEmpty != null) layoutEmpty.setVisibility(filteredList.isEmpty() ? View.VISIBLE : View.GONE);
+		rvResults.setVisibility(filteredList.isEmpty() ? View.GONE : View.VISIBLE);
+		updateDisplayedResults();
+	}
+
+	private void updateDisplayedResults() {
+		if (rvResults == null) return;
+		int limit = Math.min(visibleLimit, filteredList.size());
+		displayedList.clear();
+		displayedList.addAll(filteredList.subList(0, limit));
+		if (resultAdapter == null || rvResults.getAdapter() != resultAdapter) {
+			resultAdapter = new ResultAdapter(displayedList);
+			rvResults.setAdapter(resultAdapter);
+		} else {
+			resultAdapter.notifyDataSetChanged();
+		}
+	}
+
+	private void loadMoreResults() {
+		if (isLoadingMore || visibleLimit >= filteredList.size()) return;
+		isLoadingMore = true;
+		if (pbLoadMore != null) pbLoadMore.setVisibility(View.VISIBLE);
+		pagingHandler.postDelayed(new Runnable() {
+			@Override public void run() {
+				if (isFinishing() || isDestroyed()) return;
+				visibleLimit = Math.min(filteredList.size(), visibleLimit + 15);
+				isLoadingMore = false;
+				if (pbLoadMore != null) pbLoadMore.setVisibility(View.GONE);
+				updateDisplayedResults();
+			}
+		}, 450L);
 	}
 
 	private String extractYear(HashMap<String, Object> item) {
