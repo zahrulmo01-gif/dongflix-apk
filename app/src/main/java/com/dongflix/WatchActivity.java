@@ -546,9 +546,8 @@ public class WatchActivity extends AppCompatActivity {
 		}
 
 		favoriteRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-			.getReference("users")
+			.getReference("user_favorites")
 			.child(uKey)
-			.child("favorites")
 			.child(currentSlug);
 
 		favoriteListener = new ValueEventListener() {
@@ -575,9 +574,8 @@ public class WatchActivity extends AppCompatActivity {
 		if (uKey.isEmpty()) return;
 
 		DatabaseReference favSlugRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-			.getReference("users")
+			.getReference("user_favorites")
 			.child(uKey)
-			.child("favorites")
 			.child(currentSlug);
 
 		if (isFavoriteSaved) {
@@ -2857,9 +2855,8 @@ public class WatchActivity extends AppCompatActivity {
 		}
 
 		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-			.getReference("users")
+			.getReference("user_history")
 			.child(userKey)
-			.child("history")
 			.child(currentSlug)
 			.addListenerForSingleValueEvent(new ValueEventListener() {
 				@Override
@@ -2953,9 +2950,8 @@ public class WatchActivity extends AppCompatActivity {
 		data.put("updatedAt", now);
 
 		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-			.getReference("users")
+			.getReference("user_history")
 			.child(userKey)
-			.child("history")
 			.child(currentSlug)
 			.updateChildren(data);
 

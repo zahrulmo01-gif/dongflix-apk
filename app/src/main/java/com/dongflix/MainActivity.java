@@ -1277,12 +1277,7 @@ public class MainActivity extends AppCompatActivity {
 							e.isDonatur = Boolean.TRUE.equals(userSnap.child("isDonatur").getValue(Boolean.class));
 							e.nameColor = userSnap.child("nameColor").getValue() != null ? userSnap.child("nameColor").getValue().toString().trim() : "";
 							e.exp = parseLongSafe(userSnap.child("exp").getValue());
-							long wMs = 0L;
-							for (DataSnapshot h : userSnap.child("history").getChildren()) {
-								wMs += parseLongSafe(h.child("positionMs").getValue());
-							}
-							long accW = parseLongSafe(userSnap.child("watchTotalMs").getValue());
-							e.watchMs = Math.max(wMs, accW);
+							e.watchMs = parseLongSafe(userSnap.child("watchTotalMs").getValue());
 							heroLbEntries.add(e);
 						}
 						sHeroLbCache.clear();
@@ -4148,8 +4143,8 @@ public class MainActivity extends AppCompatActivity {
 	private void loadUserHistoryAndFavoritesFromFirebase(FirebaseUser user) {
 		if (user == null || user.getEmail() == null) return;
 		currentUserKey = user.getEmail().trim().toLowerCase().replace(".", ",");
-		DatabaseReference userNode = FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users").child(currentUserKey);
-		userNode.child("history").orderByChild("updatedAt").limitToLast(40).addValueEventListener(new ValueEventListener() {
+		FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("user_history").child(currentUserKey)
+			.orderByChild("updatedAt").limitToLast(40).addValueEventListener(new ValueEventListener() {
 			@Override
 			public void onDataChange(@NonNull DataSnapshot snap) {
 				if (isFinishing() || isDestroyed()) return;
@@ -4178,7 +4173,8 @@ public class MainActivity extends AppCompatActivity {
 			}
 			@Override public void onCancelled(@NonNull DatabaseError error) {}
 		});
-		userNode.child("favorites").addValueEventListener(new ValueEventListener() {
+		FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("user_favorites").child(currentUserKey)
+			.addValueEventListener(new ValueEventListener() {
 			@Override
 			public void onDataChange(@NonNull DataSnapshot snap) {
 				if (isFinishing() || isDestroyed()) return;
@@ -4386,7 +4382,7 @@ public class MainActivity extends AppCompatActivity {
 			String slug = safeStr(item, "slug", "");
 			if (!slug.isEmpty() && !currentUserKey.isEmpty()) {
 				FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-					.getReference("users").child(currentUserKey).child("history").child(slug)
+					.getReference("user_history").child(currentUserKey).child(slug)
 					.removeValue();
 			}
 			historyList.remove(item);
@@ -4398,7 +4394,7 @@ public class MainActivity extends AppCompatActivity {
 				if (favPrefs != null) favPrefs.edit().remove("fav_" + slug).apply();
 				if (!currentUserKey.isEmpty()) {
 					FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-						.getReference("users").child(currentUserKey).child("favorites").child(slug)
+						.getReference("user_favorites").child(currentUserKey).child(slug)
 						.removeValue();
 				}
 			}
@@ -4774,7 +4770,7 @@ public class MainActivity extends AppCompatActivity {
 		String title = safeStr(item, "title", "Donghua");
 		if (slug.isEmpty()) return;
 		DatabaseReference favNode = !currentUserKey.isEmpty()
-			? FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users").child(currentUserKey).child("favorites").child(slug)
+			? FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("user_favorites").child(currentUserKey).child(slug)
 			: null;
 		if (isFavoriteSlug(slug)) {
 			favPrefs.edit().remove("fav_" + slug).apply();

@@ -74,6 +74,8 @@ public class ProfileActivity extends AppCompatActivity {
 	private long loadedFollowersCount = 0L;
 	private long loadedFollowingCount = 0L;
 	private DataSnapshot latestSnapshot;
+	private DataSnapshot latestFavoritesSnapshot;
+	private DataSnapshot latestHistorySnapshot;
 
 	private int statusBarHeightPx = 0;
 	private int bannerHeightPx = 0;
@@ -1292,7 +1294,29 @@ public class ProfileActivity extends AppCompatActivity {
 
 	private void attachUserListener() {
 		if (targetUserKey.isEmpty()) return;
-		targetUserRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users").child(targetUserKey);
+		FirebaseDatabase db = FirebaseDatabase.getInstance(FIREBASE_DB_URL);
+		db.getReference("user_favorites").child(targetUserKey)
+			.addListenerForSingleValueEvent(new ValueEventListener() {
+				@Override
+				public void onDataChange(@NonNull DataSnapshot snap) {
+					if (isFinishing() || isDestroyed()) return;
+					latestFavoritesSnapshot = snap;
+					if (activeTab == 0) renderActiveTabContent();
+				}
+				@Override public void onCancelled(@NonNull DatabaseError error) {}
+			});
+		db.getReference("user_history").child(targetUserKey)
+			.orderByChild("updatedAt").limitToLast(40)
+			.addListenerForSingleValueEvent(new ValueEventListener() {
+				@Override
+				public void onDataChange(@NonNull DataSnapshot snap) {
+					if (isFinishing() || isDestroyed()) return;
+					latestHistorySnapshot = snap;
+					if (activeTab == 2) renderActiveTabContent();
+				}
+				@Override public void onCancelled(@NonNull DatabaseError error) {}
+			});
+		targetUserRef = db.getReference("users").child(targetUserKey);
 		targetUserListener = new ValueEventListener() {
 			@Override
 			public void onDataChange(@NonNull DataSnapshot snapshot) {
@@ -1575,8 +1599,11 @@ public class ProfileActivity extends AppCompatActivity {
 			return;
 		}
 		ArrayList<HashMap<String, String>> list = new ArrayList<>();
-		if (latestSnapshot != null && latestSnapshot.child("favorites").exists()) {
-			for (DataSnapshot child : latestSnapshot.child("favorites").getChildren()) {
+		DataSnapshot favSource = (latestFavoritesSnapshot != null && latestFavoritesSnapshot.exists())
+			? latestFavoritesSnapshot
+			: (latestSnapshot != null ? latestSnapshot.child("favorites") : null);
+		if (favSource != null && favSource.exists()) {
+			for (DataSnapshot child : favSource.getChildren()) {
 				String title = strVal(child, "title");
 				String poster = strVal(child, "poster");
 				if (poster.isEmpty()) poster = strVal(child, "cover");
@@ -1681,8 +1708,11 @@ public class ProfileActivity extends AppCompatActivity {
 		}
 
 		ArrayList<HashMap<String, Object>> historyList = new ArrayList<>();
-		if (latestSnapshot != null && latestSnapshot.child("history").exists()) {
-			for (DataSnapshot child : latestSnapshot.child("history").getChildren()) {
+		DataSnapshot histSource = (latestHistorySnapshot != null && latestHistorySnapshot.exists())
+			? latestHistorySnapshot
+			: (latestSnapshot != null ? latestSnapshot.child("history") : null);
+		if (histSource != null && histSource.exists()) {
+			for (DataSnapshot child : histSource.getChildren()) {
 				HashMap<String, Object> item = new HashMap<>();
 				item.put("title", strVal(child, "title"));
 				String poster = strVal(child, "poster");

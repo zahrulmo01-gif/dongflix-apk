@@ -18,6 +18,7 @@ public class DongflixApp extends Application {
 			db.setPersistenceCacheSizeBytes(60L * 1024L * 1024L);
 		} catch (Throwable ignored) {}
 		MaterialRippleHelper.install(this);
+		MaintenanceGuard.install(this);
 		installGlobalCrashHandler();
 	}
 
