@@ -90,7 +90,7 @@
 								android:id="@+id/textview62"
 								android:layout_width="wrap_content"
 								android:layout_height="wrap_content"
-								android:text="Welcome"
+								android:text="Selamat Datang"
 								android:textSize="11.5sp"
 								android:textColor="#94A3B8" />
 

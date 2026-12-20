@@ -517,9 +517,22 @@ public class MainActivity extends AppCompatActivity {
 		}
 	}
 
+	private void updateGreetingText() {
+		TextView tv = findViewById(R.id.textview62);
+		if (tv == null) return;
+		int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+		String greeting;
+		if (hour >= 4 && hour < 11) greeting = "Selamat Pagi";
+		else if (hour >= 11 && hour < 15) greeting = "Selamat Siang";
+		else if (hour >= 15 && hour < 18) greeting = "Selamat Sore";
+		else greeting = "Selamat Malam";
+		tv.setText(greeting);
+	}
+
 	@Override
 	protected void onResume() {
 		super.onResume();
+		updateGreetingText();
 		registerDownloadReceiverSafely();
 		loadLocalDownloads();
 		refreshAccountUi();

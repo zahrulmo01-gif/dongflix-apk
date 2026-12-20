@@ -1,9 +1,12 @@
 package com.dongflix;
 
+import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.PorterDuff;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
@@ -829,8 +832,28 @@ public class DownloadsActivity extends AppCompatActivity {
 		root.addView(rvEps);
 
 		dialog.setContentView(root);
-		View bs = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
-		if (bs != null) bs.setBackgroundColor(Color.TRANSPARENT);
+		if (dialog.getWindow() != null) {
+			dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+		}
+		final Runnable clearSheetBg = new Runnable() {
+			@Override public void run() {
+				View bs = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+				if (bs != null) {
+					bs.setBackground(new ColorDrawable(Color.TRANSPARENT));
+					if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+						bs.setBackgroundTintList(ColorStateList.valueOf(Color.TRANSPARENT));
+						bs.setElevation(0f);
+					}
+					bs.setPadding(0, 0, 0, 0);
+				}
+			}
+		};
+		clearSheetBg.run();
+		dialog.setOnShowListener(new DialogInterface.OnShowListener() {
+			@Override public void onShow(DialogInterface d) {
+				clearSheetBg.run();
+			}
+		});
 		dialog.show();
 	}
 
