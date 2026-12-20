@@ -122,10 +122,13 @@ public class ChatActivity extends AppCompatActivity {
 	private static final int CHAT_PAGE_SIZE = 20;
 	private static final long FAST_TIMEOUT_MS = 2500L;
 	private int currentChatLimit = CHAT_PAGE_SIZE;
+	private boolean initialBottomScrollDone = false;
 	private boolean isLoadingOlderChat = false;
 	private boolean hasMoreOlderChat = true;
-	private boolean preserveScrollOnNextRender = false;
+	private boolean restoreScrollTopByHeightDiff = false;
+	private boolean restoreExactScrollY = false;
 	private int scrollPrevHeight = 0;
+	private int scrollPrevY = 0;
 	private View olderLoadingRow;
 	private final java.util.HashSet<String> pendingUserProfileKeys = new java.util.HashSet<>();
 	private final java.util.HashSet<String> missingUserProfileKeys = new java.util.HashSet<>();
@@ -700,7 +703,9 @@ public class ChatActivity extends AppCompatActivity {
 		chatScrollView.getViewTreeObserver().addOnScrollChangedListener(new android.view.ViewTreeObserver.OnScrollChangedListener() {
 			@Override
 			public void onScrollChanged() {
-				if (chatScrollView == null || isChatLoading || isLoadingOlderChat || !hasMoreOlderChat) return;
+				if (chatScrollView == null || messagesContainer == null) return;
+				if (!initialBottomScrollDone || isChatLoading || isLoadingOlderChat || !hasMoreOlderChat) return;
+				if (messagesContainer.getHeight() <= chatScrollView.getHeight()) return;
 				if (chatScrollView.getScrollY() <= 0 && latestMessages.size() >= currentChatLimit) {
 					loadOlderMessages();
 				}
@@ -1345,8 +1350,10 @@ public class ChatActivity extends AppCompatActivity {
 				allUsersList.add(uMap);
 				bindHeaderProfileAvatar();
 				if (!latestMessages.isEmpty()) {
-					preserveScrollOnNextRender = true;
-					scrollPrevHeight = messagesContainer != null ? messagesContainer.getHeight() : 0;
+					if (initialBottomScrollDone && chatScrollView != null) {
+						restoreExactScrollY = true;
+						scrollPrevY = chatScrollView.getScrollY();
+					}
 					renderMessages(latestMessages);
 				}
 			}
@@ -2037,7 +2044,8 @@ public class ChatActivity extends AppCompatActivity {
 	private void loadOlderMessages() {
 		if (isLoadingOlderChat || !hasMoreOlderChat || messagesContainer == null) return;
 		isLoadingOlderChat = true;
-		preserveScrollOnNextRender = true;
+		restoreScrollTopByHeightDiff = true;
+		restoreExactScrollY = false;
 		scrollPrevHeight = messagesContainer.getHeight();
 		showOlderLoadingRow();
 		currentChatLimit += CHAT_PAGE_SIZE;
@@ -2553,17 +2561,23 @@ public class ChatActivity extends AppCompatActivity {
 			messagesContainer.addView(itemOuterFrame);
 		}
 
-		final boolean shouldPreserve = preserveScrollOnNextRender;
+		final boolean byHeightDiff = restoreScrollTopByHeightDiff;
+		final boolean byExactY = restoreExactScrollY;
 		final int prevH = scrollPrevHeight;
-		preserveScrollOnNextRender = false;
+		final int prevY = scrollPrevY;
+		restoreScrollTopByHeightDiff = false;
+		restoreExactScrollY = false;
 		chatScrollView.post(new Runnable() {
 			@Override
 			public void run() {
-				if (shouldPreserve && messagesContainer != null) {
+				if (byHeightDiff && messagesContainer != null) {
 					int diff = Math.max(0, messagesContainer.getHeight() - prevH);
-					chatScrollView.scrollTo(0, diff);
+					chatScrollView.scrollTo(0, Math.max(1, diff));
+				} else if (byExactY) {
+					chatScrollView.scrollTo(0, prevY);
 				} else {
 					chatScrollView.fullScroll(View.FOCUS_DOWN);
+					initialBottomScrollDone = true;
 				}
 			}
 		});
