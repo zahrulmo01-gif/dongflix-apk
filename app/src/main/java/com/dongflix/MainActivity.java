@@ -4892,17 +4892,18 @@ public class MainActivity extends AppCompatActivity {
 		long rewardExp = getCheckinRewardForDay(dayNum);
 		checkedInDates.add(todayStr);
 		long newExp = currentUserExp + rewardExp;
-		long newTodayExp = todayStr.equals(currentTodayExpDate) ? (currentTodayExp + rewardExp) : rewardExp;
+		String expTodayKey = DailyEventHelper.getTodayDate();
+		long newTodayExp = expTodayKey.equals(currentTodayExpDate) ? (currentTodayExp + rewardExp) : rewardExp;
 		currentUserExp = newExp;
 		currentTodayExp = newTodayExp;
-		currentTodayExpDate = todayStr;
+		currentTodayExpDate = expTodayKey;
 		refreshAccountUi();
 
 		DatabaseReference userNode = FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users").child(currentUserKey);
 		Map<String, Object> updates = new HashMap<>();
 		updates.put("exp", newExp);
 		updates.put("expToday", newTodayExp);
-		updates.put("expTodayDate", todayStr);
+		updates.put("expTodayDate", expTodayKey);
 		updates.put("checkin/lastDate", todayStr);
 		updates.put("checkin/days/" + todayStr, true);
 		userNode.updateChildren(updates);

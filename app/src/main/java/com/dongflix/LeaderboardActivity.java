@@ -401,8 +401,13 @@ public class LeaderboardActivity extends AppCompatActivity {
 		}
 	}
 
+	private static String sCachedLeaderboardDate = "";
+
 	private void fetchLeaderboardFromFirebase() {
-		if (!sCachedLeaderboard.isEmpty() && (System.currentTimeMillis() - sCachedLeaderboardAtMs) < LEADERBOARD_CACHE_TTL_MS) {
+		final String todayDateCheck = DailyEventHelper.getTodayDate();
+		if (!sCachedLeaderboard.isEmpty()
+			&& todayDateCheck.equals(sCachedLeaderboardDate)
+			&& (System.currentTimeMillis() - sCachedLeaderboardAtMs) < LEADERBOARD_CACHE_TTL_MS) {
 			if (loadingBar != null) loadingBar.setVisibility(View.GONE);
 			allEntries.clear();
 			allEntries.addAll(sCachedLeaderboard);
@@ -421,8 +426,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 
 				long now = System.currentTimeMillis();
 				long dayMs = 24L * 60L * 60L * 1000L;
-				java.text.SimpleDateFormat sdfDay = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US);
-				String todayDate = sdfDay.format(new java.util.Date());
+				String todayDate = DailyEventHelper.getTodayDate();
 
 				for (DataSnapshot userSnap : snapshot.getChildren()) {
 					String name = safeSnapStr(userSnap.child("name").getValue());
@@ -509,6 +513,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 
 				sCachedLeaderboard.clear();
 				sCachedLeaderboard.addAll(allEntries);
+				sCachedLeaderboardDate = todayDate;
 				sCachedLeaderboardAtMs = System.currentTimeMillis();
 				renderLeaderboard();
 			}

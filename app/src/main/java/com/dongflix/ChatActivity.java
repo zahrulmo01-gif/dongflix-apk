@@ -3438,7 +3438,7 @@ public class ChatActivity extends AppCompatActivity {
 			? myEmail.trim().toLowerCase(Locale.US).replace(".", ",")
 			: currentUser.getUid();
 		if (key == null || key.isEmpty()) return;
-		final String todayDate = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new java.util.Date());
+		final String todayDate = DailyEventHelper.getTodayDate();
 		DatabaseReference userRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
 			.getReference("users").child(key);
 		userRef.runTransaction(new com.google.firebase.database.Transaction.Handler() {

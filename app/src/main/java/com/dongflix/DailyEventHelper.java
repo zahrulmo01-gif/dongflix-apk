@@ -42,7 +42,9 @@ public final class DailyEventHelper {
 	}
 
 	public static String getTodayDate() {
-		return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+		SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+		sdf.setTimeZone(java.util.TimeZone.getTimeZone("Asia/Jakarta"));
+		return sdf.format(new Date());
 	}
 
 	public static String getCurrentUserKey() {

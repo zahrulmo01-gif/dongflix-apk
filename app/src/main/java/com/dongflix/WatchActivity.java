@@ -2673,7 +2673,7 @@ public class WatchActivity extends AppCompatActivity {
 		final String key = getCurrentUserKey();
 		if (key.isEmpty() || amount <= 0L) return;
 
-		final String todayDate = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new java.util.Date());
+		final String todayDate = DailyEventHelper.getTodayDate();
 		DatabaseReference userRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
 			.getReference("users")
 			.child(key);

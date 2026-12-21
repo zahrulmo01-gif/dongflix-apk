@@ -1156,6 +1156,8 @@ public class LoginActivity extends AppCompatActivity {
 					data.put("username", unameVal);
 					data.put("bio", "Dongflix — Streaming Donghua Sub Indo");
 					data.put("exp", 100);
+					data.put("expToday", 100);
+					data.put("expTodayDate", DailyEventHelper.getTodayDate());
 					data.put("followersCount", 0);
 					data.put("followingCount", 0);
 					data.put("photoURL", "");
