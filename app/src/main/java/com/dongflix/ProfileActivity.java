@@ -170,8 +170,8 @@ public class ProfileActivity extends AppCompatActivity {
 
 		final int avatarSizeDp = 88;
 		avatarHalfPx = (int) ((avatarSizeDp * 0.5f) * d);
-		int computedBannerH = Math.round(screenW * (9f / 16f));
-		bannerHeightPx = Math.max(statusH + (int) (135 * d), Math.min(computedBannerH, (int) (250 * d)));
+		int computedBannerH = Math.round(screenW * 0.42f);
+		bannerHeightPx = Math.max(statusH + (int) (104 * d), Math.min(computedBannerH, (int) (185 * d)));
 
 		FrameLayout topHeaderFrame = new FrameLayout(this);
 		topHeaderFrame.setLayoutParams(new LinearLayout.LayoutParams(
@@ -1305,10 +1305,10 @@ public class ProfileActivity extends AppCompatActivity {
 		String accountTypeStr = isPrivate ? "Privat" : "Publik";
 		String membershipStr = isDonatur ? "Donatur" : "Pengguna gratis";
 
-		root.addView(buildAboutRow(android.R.drawable.ic_menu_my_calendar, "Bergabung", joinedStr, d));
-		root.addView(buildAboutRow(android.R.drawable.ic_dialog_email, "Username", handleVal, d));
-		root.addView(buildAboutRow(android.R.drawable.ic_lock_idle_lock, "Jenis akun", accountTypeStr, d));
-		root.addView(buildAboutRow(android.R.drawable.btn_star_big_off, "Keanggotaan", membershipStr, d));
+		root.addView(buildAboutRow(R.drawable.ic_about_joined, "Bergabung", joinedStr, d));
+		root.addView(buildAboutRow(R.drawable.ic_about_username, "Username", handleVal, d));
+		root.addView(buildAboutRow(R.drawable.ic_lock, "Jenis akun", accountTypeStr, d));
+		root.addView(buildAboutRow(R.drawable.ic_about_membership, "Keanggotaan", membershipStr, d));
 
 		sheet.setContentView(root);
 		if (sheet.getWindow() != null) {
@@ -1351,18 +1351,23 @@ public class ProfileActivity extends AppCompatActivity {
 
 		LinearLayout col = new LinearLayout(this);
 		col.setOrientation(LinearLayout.VERTICAL);
+		col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
 		TextView tvLabel = new TextView(this);
 		tvLabel.setText(label);
 		tvLabel.setTextColor(Color.parseColor("#94A3B8"));
 		tvLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 		tvLabel.setTypeface(FontHelper.getRegular(this), Typeface.NORMAL);
+		tvLabel.setSingleLine(false);
+		tvLabel.setEllipsize(null);
 
 		TextView tvVal = new TextView(this);
 		tvVal.setText(value);
 		tvVal.setTextColor(Color.WHITE);
 		tvVal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
 		tvVal.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		tvVal.setSingleLine(false);
+		tvVal.setEllipsize(null);
 		LinearLayout.LayoutParams vLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
