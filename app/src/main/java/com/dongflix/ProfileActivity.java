@@ -64,6 +64,8 @@ public class ProfileActivity extends AppCompatActivity {
 	private int activeTab = 0; // 0 = Koleksi, 1 = Fliix, 2 = Disukai, 3 = Riwayat
 	private final ArrayList<HashMap<String, Object>> cachedProfileFliixPosts = new ArrayList<>();
 	private boolean fliixPostsLoadedOnce = false;
+	private final ArrayList<HashMap<String, String>> cachedReactionLikes = new ArrayList<>();
+	private boolean reactionLikesLoadedOnce = false;
 
 	private String loadedName = "Pengguna";
 	private String loadedUsername = "";
@@ -542,6 +544,7 @@ public class ProfileActivity extends AppCompatActivity {
 				if (peer.isEmpty()) return;
 				Intent ci = new Intent(ProfileActivity.this, PrivateChatActivity.class);
 				ci.putExtra("peer_email", peer);
+				ci.putExtra("from_profile", true);
 				startActivity(ci);
 			}
 		});
@@ -982,7 +985,11 @@ public class ProfileActivity extends AppCompatActivity {
 		inner.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
 
 		ImageView iv = new ImageView(this);
-		iv.setLayoutParams(new LinearLayout.LayoutParams((int) (20 * d), (int) (20 * d)));
+		int tabIconPx = (int) (20 * d);
+		LinearLayout.LayoutParams ivLp = new LinearLayout.LayoutParams(tabIconPx, tabIconPx);
+		iv.setLayoutParams(ivLp);
+		iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+		iv.setAdjustViewBounds(true);
 		TextView tv = new TextView(this);
 		tv.setTextColor(Color.WHITE);
 		tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
@@ -2025,22 +2032,85 @@ public class ProfileActivity extends AppCompatActivity {
 			contentContainer.addView(lockBox);
 			return;
 		}
-		ArrayList<HashMap<String, String>> list = new ArrayList<>();
-		DataSnapshot likedSource = latestSnapshot != null ? latestSnapshot.child("liked") : null;
-		if (likedSource != null && likedSource.exists()) {
-			for (DataSnapshot child : likedSource.getChildren()) {
-				String title = strVal(child, "title");
-				String cover = strVal(child, "cover");
-				if (cover.isEmpty()) cover = strVal(child, "poster");
-				String slug = strVal(child, "slug");
-				if (slug.isEmpty() && child.getKey() != null) slug = child.getKey();
-				HashMap<String, String> item = new HashMap<>();
-				item.put("title", title);
-				item.put("poster", cover);
-				item.put("slug", slug);
-				list.add(item);
-			}
+		if (!reactionLikesLoadedOnce) {
+			contentContainer.removeAllViews();
+			if (skeletonHelper != null) skeletonHelper.stop();
+			skeletonHelper = new SkeletonPlaceholderHelper();
+			contentContainer.addView(skeletonHelper.createGridSkeleton(this, 3, 2));
+			skeletonHelper.start();
+			final float fd = d;
+			FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("media_stats")
+				.addListenerForSingleValueEvent(new ValueEventListener() {
+					@Override
+					public void onDataChange(@NonNull DataSnapshot snap) {
+						if (isFinishing() || isDestroyed()) return;
+						if (skeletonHelper != null) skeletonHelper.stop();
+						reactionLikesLoadedOnce = true;
+						cachedReactionLikes.clear();
+						HashMap<String, HashMap<String, String>> metaMap = new HashMap<>();
+						if (latestSnapshot != null) {
+							String[] metaNodes = {"liked", "favorites", "history"};
+							for (String node : metaNodes) {
+								DataSnapshot ns = latestSnapshot.child(node);
+								if (!ns.exists()) continue;
+								for (DataSnapshot c : ns.getChildren()) {
+									String s = strVal(c, "slug");
+									if (s.isEmpty() && c.getKey() != null) s = c.getKey();
+									String k = s.replaceAll("[.#$\\[\\]/]", "_");
+									if (k.isEmpty() || metaMap.containsKey(k)) continue;
+									String cov = strVal(c, "cover");
+									if (cov.isEmpty()) cov = strVal(c, "poster");
+									String ttl = strVal(c, "title");
+									if (!cov.isEmpty() || !ttl.isEmpty()) {
+										HashMap<String, String> mm = new HashMap<>();
+										mm.put("slug", s);
+										mm.put("cover", cov);
+										mm.put("title", ttl);
+										metaMap.put(k, mm);
+									}
+								}
+							}
+						}
+						if (snap.exists() && !targetUserKey.isEmpty()) {
+							for (DataSnapshot mChild : snap.getChildren()) {
+								String slugKey = mChild.getKey();
+								if (slugKey == null || slugKey.isEmpty()) continue;
+								Object rObj = mChild.child("reactions").child(targetUserKey).getValue();
+								String rVal = rObj != null ? rObj.toString().trim() : "";
+								if ("like".equalsIgnoreCase(rVal)) {
+									HashMap<String, String> mm = metaMap.get(slugKey);
+									HashMap<String, String> item = new HashMap<>();
+									item.put("slug", mm != null && mm.get("slug") != null ? mm.get("slug") : slugKey);
+									item.put("poster", mm != null && mm.get("cover") != null ? mm.get("cover") : "");
+									item.put("title", mm != null && mm.get("title") != null ? mm.get("title") : slugKey);
+									cachedReactionLikes.add(item);
+								}
+							}
+						}
+						if (activeTab == 2) {
+							contentContainer.removeAllViews();
+							renderDisukaiGrid(fd);
+						}
+					}
+
+					@Override
+					public void onCancelled(@NonNull DatabaseError error) {
+						if (isFinishing() || isDestroyed()) return;
+						if (skeletonHelper != null) skeletonHelper.stop();
+						reactionLikesLoadedOnce = true;
+						if (activeTab == 2) {
+							contentContainer.removeAllViews();
+							addEmptyState("Belum ada donghua yang disukai.", fd);
+						}
+					}
+				});
+			return;
 		}
+		renderDisukaiGrid(d);
+	}
+
+	private void renderDisukaiGrid(float d) {
+		ArrayList<HashMap<String, String>> list = cachedReactionLikes;
 		if (list.isEmpty()) {
 			addEmptyState("Belum ada donghua yang disukai.", d);
 			return;
@@ -2109,7 +2179,7 @@ public class ProfileActivity extends AppCompatActivity {
 			iconWrap.setBackground(iBg);
 			ImageView ivLock = new ImageView(this);
 			ivLock.setLayoutParams(new FrameLayout.LayoutParams((int) (22 * d), (int) (22 * d), Gravity.CENTER));
-			ivLock.setImageResource(android.R.drawable.ic_lock_lock);
+			ivLock.setImageResource(R.drawable.ic_lock);
 			ivLock.setColorFilter(Color.parseColor("#8E95A5"));
 			iconWrap.addView(ivLock);
 			lockBox.addView(iconWrap);
@@ -2216,7 +2286,7 @@ public class ProfileActivity extends AppCompatActivity {
 			iconWrap.setBackground(iBg);
 			ImageView ivLock = new ImageView(this);
 			ivLock.setLayoutParams(new FrameLayout.LayoutParams((int) (22 * d), (int) (22 * d), Gravity.CENTER));
-			ivLock.setImageResource(android.R.drawable.ic_lock_lock);
+			ivLock.setImageResource(R.drawable.ic_lock);
 			ivLock.setColorFilter(Color.parseColor("#8E95A5"));
 			iconWrap.addView(ivLock);
 			lockBox.addView(iconWrap);

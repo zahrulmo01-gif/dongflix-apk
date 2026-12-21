@@ -6595,7 +6595,7 @@ public class MainActivity extends AppCompatActivity {
 		if (btnTopChat != null) {
 			btnTopChat.setOnClickListener(new View.OnClickListener() {
 				@Override
-				public void onClick(View v) { startActivity(new Intent(MainActivity.this, ChatActivity.class)); }
+				public void onClick(View v) { startActivity(new Intent(MainActivity.this, PrivateChatActivity.class)); }
 			});
 		}
 		if (btnHeaderSearch != null) {
@@ -7249,21 +7249,6 @@ public class MainActivity extends AppCompatActivity {
 				}
 			});
 			topBar.addView(ivFeedSearch);
-
-			ImageView ivFeedChat = new ImageView(this);
-			LinearLayout.LayoutParams fcLp = new LinearLayout.LayoutParams(actSz, actSz);
-			fcLp.leftMargin = (int) (2 * d);
-			ivFeedChat.setLayoutParams(fcLp);
-			ivFeedChat.setPadding(actPad, actPad, actPad, actPad);
-			ivFeedChat.setImageResource(R.drawable.ic_chat);
-			ivFeedChat.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
-			ivFeedChat.setOnClickListener(new View.OnClickListener() {
-				@Override public void onClick(View v) {
-					pauseAllFeedReelsVideos();
-					startActivity(new Intent(MainActivity.this, PrivateChatActivity.class));
-				}
-			});
-			topBar.addView(ivFeedChat);
 
 			ImageView ivFeedAdd = new ImageView(this);
 			LinearLayout.LayoutParams faLp = new LinearLayout.LayoutParams(actSz, actSz);
