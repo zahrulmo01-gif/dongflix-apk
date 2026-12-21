@@ -1346,7 +1346,7 @@ public class ProfileActivity extends AppCompatActivity {
 		iLp.rightMargin = (int) (16 * d);
 		iv.setLayoutParams(iLp);
 		iv.setImageResource(iconRes);
-		iv.setColorFilter(Color.parseColor("#E2E8F0"), PorterDuff.Mode.SRC_IN);
+		iv.setColorFilter(Color.parseColor("#E2E8F0"), android.graphics.PorterDuff.Mode.SRC_IN);
 		row.addView(iv);
 
 		LinearLayout col = new LinearLayout(this);
