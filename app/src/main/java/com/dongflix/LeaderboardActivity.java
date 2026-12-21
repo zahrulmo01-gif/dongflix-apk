@@ -426,6 +426,8 @@ public class LeaderboardActivity extends AppCompatActivity {
 
 				long now = System.currentTimeMillis();
 				long dayMs = 24L * 60L * 60L * 1000L;
+				java.text.SimpleDateFormat sdfDay = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US);
+				sdfDay.setTimeZone(java.util.TimeZone.getTimeZone("Asia/Jakarta"));
 				String todayDate = DailyEventHelper.getTodayDate();
 
 				for (DataSnapshot userSnap : snapshot.getChildren()) {
