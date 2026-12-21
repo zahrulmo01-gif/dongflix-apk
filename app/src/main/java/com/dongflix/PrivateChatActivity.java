@@ -66,6 +66,11 @@ public class PrivateChatActivity extends AppCompatActivity {
 	private String editingMessageId = "";
 	private boolean wasThreadVisible = false;
 	private boolean shouldForceScrollThread = true;
+	private LinearLayout threadTopNormal;
+	private LinearLayout threadTopSelection;
+	private TextView tvThreadSelCount;
+	private ImageView ivSelEdit, ivSelCopy, ivSelForward, ivSelDelete;
+	private final HashSet<Integer> selectedMsgPositions = new HashSet<>();
 	private TextView tvThreadName;
 	private TextView tvThreadSub;
 	private ImageView ivThreadAvatar;
@@ -239,6 +244,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 		threadContainer.setOrientation(LinearLayout.VERTICAL);
 
 		LinearLayout threadTop = new LinearLayout(this);
+		threadTopNormal = threadTop;
 		threadTop.setOrientation(LinearLayout.HORIZONTAL);
 		threadTop.setGravity(Gravity.CENTER_VERTICAL);
 		threadTop.setBackgroundColor(Color.parseColor("#12151C"));
@@ -307,6 +313,50 @@ public class PrivateChatActivity extends AppCompatActivity {
 		threadTop.addView(nameCol);
 		threadContainer.addView(threadTop);
 
+		// Selection Mode Header
+		threadTopSelection = new LinearLayout(this);
+		threadTopSelection.setOrientation(LinearLayout.HORIZONTAL);
+		threadTopSelection.setGravity(Gravity.CENTER_VERTICAL);
+		threadTopSelection.setBackgroundColor(Color.parseColor("#182032"));
+		threadTopSelection.setPadding((int) (12 * d), (int) (12 * d), (int) (12 * d), (int) (12 * d));
+		threadTopSelection.setVisibility(View.GONE);
+
+		TextView tvSelClose = new TextView(this);
+		tvSelClose.setText("✕");
+		tvSelClose.setTextColor(Color.WHITE);
+		tvSelClose.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+		tvSelClose.setPadding((int) (8 * d), (int) (4 * d), (int) (12 * d), (int) (4 * d));
+		tvSelClose.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { clearMessageSelection(); }
+		});
+		threadTopSelection.addView(tvSelClose);
+
+		tvThreadSelCount = new TextView(this);
+		tvThreadSelCount.setText("0 terpilih");
+		tvThreadSelCount.setTextColor(Color.WHITE);
+		tvThreadSelCount.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+		tvThreadSelCount.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		tvThreadSelCount.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		threadTopSelection.addView(tvThreadSelCount);
+
+		ivSelEdit = buildSelHeaderIcon(R.drawable.ic_edit_profile_pen, Color.WHITE, d, new View.OnClickListener() {
+			@Override public void onClick(View v) { handleSelEdit(); }
+		});
+		ivSelCopy = buildSelHeaderIcon(R.drawable.ic_copy, Color.WHITE, d, new View.OnClickListener() {
+			@Override public void onClick(View v) { handleSelCopy(); }
+		});
+		ivSelForward = buildSelHeaderIcon(R.drawable.ic_share, Color.WHITE, d, new View.OnClickListener() {
+			@Override public void onClick(View v) { handleSelForward(); }
+		});
+		ivSelDelete = buildSelHeaderIcon(R.drawable.ic_delete, Color.parseColor("#FB7185"), d, new View.OnClickListener() {
+			@Override public void onClick(View v) { handleSelDelete(); }
+		});
+		threadTopSelection.addView(ivSelEdit);
+		threadTopSelection.addView(ivSelCopy);
+		threadTopSelection.addView(ivSelForward);
+		threadTopSelection.addView(ivSelDelete);
+		threadContainer.addView(threadTopSelection);
+
 		View divThread = new View(this);
 		divThread.setBackgroundColor(Color.parseColor("#1E222D"));
 		threadContainer.addView(divThread, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (1 * d)));
@@ -356,7 +406,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 		LinearLayout pillBox = new LinearLayout(this);
 		pillBox.setOrientation(LinearLayout.HORIZONTAL);
 		pillBox.setGravity(Gravity.CENTER_VERTICAL);
-		pillBox.setMinimumHeight((int) (42 * d));
+		pillBox.setMinimumHeight((int) (48 * d));
 		GradientDrawable inBg = new GradientDrawable();
 		inBg.setColor(Color.parseColor("#191D28"));
 		inBg.setCornerRadius(999f);
@@ -367,19 +417,19 @@ public class PrivateChatActivity extends AppCompatActivity {
 		etMsgInput.setHint("Tulis pesan...");
 		etMsgInput.setHintTextColor(Color.parseColor("#64748B"));
 		etMsgInput.setTextColor(Color.WHITE);
-		etMsgInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		etMsgInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
 		etMsgInput.setMaxLines(3);
-		etMsgInput.setMinHeight((int) (42 * d));
+		etMsgInput.setMinHeight((int) (48 * d));
 		etMsgInput.setBackground(null);
-		etMsgInput.setPadding((int) (16 * d), (int) (10 * d), (int) (8 * d), (int) (10 * d));
+		etMsgInput.setPadding((int) (18 * d), (int) (12 * d), (int) (8 * d), (int) (12 * d));
 		etMsgInput.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 		pillBox.addView(etMsgInput);
 
 		ImageView ivSticker = new ImageView(this);
-		LinearLayout.LayoutParams stkLp = new LinearLayout.LayoutParams((int) (36 * d), (int) (36 * d));
+		LinearLayout.LayoutParams stkLp = new LinearLayout.LayoutParams((int) (40 * d), (int) (40 * d));
 		stkLp.rightMargin = (int) (6 * d);
 		ivSticker.setLayoutParams(stkLp);
-		ivSticker.setPadding((int) (8 * d), (int) (8 * d), (int) (8 * d), (int) (8 * d));
+		ivSticker.setPadding((int) (9 * d), (int) (9 * d), (int) (9 * d), (int) (9 * d));
 		ivSticker.setImageResource(R.drawable.ic_sticker);
 		ivSticker.setColorFilter(Color.parseColor("#94A3B8"), PorterDuff.Mode.SRC_IN);
 		ivSticker.setOnClickListener(new View.OnClickListener() {
@@ -389,10 +439,10 @@ public class PrivateChatActivity extends AppCompatActivity {
 		inputBar.addView(pillBox);
 
 		ivSendBtn = new ImageView(this);
-		LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams((int) (42 * d), (int) (42 * d));
+		LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams((int) (48 * d), (int) (48 * d));
 		sLp.leftMargin = (int) (8 * d);
 		ivSendBtn.setLayoutParams(sLp);
-		ivSendBtn.setPadding((int) (10 * d), (int) (10 * d), (int) (10 * d), (int) (10 * d));
+		ivSendBtn.setPadding((int) (12 * d), (int) (12 * d), (int) (12 * d), (int) (12 * d));
 		GradientDrawable sendBg = new GradientDrawable();
 		sendBg.setShape(GradientDrawable.OVAL);
 		sendBg.setColor(ThemeAccentHelper.getPrimaryColor(this));
@@ -891,12 +941,19 @@ public class PrivateChatActivity extends AppCompatActivity {
 				tvMsg.setMaxWidth((int) (260 * d));
 				tvTime.setText(formatShortTime(safeStr(m, "created_at", "")));
 
-				final String msgId = safeStr(m, "id", "");
-				final String copyableTxt = rawMsg;
-				final boolean mineFlag = isMine;
+				final int posIndex = position;
+				boolean isSel = selectedMsgPositions.contains(posIndex);
+				row.setBackgroundColor(isSel ? Color.parseColor("#2438BDF8") : Color.TRANSPARENT);
+				bubbleCol.setOnClickListener(new View.OnClickListener() {
+					@Override public void onClick(View v) {
+						if (!selectedMsgPositions.isEmpty()) {
+							toggleMessageSelection(posIndex);
+						}
+					}
+				});
 				bubbleCol.setOnLongClickListener(new View.OnLongClickListener() {
 					@Override public boolean onLongClick(View v) {
-						showChatMessageActionsSheet(msgId, copyableTxt, mineFlag);
+						toggleMessageSelection(posIndex);
 						return true;
 					}
 				});
@@ -1041,7 +1098,159 @@ public class PrivateChatActivity extends AppCompatActivity {
 		}
 	}
 
+	private ImageView buildSelHeaderIcon(int resId, int tintColor, float d, View.OnClickListener onClick) {
+		ImageView iv = new ImageView(this);
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams((int) (38 * d), (int) (38 * d));
+		lp.leftMargin = (int) (2 * d);
+		iv.setLayoutParams(lp);
+		iv.setPadding((int) (9 * d), (int) (9 * d), (int) (9 * d), (int) (9 * d));
+		iv.setImageResource(resId);
+		iv.setColorFilter(tintColor, PorterDuff.Mode.SRC_IN);
+		iv.setOnClickListener(onClick);
+		return iv;
+	}
+
+	private void toggleMessageSelection(int pos) {
+		if (pos < 0 || pos >= threadMessages.size()) return;
+		if (selectedMsgPositions.contains(pos)) selectedMsgPositions.remove(pos);
+		else selectedMsgPositions.add(pos);
+		updateSelectionHeaderUI();
+		if (rvThread.getAdapter() != null) rvThread.getAdapter().notifyDataSetChanged();
+	}
+
+	private void clearMessageSelection() {
+		selectedMsgPositions.clear();
+		updateSelectionHeaderUI();
+		if (rvThread.getAdapter() != null) rvThread.getAdapter().notifyDataSetChanged();
+	}
+
+	private void updateSelectionHeaderUI() {
+		int count = selectedMsgPositions.size();
+		if (count <= 0) {
+			if (threadTopSelection != null) threadTopSelection.setVisibility(View.GONE);
+			if (threadTopNormal != null) threadTopNormal.setVisibility(View.VISIBLE);
+			return;
+		}
+		if (threadTopNormal != null) threadTopNormal.setVisibility(View.GONE);
+		if (threadTopSelection != null) threadTopSelection.setVisibility(View.VISIBLE);
+		if (tvThreadSelCount != null) tvThreadSelCount.setText(count + " terpilih");
+
+		boolean allMine = true;
+		boolean singleHasId = false;
+		for (int p : selectedMsgPositions) {
+			if (p < 0 || p >= threadMessages.size()) continue;
+			HashMap<String, Object> m = threadMessages.get(p);
+			String sender = safeStr(m, "sender_email", "").toLowerCase(Locale.US);
+			if (!myEmail.equals(sender)) allMine = false;
+			if (count == 1 && !safeStr(m, "id", "").isEmpty()) singleHasId = true;
+		}
+		if (ivSelEdit != null) ivSelEdit.setVisibility((count == 1 && allMine && singleHasId) ? View.VISIBLE : View.GONE);
+		if (ivSelDelete != null) ivSelDelete.setVisibility((allMine && count > 0) ? View.VISIBLE : View.GONE);
+	}
+
+	private void handleSelEdit() {
+		if (selectedMsgPositions.size() != 1) return;
+		int pos = selectedMsgPositions.iterator().next();
+		if (pos < 0 || pos >= threadMessages.size()) return;
+		HashMap<String, Object> m = threadMessages.get(pos);
+		String msgId = safeStr(m, "id", "");
+		String msgText = safeStr(m, "message", "");
+		clearMessageSelection();
+		if (msgId.isEmpty()) return;
+		editingMessageId = msgId;
+		activeReplyQuote = "";
+		if (tvReplyPreview != null) tvReplyPreview.setText("Mengedit pesan...");
+		if (replyBar != null) replyBar.setVisibility(View.VISIBLE);
+		if (etMsgInput != null) {
+			etMsgInput.setText(msgText);
+			etMsgInput.setSelection(msgText.length());
+			etMsgInput.requestFocus();
+		}
+	}
+
+	private void handleSelCopy() {
+		StringBuilder sb = new StringBuilder();
+		ArrayList<Integer> sorted = new ArrayList<>(selectedMsgPositions);
+		java.util.Collections.sort(sorted);
+		for (int p : sorted) {
+			if (p < 0 || p >= threadMessages.size()) continue;
+			if (sb.length() > 0) sb.append("\n");
+			sb.append(safeStr(threadMessages.get(p), "message", ""));
+		}
+		android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+		if (cm != null && sb.length() > 0) {
+			cm.setPrimaryClip(android.content.ClipData.newPlainText("pesan", sb.toString()));
+			DongflixToast.show(this, "Pesan disalin");
+		}
+		clearMessageSelection();
+	}
+
+	private void handleSelForward() {
+		final StringBuilder sb = new StringBuilder();
+		ArrayList<Integer> sorted = new ArrayList<>(selectedMsgPositions);
+		java.util.Collections.sort(sorted);
+		for (int p : sorted) {
+			if (p < 0 || p >= threadMessages.size()) continue;
+			if (sb.length() > 0) sb.append("\n");
+			sb.append(safeStr(threadMessages.get(p), "message", ""));
+		}
+		final String forwardTxt = sb.toString().trim();
+		clearMessageSelection();
+		if (forwardTxt.isEmpty()) return;
+
+		if (allFirebaseUsers.isEmpty()) {
+			DongflixToast.show(this, "Daftar pengguna belum dimuat");
+			return;
+		}
+		final String[] names = new String[allFirebaseUsers.size()];
+		final String[] emails = new String[allFirebaseUsers.size()];
+		for (int i = 0; i < allFirebaseUsers.size(); i++) {
+			String[] u = allFirebaseUsers.get(i);
+			names[i] = u[1] + (u[2].isEmpty() ? "" : " (@" + u[2] + ")");
+			emails[i] = u[0];
+		}
+		new android.app.AlertDialog.Builder(this)
+			.setTitle("Teruskan pesan ke...")
+			.setItems(names, new android.content.DialogInterface.OnClickListener() {
+				@Override public void onClick(android.content.DialogInterface d1, int which) {
+					final String destEmail = emails[which];
+					FeedStorageConfig.sendPrivateMessageToSupabase(myEmail, destEmail, forwardTxt, "", new FeedStorageConfig.SupabasePostCallback() {
+						@Override public void onSuccess() {
+							DongflixToast.show(PrivateChatActivity.this, "Pesan diteruskan ke " + names[which]);
+							fetchMessagesFromNetwork(false);
+						}
+						@Override public void onError(String message) {
+							DongflixToast.show(PrivateChatActivity.this, message);
+						}
+					});
+				}
+			})
+			.setNegativeButton("Batal", null)
+			.show();
+	}
+
+	private void handleSelDelete() {
+		final ArrayList<String> ids = new ArrayList<>();
+		for (int p : selectedMsgPositions) {
+			if (p < 0 || p >= threadMessages.size()) continue;
+			String id = safeStr(threadMessages.get(p), "id", "");
+			if (!id.isEmpty()) ids.add(id);
+		}
+		clearMessageSelection();
+		if (ids.isEmpty()) return;
+		for (String id : ids) {
+			FeedStorageConfig.deletePrivateMessageInSupabase(id, new FeedStorageConfig.SupabasePostCallback() {
+				@Override public void onSuccess() { fetchMessagesFromNetwork(false); }
+				@Override public void onError(String message) { DongflixToast.show(PrivateChatActivity.this, message); }
+			});
+		}
+	}
+
 	private void handleThreadBack() {
+		if (!selectedMsgPositions.isEmpty()) {
+			clearMessageSelection();
+			return;
+		}
 		if (!peerEmail.isEmpty() && !openedFromProfile) {
 			peerEmail = "";
 			updateModeVisibility();
@@ -1052,6 +1261,10 @@ public class PrivateChatActivity extends AppCompatActivity {
 
 	@Override
 	public void onBackPressed() {
+		if (!selectedMsgPositions.isEmpty()) {
+			clearMessageSelection();
+			return;
+		}
 		if (!peerEmail.isEmpty() && !openedFromProfile) {
 			peerEmail = "";
 			updateModeVisibility();

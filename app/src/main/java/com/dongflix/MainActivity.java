@@ -847,7 +847,7 @@ public class MainActivity extends AppCompatActivity {
 			imgTopNotif.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
 		}
 		if (imgTopChat != null) {
-			imgTopChat.setImageResource(chatRes);
+			imgTopChat.setImageResource(R.drawable.ic_home_dm);
 			imgTopChat.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
 		}
 		if (imgHeaderSearch != null) {

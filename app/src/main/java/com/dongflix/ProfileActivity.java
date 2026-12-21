@@ -985,7 +985,7 @@ public class ProfileActivity extends AppCompatActivity {
 		inner.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
 
 		ImageView iv = new ImageView(this);
-		int tabIconPx = (int) ((tabIndex == 1 ? 16 : 20) * d);
+		int tabIconPx = (int) ((tabIndex == 0 ? 18 : (tabIndex == 1 ? 16 : 20)) * d);
 		LinearLayout.LayoutParams ivLp = new LinearLayout.LayoutParams(tabIconPx, tabIconPx);
 		iv.setLayoutParams(ivLp);
 		iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
