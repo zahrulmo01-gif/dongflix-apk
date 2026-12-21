@@ -948,6 +948,18 @@ public class WatchActivity extends AppCompatActivity {
 						.setValue(likeCount);
 					Object rObj = currentData.child("reactions").child(uKey).getValue();
 					userReaction = rObj != null ? rObj.toString().trim() : "";
+					DatabaseReference userLikedRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+						.getReference("users").child(uKey).child("liked").child(slugKey);
+					if ("like".equals(userReaction)) {
+						Map<String, Object> likedMeta = new HashMap<>();
+						likedMeta.put("slug", currentSlug);
+						likedMeta.put("title", getCurrentTitleForDownload());
+						likedMeta.put("cover", detailCover != null ? detailCover : "");
+						likedMeta.put("updatedAt", System.currentTimeMillis());
+						userLikedRef.setValue(likedMeta);
+					} else {
+						userLikedRef.removeValue();
+					}
 					if ("like".equals(userReaction) && !"like".equals(prevReactionBeforeClick)) {
 						addExpToCurrentUser(300L + new java.util.Random().nextInt(100));
 					}

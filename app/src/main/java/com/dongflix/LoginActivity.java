@@ -632,7 +632,22 @@ public class LoginActivity extends AppCompatActivity {
 		inputName = createMonoField(d, "Nama", false);
 		registerOnlyBlock.addView(inputName);
 
-		inputUsername = createMonoField(d, "Username", true);
+		inputUsername = createMonoField(d, "Username (maks 12 karakter)", true);
+		inputUsername.setFilters(new android.text.InputFilter[]{
+			new android.text.InputFilter.LengthFilter(12),
+			new android.text.InputFilter() {
+				@Override
+				public CharSequence filter(CharSequence src, int start, int end, android.text.Spanned dst, int dstart, int dend) {
+					for (int i = start; i < end; i++) {
+						char ch = src.charAt(i);
+						boolean ok = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')
+							|| (ch >= '0' && ch <= '9') || ch == '.' || ch == '_';
+						if (!ok) return "";
+					}
+					return null;
+				}
+			}
+		});
 		LinearLayout.LayoutParams unLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, (int) (50 * d)
 		);
@@ -1074,8 +1089,8 @@ public class LoginActivity extends AppCompatActivity {
 				DongflixToast.show(this, "Nama tidak boleh kosong");
 				return;
 			}
-			if (unameVal.length() < 3) {
-				DongflixToast.show(this, "Username minimal 3 karakter");
+			if (unameVal.length() < 3 || unameVal.length() > 12 || !unameVal.matches("^[a-zA-Z0-9._]+$")) {
+				DongflixToast.show(this, "Username 3–12 karakter (hanya huruf, angka, . dan _)");
 				return;
 			}
 			if (emailVal.isEmpty() || !Patterns.EMAIL_ADDRESS.matcher(emailVal).matches()) {
@@ -1154,7 +1169,7 @@ public class LoginActivity extends AppCompatActivity {
 					data.put("email", emailVal);
 					data.put("name", nameVal);
 					data.put("username", unameVal);
-					data.put("bio", "Dongflix — Streaming Donghua Sub Indo");
+					data.put("bio", "");
 					data.put("exp", 100);
 					data.put("expToday", 100);
 					data.put("expTodayDate", DailyEventHelper.getTodayDate());

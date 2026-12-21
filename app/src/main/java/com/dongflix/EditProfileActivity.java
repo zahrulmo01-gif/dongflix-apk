@@ -102,6 +102,7 @@ public class EditProfileActivity extends AppCompatActivity {
 	private boolean isAdminUser = false;
 	private boolean isDonaturUser = false;
 	private boolean showKoleksiOnProfile = true;
+	private boolean showDisukaiOnProfile = true;
 	private boolean showRiwayatOnProfile = false;
 	private boolean suppressPrivacySwitch = false;
 	private boolean isUploadingPhoto = false;
@@ -111,6 +112,7 @@ public class EditProfileActivity extends AppCompatActivity {
 	private View nameColorDot;
 	private TextView tvNameColorValue;
 	private androidx.appcompat.widget.SwitchCompat swShowKoleksi;
+	private androidx.appcompat.widget.SwitchCompat swShowDisukai;
 	private androidx.appcompat.widget.SwitchCompat swShowRiwayat;
 
 	private AvatarDecorationView avatarDecorPreview;
@@ -608,6 +610,34 @@ public class EditProfileActivity extends AppCompatActivity {
 		pDiv.setBackgroundColor(Color.parseColor("#14FFFFFF"));
 		privacyCard.addView(pDiv);
 
+		swShowDisukai = buildPrivacySwitchRow(
+			privacyCard,
+			"Tampilkan Disukai ke Profil",
+			"Pengunjung profil dapat melihat donghua yang kamu sukai",
+			showDisukaiOnProfile,
+			d,
+			new CompoundButton.OnCheckedChangeListener() {
+				@Override
+				public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+					if (suppressPrivacySwitch) return;
+					showDisukaiOnProfile = isChecked;
+					if (userNodeRef != null) {
+						userNodeRef.child("showDisukai").setValue(isChecked);
+						setResult(RESULT_OK);
+						DongflixToast.show(EditProfileActivity.this, isChecked ? "Disukai ditampilkan di profil" : "Disukai disembunyikan dari profil");
+					}
+				}
+			}
+		);
+
+		View pDiv2 = new View(this);
+		LinearLayout.LayoutParams pDiv2Lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) (1 * d)));
+		pDiv2Lp.topMargin = (int) (10 * d);
+		pDiv2Lp.bottomMargin = (int) (10 * d);
+		pDiv2.setLayoutParams(pDiv2Lp);
+		pDiv2.setBackgroundColor(Color.parseColor("#14FFFFFF"));
+		privacyCard.addView(pDiv2);
+
 		swShowRiwayat = buildPrivacySwitchRow(
 			privacyCard,
 			"Tampilkan Riwayat Tontonan ke Profil",
@@ -816,6 +846,7 @@ public class EditProfileActivity extends AppCompatActivity {
 		}
 		suppressPrivacySwitch = true;
 		if (swShowKoleksi != null) swShowKoleksi.setChecked(showKoleksiOnProfile);
+		if (swShowDisukai != null) swShowDisukai.setChecked(showDisukaiOnProfile);
 		if (swShowRiwayat != null) swShowRiwayat.setChecked(showRiwayatOnProfile);
 		suppressPrivacySwitch = false;
 		syncSelectedFrameLabel();
@@ -1058,6 +1089,8 @@ public class EditProfileActivity extends AppCompatActivity {
 				currentNameColor = snap.child("nameColor").getValue() != null ? snap.child("nameColor").getValue().toString().trim() : "";
 				showKoleksiOnProfile = snap.child("showKoleksi").getValue() == null
 					|| Boolean.TRUE.equals(snap.child("showKoleksi").getValue(Boolean.class));
+				showDisukaiOnProfile = snap.child("showDisukai").getValue() == null
+					|| Boolean.TRUE.equals(snap.child("showDisukai").getValue(Boolean.class));
 				showRiwayatOnProfile = Boolean.TRUE.equals(snap.child("showRiwayat").getValue(Boolean.class));
 				bindAllProfileFields();
 			}

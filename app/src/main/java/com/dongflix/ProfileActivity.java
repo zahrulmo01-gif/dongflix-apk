@@ -61,7 +61,7 @@ public class ProfileActivity extends AppCompatActivity {
 	private String myUid = "";
 	private boolean isOwnProfile = false;
 	private boolean isFollowing = false;
-	private int activeTab = 0; // 0 = Koleksi, 1 = Fliix, 2 = Riwayat
+	private int activeTab = 0; // 0 = Koleksi, 1 = Fliix, 2 = Disukai, 3 = Riwayat
 	private final ArrayList<HashMap<String, Object>> cachedProfileFliixPosts = new ArrayList<>();
 	private boolean fliixPostsLoadedOnce = false;
 
@@ -86,6 +86,7 @@ public class ProfileActivity extends AppCompatActivity {
 	private FrameLayout btnProfileChat;
 	private ShimmerTextView tvName;
 	private boolean targetShowKoleksi = true;
+	private boolean targetShowDisukai = true;
 	private boolean targetShowRiwayat = false;
 	private UserBadgeView userBadgeView;
 	private AvatarDecorationView avatarDecor, headerMiniAvatar;
@@ -94,10 +95,10 @@ public class ProfileActivity extends AppCompatActivity {
 	private FrameLayout btnHeaderEdit;
 	private LinearLayout headerMiniProfile, topSection;
 	private View tabLineKoleksi, tabLineFliix, tabLineRiwayat, headerStroke, tabIndicatorPill;
-	private ImageView ivTabKoleksi, ivTabFliix, ivTabRiwayat;
-	private TextView tvTabKoleksi, tvTabFliix, tvTabRiwayat;
-	private FrameLayout tabBoxKoleksi, tabBoxFliix, tabBoxRiwayat;
-	private LinearLayout tabsRow;
+	private ImageView ivTabKoleksi, ivTabFliix, ivTabDisukai, ivTabRiwayat;
+	private TextView tvTabKoleksi, tvTabFliix, tvTabDisukai, tvTabRiwayat;
+	private FrameLayout tabBoxKoleksi, tabBoxFliix, tabBoxDisukai, tabBoxRiwayat;
+	private LinearLayout tabsRow, actionRow;
 	private LinearLayout contentContainer;
 	private float tabDragDownX = 0f, tabDragDownY = 0f;
 	private boolean isTabHorizontalDragging = false;
@@ -482,11 +483,11 @@ public class ProfileActivity extends AppCompatActivity {
 		tvBio.setLayoutParams(bioLp);
 		topSection.addView(tvBio);
 
-		LinearLayout actionRow = new LinearLayout(this);
+		actionRow = new LinearLayout(this);
 		actionRow.setOrientation(LinearLayout.HORIZONTAL);
 		actionRow.setGravity(Gravity.CENTER_VERTICAL);
 		LinearLayout.LayoutParams actRowLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		actRowLp.topMargin = (int) (20 * d);
+		actRowLp.topMargin = (int) (16 * d);
 		actionRow.setLayoutParams(actRowLp);
 
 		btnMainAction = new TextView(this);
@@ -561,9 +562,11 @@ public class ProfileActivity extends AppCompatActivity {
 
 		tabBoxKoleksi = buildTabButton(0, d);
 		tabBoxFliix = buildTabButton(1, d);
-		tabBoxRiwayat = buildTabButton(2, d);
+		tabBoxDisukai = buildTabButton(2, d);
+		tabBoxRiwayat = buildTabButton(3, d);
 		tabsRow.addView(tabBoxKoleksi);
 		tabsRow.addView(tabBoxFliix);
+		tabsRow.addView(tabBoxDisukai);
 		tabsRow.addView(tabBoxRiwayat);
 		tabsWrap.addView(tabsRow);
 
@@ -882,12 +885,12 @@ public class ProfileActivity extends AppCompatActivity {
 					if (isTabHorizontalDragging) {
 						float maxDrag = getResources().getDisplayMetrics().widthPixels * 0.45f;
 						float clamped = Math.max(-maxDrag, Math.min(maxDrag, dx));
-						if ((activeTab == 0 && clamped > 0) || (activeTab == 2 && clamped < 0)) clamped *= 0.25f;
+						if ((activeTab == 0 && clamped > 0) || (activeTab == 3 && clamped < 0)) clamped *= 0.25f;
 						contentContainer.setTranslationX(clamped);
 						if (tabIndicatorPill != null && tabsRow != null) {
 							float frac = -clamped / Math.max(1f, getResources().getDisplayMetrics().widthPixels);
 							float baseTx = getTabCenterTx(activeTab);
-							float stepW = tabsRow.getWidth() / 3f;
+							float stepW = tabsRow.getWidth() / 4f;
 							tabIndicatorPill.setTranslationX(Math.max(0f, baseTx + frac * stepW));
 						}
 						return true;
@@ -900,12 +903,12 @@ public class ProfileActivity extends AppCompatActivity {
 						float dx = ev.getRawX() - tabDragDownX;
 						isTabHorizontalDragging = false;
 						float threshold = 64 * d;
-						if (dx < -threshold && activeTab < 2) {
+						if (dx < -threshold && activeTab < 3) {
 							switchToTab(activeTab + 1, true);
 						} else if (dx > threshold && activeTab > 0) {
 							switchToTab(activeTab - 1, true);
 						} else {
-							contentContainer.animate().translationX(0f).setDuration(120L).start();
+							contentContainer.animate().translationX(0f).setDuration(110L).start();
 							moveTabIndicatorPill(activeTab, true);
 						}
 						return true;
@@ -917,30 +920,31 @@ public class ProfileActivity extends AppCompatActivity {
 	}
 
 	private float getTabCenterTx(int idx) {
-		FrameLayout[] boxes = {tabBoxKoleksi, tabBoxFliix, tabBoxRiwayat};
-		if (idx < 0 || idx >= boxes.length || boxes[idx] == null || tabIndicatorPill == null) return 0f;
+		if (tabsRow == null || tabIndicatorPill == null) return 0f;
+		float rowW = tabsRow.getWidth() > 0 ? tabsRow.getWidth() : getResources().getDisplayMetrics().widthPixels;
 		float pillW = tabIndicatorPill.getWidth() > 0 ? tabIndicatorPill.getWidth() : (28 * getResources().getDisplayMetrics().density);
-		return boxes[idx].getLeft() + (boxes[idx].getWidth() - pillW) / 2f;
+		final float activeW = 1.55f;
+		final float inactiveW = 0.95f;
+		final float totalW = activeW + (3f * inactiveW);
+		float leftFrac = (idx * inactiveW) / totalW;
+		float centerFrac = leftFrac + (activeW * 0.5f) / totalW;
+		return (centerFrac * rowW) - (pillW * 0.5f);
 	}
 
 	private void moveTabIndicatorPill(final int idx, final boolean animate) {
 		if (tabIndicatorPill == null || tabsRow == null) return;
-		tabsRow.post(new Runnable() {
-			@Override public void run() {
-				float tx = getTabCenterTx(idx);
-				tabIndicatorPill.animate().cancel();
-				if (animate) {
-					tabIndicatorPill.animate().translationX(tx).setDuration(130L).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-				} else {
-					tabIndicatorPill.setTranslationX(tx);
-				}
-			}
-		});
+		float tx = getTabCenterTx(idx);
+		tabIndicatorPill.animate().cancel();
+		if (animate) {
+			tabIndicatorPill.animate().translationX(tx).setDuration(120L).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+		} else {
+			tabIndicatorPill.setTranslationX(tx);
+		}
 	}
 
 	private void switchToTab(int tabIndex, boolean animate) {
-		if (tabIndex < 0 || tabIndex > 2 || tabIndex == activeTab) {
-			if (contentContainer != null) contentContainer.animate().translationX(0f).setDuration(120L).start();
+		if (tabIndex < 0 || tabIndex > 3 || tabIndex == activeTab) {
+			if (contentContainer != null) contentContainer.animate().translationX(0f).setDuration(110L).start();
 			moveTabIndicatorPill(activeTab, animate);
 			return;
 		}
@@ -953,7 +957,7 @@ public class ProfileActivity extends AppCompatActivity {
 			contentContainer.animate().cancel();
 			contentContainer.setTranslationX(startX);
 			contentContainer.setAlpha(0.55f);
-			contentContainer.animate().translationX(0f).alpha(1f).setDuration(130L).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+			contentContainer.animate().translationX(0f).alpha(1f).setDuration(120L).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
 		} else if (contentContainer != null) {
 			contentContainer.setTranslationX(0f);
 		}
@@ -989,7 +993,8 @@ public class ProfileActivity extends AppCompatActivity {
 		tv.setSingleLine(true);
 
 		if (tabIndex == 0) {
-			iv.setImageDrawable(createGridTabIcon(d, Color.WHITE));
+			iv.setImageResource(R.drawable.ic_tab_koleksi);
+			iv.setColorFilter(Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN);
 			tv.setText("Koleksi");
 			tv.setVisibility(View.VISIBLE);
 			ivTabKoleksi = iv;
@@ -1001,8 +1006,16 @@ public class ProfileActivity extends AppCompatActivity {
 			tv.setVisibility(View.GONE);
 			ivTabFliix = iv;
 			tvTabFliix = tv;
+		} else if (tabIndex == 2) {
+			iv.setImageResource(R.drawable.ic_love_fill);
+			iv.setColorFilter(Color.parseColor("#64748B"), android.graphics.PorterDuff.Mode.SRC_IN);
+			tv.setText("Disukai");
+			tv.setVisibility(View.GONE);
+			ivTabDisukai = iv;
+			tvTabDisukai = tv;
 		} else {
-			iv.setImageDrawable(createHistoryTabIcon(d, Color.parseColor("#64748B")));
+			iv.setImageResource(R.drawable.ic_tab_riwayat);
+			iv.setColorFilter(Color.parseColor("#64748B"), android.graphics.PorterDuff.Mode.SRC_IN);
 			tv.setText("Riwayat");
 			tv.setVisibility(View.GONE);
 			ivTabRiwayat = iv;
@@ -1038,15 +1051,15 @@ public class ProfileActivity extends AppCompatActivity {
 	}
 
 	private void updateTabIndicators(boolean animate) {
-		float d = getResources().getDisplayMetrics().density;
 		if (animate && tabsRow != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
 			android.transition.AutoTransition tr = new android.transition.AutoTransition();
 			tr.setDuration(110L);
 			android.transition.TransitionManager.beginDelayedTransition(tabsRow, tr);
 		}
-		FrameLayout[] boxes = {tabBoxKoleksi, tabBoxFliix, tabBoxRiwayat};
-		TextView[] labels = {tvTabKoleksi, tvTabFliix, tvTabRiwayat};
-		for (int i = 0; i < 3; i++) {
+		FrameLayout[] boxes = {tabBoxKoleksi, tabBoxFliix, tabBoxDisukai, tabBoxRiwayat};
+		TextView[] labels = {tvTabKoleksi, tvTabFliix, tvTabDisukai, tvTabRiwayat};
+		ImageView[] icons = {ivTabKoleksi, ivTabFliix, ivTabDisukai, ivTabRiwayat};
+		for (int i = 0; i < 4; i++) {
 			boolean sel = (activeTab == i);
 			if (boxes[i] != null) {
 				LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) boxes[i].getLayoutParams();
@@ -1064,18 +1077,10 @@ public class ProfileActivity extends AppCompatActivity {
 					labels[i].animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(105L).start();
 				}
 			}
-		}
-		if (ivTabKoleksi != null) {
-			ivTabKoleksi.setImageDrawable(createGridTabIcon(d, activeTab == 0 ? Color.WHITE : Color.parseColor("#64748B")));
-			ivTabKoleksi.animate().scaleX(activeTab == 0 ? 1.08f : 1f).scaleY(activeTab == 0 ? 1.08f : 1f).setDuration(105L).start();
-		}
-		if (ivTabFliix != null) {
-			ivTabFliix.setColorFilter(activeTab == 1 ? Color.WHITE : Color.parseColor("#64748B"), android.graphics.PorterDuff.Mode.SRC_IN);
-			ivTabFliix.animate().scaleX(activeTab == 1 ? 1.08f : 1f).scaleY(activeTab == 1 ? 1.08f : 1f).setDuration(105L).start();
-		}
-		if (ivTabRiwayat != null) {
-			ivTabRiwayat.setImageDrawable(createHistoryTabIcon(d, activeTab == 2 ? Color.WHITE : Color.parseColor("#64748B")));
-			ivTabRiwayat.animate().scaleX(activeTab == 2 ? 1.08f : 1f).scaleY(activeTab == 2 ? 1.08f : 1f).setDuration(105L).start();
+			if (icons[i] != null) {
+				icons[i].setColorFilter(sel ? Color.WHITE : Color.parseColor("#64748B"), android.graphics.PorterDuff.Mode.SRC_IN);
+				icons[i].animate().scaleX(sel ? 1.08f : 1f).scaleY(sel ? 1.08f : 1f).setDuration(105L).start();
+			}
 		}
 		moveTabIndicatorPill(activeTab, animate);
 	}
@@ -1129,6 +1134,11 @@ public class ProfileActivity extends AppCompatActivity {
 	}
 
 	private void showFollowListBottomSheet(final boolean startOnFollowers) {
+		boolean isViewerAdmin = ADMIN_EMAIL.equalsIgnoreCase(myEmail);
+		if (!isOwnProfile && !isViewerAdmin) {
+			DongflixToast.show(this, "Hanya pemilik yang bisa melihat");
+			return;
+		}
 		if (isFinishing() || isDestroyed()) return;
 		final BottomSheetDialog sheet = new BottomSheetDialog(this);
 		final float d = getResources().getDisplayMetrics().density;
@@ -1334,10 +1344,12 @@ public class ProfileActivity extends AppCompatActivity {
 	private void updateMainActionButtonStyle() {
 		if (btnMainAction == null) return;
 		if (isOwnProfile) {
+			if (actionRow != null) actionRow.setVisibility(View.GONE);
 			btnMainAction.setVisibility(View.GONE);
 			if (btnProfileChat != null) btnProfileChat.setVisibility(View.GONE);
 			return;
 		}
+		if (actionRow != null) actionRow.setVisibility(View.VISIBLE);
 		btnMainAction.setVisibility(View.VISIBLE);
 		if (btnProfileChat != null) {
 			btnProfileChat.setVisibility(View.VISIBLE);
@@ -1723,7 +1735,7 @@ public class ProfileActivity extends AppCompatActivity {
 				public void onDataChange(@NonNull DataSnapshot snap) {
 					if (isFinishing() || isDestroyed()) return;
 					latestHistorySnapshot = snap;
-					if (activeTab == 2) renderActiveTabContent();
+					if (activeTab == 3) renderActiveTabContent();
 				}
 				@Override public void onCancelled(@NonNull DatabaseError error) {}
 			});
@@ -1784,6 +1796,8 @@ public class ProfileActivity extends AppCompatActivity {
 				String nameColor = strVal(snapshot, "nameColor");
 				targetShowKoleksi = snapshot.child("showKoleksi").getValue() == null
 					|| Boolean.TRUE.equals(snapshot.child("showKoleksi").getValue(Boolean.class));
+				targetShowDisukai = snapshot.child("showDisukai").getValue() == null
+					|| Boolean.TRUE.equals(snapshot.child("showDisukai").getValue(Boolean.class));
 				targetShowRiwayat = Boolean.TRUE.equals(snapshot.child("showRiwayat").getValue(Boolean.class));
 				if (tvName != null) {
 					tvName.applyCustomNameColor(nameColor, isAdmin || isDonatur);
@@ -1825,6 +1839,8 @@ public class ProfileActivity extends AppCompatActivity {
 			renderKoleksiTab(d);
 		} else if (activeTab == 1) {
 			renderFliixTab(d);
+		} else if (activeTab == 2) {
+			renderDisukaiTab(d);
 		} else {
 			renderRiwayatTab(d);
 		}
@@ -1973,6 +1989,108 @@ public class ProfileActivity extends AppCompatActivity {
 			});
 			currentRow.addView(card);
 		}
+	}
+
+	private void renderDisukaiTab(float d) {
+		if (!isOwnProfile && !targetShowDisukai) {
+			LinearLayout lockBox = new LinearLayout(this);
+			lockBox.setOrientation(LinearLayout.VERTICAL);
+			lockBox.setGravity(Gravity.CENTER);
+			lockBox.setPadding((int) (16 * d), (int) (42 * d), (int) (16 * d), (int) (42 * d));
+
+			FrameLayout iconWrap = new FrameLayout(this);
+			iconWrap.setLayoutParams(new LinearLayout.LayoutParams((int) (50 * d), (int) (50 * d)));
+			GradientDrawable iBg = new GradientDrawable();
+			iBg.setShape(GradientDrawable.OVAL);
+			iBg.setColor(Color.parseColor("#12151E"));
+			iBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1AFFFFFF"));
+			iconWrap.setBackground(iBg);
+			ImageView ivLock = new ImageView(this);
+			ivLock.setLayoutParams(new FrameLayout.LayoutParams((int) (22 * d), (int) (22 * d), Gravity.CENTER));
+			ivLock.setImageResource(R.drawable.ic_lock);
+			ivLock.setColorFilter(Color.parseColor("#8E95A5"));
+			iconWrap.addView(ivLock);
+			lockBox.addView(iconWrap);
+
+			TextView tvMsg = new TextView(this);
+			tvMsg.setText("Pengguna ini menyembunyikan donghua yang disukai.");
+			tvMsg.setTextColor(Color.parseColor("#8E95A5"));
+			tvMsg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+			tvMsg.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			tvMsg.setGravity(Gravity.CENTER);
+			LinearLayout.LayoutParams mLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			mLp.topMargin = (int) (12 * d);
+			tvMsg.setLayoutParams(mLp);
+			lockBox.addView(tvMsg);
+			contentContainer.addView(lockBox);
+			return;
+		}
+		ArrayList<HashMap<String, String>> list = new ArrayList<>();
+		DataSnapshot likedSource = latestSnapshot != null ? latestSnapshot.child("liked") : null;
+		if (likedSource != null && likedSource.exists()) {
+			for (DataSnapshot child : likedSource.getChildren()) {
+				String title = strVal(child, "title");
+				String cover = strVal(child, "cover");
+				if (cover.isEmpty()) cover = strVal(child, "poster");
+				String slug = strVal(child, "slug");
+				if (slug.isEmpty() && child.getKey() != null) slug = child.getKey();
+				HashMap<String, String> item = new HashMap<>();
+				item.put("title", title);
+				item.put("poster", cover);
+				item.put("slug", slug);
+				list.add(item);
+			}
+		}
+		if (list.isEmpty()) {
+			addEmptyState("Belum ada donghua yang disukai.", d);
+			return;
+		}
+		GridLayout grid = new GridLayout(this);
+		grid.setColumnCount(3);
+		grid.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+		int gap = (int) (10 * d);
+		int screenW = getResources().getDisplayMetrics().widthPixels;
+		int cardSize = Math.max(80, (screenW - (int) (32 * d) - (gap * 2)) / 3);
+		for (int i = 0; i < list.size(); i++) {
+			final HashMap<String, String> item = list.get(i);
+			FrameLayout card = new FrameLayout(this);
+			GridLayout.LayoutParams glp = new GridLayout.LayoutParams();
+			glp.width = cardSize;
+			glp.height = cardSize;
+			glp.rightMargin = (i % 3 != 2) ? gap : 0;
+			glp.bottomMargin = gap;
+			card.setLayoutParams(glp);
+			GradientDrawable cBg = new GradientDrawable();
+			cBg.setColor(Color.parseColor("#12151E"));
+			cBg.setCornerRadius(16 * d);
+			cBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#14FFFFFF"));
+			card.setBackground(cBg);
+			card.setClipToOutline(true);
+
+			ImageView iv = new ImageView(this);
+			iv.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+			iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+			String cov = item.get("poster");
+			if (cov != null && !cov.isEmpty() && !isFinishing() && !isDestroyed()) {
+				Glide.with(this).load(Uri.parse(cov)).placeholder(R.drawable.default_image).error(R.drawable.default_image).into(iv);
+			} else {
+				iv.setImageResource(R.drawable.default_image);
+			}
+			card.addView(iv);
+			card.setOnClickListener(new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					String slug = item.get("slug");
+					if (slug != null && !slug.isEmpty()) {
+						StreamExtractorHelper.prefetchForSlug(slug);
+						Intent intent = new Intent(ProfileActivity.this, WatchActivity.class);
+						intent.putExtra("slug", slug);
+						startActivity(intent);
+					}
+				}
+			});
+			grid.addView(card);
+		}
+		contentContainer.addView(grid);
 	}
 
 	private void renderKoleksiTab(float d) {
