@@ -2036,7 +2036,7 @@ public class ProfileActivity extends AppCompatActivity {
 			contentContainer.removeAllViews();
 			if (skeletonHelper != null) skeletonHelper.stop();
 			skeletonHelper = new SkeletonPlaceholderHelper();
-			contentContainer.addView(skeletonHelper.createGridSkeleton(this, 3, 2));
+			contentContainer.addView(skeletonHelper.createGridSkeleton(this, 6));
 			skeletonHelper.start();
 			final float fd = d;
 			FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("media_stats")
