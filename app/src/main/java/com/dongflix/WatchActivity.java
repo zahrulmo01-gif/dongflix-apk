@@ -942,6 +942,10 @@ public class WatchActivity extends AppCompatActivity {
 				if (committed && currentData != null) {
 					likeCount = parseLongSafe(currentData.child("likes").getValue(), likeCount);
 					dislikeCount = parseLongSafe(currentData.child("dislikes").getValue(), dislikeCount);
+					FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+						.getReference("likes_total")
+						.child(slugKey)
+						.setValue(likeCount);
 					Object rObj = currentData.child("reactions").child(uKey).getValue();
 					userReaction = rObj != null ? rObj.toString().trim() : "";
 					if ("like".equals(userReaction) && !"like".equals(prevReactionBeforeClick)) {

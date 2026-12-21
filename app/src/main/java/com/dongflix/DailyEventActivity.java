@@ -89,11 +89,15 @@ public class DailyEventActivity extends AppCompatActivity {
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));
 
+		int accent = ThemeAccentHelper.getPrimaryColor(this);
+		int accentSoft = Color.argb(38, Color.red(accent), Color.green(accent), Color.blue(accent));
+		int accentStroke = Color.argb(95, Color.red(accent), Color.green(accent), Color.blue(accent));
+
 		// Top bar
 		LinearLayout topBar = new LinearLayout(this);
 		topBar.setOrientation(LinearLayout.HORIZONTAL);
 		topBar.setGravity(Gravity.CENTER_VERTICAL);
-		topBar.setPadding((int) (14 * d), statusH + (int) (12 * d), (int) (16 * d), (int) (12 * d));
+		topBar.setPadding((int) (16 * d), statusH + (int) (12 * d), (int) (16 * d), (int) (12 * d));
 		topBar.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
@@ -103,7 +107,8 @@ public class DailyEventActivity extends AppCompatActivity {
 		btnBack.setLayoutParams(new LinearLayout.LayoutParams(backPx, backPx));
 		GradientDrawable backBg = new GradientDrawable();
 		backBg.setShape(GradientDrawable.OVAL);
-		backBg.setColor(Color.parseColor("#161922"));
+		backBg.setColor(Color.parseColor("#161B26"));
+		backBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1AFFFFFF"));
 		btnBack.setBackground(backBg);
 		ImageView ivBack = new ImageView(this);
 		ivBack.setLayoutParams(new FrameLayout.LayoutParams((int) (18 * d), (int) (18 * d), Gravity.CENTER));
@@ -119,10 +124,10 @@ public class DailyEventActivity extends AppCompatActivity {
 		topBar.addView(btnBack);
 
 		TextView tvTitle = new TextView(this);
-		tvTitle.setText("Event Harian");
+		tvTitle.setText("Misi Harian");
 		tvTitle.setTextColor(Color.WHITE);
-		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18.5f);
-		tvTitle.setTypeface(outfitFont, Typeface.BOLD);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f);
+		tvTitle.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
 		LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
 		titleLp.leftMargin = (int) (12 * d);
 		tvTitle.setLayoutParams(titleLp);
@@ -132,10 +137,11 @@ public class DailyEventActivity extends AppCompatActivity {
 		tvTotalExpBadge.setText("0 EXP");
 		tvTotalExpBadge.setTextColor(Color.parseColor("#FBBF24"));
 		tvTotalExpBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-		tvTotalExpBadge.setTypeface(outfitFont, Typeface.BOLD);
-		tvTotalExpBadge.setPadding((int) (11 * d), (int) (5 * d), (int) (11 * d), (int) (5 * d));
+		tvTotalExpBadge.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		tvTotalExpBadge.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
 		GradientDrawable expBg = new GradientDrawable();
-		expBg.setColor(Color.parseColor("#231D10"));
+		expBg.setColor(Color.parseColor("#241D0E"));
+		expBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#44FBBF24"));
 		expBg.setCornerRadius(999f);
 		tvTotalExpBadge.setBackground(expBg);
 		topBar.addView(tvTotalExpBadge);
@@ -151,7 +157,7 @@ public class DailyEventActivity extends AppCompatActivity {
 
 		LinearLayout content = new LinearLayout(this);
 		content.setOrientation(LinearLayout.VERTICAL);
-		content.setPadding((int) (14 * d), (int) (6 * d), (int) (14 * d), (int) (28 * d));
+		content.setPadding((int) (16 * d), (int) (6 * d), (int) (16 * d), (int) (30 * d));
 		content.setLayoutParams(new ViewGroup.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
@@ -159,30 +165,42 @@ public class DailyEventActivity extends AppCompatActivity {
 		// Summary Banner
 		LinearLayout summaryCard = new LinearLayout(this);
 		summaryCard.setOrientation(LinearLayout.VERTICAL);
-		summaryCard.setPadding((int) (16 * d), (int) (16 * d), (int) (16 * d), (int) (16 * d));
+		summaryCard.setPadding((int) (18 * d), (int) (18 * d), (int) (18 * d), (int) (18 * d));
 		GradientDrawable sumBg = new GradientDrawable(
 			GradientDrawable.Orientation.TL_BR,
-			new int[]{Color.parseColor("#142847"), Color.parseColor("#111726"), Color.parseColor("#13161F")}
+			new int[]{accentSoft, Color.parseColor("#131826"), Color.parseColor("#0F131D")}
 		);
-		sumBg.setCornerRadius(18 * d);
+		sumBg.setCornerRadius(20 * d);
+		sumBg.setStroke(Math.max(1, (int) (1 * d)), accentStroke);
 		summaryCard.setBackground(sumBg);
 
 		TextView tvBannerTag = new TextView(this);
 		tvBannerTag.setText("MISI HARIAN");
-		tvBannerTag.setTextColor(Color.parseColor("#38BDF8"));
-		tvBannerTag.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
-		tvBannerTag.setTypeface(outfitFont, Typeface.BOLD);
+		tvBannerTag.setTextColor(accent);
+		tvBannerTag.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.8f);
+		tvBannerTag.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		tvBannerTag.setLetterSpacing(0.08f);
+		tvBannerTag.setPadding((int) (9 * d), (int) (4 * d), (int) (9 * d), (int) (4 * d));
+		GradientDrawable tagBg = new GradientDrawable();
+		tagBg.setColor(accentSoft);
+		tagBg.setCornerRadius(999f);
+		tvBannerTag.setBackground(tagBg);
+		LinearLayout.LayoutParams tagLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		tvBannerTag.setLayoutParams(tagLp);
 		summaryCard.addView(tvBannerTag);
 
 		TextView tvBannerTitle = new TextView(this);
-		tvBannerTitle.setText("Kumpulkan Hingga 3.500 EXP Setiap Hari");
+		tvBannerTitle.setText("Kumpulkan hingga 3.500 EXP\nsetiap hari");
 		tvBannerTitle.setTextColor(Color.WHITE);
-		tvBannerTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
-		tvBannerTitle.setTypeface(outfitFont, Typeface.BOLD);
+		tvBannerTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17.5f);
+		tvBannerTitle.setLineSpacing(2 * d, 1f);
+		tvBannerTitle.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
 		LinearLayout.LayoutParams btLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
-		btLp.topMargin = (int) (4 * d);
+		btLp.topMargin = (int) (10 * d);
 		tvBannerTitle.setLayoutParams(btLp);
 		summaryCard.addView(tvBannerTitle);
 
@@ -194,7 +212,7 @@ public class DailyEventActivity extends AppCompatActivity {
 		LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
-		spLp.topMargin = (int) (4 * d);
+		spLp.topMargin = (int) (6 * d);
 		tvSummaryProgress.setLayoutParams(spLp);
 		summaryCard.addView(tvSummaryProgress);
 
@@ -202,24 +220,36 @@ public class DailyEventActivity extends AppCompatActivity {
 		pbSummary.setMax(4);
 		pbSummary.setProgress(0);
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-			pbSummary.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#38BDF8")));
+			pbSummary.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
 			pbSummary.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#24FFFFFF")));
 		}
 		LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, (int) (6 * d)
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (7 * d)
 		);
-		pbLp.topMargin = (int) (12 * d);
+		pbLp.topMargin = (int) (14 * d);
 		pbSummary.setLayoutParams(pbLp);
 		summaryCard.addView(pbSummary);
 
 		content.addView(summaryCard);
+
+		TextView tvSectionLabel = new TextView(this);
+		tvSectionLabel.setText("Daftar Misi");
+		tvSectionLabel.setTextColor(Color.WHITE);
+		tvSectionLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
+		tvSectionLabel.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		LinearLayout.LayoutParams slLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		slLp.topMargin = (int) (18 * d);
+		slLp.bottomMargin = (int) (10 * d);
+		tvSectionLabel.setLayoutParams(slLp);
+		content.addView(tvSectionLabel);
 
 		missionsContainer = new LinearLayout(this);
 		missionsContainer.setOrientation(LinearLayout.VERTICAL);
 		LinearLayout.LayoutParams mcLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
-		mcLp.topMargin = (int) (14 * d);
 		missionsContainer.setLayoutParams(mcLp);
 		content.addView(missionsContainer);
 
@@ -414,19 +444,26 @@ public class DailyEventActivity extends AppCompatActivity {
 	) {
 		float d = getResources().getDisplayMetrics().density;
 		int accentColor = Color.parseColor(accentHex);
+		int themeAccent = ThemeAccentHelper.getPrimaryColor(this);
 
 		LinearLayout card = new LinearLayout(this);
 		card.setOrientation(LinearLayout.VERTICAL);
-		card.setPadding((int) (14 * d), (int) (14 * d), (int) (14 * d), (int) (14 * d));
+		card.setPadding((int) (15 * d), (int) (15 * d), (int) (15 * d), (int) (15 * d));
 		LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
-		cardLp.bottomMargin = (int) (10 * d);
+		cardLp.bottomMargin = (int) (12 * d);
 		card.setLayoutParams(cardLp);
 
 		GradientDrawable cardBg = new GradientDrawable();
-		cardBg.setColor(completed && !claimed ? Color.parseColor("#161D2C") : Color.parseColor("#13161F"));
-		cardBg.setCornerRadius(16 * d);
+		cardBg.setColor(completed && !claimed ? Color.parseColor("#162033") : Color.parseColor("#121620"));
+		cardBg.setCornerRadius(18 * d);
+		cardBg.setStroke(
+			Math.max(1, (int) (1 * d)),
+			completed && !claimed
+				? Color.argb(120, Color.red(themeAccent), Color.green(themeAccent), Color.blue(themeAccent))
+				: Color.parseColor("#18FFFFFF")
+		);
 		card.setBackground(cardBg);
 
 		LinearLayout topRow = new LinearLayout(this);
@@ -434,13 +471,14 @@ public class DailyEventActivity extends AppCompatActivity {
 		topRow.setGravity(Gravity.CENTER_VERTICAL);
 
 		FrameLayout iconWrap = new FrameLayout(this);
-		int boxPx = (int) (42 * d);
+		int boxPx = (int) (44 * d);
 		LinearLayout.LayoutParams iwLp = new LinearLayout.LayoutParams(boxPx, boxPx);
 		iwLp.rightMargin = (int) (12 * d);
 		iconWrap.setLayoutParams(iwLp);
 		GradientDrawable iwBg = new GradientDrawable();
-		iwBg.setCornerRadius(12 * d);
+		iwBg.setCornerRadius(13 * d);
 		iwBg.setColor(Color.argb(38, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)));
+		iwBg.setStroke(Math.max(1, (int) (1 * d)), Color.argb(60, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)));
 		iconWrap.setBackground(iwBg);
 
 		ImageView iv = new ImageView(this);
@@ -458,14 +496,14 @@ public class DailyEventActivity extends AppCompatActivity {
 		tvTitle.setText(title);
 		tvTitle.setTextColor(Color.WHITE);
 		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
-		tvTitle.setTypeface(outfitFont, Typeface.BOLD);
+		tvTitle.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
 		textCol.addView(tvTitle);
 
 		TextView tvReward = new TextView(this);
-		tvReward.setText("+" + rewardExp + " EXP  •  Progres " + progress + "/" + target);
+		tvReward.setText("+" + rewardExp + " EXP  •  " + progress + "/" + target);
 		tvReward.setTextColor(Color.parseColor("#FBBF24"));
 		tvReward.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-		tvReward.setTypeface(outfitFont, Typeface.NORMAL);
+		tvReward.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
 		LinearLayout.LayoutParams rwLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
@@ -477,27 +515,27 @@ public class DailyEventActivity extends AppCompatActivity {
 
 		TextView btnAction = new TextView(this);
 		btnAction.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-		btnAction.setTypeface(outfitFont, Typeface.BOLD);
-		btnAction.setPadding((int) (13 * d), (int) (7 * d), (int) (13 * d), (int) (7 * d));
+		btnAction.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		btnAction.setPadding((int) (14 * d), (int) (7 * d), (int) (14 * d), (int) (7 * d));
 		GradientDrawable btnBg = new GradientDrawable();
 		btnBg.setCornerRadius(999f);
 
 		if (claimed) {
 			btnAction.setText("Diklaim");
-			btnAction.setTextColor(Color.parseColor("#22C55E"));
-			btnBg.setColor(Color.parseColor("#1E22C55E"));
+			btnAction.setTextColor(Color.parseColor("#34D399"));
+			btnBg.setColor(Color.parseColor("#1F10B981"));
 		} else if (completed) {
 			btnAction.setText("Klaim");
 			btnAction.setTextColor(Color.WHITE);
-			btnBg.setColor(Color.parseColor("#0095F6"));
+			btnBg.setColor(themeAccent);
 		} else if ("Bagikan".equals(incompleteLabel)) {
 			btnAction.setText("Bagikan");
 			btnAction.setTextColor(Color.WHITE);
-			btnBg.setColor(Color.parseColor("#0095F6"));
+			btnBg.setColor(themeAccent);
 		} else {
 			btnAction.setText(incompleteLabel);
 			btnAction.setTextColor(Color.parseColor("#94A3B8"));
-			btnBg.setColor(Color.parseColor("#1B1F2A"));
+			btnBg.setColor(Color.parseColor("#1C2230"));
 		}
 		btnAction.setBackground(btnBg);
 		btnAction.setOnClickListener(actionListener);
@@ -543,7 +581,7 @@ public class DailyEventActivity extends AppCompatActivity {
 			shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Dongflix - Nonton Donghua Sub Indo");
 			shareIntent.putExtra(
 				Intent.EXTRA_TEXT,
-				"Yuk nonton donghua sub Indo & video seru di Dongflix! Download sekarang dan gabung bareng kami."
+				"Yuk nonton donghua sub Indo & video seru di Dongflix! Download sekarang di https://dongflix.my.id"
 			);
 			startActivity(Intent.createChooser(shareIntent, "Bagikan Dongflix"));
 			DailyEventHelper.recordShareApp();

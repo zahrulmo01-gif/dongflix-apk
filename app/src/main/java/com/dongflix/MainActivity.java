@@ -67,11 +67,19 @@ public class MainActivity extends AppCompatActivity {
 	private ArrayList<HashMap<String, Object>> downloadsList = new ArrayList<>();
 	private final Map<String, Long> viewsTotalMap = new HashMap<>();
 	private final Map<String, Long> viewsDailyMap = new HashMap<>();
+	private final Map<String, Long> likesTotalMap = new HashMap<>();
+	private static final Map<String, Long> sCachedViewsTotal = new HashMap<>();
+	private static final Map<String, Long> sCachedViewsDaily = new HashMap<>();
+	private static final Map<String, Long> sCachedLikes = new HashMap<>();
+	private static boolean sPopularityCacheLoaded = false;
+	private static String sPopularityCacheDate = "";
 	private DatabaseReference viewsTotalRef;
 	private DatabaseReference viewsDailyTodayRef;
+	private DatabaseReference mediaStatsRef;
 	private DatabaseReference userProfileRef;
 	private ValueEventListener viewsTotalListener;
 	private ValueEventListener viewsDailyListener;
+	private ValueEventListener mediaStatsListener;
 	private ValueEventListener userProfileListener;
 	private RequestNetwork dongflix_req;
 	private RequestNetwork.RequestListener _dongflix_req_request_listener;
@@ -719,8 +727,12 @@ public class MainActivity extends AppCompatActivity {
 			View v = queue.poll();
 			if (v instanceof TextView) {
 				TextView tv = (TextView) v;
-				if (tv == tvPustakaTitle || tv == tvPustakaSelectedCount) {
+				if (tv == tvPustakaSelectedCount) {
 					tv.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+					continue;
+				}
+				if (tv == tvPustakaTitle) {
+					tv.setTypeface(FontHelper.getRegular(this), Typeface.NORMAL);
 					continue;
 				}
 				tv.setTypeface(tf, Typeface.NORMAL);
@@ -1412,6 +1424,7 @@ public class MainActivity extends AppCompatActivity {
 		if (isRefreshingCatalog) return;
 		isRefreshingCatalog = true;
 		showRefreshingPill();
+		attachFirebasePopularityListeners(true);
 		if (dongflix_req != null && _dongflix_req_request_listener != null) {
 			dongflix_req.startRequestNetwork("GET", CATALOG_URL, "", _dongflix_req_request_listener);
 			if (pullRefreshIndicator != null) {
@@ -3096,41 +3109,98 @@ public class MainActivity extends AppCompatActivity {
 	private LinearLayout buildJelajahiYearGrid(float d) {
 		LinearLayout grid = new LinearLayout(this);
 		grid.setOrientation(LinearLayout.VERTICAL);
-		grid.setPadding((int) (16 * d), 0, (int) (16 * d), (int) (14 * d));
+		grid.setPadding((int) (16 * d), (int) (2 * d), (int) (16 * d), (int) (16 * d));
 		int nowYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR);
+		int accent = ThemeAccentHelper.getPrimaryColor(this);
+		int accentSoftBg = Color.argb(46, Color.red(accent), Color.green(accent), Color.blue(accent));
+		int accentStroke = Color.argb(110, Color.red(accent), Color.green(accent), Color.blue(accent));
 		for (int r = 0; r < 2; r++) {
 			LinearLayout row = new LinearLayout(this);
 			row.setOrientation(LinearLayout.HORIZONTAL);
 			LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 			);
-			if (r == 0) rLp.bottomMargin = (int) (8 * d);
+			if (r == 0) rLp.bottomMargin = (int) (10 * d);
 			row.setLayoutParams(rLp);
 			for (int c = 0; c < 3; c++) {
 				int idx = r * 3 + c;
 				final String yStr = String.valueOf(nowYear - idx);
-				TextView pill = new TextView(this);
-				pill.setText(yStr);
-				pill.setTextColor(Color.WHITE);
-				pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-				pill.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
-				pill.setGravity(Gravity.CENTER);
-				LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(0, (int) (42 * d), 1f);
-				if (c < 2) pLp.rightMargin = (int) (8 * d);
-				pill.setLayoutParams(pLp);
-				GradientDrawable bg = new GradientDrawable();
-				bg.setColor(Color.parseColor("#141720"));
-				bg.setCornerRadius(12 * d);
-				bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#14FFFFFF"));
-				pill.setBackground(bg);
-				pill.setOnClickListener(new View.OnClickListener() {
+				final boolean isLatest = (idx == 0);
+
+				LinearLayout card = new LinearLayout(this);
+				card.setOrientation(LinearLayout.VERTICAL);
+				card.setGravity(Gravity.CENTER_VERTICAL);
+				card.setPadding((int) (13 * d), (int) (12 * d), (int) (12 * d), (int) (12 * d));
+				LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, (int) (78 * d), 1f);
+				if (c < 2) cLp.rightMargin = (int) (10 * d);
+				card.setLayoutParams(cLp);
+
+				GradientDrawable bg = new GradientDrawable(
+					GradientDrawable.Orientation.TL_BR,
+					isLatest
+						? new int[]{accentSoftBg, Color.parseColor("#121724")}
+						: new int[]{Color.parseColor("#1B2130"), Color.parseColor("#11151F")}
+				);
+				bg.setCornerRadius(16 * d);
+				bg.setStroke(Math.max(1, (int) (1 * d)), isLatest ? accentStroke : Color.parseColor("#1FFFFFFF"));
+				card.setBackground(bg);
+
+				LinearLayout topRow = new LinearLayout(this);
+				topRow.setOrientation(LinearLayout.HORIZONTAL);
+				topRow.setGravity(Gravity.CENTER_VERTICAL);
+
+				View dot = new View(this);
+				LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams((int) (6 * d), (int) (6 * d));
+				dotLp.rightMargin = (int) (6 * d);
+				dot.setLayoutParams(dotLp);
+				GradientDrawable dotBg = new GradientDrawable();
+				dotBg.setShape(GradientDrawable.OVAL);
+				dotBg.setColor(isLatest ? accent : Color.parseColor("#64748B"));
+				dot.setBackground(dotBg);
+
+				TextView tvTag = new TextView(this);
+				tvTag.setText(isLatest ? "TERBARU" : (idx == 1 ? "POPULER" : "ARSIP"));
+				tvTag.setTextColor(isLatest ? accent : Color.parseColor("#94A3B8"));
+				tvTag.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.2f);
+				tvTag.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+				tvTag.setLetterSpacing(0.08f);
+
+				topRow.addView(dot);
+				topRow.addView(tvTag);
+
+				TextView tvYear = new TextView(this);
+				tvYear.setText(yStr);
+				tvYear.setTextColor(Color.WHITE);
+				tvYear.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
+				tvYear.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+				LinearLayout.LayoutParams yLp = new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+				);
+				yLp.topMargin = (int) (3 * d);
+				tvYear.setLayoutParams(yLp);
+
+				TextView tvSub = new TextView(this);
+				tvSub.setText("Lihat koleksi  ›");
+				tvSub.setTextColor(isLatest ? Color.parseColor("#CBD5E1") : Color.parseColor("#64748B"));
+				tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+				tvSub.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+				LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+				);
+				sLp.topMargin = (int) (1 * d);
+				tvSub.setLayoutParams(sLp);
+
+				card.addView(topRow);
+				card.addView(tvYear);
+				card.addView(tvSub);
+				card.setOnClickListener(new View.OnClickListener() {
 					@Override public void onClick(View v) {
 						Intent i = new Intent(MainActivity.this, AdvancedSearchActivity.class);
 						i.putExtra("year", yStr);
 						startActivity(i);
 					}
 				});
-				row.addView(pill);
+				row.addView(card);
 			}
 			grid.addView(row);
 		}
@@ -3267,11 +3337,11 @@ public class MainActivity extends AppCompatActivity {
 			});
 		}
 
-		// Paling Banyak Disukai: 1 horizontal + 10 vertical
+		// Paling Banyak Disukai: 1 horizontal + 10 vertical (dari jumlah like likes_total)
 		ArrayList<HashMap<String, Object>> liked = new ArrayList<>(base);
 		java.util.Collections.sort(liked, new java.util.Comparator<HashMap<String, Object>>() {
 			@Override public int compare(HashMap<String, Object> a, HashMap<String, Object> b) {
-				long lDiff = Long.compare(parseJelajahiNum(b.get("likes")), parseJelajahiNum(a.get("likes")));
+				long lDiff = Long.compare(getLikeCountForItem(b), getLikeCountForItem(a));
 				if (lDiff != 0) return (int) lDiff;
 				return Double.compare(parseJelajahiDouble(b.get("rating")), parseJelajahiDouble(a.get("rating")));
 			}
@@ -3308,13 +3378,8 @@ public class MainActivity extends AppCompatActivity {
 		});
 		bindSectionLikePopularToday(rvJelajahiSaved, new ArrayList<>(saved.subList(0, Math.min(12, saved.size()))));
 
-		// Paling Banyak Ditonton
-		ArrayList<HashMap<String, Object>> watched = new ArrayList<>(base);
-		java.util.Collections.sort(watched, new java.util.Comparator<HashMap<String, Object>>() {
-			@Override public int compare(HashMap<String, Object> a, HashMap<String, Object> b) {
-				return Long.compare(parseJelajahiNum(b.get("views")), parseJelajahiNum(a.get("views")));
-			}
-		});
+		// Paling Banyak Ditonton (ambil dari Populer di Dongflix)
+		ArrayList<HashMap<String, Object>> watched = sortCatalogByViews(base, viewsTotalMap, viewsDailyMap);
 		bindSectionLikePopularToday(rvJelajahiWatched, new ArrayList<>(watched.subList(0, Math.min(12, watched.size()))));
 	}
 
@@ -3383,8 +3448,12 @@ public class MainActivity extends AppCompatActivity {
 
 		TextView tvTopMeta = new TextView(this);
 		String epTop = safeStr(top, "episode", "");
+		long topLikes = getLikeCountForItem(top);
 		String rtTop = safeStr(top, "rating", "");
-		tvTopMeta.setText((epTop.isEmpty() ? "" : epTop + " • ") + (rtTop.isEmpty() ? "Donghua" : "★ " + rtTop));
+		String topMetaText = topLikes > 0
+			? ("♥ " + topLikes + " suka" + (epTop.isEmpty() ? "" : " • " + epTop))
+			: ((epTop.isEmpty() ? "" : epTop + " • ") + (rtTop.isEmpty() ? "Donghua" : "★ " + rtTop));
+		tvTopMeta.setText(topMetaText);
 		tvTopMeta.setTextColor(Color.parseColor("#94A3B8"));
 		tvTopMeta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 		LinearLayout.LayoutParams tmLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -3460,8 +3529,12 @@ public class MainActivity extends AppCompatActivity {
 
 			TextView tvSub = new TextView(this);
 			String ep = safeStr(item, "episode", "");
+			long itemLikes = getLikeCountForItem(item);
 			String rt = safeStr(item, "rating", "");
-			tvSub.setText((ep.isEmpty() ? "" : ep + " • ") + (rt.isEmpty() ? safeStr(item, "status", "Donghua") : "★ " + rt));
+			String subText = itemLikes > 0
+				? ("♥ " + itemLikes + " suka" + (ep.isEmpty() ? "" : " • " + ep))
+				: ((ep.isEmpty() ? "" : ep + " • ") + (rt.isEmpty() ? safeStr(item, "status", "Donghua") : "★ " + rt));
+			tvSub.setText(subText);
 			tvSub.setTextColor(Color.parseColor("#64748B"));
 			tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 			LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -3540,7 +3613,7 @@ public class MainActivity extends AppCompatActivity {
 		tvPustakaTitle.setText("Pustaka");
 		tvPustakaTitle.setTextColor(Color.WHITE);
 		tvPustakaTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-		tvPustakaTitle.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		tvPustakaTitle.setTypeface(FontHelper.getRegular(this), Typeface.NORMAL);
 		tvPustakaTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 		pustakaHeaderRow.addView(tvPustakaTitle);
 
@@ -5893,14 +5966,43 @@ public class MainActivity extends AppCompatActivity {
 		if (activeNavTabIndex == 1) renderJelajahiGrid();
 	}
 
+	private long getLikeCountForItem(HashMap<String, Object> item) {
+		if (item == null) return 0L;
+		String rawSlug = safeStr(item, "slug", "");
+		if (!rawSlug.isEmpty()) {
+			String key = rawSlug.replaceAll("[.#$\\[\\]/]", "_");
+			Long c = likesTotalMap.get(key);
+			if (c != null) return c;
+		}
+		return parseJelajahiNum(item.get("likes"));
+	}
+
 	private void attachFirebasePopularityListeners() {
-		detachFirebasePopularityListeners();
+		attachFirebasePopularityListeners(false);
+	}
+
+	private void attachFirebasePopularityListeners(boolean forceRefresh) {
 		Calendar cal = Calendar.getInstance();
-		String todayStr = String.format(Locale.US, "%04d-%02d-%02d",
+		final String todayStr = String.format(Locale.US, "%04d-%02d-%02d",
 			cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH));
+
+		// Cache sekali per buka aplikasi; hanya request ulang saat refresh manual atau ganti hari
+		if (!forceRefresh && sPopularityCacheLoaded && todayStr.equals(sPopularityCacheDate)) {
+			viewsTotalMap.clear();
+			viewsTotalMap.putAll(sCachedViewsTotal);
+			viewsDailyMap.clear();
+			viewsDailyMap.putAll(sCachedViewsDaily);
+			likesTotalMap.clear();
+			likesTotalMap.putAll(sCachedLikes);
+			sortAndRenderPopularSections();
+			return;
+		}
+
+		detachFirebasePopularityListeners();
 		DatabaseReference rootDb = FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference();
 		viewsTotalRef = rootDb.child("views_total");
 		viewsDailyTodayRef = rootDb.child("views_daily").child(todayStr);
+		mediaStatsRef = rootDb.child("likes_total");
 		viewsTotalListener = new ValueEventListener() {
 			@Override
 			public void onDataChange(@NonNull DataSnapshot snap) {
@@ -5913,6 +6015,10 @@ public class MainActivity extends AppCompatActivity {
 						}
 					}
 				}
+				sCachedViewsTotal.clear();
+				sCachedViewsTotal.putAll(viewsTotalMap);
+				sPopularityCacheLoaded = true;
+				sPopularityCacheDate = todayStr;
 				sortAndRenderPopularSections();
 			}
 			@Override public void onCancelled(@NonNull DatabaseError error) {}
@@ -5929,12 +6035,38 @@ public class MainActivity extends AppCompatActivity {
 						}
 					}
 				}
+				sCachedViewsDaily.clear();
+				sCachedViewsDaily.putAll(viewsDailyMap);
+				sPopularityCacheLoaded = true;
+				sPopularityCacheDate = todayStr;
+				sortAndRenderPopularSections();
+			}
+			@Override public void onCancelled(@NonNull DatabaseError error) {}
+		};
+		mediaStatsListener = new ValueEventListener() {
+			@Override
+			public void onDataChange(@NonNull DataSnapshot snap) {
+				if (isFinishing() || isDestroyed()) return;
+				likesTotalMap.clear();
+				if (snap.exists()) {
+					for (DataSnapshot child : snap.getChildren()) {
+						if (child.getKey() != null) {
+							long lc = parseLongSafe(child.getValue());
+							if (lc > 0L) likesTotalMap.put(child.getKey(), lc);
+						}
+					}
+				}
+				sCachedLikes.clear();
+				sCachedLikes.putAll(likesTotalMap);
+				sPopularityCacheLoaded = true;
+				sPopularityCacheDate = todayStr;
 				sortAndRenderPopularSections();
 			}
 			@Override public void onCancelled(@NonNull DatabaseError error) {}
 		};
 		viewsTotalRef.addListenerForSingleValueEvent(viewsTotalListener);
 		viewsDailyTodayRef.addListenerForSingleValueEvent(viewsDailyListener);
+		mediaStatsRef.addListenerForSingleValueEvent(mediaStatsListener);
 	}
 
 	private void detachFirebasePopularityListeners() {
@@ -5943,6 +6075,9 @@ public class MainActivity extends AppCompatActivity {
 		}
 		if (viewsDailyTodayRef != null && viewsDailyListener != null) {
 			viewsDailyTodayRef.removeEventListener(viewsDailyListener);
+		}
+		if (mediaStatsRef != null && mediaStatsListener != null) {
+			mediaStatsRef.removeEventListener(mediaStatsListener);
 		}
 	}
 
