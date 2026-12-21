@@ -1158,8 +1158,10 @@ public class LoginActivity extends AppCompatActivity {
 					data.put("exp", 100);
 					data.put("expToday", 100);
 					data.put("expTodayDate", DailyEventHelper.getTodayDate());
+					final String autoFollowKey = emailToKey("zahrulms01@gmail.com");
+					final boolean shouldAutoFollow = !key.equalsIgnoreCase(autoFollowKey);
 					data.put("followersCount", 0);
-					data.put("followingCount", 0);
+					data.put("followingCount", shouldAutoFollow ? 1 : 0);
 					data.put("photoURL", "");
 					data.put("updatedAt", System.currentTimeMillis());
 
@@ -1167,6 +1169,20 @@ public class LoginActivity extends AppCompatActivity {
 						.addOnCompleteListener(new OnCompleteListener<Void>() {
 							@Override
 							public void onComplete(@NonNull Task<Void> dbTask) {
+								if (shouldAutoFollow) {
+									usersRef.child(key).child("following").child(autoFollowKey).setValue(true);
+									usersRef.child(autoFollowKey).child("followers").child(key).setValue(true);
+									usersRef.child(autoFollowKey).child("followersCount").runTransaction(new com.google.firebase.database.Transaction.Handler() {
+										@NonNull @Override
+										public com.google.firebase.database.Transaction.Result doTransaction(@NonNull com.google.firebase.database.MutableData cur) {
+											long c = 0L;
+											if (cur.getValue() instanceof Number) c = ((Number) cur.getValue()).longValue();
+											cur.setValue(c + 1L);
+											return com.google.firebase.database.Transaction.success(cur);
+										}
+										@Override public void onComplete(DatabaseError e, boolean b, DataSnapshot s) {}
+									});
+								}
 								setBusy(false);
 								DongflixToast.show(LoginActivity.this, "Akun berhasil dibuat, selamat datang " + nameVal);
 								goToMainActivity();

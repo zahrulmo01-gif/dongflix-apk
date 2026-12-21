@@ -93,13 +93,14 @@ public class ProfileActivity extends AppCompatActivity {
 	private View bannerFallbackGlow, bannerGradientOverlay;
 	private FrameLayout btnHeaderEdit;
 	private LinearLayout headerMiniProfile, topSection;
-	private View tabLineKoleksi, tabLineFliix, tabLineRiwayat, headerStroke;
+	private View tabLineKoleksi, tabLineFliix, tabLineRiwayat, headerStroke, tabIndicatorPill;
 	private ImageView ivTabKoleksi, ivTabFliix, ivTabRiwayat;
 	private TextView tvTabKoleksi, tvTabFliix, tvTabRiwayat;
 	private FrameLayout tabBoxKoleksi, tabBoxFliix, tabBoxRiwayat;
 	private LinearLayout tabsRow;
 	private LinearLayout contentContainer;
-	private android.view.GestureDetector tabSwipeDetector;
+	private float tabDragDownX = 0f, tabDragDownY = 0f;
+	private boolean isTabHorizontalDragging = false;
 	private SkeletonPlaceholderHelper skeletonHelper;
 	private DatabaseReference targetUserRef;
 	private ValueEventListener targetUserListener;
@@ -402,8 +403,8 @@ public class ProfileActivity extends AppCompatActivity {
 		tvName.setText(loadedName);
 		tvName.setDefaultTextColor(Color.WHITE);
 		tvName.setTextColor(Color.WHITE);
-		tvName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
-		tvName.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18.5f);
+		tvName.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
 		tvName.setSingleLine(true);
 		tvName.setEllipsize(null);
 		tvName.setHorizontalFadingEdgeEnabled(true);
@@ -431,11 +432,25 @@ public class ProfileActivity extends AppCompatActivity {
 		});
 		rightIdentityCol.addView(nameRow);
 
+		tvUsername = new TextView(this);
+		tvUsername.setTextColor(Color.parseColor("#94A3B8"));
+		tvUsername.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tvUsername.setTypeface(FontHelper.getRegular(this), Typeface.NORMAL);
+		tvUsername.setMaxLines(1);
+		tvUsername.setEllipsize(TextUtils.TruncateAt.END);
+		LinearLayout.LayoutParams unLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		unLp.topMargin = (int) (1 * d);
+		tvUsername.setLayoutParams(unLp);
+		tvUsername.setVisibility(View.GONE);
+		rightIdentityCol.addView(tvUsername);
+
 		LinearLayout statsRow = new LinearLayout(this);
 		statsRow.setOrientation(LinearLayout.HORIZONTAL);
 		statsRow.setGravity(Gravity.CENTER_VERTICAL);
 		LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		stLp.topMargin = (int) (10 * d);
+		stLp.topMargin = (int) (8 * d);
 		statsRow.setLayoutParams(stLp);
 
 		tvFollowersCount = addInlineStat(statsRow, "Pengikut", "0", d, true, new View.OnClickListener() {
@@ -476,9 +491,9 @@ public class ProfileActivity extends AppCompatActivity {
 
 		btnMainAction = new TextView(this);
 		btnMainAction.setGravity(Gravity.CENTER);
-		btnMainAction.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-		btnMainAction.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		LinearLayout.LayoutParams actLp = new LinearLayout.LayoutParams(0, (int) (46 * d), 1f);
+		btnMainAction.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		btnMainAction.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		LinearLayout.LayoutParams actLp = new LinearLayout.LayoutParams(0, (int) (40 * d), 1f);
 		btnMainAction.setLayoutParams(actLp);
 		btnMainAction.setOnClickListener(new View.OnClickListener() {
 			@Override
@@ -489,19 +504,36 @@ public class ProfileActivity extends AppCompatActivity {
 		actionRow.addView(btnMainAction);
 
 		btnProfileChat = new FrameLayout(this);
-		LinearLayout.LayoutParams chatBtnLp = new LinearLayout.LayoutParams((int) (46 * d), (int) (46 * d));
-		chatBtnLp.leftMargin = (int) (10 * d);
+		LinearLayout.LayoutParams chatBtnLp = new LinearLayout.LayoutParams(0, (int) (40 * d), 1f);
+		chatBtnLp.leftMargin = (int) (8 * d);
 		btnProfileChat.setLayoutParams(chatBtnLp);
 		GradientDrawable chatBg = new GradientDrawable();
-		chatBg.setShape(GradientDrawable.OVAL);
-		chatBg.setColor(Color.parseColor("#181B22"));
-		chatBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
+		chatBg.setCornerRadius(999f);
+		chatBg.setColor(Color.parseColor("#20242E"));
 		btnProfileChat.setBackground(chatBg);
+
+		LinearLayout chatInner = new LinearLayout(this);
+		chatInner.setOrientation(LinearLayout.HORIZONTAL);
+		chatInner.setGravity(Gravity.CENTER);
+		chatInner.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER
+		));
 		ImageView ivProfileChat = new ImageView(this);
-		ivProfileChat.setLayoutParams(new FrameLayout.LayoutParams((int) (20 * d), (int) (20 * d), Gravity.CENTER));
-		ivProfileChat.setImageResource(R.drawable.ic_chat);
+		LinearLayout.LayoutParams ipcLp = new LinearLayout.LayoutParams((int) (16 * d), (int) (16 * d));
+		ipcLp.rightMargin = (int) (6 * d);
+		ivProfileChat.setLayoutParams(ipcLp);
+		ivProfileChat.setImageResource(R.drawable.ic_set_telegram);
 		ivProfileChat.setColorFilter(Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN);
-		btnProfileChat.addView(ivProfileChat);
+		chatInner.addView(ivProfileChat);
+
+		TextView tvProfileChat = new TextView(this);
+		tvProfileChat.setText("Pesan");
+		tvProfileChat.setTextColor(Color.WHITE);
+		tvProfileChat.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		tvProfileChat.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		chatInner.addView(tvProfileChat);
+
+		btnProfileChat.addView(chatInner);
 		btnProfileChat.setVisibility(View.GONE);
 		btnProfileChat.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
@@ -520,9 +552,12 @@ public class ProfileActivity extends AppCompatActivity {
 		topHeaderFrame.addView(topSection);
 		body.addView(topHeaderFrame);
 
+		FrameLayout tabsWrap = new FrameLayout(this);
+		tabsWrap.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (48 * d)));
+
 		tabsRow = new LinearLayout(this);
 		tabsRow.setOrientation(LinearLayout.HORIZONTAL);
-		tabsRow.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (50 * d)));
+		tabsRow.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
 		tabBoxKoleksi = buildTabButton(0, d);
 		tabBoxFliix = buildTabButton(1, d);
@@ -530,7 +565,17 @@ public class ProfileActivity extends AppCompatActivity {
 		tabsRow.addView(tabBoxKoleksi);
 		tabsRow.addView(tabBoxFliix);
 		tabsRow.addView(tabBoxRiwayat);
-		body.addView(tabsRow);
+		tabsWrap.addView(tabsRow);
+
+		tabIndicatorPill = new View(this);
+		FrameLayout.LayoutParams pillLp = new FrameLayout.LayoutParams((int) (28 * d), (int) (3 * d), Gravity.BOTTOM | Gravity.START);
+		tabIndicatorPill.setLayoutParams(pillLp);
+		GradientDrawable pillBg = new GradientDrawable();
+		pillBg.setColor(Color.WHITE);
+		pillBg.setCornerRadius(99f);
+		tabIndicatorPill.setBackground(pillBg);
+		tabsWrap.addView(tabIndicatorPill);
+		body.addView(tabsWrap);
 
 		View tabDivider = new View(this);
 		tabDivider.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) (1 * d))));
@@ -542,30 +587,14 @@ public class ProfileActivity extends AppCompatActivity {
 		contentContainer.setPadding((int) (16 * d), (int) (18 * d), (int) (16 * d), (int) (28 * d));
 		body.addView(contentContainer);
 
-		tabSwipeDetector = new android.view.GestureDetector(this, new android.view.GestureDetector.SimpleOnGestureListener() {
-			@Override
-			public boolean onFling(android.view.MotionEvent e1, android.view.MotionEvent e2, float velocityX, float velocityY) {
-				if (e1 == null || e2 == null) return false;
-				float dx = e2.getX() - e1.getX();
-				float dy = e2.getY() - e1.getY();
-				if (Math.abs(dx) > Math.abs(dy) * 1.4f && Math.abs(dx) > (55 * d) && Math.abs(velocityX) > 180f) {
-					if (dx < 0 && activeTab < 2) {
-						switchToTab(activeTab + 1, true);
-						return true;
-					} else if (dx > 0 && activeTab > 0) {
-						switchToTab(activeTab - 1, true);
-						return true;
-					}
-				}
-				return false;
-			}
-		});
-
 		scroll.addView(body);
 		root.addView(scroll);
 		root.addView(headerWrap);
 		setContentView(root);
 		updateTabIndicators(false);
+		tabsWrap.post(new Runnable() {
+			@Override public void run() { moveTabIndicatorPill(activeTab, false); }
+		});
 
 		final float collapseStart = 45f * d;
 		final float collapseEnd = 125f * d;
@@ -832,21 +861,101 @@ public class ProfileActivity extends AppCompatActivity {
 
 	@Override
 	public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
-		if (tabSwipeDetector != null) {
-			tabSwipeDetector.onTouchEvent(ev);
+		if (contentContainer != null && ev != null) {
+			float d = getResources().getDisplayMetrics().density;
+			switch (ev.getActionMasked()) {
+				case android.view.MotionEvent.ACTION_DOWN:
+					tabDragDownX = ev.getRawX();
+					tabDragDownY = ev.getRawY();
+					isTabHorizontalDragging = false;
+					break;
+				case android.view.MotionEvent.ACTION_MOVE: {
+					float dx = ev.getRawX() - tabDragDownX;
+					float dy = ev.getRawY() - tabDragDownY;
+					if (!isTabHorizontalDragging && Math.abs(dx) > (18 * d) && Math.abs(dx) > Math.abs(dy) * 1.35f) {
+						int[] cLoc = new int[2];
+						contentContainer.getLocationOnScreen(cLoc);
+						if (tabDragDownY >= cLoc[1] - (24 * d)) {
+							isTabHorizontalDragging = true;
+						}
+					}
+					if (isTabHorizontalDragging) {
+						float maxDrag = getResources().getDisplayMetrics().widthPixels * 0.45f;
+						float clamped = Math.max(-maxDrag, Math.min(maxDrag, dx));
+						if ((activeTab == 0 && clamped > 0) || (activeTab == 2 && clamped < 0)) clamped *= 0.25f;
+						contentContainer.setTranslationX(clamped);
+						if (tabIndicatorPill != null && tabsRow != null) {
+							float frac = -clamped / Math.max(1f, getResources().getDisplayMetrics().widthPixels);
+							float baseTx = getTabCenterTx(activeTab);
+							float stepW = tabsRow.getWidth() / 3f;
+							tabIndicatorPill.setTranslationX(Math.max(0f, baseTx + frac * stepW));
+						}
+						return true;
+					}
+					break;
+				}
+				case android.view.MotionEvent.ACTION_UP:
+				case android.view.MotionEvent.ACTION_CANCEL:
+					if (isTabHorizontalDragging) {
+						float dx = ev.getRawX() - tabDragDownX;
+						isTabHorizontalDragging = false;
+						float threshold = 64 * d;
+						if (dx < -threshold && activeTab < 2) {
+							switchToTab(activeTab + 1, true);
+						} else if (dx > threshold && activeTab > 0) {
+							switchToTab(activeTab - 1, true);
+						} else {
+							contentContainer.animate().translationX(0f).setDuration(120L).start();
+							moveTabIndicatorPill(activeTab, true);
+						}
+						return true;
+					}
+					break;
+			}
 		}
 		return super.dispatchTouchEvent(ev);
 	}
 
+	private float getTabCenterTx(int idx) {
+		FrameLayout[] boxes = {tabBoxKoleksi, tabBoxFliix, tabBoxRiwayat};
+		if (idx < 0 || idx >= boxes.length || boxes[idx] == null || tabIndicatorPill == null) return 0f;
+		float pillW = tabIndicatorPill.getWidth() > 0 ? tabIndicatorPill.getWidth() : (28 * getResources().getDisplayMetrics().density);
+		return boxes[idx].getLeft() + (boxes[idx].getWidth() - pillW) / 2f;
+	}
+
+	private void moveTabIndicatorPill(final int idx, final boolean animate) {
+		if (tabIndicatorPill == null || tabsRow == null) return;
+		tabsRow.post(new Runnable() {
+			@Override public void run() {
+				float tx = getTabCenterTx(idx);
+				tabIndicatorPill.animate().cancel();
+				if (animate) {
+					tabIndicatorPill.animate().translationX(tx).setDuration(130L).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+				} else {
+					tabIndicatorPill.setTranslationX(tx);
+				}
+			}
+		});
+	}
+
 	private void switchToTab(int tabIndex, boolean animate) {
-		if (tabIndex < 0 || tabIndex > 2 || tabIndex == activeTab) return;
+		if (tabIndex < 0 || tabIndex > 2 || tabIndex == activeTab) {
+			if (contentContainer != null) contentContainer.animate().translationX(0f).setDuration(120L).start();
+			moveTabIndicatorPill(activeTab, animate);
+			return;
+		}
+		int prev = activeTab;
 		activeTab = tabIndex;
 		updateTabIndicators(animate);
 		renderActiveTabContent();
 		if (animate && contentContainer != null) {
+			float startX = (tabIndex > prev ? 42f : -42f) * getResources().getDisplayMetrics().density;
 			contentContainer.animate().cancel();
-			contentContainer.setAlpha(0.35f);
-			contentContainer.animate().alpha(1f).setDuration(180L).start();
+			contentContainer.setTranslationX(startX);
+			contentContainer.setAlpha(0.55f);
+			contentContainer.animate().translationX(0f).alpha(1f).setDuration(130L).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+		} else if (contentContainer != null) {
+			contentContainer.setTranslationX(0f);
 		}
 	}
 
@@ -916,6 +1025,7 @@ public class ProfileActivity extends AppCompatActivity {
 		if (tabIndex == 0) tabLineKoleksi = line;
 		else if (tabIndex == 1) tabLineFliix = line;
 		else tabLineRiwayat = line;
+		line.setVisibility(View.GONE);
 		box.addView(line);
 
 		box.setOnClickListener(new View.OnClickListener() {
@@ -931,12 +1041,11 @@ public class ProfileActivity extends AppCompatActivity {
 		float d = getResources().getDisplayMetrics().density;
 		if (animate && tabsRow != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
 			android.transition.AutoTransition tr = new android.transition.AutoTransition();
-			tr.setDuration(190L);
+			tr.setDuration(110L);
 			android.transition.TransitionManager.beginDelayedTransition(tabsRow, tr);
 		}
 		FrameLayout[] boxes = {tabBoxKoleksi, tabBoxFliix, tabBoxRiwayat};
 		TextView[] labels = {tvTabKoleksi, tvTabFliix, tvTabRiwayat};
-		View[] lines = {tabLineKoleksi, tabLineFliix, tabLineRiwayat};
 		for (int i = 0; i < 3; i++) {
 			boolean sel = (activeTab == i);
 			if (boxes[i] != null) {
@@ -949,28 +1058,26 @@ public class ProfileActivity extends AppCompatActivity {
 			if (labels[i] != null) {
 				labels[i].setVisibility(sel ? View.VISIBLE : View.GONE);
 				if (sel && animate) {
-					labels[i].setScaleX(0.85f);
-					labels[i].setScaleY(0.85f);
+					labels[i].setScaleX(0.88f);
+					labels[i].setScaleY(0.88f);
 					labels[i].setAlpha(0f);
-					labels[i].animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(180L).start();
+					labels[i].animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(105L).start();
 				}
-			}
-			if (lines[i] != null) {
-				lines[i].setVisibility(sel ? View.VISIBLE : View.INVISIBLE);
 			}
 		}
 		if (ivTabKoleksi != null) {
 			ivTabKoleksi.setImageDrawable(createGridTabIcon(d, activeTab == 0 ? Color.WHITE : Color.parseColor("#64748B")));
-			ivTabKoleksi.animate().scaleX(activeTab == 0 ? 1.08f : 1f).scaleY(activeTab == 0 ? 1.08f : 1f).setDuration(160L).start();
+			ivTabKoleksi.animate().scaleX(activeTab == 0 ? 1.08f : 1f).scaleY(activeTab == 0 ? 1.08f : 1f).setDuration(105L).start();
 		}
 		if (ivTabFliix != null) {
 			ivTabFliix.setColorFilter(activeTab == 1 ? Color.WHITE : Color.parseColor("#64748B"), android.graphics.PorterDuff.Mode.SRC_IN);
-			ivTabFliix.animate().scaleX(activeTab == 1 ? 1.08f : 1f).scaleY(activeTab == 1 ? 1.08f : 1f).setDuration(160L).start();
+			ivTabFliix.animate().scaleX(activeTab == 1 ? 1.08f : 1f).scaleY(activeTab == 1 ? 1.08f : 1f).setDuration(105L).start();
 		}
 		if (ivTabRiwayat != null) {
 			ivTabRiwayat.setImageDrawable(createHistoryTabIcon(d, activeTab == 2 ? Color.WHITE : Color.parseColor("#64748B")));
-			ivTabRiwayat.animate().scaleX(activeTab == 2 ? 1.08f : 1f).scaleY(activeTab == 2 ? 1.08f : 1f).setDuration(160L).start();
+			ivTabRiwayat.animate().scaleX(activeTab == 2 ? 1.08f : 1f).scaleY(activeTab == 2 ? 1.08f : 1f).setDuration(105L).start();
 		}
+		moveTabIndicatorPill(activeTab, animate);
 	}
 
 	private TextView addInlineStat(LinearLayout parent, String label, String initialVal, float d, boolean addRightMargin, View.OnClickListener onClick) {
@@ -1005,27 +1112,31 @@ public class ProfileActivity extends AppCompatActivity {
 		return tvNum;
 	}
 
-	private void showFollowListBottomSheet(final boolean isFollowers) {
-		if (!isOwnProfile) {
-			DongflixToast.show(this, "Follower & following hanya bisa dilihat pengguna");
-			return;
+	private String formatCompactCount(long v) {
+		if (v >= 1_000_000L) {
+			long tenths = (v / 100_000L);
+			return (tenths % 10L == 0L)
+				? (tenths / 10L) + "jt"
+				: (tenths / 10L) + "," + (tenths % 10L) + "jt";
 		}
-		if (isFinishing() || isDestroyed()) return;
-		final ArrayList<String> keys = new ArrayList<>();
-		String node = isFollowers ? "followers" : "following";
-		if (latestSnapshot != null && latestSnapshot.child(node).exists()) {
-			for (DataSnapshot child : latestSnapshot.child(node).getChildren()) {
-				if (child.getKey() != null && !child.getKey().trim().isEmpty()) {
-					keys.add(child.getKey().trim());
-				}
-			}
+		if (v >= 1_000L) {
+			long tenths = (v / 100L);
+			return (tenths % 10L == 0L)
+				? (tenths / 10L) + "k"
+				: (tenths / 10L) + "," + (tenths % 10L) + "k";
 		}
+		return String.valueOf(Math.max(0L, v));
+	}
 
+	private void showFollowListBottomSheet(final boolean startOnFollowers) {
+		if (isFinishing() || isDestroyed()) return;
 		final BottomSheetDialog sheet = new BottomSheetDialog(this);
 		final float d = getResources().getDisplayMetrics().density;
+		final boolean[] showingFollowers = {startOnFollowers};
+
 		LinearLayout root = new LinearLayout(this);
 		root.setOrientation(LinearLayout.VERTICAL);
-		root.setPadding((int) (18 * d), (int) (14 * d), (int) (18 * d), (int) (24 * d));
+		root.setPadding((int) (18 * d), (int) (12 * d), (int) (18 * d), (int) (24 * d));
 		GradientDrawable bg = new GradientDrawable();
 		bg.setColor(Color.parseColor("#111318"));
 		bg.setCornerRadii(new float[]{22 * d, 22 * d, 22 * d, 22 * d, 0, 0, 0, 0});
@@ -1042,113 +1153,168 @@ public class ProfileActivity extends AppCompatActivity {
 		handle.setBackground(hBg);
 		root.addView(handle);
 
-		TextView tvTitle = new TextView(this);
-		tvTitle.setText(isFollowers ? "Daftar Followers" : "Daftar Following");
-		tvTitle.setTextColor(Color.WHITE);
-		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-		tvTitle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		tLp.bottomMargin = (int) (14 * d);
-		tvTitle.setLayoutParams(tLp);
-		root.addView(tvTitle);
+		LinearLayout tabBar = new LinearLayout(this);
+		tabBar.setOrientation(LinearLayout.HORIZONTAL);
+		LinearLayout.LayoutParams tbLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (42 * d)
+		);
+		tbLp.bottomMargin = (int) (14 * d);
+		tabBar.setLayoutParams(tbLp);
 
-		if (keys.isEmpty()) {
-			TextView tvEmpty = new TextView(this);
-			tvEmpty.setText(isFollowers ? "Belum ada followers." : "Belum mengikuti siapa pun.");
-			tvEmpty.setTextColor(Color.parseColor("#8E95A5"));
-			tvEmpty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-			tvEmpty.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-			tvEmpty.setGravity(Gravity.CENTER);
-			tvEmpty.setPadding(0, (int) (24 * d), 0, (int) (24 * d));
-			root.addView(tvEmpty);
-		} else {
-			ScrollView sv = new ScrollView(this);
-			sv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-			sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
-			LinearLayout list = new LinearLayout(this);
-			list.setOrientation(LinearLayout.VERTICAL);
+		final TextView tvTabF = new TextView(this);
+		tvTabF.setText("Pengikut (" + formatCompactCount(loadedFollowersCount) + ")");
+		tvTabF.setGravity(Gravity.CENTER);
+		tvTabF.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		tvTabF.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		tvTabF.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
 
-			DatabaseReference usersRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users");
-			for (final String uKey : keys) {
-				LinearLayout row = new LinearLayout(this);
-				row.setOrientation(LinearLayout.HORIZONTAL);
-				row.setGravity(Gravity.CENTER_VERTICAL);
-				row.setPadding((int) (12 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
-				LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-				rLp.bottomMargin = (int) (8 * d);
-				row.setLayoutParams(rLp);
-				GradientDrawable rBg = new GradientDrawable();
-				rBg.setColor(Color.parseColor("#181B22"));
-				rBg.setCornerRadius(14 * d);
-				rBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#14FFFFFF"));
-				row.setBackground(rBg);
+		final TextView tvTabFg = new TextView(this);
+		tvTabFg.setText("Mengikuti (" + formatCompactCount(loadedFollowingCount) + ")");
+		tvTabFg.setGravity(Gravity.CENTER);
+		tvTabFg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		tvTabFg.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		tvTabFg.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
 
-				final AvatarDecorationView av = new AvatarDecorationView(this, 34, false);
-				LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-				avLp.rightMargin = (int) (10 * d);
-				av.setLayoutParams(avLp);
-				av.bind("", uKey, "");
-				row.addView(av);
+		tabBar.addView(tvTabF);
+		tabBar.addView(tvTabFg);
+		root.addView(tabBar);
 
-				LinearLayout col = new LinearLayout(this);
-				col.setOrientation(LinearLayout.VERTICAL);
-				col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		final LinearLayout listWrap = new LinearLayout(this);
+		listWrap.setOrientation(LinearLayout.VERTICAL);
+		ScrollView sv = new ScrollView(this);
+		sv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (360 * d)));
+		sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+		sv.addView(listWrap);
+		root.addView(sv);
 
-				final TextView tvUName = new TextView(this);
-				tvUName.setText(uKey);
-				tvUName.setTextColor(Color.WHITE);
-				tvUName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-				tvUName.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-				tvUName.setMaxLines(1);
-				tvUName.setEllipsize(TextUtils.TruncateAt.END);
-				col.addView(tvUName);
+		final Runnable renderTabList = new Runnable() {
+			@Override
+			public void run() {
+				boolean isF = showingFollowers[0];
+				GradientDrawable activeBg = new GradientDrawable();
+				activeBg.setColor(Color.parseColor("#20242E"));
+				activeBg.setCornerRadius(12 * d);
+				tvTabF.setBackground(isF ? activeBg : null);
+				tvTabF.setTextColor(isF ? Color.WHITE : Color.parseColor("#64748B"));
+				tvTabFg.setBackground(!isF ? activeBg : null);
+				tvTabFg.setTextColor(!isF ? Color.WHITE : Color.parseColor("#64748B"));
 
-				final TextView tvUHandle = new TextView(this);
-				tvUHandle.setText("Memuat...");
-				tvUHandle.setTextColor(Color.parseColor("#8E95A5"));
-				tvUHandle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-				tvUHandle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-				col.addView(tvUHandle);
-				row.addView(col);
-
-				final String[] loadedMeta = new String[]{uKey, ""};
-				usersRef.child(uKey).addListenerForSingleValueEvent(new ValueEventListener() {
-					@Override
-					public void onDataChange(@NonNull DataSnapshot snap) {
-						if (isFinishing() || isDestroyed() || !snap.exists()) return;
-						String n = strVal(snap, "name");
-						String un = strVal(snap, "username");
-						if (n.isEmpty()) n = un.isEmpty() ? uKey : un;
-						String ph = strVal(snap, "photoURL");
-						String fr = strVal(snap, "avatarFrame");
-						loadedMeta[0] = n;
-						loadedMeta[1] = ph;
-						tvUName.setText(n);
-						tvUHandle.setText(un.isEmpty() ? "Pengguna Dongflix" : ("@" + un));
-						av.bind(ph, n, fr);
+				listWrap.removeAllViews();
+				ArrayList<String> keys = new ArrayList<>();
+				String node = isF ? "followers" : "following";
+				if (latestSnapshot != null && latestSnapshot.child(node).exists()) {
+					for (DataSnapshot child : latestSnapshot.child(node).getChildren()) {
+						if (child.getKey() != null && !child.getKey().trim().isEmpty()) {
+							keys.add(child.getKey().trim());
+						}
 					}
-					@Override public void onCancelled(@NonNull DatabaseError error) {}
-				});
+				}
+				if (keys.isEmpty()) {
+					TextView tvEmpty = new TextView(ProfileActivity.this);
+					tvEmpty.setText(isF ? "Belum ada pengikut." : "Belum mengikuti siapa pun.");
+					tvEmpty.setTextColor(Color.parseColor("#8E95A5"));
+					tvEmpty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+					tvEmpty.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+					tvEmpty.setGravity(Gravity.CENTER);
+					tvEmpty.setPadding(0, (int) (32 * d), 0, (int) (32 * d));
+					listWrap.addView(tvEmpty);
+					return;
+				}
+				DatabaseReference usersRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users");
+				for (final String uKey : keys) {
+					LinearLayout row = new LinearLayout(ProfileActivity.this);
+					row.setOrientation(LinearLayout.HORIZONTAL);
+					row.setGravity(Gravity.CENTER_VERTICAL);
+					row.setPadding((int) (12 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
+					LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+					rLp.bottomMargin = (int) (8 * d);
+					row.setLayoutParams(rLp);
+					GradientDrawable rBg = new GradientDrawable();
+					rBg.setColor(Color.parseColor("#181B22"));
+					rBg.setCornerRadius(14 * d);
+					row.setBackground(rBg);
 
-				row.setOnClickListener(new View.OnClickListener() {
-					@Override
-					public void onClick(View v) {
-						sheet.dismiss();
-						ProfileActivity.open(ProfileActivity.this, uKey, loadedMeta[0], loadedMeta[1], "");
-					}
-				});
-				list.addView(row);
+					final AvatarDecorationView av = new AvatarDecorationView(ProfileActivity.this, 34, false);
+					LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+					avLp.rightMargin = (int) (10 * d);
+					av.setLayoutParams(avLp);
+					av.bind("", uKey, "");
+					row.addView(av);
+
+					LinearLayout col = new LinearLayout(ProfileActivity.this);
+					col.setOrientation(LinearLayout.VERTICAL);
+					col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+					final TextView tvUName = new TextView(ProfileActivity.this);
+					tvUName.setText(uKey);
+					tvUName.setTextColor(Color.WHITE);
+					tvUName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+					tvUName.setTypeface(FontHelper.getSemiBold(ProfileActivity.this), Typeface.NORMAL);
+					tvUName.setMaxLines(1);
+					tvUName.setEllipsize(TextUtils.TruncateAt.END);
+					col.addView(tvUName);
+
+					final TextView tvUHandle = new TextView(ProfileActivity.this);
+					tvUHandle.setText("Memuat...");
+					tvUHandle.setTextColor(Color.parseColor("#8E95A5"));
+					tvUHandle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+					tvUHandle.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+					col.addView(tvUHandle);
+					row.addView(col);
+
+					final String[] loadedMeta = new String[]{uKey, ""};
+					usersRef.child(uKey).addListenerForSingleValueEvent(new ValueEventListener() {
+						@Override
+						public void onDataChange(@NonNull DataSnapshot snap) {
+							if (isFinishing() || isDestroyed() || !snap.exists()) return;
+							String n = strVal(snap, "name");
+							String un = strVal(snap, "username");
+							if (n.isEmpty()) n = un.isEmpty() ? uKey : un;
+							String ph = strVal(snap, "photoURL");
+							String fr = strVal(snap, "avatarFrame");
+							loadedMeta[0] = n;
+							loadedMeta[1] = ph;
+							tvUName.setText(n);
+							tvUHandle.setText(un.isEmpty() ? "Pengguna Dongflix" : ("@" + un));
+							av.bind(ph, n, fr);
+						}
+						@Override public void onCancelled(@NonNull DatabaseError error) {}
+					});
+
+					row.setOnClickListener(new View.OnClickListener() {
+						@Override public void onClick(View v) {
+							sheet.dismiss();
+							ProfileActivity.open(ProfileActivity.this, uKey, loadedMeta[0], loadedMeta[1], "");
+						}
+					});
+					listWrap.addView(row);
+				}
 			}
-			sv.addView(list);
-			root.addView(sv);
-		}
+		};
+
+		tvTabF.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { showingFollowers[0] = true; renderTabList.run(); }
+		});
+		tvTabFg.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { showingFollowers[0] = false; renderTabList.run(); }
+		});
+		renderTabList.run();
 
 		sheet.setContentView(root);
+		if (sheet.getWindow() != null) {
+			sheet.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+		}
 		sheet.setOnShowListener(new DialogInterface.OnShowListener() {
-			@Override
-			public void onShow(DialogInterface dialog) {
+			@Override public void onShow(DialogInterface dialog) {
 				View bs = sheet.findViewById(com.google.android.material.R.id.design_bottom_sheet);
-				if (bs != null) bs.setBackgroundColor(Color.TRANSPARENT);
+				if (bs != null) {
+					bs.setBackground(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+					if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+						bs.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.TRANSPARENT));
+						bs.setElevation(0f);
+					}
+					bs.setPadding(0, 0, 0, 0);
+				}
 			}
 		});
 		sheet.show();
@@ -1174,18 +1340,16 @@ public class ProfileActivity extends AppCompatActivity {
 		}
 		btnMainAction.setVisibility(View.VISIBLE);
 		if (btnProfileChat != null) {
-			btnProfileChat.setVisibility(isFollowing ? View.VISIBLE : View.GONE);
+			btnProfileChat.setVisibility(View.VISIBLE);
 		}
-		float d = getResources().getDisplayMetrics().density;
 		GradientDrawable bg = new GradientDrawable();
 		bg.setCornerRadius(999f);
 		if (isFollowing) {
-			btnMainAction.setText("Following");
+			btnMainAction.setText("Mengikuti");
 			btnMainAction.setTextColor(Color.WHITE);
-			bg.setColor(Color.parseColor("#181B22"));
-			bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
+			bg.setColor(Color.parseColor("#20242E"));
 		} else {
-			btnMainAction.setText("+ Follow");
+			btnMainAction.setText("Ikuti");
 			btnMainAction.setTextColor(Color.BLACK);
 			bg.setColor(Color.WHITE);
 		}
@@ -1241,7 +1405,7 @@ public class ProfileActivity extends AppCompatActivity {
 			isFollowing = true;
 			DongflixToast.show(this, "Berhasil mengikuti " + loadedName);
 		}
-		if (tvFollowersCount != null) tvFollowersCount.setText(String.valueOf(loadedFollowersCount));
+		if (tvFollowersCount != null) tvFollowersCount.setText(formatCompactCount(loadedFollowersCount));
 		updateMainActionButtonStyle();
 	}
 
@@ -1638,8 +1802,8 @@ public class ProfileActivity extends AppCompatActivity {
 				}
 				loadedFollowersCount = fCount;
 				loadedFollowingCount = fgCount;
-				if (tvFollowersCount != null) tvFollowersCount.setText(String.valueOf(loadedFollowersCount));
-				if (tvFollowingCount != null) tvFollowingCount.setText(String.valueOf(loadedFollowingCount));
+				if (tvFollowersCount != null) tvFollowersCount.setText(formatCompactCount(loadedFollowersCount));
+				if (tvFollowingCount != null) tvFollowingCount.setText(formatCompactCount(loadedFollowingCount));
 
 				isFollowing = !myUserKey.isEmpty() && snapshot.child("followers").hasChild(myUserKey);
 				updateMainActionButtonStyle();
