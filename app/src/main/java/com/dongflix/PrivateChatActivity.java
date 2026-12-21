@@ -941,7 +941,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 				tvMsg.setMaxWidth((int) (260 * d));
 				tvTime.setText(formatShortTime(safeStr(m, "created_at", "")));
 
-				final int posIndex = position;
+				final int posIndex = pos;
 				boolean isSel = selectedMsgPositions.contains(posIndex);
 				row.setBackgroundColor(isSel ? Color.parseColor("#2438BDF8") : Color.TRANSPARENT);
 				bubbleCol.setOnClickListener(new View.OnClickListener() {
