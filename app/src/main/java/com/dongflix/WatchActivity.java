@@ -951,6 +951,12 @@ public class WatchActivity extends AppCompatActivity {
 					DatabaseReference userLikedRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
 						.getReference("users").child(uKey).child("liked").child(slugKey);
 					if ("like".equals(userReaction)) {
+						Map<String, Object> msMeta = new HashMap<>();
+						msMeta.put("slug", currentSlug);
+						msMeta.put("title", getCurrentTitleForDownload());
+						msMeta.put("cover", detailCover != null ? detailCover : "");
+						FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+							.getReference("media_stats").child(slugKey).updateChildren(msMeta);
 						Map<String, Object> likedMeta = new HashMap<>();
 						likedMeta.put("slug", currentSlug);
 						likedMeta.put("title", getCurrentTitleForDownload());
@@ -5714,8 +5720,20 @@ public class WatchActivity extends AppCompatActivity {
 		if ((resumeFlag || (mgr.isMiniPlayerActive && currentSlug.equals(mgr.activeSlug))) && mgr.sharedMediaPlayer != null) {
 			isResumingFromMiniPlayer = true;
 			initialEpisodeStarted = true;
+			hasVideoRenderedOnce = true;
 			mediaPlayer = mgr.sharedMediaPlayer;
 			mgr.isMiniPlayerActive = false;
+			if (playerLoading != null) playerLoading.setVisibility(View.GONE);
+			if (playerTextureView != null) {
+				playerTextureView.setVisibility(View.VISIBLE);
+				playerTextureView.setAlpha(1f);
+				if (playerTextureView.isAvailable() && playerTextureView.getSurfaceTexture() != null) {
+					try {
+						playerSurface = new Surface(playerTextureView.getSurfaceTexture());
+						mediaPlayer.setSurface(playerSurface);
+					} catch (Exception ignored) {}
+				}
+			}
 
 			currentPlayingUrl = mgr.activeStreamUrl;
 			currentEpisodeIndex = mgr.activeEpisodeIndex;
@@ -7531,6 +7549,12 @@ public class WatchActivity extends AppCompatActivity {
 		if (isFullscreen) {
 			toggleFullscreen();
 		} else if (!isFinishing()) {
+			// Saat belum selesai memuat/memutar, langsung tutup tanpa lag minimizeToMiniPlayer
+			if (!isResumingFromMiniPlayer && (mediaPlayer == null || currentPlayingUrl.isEmpty())) {
+				if (playerHandler != null) playerHandler.removeCallbacksAndMessages(null);
+				finish();
+				return;
+			}
 			minimizeToMiniPlayer();
 		}
 	}

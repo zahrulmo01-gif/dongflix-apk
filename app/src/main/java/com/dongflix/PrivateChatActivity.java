@@ -63,6 +63,9 @@ public class PrivateChatActivity extends AppCompatActivity {
 	private LinearLayout replyBar;
 	private TextView tvReplyPreview;
 	private String activeReplyQuote = "";
+	private String editingMessageId = "";
+	private boolean wasThreadVisible = false;
+	private boolean shouldForceScrollThread = true;
 	private TextView tvThreadName;
 	private TextView tvThreadSub;
 	private ImageView ivThreadAvatar;
@@ -337,6 +340,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 		tvReplyClose.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
 				activeReplyQuote = "";
+				editingMessageId = "";
 				replyBar.setVisibility(View.GONE);
 			}
 		});
@@ -352,6 +356,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 		LinearLayout pillBox = new LinearLayout(this);
 		pillBox.setOrientation(LinearLayout.HORIZONTAL);
 		pillBox.setGravity(Gravity.CENTER_VERTICAL);
+		pillBox.setMinimumHeight((int) (42 * d));
 		GradientDrawable inBg = new GradientDrawable();
 		inBg.setColor(Color.parseColor("#191D28"));
 		inBg.setCornerRadius(999f);
@@ -363,7 +368,8 @@ public class PrivateChatActivity extends AppCompatActivity {
 		etMsgInput.setHintTextColor(Color.parseColor("#64748B"));
 		etMsgInput.setTextColor(Color.WHITE);
 		etMsgInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-		etMsgInput.setMaxLines(4);
+		etMsgInput.setMaxLines(3);
+		etMsgInput.setMinHeight((int) (42 * d));
 		etMsgInput.setBackground(null);
 		etMsgInput.setPadding((int) (16 * d), (int) (10 * d), (int) (8 * d), (int) (10 * d));
 		etMsgInput.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -418,13 +424,47 @@ public class PrivateChatActivity extends AppCompatActivity {
 	}
 
 	private void updateModeVisibility() {
+		float w = getResources().getDisplayMetrics().widthPixels;
 		if (peerEmail.isEmpty()) {
-			inboxContainer.setVisibility(View.VISIBLE);
-			threadContainer.setVisibility(View.GONE);
+			editingMessageId = "";
+			if (wasThreadVisible) {
+				wasThreadVisible = false;
+				inboxContainer.setVisibility(View.VISIBLE);
+				inboxContainer.setTranslationX(-w * 0.25f);
+				inboxContainer.animate().translationX(0f).setDuration(220L).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+				threadContainer.animate().translationX(w).setDuration(220L).setInterpolator(new android.view.animation.DecelerateInterpolator())
+					.withEndAction(new Runnable() {
+						@Override public void run() {
+							threadContainer.setVisibility(View.GONE);
+							threadContainer.setTranslationX(0f);
+						}
+					}).start();
+			} else {
+				inboxContainer.setVisibility(View.VISIBLE);
+				threadContainer.setVisibility(View.GONE);
+			}
 			renderInbox();
 		} else {
-			inboxContainer.setVisibility(View.GONE);
-			threadContainer.setVisibility(View.VISIBLE);
+			shouldForceScrollThread = true;
+			if (!wasThreadVisible && inboxContainer.getVisibility() == View.VISIBLE) {
+				wasThreadVisible = true;
+				threadContainer.setVisibility(View.VISIBLE);
+				threadContainer.setTranslationX(w);
+				threadContainer.animate().translationX(0f).setDuration(240L).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+				inboxContainer.animate().translationX(-w * 0.25f).setDuration(240L).setInterpolator(new android.view.animation.DecelerateInterpolator())
+					.withEndAction(new Runnable() {
+						@Override public void run() {
+							if (!peerEmail.isEmpty()) {
+								inboxContainer.setVisibility(View.GONE);
+								inboxContainer.setTranslationX(0f);
+							}
+						}
+					}).start();
+			} else {
+				wasThreadVisible = true;
+				inboxContainer.setVisibility(View.GONE);
+				threadContainer.setVisibility(View.VISIBLE);
+			}
 			updateThreadHeader();
 			renderThread();
 		}
@@ -463,9 +503,22 @@ public class PrivateChatActivity extends AppCompatActivity {
 		final String raw = etMsgInput.getText() != null ? etMsgInput.getText().toString().trim() : "";
 		if (raw.isEmpty()) return;
 		etMsgInput.setText("");
+
+		if (!editingMessageId.isEmpty()) {
+			final String targetEditId = editingMessageId;
+			editingMessageId = "";
+			if (replyBar != null) replyBar.setVisibility(View.GONE);
+			FeedStorageConfig.editPrivateMessageInSupabase(targetEditId, raw, new FeedStorageConfig.SupabasePostCallback() {
+				@Override public void onSuccess() { fetchMessagesFromNetwork(false); }
+				@Override public void onError(String message) { DongflixToast.show(PrivateChatActivity.this, message); }
+			});
+			return;
+		}
+
 		final String txt = activeReplyQuote.isEmpty() ? raw : ("↪ " + activeReplyQuote + "\n" + raw);
 		activeReplyQuote = "";
 		if (replyBar != null) replyBar.setVisibility(View.GONE);
+		shouldForceScrollThread = true;
 
 		HashMap<String, Object> optMsg = new HashMap<>();
 		optMsg.put("sender_email", myEmail);
@@ -851,8 +904,9 @@ public class PrivateChatActivity extends AppCompatActivity {
 
 			@Override public int getItemCount() { return threadMessages.size(); }
 		});
-		if (!threadMessages.isEmpty()) {
+		if (!threadMessages.isEmpty() && (shouldForceScrollThread || !rvThread.canScrollVertically(1))) {
 			rvThread.scrollToPosition(threadMessages.size() - 1);
+			shouldForceScrollThread = false;
 		}
 	}
 
@@ -895,26 +949,15 @@ public class PrivateChatActivity extends AppCompatActivity {
 						if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("pesan", msgText));
 						DongflixToast.show(PrivateChatActivity.this, "Pesan disalin");
 					} else if ("Edit".equals(act)) {
-						final EditText etEdit = new EditText(PrivateChatActivity.this);
-						etEdit.setText(msgText);
-						etEdit.setTextColor(Color.WHITE);
-						etEdit.setPadding((int) (16 * d), (int) (12 * d), (int) (16 * d), (int) (12 * d));
-						new android.app.AlertDialog.Builder(PrivateChatActivity.this)
-							.setTitle("Edit Pesan")
-							.setView(etEdit)
-							.setPositiveButton("Simpan", new android.content.DialogInterface.OnClickListener() {
-								@Override public void onClick(android.content.DialogInterface d2, int w) {
-									String nt = etEdit.getText() != null ? etEdit.getText().toString().trim() : "";
-									if (!nt.isEmpty()) {
-										FeedStorageConfig.editPrivateMessageInSupabase(msgId, nt, new FeedStorageConfig.SupabasePostCallback() {
-											@Override public void onSuccess() { fetchMessagesFromNetwork(false); }
-											@Override public void onError(String message) { DongflixToast.show(PrivateChatActivity.this, message); }
-										});
-									}
-								}
-							})
-							.setNegativeButton("Batal", null)
-							.show();
+						editingMessageId = msgId;
+						activeReplyQuote = "";
+						if (tvReplyPreview != null) tvReplyPreview.setText("Mengedit pesan...");
+						if (replyBar != null) replyBar.setVisibility(View.VISIBLE);
+						if (etMsgInput != null) {
+							etMsgInput.setText(msgText);
+							etMsgInput.setSelection(msgText.length());
+							etMsgInput.requestFocus();
+						}
 					} else if ("Hapus".equals(act)) {
 						FeedStorageConfig.deletePrivateMessageInSupabase(msgId, new FeedStorageConfig.SupabasePostCallback() {
 							@Override public void onSuccess() { fetchMessagesFromNetwork(false); }

@@ -985,7 +985,7 @@ public class ProfileActivity extends AppCompatActivity {
 		inner.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
 
 		ImageView iv = new ImageView(this);
-		int tabIconPx = (int) (20 * d);
+		int tabIconPx = (int) ((tabIndex == 1 ? 16 : 20) * d);
 		LinearLayout.LayoutParams ivLp = new LinearLayout.LayoutParams(tabIconPx, tabIconPx);
 		iv.setLayoutParams(ivLp);
 		iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -2079,10 +2079,18 @@ public class ProfileActivity extends AppCompatActivity {
 								String rVal = rObj != null ? rObj.toString().trim() : "";
 								if ("like".equalsIgnoreCase(rVal)) {
 									HashMap<String, String> mm = metaMap.get(slugKey);
+									String msCover = strVal(mChild, "cover");
+									String msTitle = strVal(mChild, "title");
+									String msSlug = strVal(mChild, "slug");
+									if (msCover.isEmpty() && mm != null && mm.get("cover") != null) msCover = mm.get("cover");
+									if (msTitle.isEmpty() && mm != null && mm.get("title") != null) msTitle = mm.get("title");
+									if (msSlug.isEmpty() && mm != null && mm.get("slug") != null) msSlug = mm.get("slug");
+									if (msSlug.isEmpty()) msSlug = slugKey;
+									if (msTitle.isEmpty()) msTitle = slugKey;
 									HashMap<String, String> item = new HashMap<>();
-									item.put("slug", mm != null && mm.get("slug") != null ? mm.get("slug") : slugKey);
-									item.put("poster", mm != null && mm.get("cover") != null ? mm.get("cover") : "");
-									item.put("title", mm != null && mm.get("title") != null ? mm.get("title") : slugKey);
+									item.put("slug", msSlug);
+									item.put("poster", msCover);
+									item.put("title", msTitle);
 									cachedReactionLikes.add(item);
 								}
 							}
