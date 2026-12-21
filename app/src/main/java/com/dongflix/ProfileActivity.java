@@ -318,7 +318,7 @@ public class ProfileActivity extends AppCompatActivity {
 		btnMore.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
-				showProfileOptionsSheet();
+				showProfileOptionsSheet(v);
 			}
 		});
 		header.addView(btnMore);
@@ -1151,59 +1151,57 @@ public class ProfileActivity extends AppCompatActivity {
 		updateMainActionButtonStyle();
 	}
 
-	private void showProfileOptionsSheet() {
-		final BottomSheetDialog sheet = new BottomSheetDialog(this);
-		float d = getResources().getDisplayMetrics().density;
-		LinearLayout root = new LinearLayout(this);
-		root.setOrientation(LinearLayout.VERTICAL);
-		root.setPadding((int) (18 * d), (int) (14 * d), (int) (18 * d), (int) (24 * d));
+	private void showProfileOptionsSheet(View anchor) {
+		final float d = getResources().getDisplayMetrics().density;
+		LinearLayout menu = new LinearLayout(this);
+		menu.setOrientation(LinearLayout.VERTICAL);
+		menu.setPadding(0, (int) (4 * d), 0, (int) (4 * d));
 		GradientDrawable bg = new GradientDrawable();
-		bg.setColor(Color.parseColor("#111318"));
-		bg.setCornerRadii(new float[]{22 * d, 22 * d, 22 * d, 22 * d, 0, 0, 0, 0});
-		root.setBackground(bg);
+		bg.setColor(Color.parseColor("#2A2E37"));
+		bg.setCornerRadius(16 * d);
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1FFFFFFF"));
+		menu.setBackground(bg);
 
-		View handle = new View(this);
-		LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams((int) (40 * d), (int) (4 * d));
-		hLp.gravity = Gravity.CENTER_HORIZONTAL;
-		hLp.bottomMargin = (int) (16 * d);
-		handle.setLayoutParams(hLp);
-		GradientDrawable hBg = new GradientDrawable();
-		hBg.setColor(Color.parseColor("#2A3040"));
-		hBg.setCornerRadius(99f);
-		handle.setBackground(hBg);
-		root.addView(handle);
+		final android.widget.PopupWindow popup = new android.widget.PopupWindow(
+			menu,
+			(int) (200 * d),
+			ViewGroup.LayoutParams.WRAP_CONTENT,
+			true
+		);
+		popup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			popup.setElevation(24f);
+		}
 
 		final String handleSlug = !loadedUsername.isEmpty() ? loadedUsername : targetUserKey;
-		final String profileUrl = "https://dongflix.my.id/profil/" + Uri.encode(handleSlug);
 
-		addOptionRow(root, "Salin Link Profil", createCopyIconDrawable(d, Color.parseColor("#38BDF8")), Color.parseColor("#38BDF8"), d, new View.OnClickListener() {
+		menu.addView(buildPopupMenuItem("Salin username", Color.WHITE, d, new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
-				sheet.dismiss();
+				popup.dismiss();
 				ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
 				if (cm != null) {
-					cm.setPrimaryClip(ClipData.newPlainText("Profil Dongflix", profileUrl));
-					DongflixToast.show(ProfileActivity.this, "Link profil disalin");
+					cm.setPrimaryClip(ClipData.newPlainText("Username Dongflix", handleSlug));
+					DongflixToast.show(ProfileActivity.this, "Username disalin");
 				}
 			}
-		});
+		}));
+		menu.addView(buildPopupDivider(d));
 
-		addOptionRow(root, "Bagikan Profil", android.R.drawable.ic_menu_share, Color.parseColor("#A78BFA"), d, new View.OnClickListener() {
+		menu.addView(buildPopupMenuItem("Tentang akun", Color.WHITE, d, new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
-				sheet.dismiss();
-				Intent shareIntent = new Intent(Intent.ACTION_SEND);
-				shareIntent.setType("text/plain");
-				shareIntent.putExtra(Intent.EXTRA_TEXT, "Lihat profil " + loadedName + " di Dongflix: " + profileUrl);
-				startActivity(Intent.createChooser(shareIntent, "Bagikan Profil"));
+				popup.dismiss();
+				showAboutAccountSheet();
 			}
-		});
+		}));
 
 		if (!isOwnProfile) {
-			addOptionRow(root, "Laporkan Pengguna", android.R.drawable.ic_dialog_alert, Color.parseColor("#F87171"), d, new View.OnClickListener() {
+			menu.addView(buildPopupDivider(d));
+			menu.addView(buildPopupMenuItem("Laporkan pengguna", Color.parseColor("#FF5A5F"), d, new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
-					sheet.dismiss();
+					popup.dismiss();
 					String payload = "LAPORAN PROFIL PENGGUNA DONGFLIX\n\n"
 						+ "Pelapor: " + (myEmail.isEmpty() ? "Anonim" : myEmail) + "\n"
 						+ "Target User: " + loadedName + " (" + targetUserKey + ")\n"
@@ -1218,18 +1216,163 @@ public class ProfileActivity extends AppCompatActivity {
 						}
 					});
 				}
-			});
+			}));
 		}
 
+		popup.showAsDropDown(anchor, -(int) (156 * d), (int) (8 * d));
+	}
+
+	private TextView buildPopupMenuItem(String label, int textColor, float d, View.OnClickListener listener) {
+		TextView tv = new TextView(this);
+		tv.setText(label);
+		tv.setTextColor(textColor);
+		tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+		tv.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+		tv.setPadding((int) (18 * d), (int) (13 * d), (int) (18 * d), (int) (13 * d));
+		tv.setOnClickListener(listener);
+		return tv;
+	}
+
+	private View buildPopupDivider(float d) {
+		View div = new View(this);
+		div.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) (0.7f * d))));
+		div.setBackgroundColor(Color.parseColor("#1FFFFFFF"));
+		return div;
+	}
+
+	private void showAboutAccountSheet() {
+		if (isFinishing() || isDestroyed()) return;
+		final BottomSheetDialog sheet = new BottomSheetDialog(this);
+		final float d = getResources().getDisplayMetrics().density;
+
+		LinearLayout root = new LinearLayout(this);
+		root.setOrientation(LinearLayout.VERTICAL);
+		root.setPadding((int) (22 * d), (int) (12 * d), (int) (22 * d), (int) (28 * d));
+		GradientDrawable bg = new GradientDrawable();
+		bg.setColor(Color.parseColor("#1D2026"));
+		bg.setCornerRadii(new float[]{24 * d, 24 * d, 24 * d, 24 * d, 0, 0, 0, 0});
+		root.setBackground(bg);
+
+		View handle = new View(this);
+		LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams((int) (40 * d), (int) (4 * d));
+		hLp.gravity = Gravity.CENTER_HORIZONTAL;
+		hLp.bottomMargin = (int) (18 * d);
+		handle.setLayoutParams(hLp);
+		GradientDrawable hBg = new GradientDrawable();
+		hBg.setColor(Color.parseColor("#64748B"));
+		hBg.setCornerRadius(99f);
+		handle.setBackground(hBg);
+		root.addView(handle);
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText("Tentang akun");
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
+		tvTitle.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		root.addView(tvTitle);
+
+		TextView tvSubName = new TextView(this);
+		tvSubName.setText(loadedName);
+		tvSubName.setTextColor(Color.parseColor("#CBD5E1"));
+		tvSubName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		tvSubName.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+		LinearLayout.LayoutParams snLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		snLp.topMargin = (int) (4 * d);
+		snLp.bottomMargin = (int) (18 * d);
+		tvSubName.setLayoutParams(snLp);
+		root.addView(tvSubName);
+
+		long joinedMs = 0L;
+		boolean isDonatur = false;
+		boolean isPrivate = false;
+		if (latestSnapshot != null) {
+			joinedMs = parseLongVal(latestSnapshot.child("createdAt").getValue());
+			if (joinedMs <= 0L) joinedMs = parseLongVal(latestSnapshot.child("joinedAt").getValue());
+			if (joinedMs <= 0L) joinedMs = parseLongVal(latestSnapshot.child("registeredAt").getValue());
+			if (joinedMs <= 0L) joinedMs = parseLongVal(latestSnapshot.child("updatedAt").getValue());
+			isDonatur = Boolean.TRUE.equals(latestSnapshot.child("isDonatur").getValue(Boolean.class));
+			isPrivate = Boolean.TRUE.equals(latestSnapshot.child("isPrivate").getValue(Boolean.class));
+		}
+		String joinedStr = "-";
+		if (joinedMs > 0L) {
+			java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("MMM yyyy", new Locale("id", "ID"));
+			sdf.setTimeZone(java.util.TimeZone.getTimeZone("Asia/Jakarta"));
+			joinedStr = sdf.format(new java.util.Date(joinedMs));
+		}
+		String handleVal = !loadedUsername.isEmpty() ? loadedUsername : targetUserKey;
+		String accountTypeStr = isPrivate ? "Privat" : "Publik";
+		String membershipStr = isDonatur ? "Donatur" : "Pengguna gratis";
+
+		root.addView(buildAboutRow(android.R.drawable.ic_menu_my_calendar, "Bergabung", joinedStr, d));
+		root.addView(buildAboutRow(android.R.drawable.ic_dialog_email, "Username", handleVal, d));
+		root.addView(buildAboutRow(android.R.drawable.ic_lock_idle_lock, "Jenis akun", accountTypeStr, d));
+		root.addView(buildAboutRow(android.R.drawable.btn_star_big_off, "Keanggotaan", membershipStr, d));
+
 		sheet.setContentView(root);
+		if (sheet.getWindow() != null) {
+			sheet.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+		}
 		sheet.setOnShowListener(new DialogInterface.OnShowListener() {
 			@Override
 			public void onShow(DialogInterface dialog) {
 				View bs = sheet.findViewById(com.google.android.material.R.id.design_bottom_sheet);
-				if (bs != null) bs.setBackgroundColor(Color.TRANSPARENT);
+				if (bs != null) {
+					bs.setBackground(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+					if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+						bs.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.TRANSPARENT));
+						bs.setElevation(0f);
+					}
+					bs.setPadding(0, 0, 0, 0);
+				}
 			}
 		});
 		sheet.show();
+	}
+
+	private LinearLayout buildAboutRow(int iconRes, String label, String value, float d) {
+		LinearLayout row = new LinearLayout(this);
+		row.setOrientation(LinearLayout.HORIZONTAL);
+		row.setGravity(Gravity.CENTER_VERTICAL);
+		LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		rLp.bottomMargin = (int) (18 * d);
+		row.setLayoutParams(rLp);
+
+		ImageView iv = new ImageView(this);
+		LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams((int) (22 * d), (int) (22 * d));
+		iLp.rightMargin = (int) (16 * d);
+		iv.setLayoutParams(iLp);
+		iv.setImageResource(iconRes);
+		iv.setColorFilter(Color.parseColor("#E2E8F0"), PorterDuff.Mode.SRC_IN);
+		row.addView(iv);
+
+		LinearLayout col = new LinearLayout(this);
+		col.setOrientation(LinearLayout.VERTICAL);
+
+		TextView tvLabel = new TextView(this);
+		tvLabel.setText(label);
+		tvLabel.setTextColor(Color.parseColor("#94A3B8"));
+		tvLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		tvLabel.setTypeface(FontHelper.getRegular(this), Typeface.NORMAL);
+
+		TextView tvVal = new TextView(this);
+		tvVal.setText(value);
+		tvVal.setTextColor(Color.WHITE);
+		tvVal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
+		tvVal.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		LinearLayout.LayoutParams vLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		vLp.topMargin = (int) (2 * d);
+		tvVal.setLayoutParams(vLp);
+
+		col.addView(tvLabel);
+		col.addView(tvVal);
+		row.addView(col);
+		return row;
 	}
 
 	private android.graphics.drawable.Drawable createCopyIconDrawable(final float d, final int color) {
