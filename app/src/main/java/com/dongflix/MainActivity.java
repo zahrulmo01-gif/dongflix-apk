@@ -6525,6 +6525,48 @@ public class MainActivity extends AppCompatActivity {
 
 	private void setupChatGlobalTicker() {
 		layoutChatTicker = findViewById(R.id.layout_chat_global_ticker);
+		View recapCard = findViewById(R.id.layout_yearly_recap_card);
+		if (recapCard != null) {
+			float rd = getResources().getDisplayMetrics().density;
+			int yr = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR);
+			GradientDrawable rcBg = new GradientDrawable(
+				GradientDrawable.Orientation.LEFT_RIGHT,
+				new int[]{Color.parseColor("#111D38"), Color.parseColor("#1C1A3E")}
+			);
+			rcBg.setCornerRadius(16 * rd);
+			rcBg.setStroke(Math.max(1, (int) rd), Color.parseColor("#3860A5FA"));
+			recapCard.setBackground(rcBg);
+
+			TextView tvYrBadge = findViewById(R.id.tv_recap_year_badge);
+			if (tvYrBadge != null) {
+				tvYrBadge.setText(String.valueOf(yr % 100));
+				GradientDrawable ybBg = new GradientDrawable(
+					GradientDrawable.Orientation.TL_BR,
+					new int[]{Color.parseColor("#3B82F6"), Color.parseColor("#8B5CF6")}
+				);
+				ybBg.setCornerRadius(12 * rd);
+				tvYrBadge.setBackground(ybBg);
+				tvYrBadge.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+			}
+			TextView tvRcTitle = findViewById(R.id.tv_recap_card_title);
+			if (tvRcTitle != null) {
+				tvRcTitle.setText("Rekap Donghua " + yr);
+				tvRcTitle.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+			}
+			TextView tvRcSub = findViewById(R.id.tv_recap_card_sub);
+			if (tvRcSub != null) {
+				tvRcSub.setTypeface(FontHelper.getRegular(this));
+			}
+			recapCard.setOnClickListener(new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					Intent i = new Intent(MainActivity.this, RecapActivity.class);
+					i.putExtra("display_name", currentDisplayName);
+					i.putExtra("photo_url", currentPhotoUrl);
+					i.putExtra("user_key", currentUserKey);
+					startActivity(i);
+				}
+			});
+		}
 		chatTickerSlot = findViewById(R.id.chat_ticker_slot);
 		imgChatTickerIcon = findViewById(R.id.img_chat_ticker_icon);
 		imgChatTickerAvatar = findViewById(R.id.img_chat_ticker_avatar);
@@ -6622,7 +6664,7 @@ public class MainActivity extends AppCompatActivity {
 							String stickerUrl = "";
 							Object sObj = child.child("stickerUrl").getValue();
 							if (sObj != null) stickerUrl = String.valueOf(sObj).trim();
-							if (text.isEmpty() && !stickerUrl.isEmpty()) text = "[Stiker]";
+							if (text.isEmpty() && !stickerUrl.isEmpty()) text = "Stiker";
 							if (text.isEmpty()) continue;
 							String photo = "";
 							Object pObj = child.child("photoURL").getValue();

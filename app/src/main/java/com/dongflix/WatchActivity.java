@@ -380,7 +380,12 @@ public class WatchActivity extends AppCompatActivity {
 		if (low.contains("ok.ru") || low.contains("odnoklassniki") || low.equals("ok") || low.startsWith("ok ")) {
 			return "DF Server";
 		}
-		return rawName.trim();
+		String cleaned = rawName.trim()
+			.replaceAll("(?i)\\s*[\\[(]\\s*ads\\s*[\\])]", "")
+			.replaceAll("(?i)\\bads\\b", "")
+			.replaceAll("\\s{2,}", " ")
+			.trim();
+		return cleaned.isEmpty() ? "DF Server" : cleaned;
 	}
 
 	private Drawable createUiIconDrawable(final int iconType, final int color, final float strokePx) {

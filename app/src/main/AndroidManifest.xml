@@ -211,6 +211,10 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
+            android:name=".RecapActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity
             android:name=".EditProfileActivity"
             android:exported="false"
             android:screenOrientation="portrait"
