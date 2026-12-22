@@ -798,70 +798,16 @@ public class DongflixStickerPanelHelper {
 				btnCreate.setAlpha(0.7f);
 				try {
 					boolean hasTextOverlay = tvOverlay.getVisibility() == View.VISIBLE && tvOverlay.getText() != null && tvOverlay.getText().length() > 0;
-					boolean alreadyGif = "image/gif".equalsIgnoreCase(rawMime);
-					final android.graphics.drawable.Drawable curDr = ivPreview.getDrawable();
-					boolean isLiveAnimatable = (curDr instanceof android.graphics.drawable.Animatable) && !alreadyGif;
-
-					if (isLiveAnimatable) {
-						// Capture 10 live frames directly from the animating preview and encode as looping GIF89a
-						btnCreate.setText("Mengonversi ke GIF...");
-						final ArrayList<Bitmap> captured = new ArrayList<>();
-						final android.os.Handler capHandler = new android.os.Handler(android.os.Looper.getMainLooper());
-						final Runnable capTask = new Runnable() {
-							@Override public void run() {
-								if (activity.isFinishing() || activity.isDestroyed()) return;
-								try {
-									previewFrame.setBackground(null);
-									Bitmap raw = Bitmap.createBitmap(previewFrame.getWidth(), previewFrame.getHeight(), Bitmap.Config.ARGB_8888);
-									Canvas c = new Canvas(raw);
-									previewFrame.draw(c);
-									previewFrame.setBackground(pfBg);
-									float sc = Math.min(200f / raw.getWidth(), 200f / raw.getHeight());
-									int nw = Math.max(1, Math.round(raw.getWidth() * sc));
-									int nh = Math.max(1, Math.round(raw.getHeight() * sc));
-									captured.add(Bitmap.createScaledBitmap(raw, nw, nh, true));
-								} catch (Exception ignored) {}
-								if (captured.size() < 10) {
-									capHandler.postDelayed(this, 110L);
-								} else {
-									btnCreate.setText("Mengunggah...");
-									new Thread(new Runnable() {
-										@Override public void run() {
-											try {
-												final File gifTmp = new File(activity.getCacheDir(), "sticker_cap_" + System.currentTimeMillis() + ".gif");
-												writeLoopingGif(captured, 11, gifTmp);
-												activity.runOnUiThread(new Runnable() {
-													@Override public void run() {
-														uploadStickerFile(activity, Uri.fromFile(gifTmp), "image/gif", "gif", name, tag, dlg, uploading, btnCreate, onCreated);
-													}
-												});
-											} catch (Exception e) {
-												activity.runOnUiThread(new Runnable() {
-													@Override public void run() {
-														uploading[0] = false;
-														btnCreate.setText("Buat stiker");
-														btnCreate.setAlpha(1f);
-														DongflixToast.show(activity, "Gagal konversi GIF");
-													}
-												});
-											}
-										}
-									}).start();
-								}
-							}
-						};
-						capHandler.post(capTask);
-						return;
-					}
-
-					boolean keepAnimatedOriginal = alreadyGif && !cutoutOn[0] && !hasTextOverlay;
+					boolean keepAnimatedOriginal = isAnimatedUpload && !cutoutOn[0] && !hasTextOverlay;
 					final Uri uploadUri;
 					final String uploadMime;
 					final String uploadExt;
 					if (keepAnimatedOriginal) {
+						// Upload original animated file directly (GIF or WebP) so it never turns blank on software Canvas capture
 						uploadUri = effectiveUri;
-						uploadMime = "image/gif";
-						uploadExt = "gif";
+						boolean isGif = rawMime != null && rawMime.toLowerCase(Locale.US).contains("gif");
+						uploadMime = isGif ? "image/gif" : "image/webp";
+						uploadExt = isGif ? "gif" : "webp";
 					} else {
 						// Capture exact preview frame (crop/zoom/pan + cutout + dragged/scaled text)
 						previewFrame.setBackground(null);

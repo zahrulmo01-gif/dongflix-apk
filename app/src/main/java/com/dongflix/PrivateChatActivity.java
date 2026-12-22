@@ -60,6 +60,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 	private DongflixStickerPanelHelper.StickerPanel stickerPanel;
 
 	private LinearLayout inboxContainer;
+	private FrameLayout threadWrapper;
 	private LinearLayout threadContainer;
 	private RecyclerView rvInbox;
 	private TextView tvInboxEmpty;
@@ -442,9 +443,21 @@ public class PrivateChatActivity extends AppCompatActivity {
 		inboxContainer.addView(tvInboxEmpty, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
 		// 2. THREAD VIEW (Chat Global-like UI, tanpa banner)
+		// Wrap with fixed full-screen-height ImageView so keyboard never squishes the wallpaper
+		threadWrapper = new FrameLayout(this);
+		ImageView ivWallpaper = new ImageView(this);
+		ivWallpaper.setImageResource(R.drawable.bg_chat_doodle);
+		ivWallpaper.setScaleType(ImageView.ScaleType.CENTER_CROP);
+		int fullScreenH = getResources().getDisplayMetrics().heightPixels;
+		threadWrapper.addView(ivWallpaper, new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, fullScreenH, Gravity.TOP
+		));
 		threadContainer = new LinearLayout(this);
 		threadContainer.setOrientation(LinearLayout.VERTICAL);
-		threadContainer.setBackgroundResource(R.drawable.bg_chat_doodle);
+		threadContainer.setBackgroundColor(Color.TRANSPARENT);
+		threadWrapper.addView(threadContainer, new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+		));
 
 		LinearLayout threadTop = new LinearLayout(this);
 		threadTopNormal = threadTop;
@@ -778,7 +791,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 		threadContainer.addView(stickerPanel.root);
 
 		root.addView(inboxContainer, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-		root.addView(threadContainer, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		root.addView(threadWrapper, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 		setContentView(root);
 		updateModeVisibility();
 	}
@@ -796,25 +809,25 @@ public class PrivateChatActivity extends AppCompatActivity {
 				inboxContainer.setVisibility(View.VISIBLE);
 				inboxContainer.setTranslationX(-w * 0.25f);
 				inboxContainer.animate().translationX(0f).setDuration(220L).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-				threadContainer.animate().translationX(w).setDuration(220L).setInterpolator(new android.view.animation.DecelerateInterpolator())
+				threadWrapper.animate().translationX(w).setDuration(220L).setInterpolator(new android.view.animation.DecelerateInterpolator())
 					.withEndAction(new Runnable() {
 						@Override public void run() {
-							threadContainer.setVisibility(View.GONE);
-							threadContainer.setTranslationX(0f);
+							threadWrapper.setVisibility(View.GONE);
+							threadWrapper.setTranslationX(0f);
 						}
 					}).start();
 			} else {
 				inboxContainer.setVisibility(View.VISIBLE);
-				threadContainer.setVisibility(View.GONE);
+				threadWrapper.setVisibility(View.GONE);
 			}
 			renderInbox();
 		} else {
 			shouldForceScrollThread = true;
 			if (!wasThreadVisible && inboxContainer.getVisibility() == View.VISIBLE) {
 				wasThreadVisible = true;
-				threadContainer.setVisibility(View.VISIBLE);
-				threadContainer.setTranslationX(w);
-				threadContainer.animate().translationX(0f).setDuration(240L).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+				threadWrapper.setVisibility(View.VISIBLE);
+				threadWrapper.setTranslationX(w);
+				threadWrapper.animate().translationX(0f).setDuration(240L).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
 				inboxContainer.animate().translationX(-w * 0.25f).setDuration(240L).setInterpolator(new android.view.animation.DecelerateInterpolator())
 					.withEndAction(new Runnable() {
 						@Override public void run() {
@@ -827,7 +840,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 			} else {
 				wasThreadVisible = true;
 				inboxContainer.setVisibility(View.GONE);
-				threadContainer.setVisibility(View.VISIBLE);
+				threadWrapper.setVisibility(View.VISIBLE);
 			}
 			updateThreadHeader();
 			renderThread();
@@ -1095,15 +1108,10 @@ public class PrivateChatActivity extends AppCompatActivity {
 				col.setOrientation(LinearLayout.VERTICAL);
 				col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-				LinearLayout nameRow = new LinearLayout(parent.getContext());
-				nameRow.setOrientation(LinearLayout.HORIZONTAL);
-				nameRow.setGravity(Gravity.CENTER_VERTICAL);
-				nameRow.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
 				LinearLayout nameWrap = new LinearLayout(parent.getContext());
 				nameWrap.setOrientation(LinearLayout.HORIZONTAL);
 				nameWrap.setGravity(Gravity.CENTER_VERTICAL);
-				nameWrap.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+				nameWrap.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
 				TextView t1 = new TextView(parent.getContext());
 				t1.setId(android.R.id.text1);
@@ -1114,37 +1122,44 @@ public class PrivateChatActivity extends AppCompatActivity {
 				t1.setMaxLines(1);
 				t1.setEllipsize(TextUtils.TruncateAt.END);
 				nameWrap.addView(t1);
-				nameRow.addView(nameWrap);
+				col.addView(nameWrap);
 
-				TextView tvInboxTime = new TextView(parent.getContext());
-				tvInboxTime.setTag("inbox_time");
-				tvInboxTime.setTextColor(Color.parseColor("#64748B"));
-				tvInboxTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-				LinearLayout.LayoutParams tmLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-				tmLp.leftMargin = (int) (8 * d);
-				tvInboxTime.setLayoutParams(tmLp);
-				nameRow.addView(tvInboxTime);
-
-				col.addView(nameRow);
 				TextView t2 = new TextView(parent.getContext());
 				t2.setId(android.R.id.text2);
 				t2.setTextColor(Color.parseColor("#94A3B8"));
 				t2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
 				t2.setMaxLines(1);
 				t2.setEllipsize(TextUtils.TruncateAt.END);
+				LinearLayout.LayoutParams t2Lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+				t2Lp.topMargin = (int) (3.5f * d);
+				t2.setLayoutParams(t2Lp);
 				col.addView(t2);
 				row.addView(col);
 
-				LinearLayout rightMeta = new LinearLayout(parent.getContext());
-				rightMeta.setOrientation(LinearLayout.HORIZONTAL);
-				rightMeta.setGravity(Gravity.CENTER_VERTICAL);
+				LinearLayout rightCol = new LinearLayout(parent.getContext());
+				rightCol.setOrientation(LinearLayout.VERTICAL);
+				rightCol.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
 				LinearLayout.LayoutParams rmLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 				rmLp.leftMargin = (int) (8 * d);
-				rightMeta.setLayoutParams(rmLp);
+				rightCol.setLayoutParams(rmLp);
+
+				TextView tvInboxTime = new TextView(parent.getContext());
+				tvInboxTime.setTag("inbox_time");
+				tvInboxTime.setTextColor(Color.parseColor("#64748B"));
+				tvInboxTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+				tvInboxTime.setGravity(Gravity.END);
+				rightCol.addView(tvInboxTime);
+
+				LinearLayout rightMeta = new LinearLayout(parent.getContext());
+				rightMeta.setOrientation(LinearLayout.HORIZONTAL);
+				rightMeta.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+				LinearLayout.LayoutParams metaLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+				metaLp.topMargin = (int) (4 * d);
+				rightMeta.setLayoutParams(metaLp);
 
 				ImageView ivPin = new ImageView(parent.getContext());
 				ivPin.setTag("pin_icon");
-				LinearLayout.LayoutParams pinLp = new LinearLayout.LayoutParams((int) (16 * d), (int) (16 * d));
+				LinearLayout.LayoutParams pinLp = new LinearLayout.LayoutParams((int) (15 * d), (int) (15 * d));
 				ivPin.setLayoutParams(pinLp);
 				ivPin.setImageResource(R.drawable.ic_pin);
 				ivPin.setColorFilter(Color.parseColor("#94A3B8"), PorterDuff.Mode.SRC_IN);
@@ -1169,7 +1184,8 @@ public class PrivateChatActivity extends AppCompatActivity {
 				tvUnread.setVisibility(View.GONE);
 				rightMeta.addView(tvUnread);
 
-				row.addView(rightMeta);
+				rightCol.addView(rightMeta);
+				row.addView(rightCol);
 				return new RecyclerView.ViewHolder(row) {};
 			}
 
