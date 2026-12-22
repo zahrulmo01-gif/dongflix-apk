@@ -102,6 +102,9 @@ public class PrivateChatActivity extends AppCompatActivity {
 	private String activeTypingPairKey = "";
 	private com.google.firebase.database.DatabaseReference activePeerTypingRef;
 	private ValueEventListener activePeerTypingListener;
+	private final HashSet<String> inboxTypingPeers = new HashSet<>();
+	private final HashMap<String, com.google.firebase.database.DatabaseReference> inboxTypingRefs = new HashMap<>();
+	private final HashMap<String, ValueEventListener> inboxTypingListeners = new HashMap<>();
 	private android.view.ViewTreeObserver.OnGlobalLayoutListener keyboardLayoutListener;
 	private FrameLayout rootLayout;
 
@@ -195,6 +198,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 	protected void onDestroy() {
 		updateMyTypingState(false);
 		detachPeerTypingListener();
+		clearInboxTypingListeners();
 		stopTypingAnimation();
 		if (rootLayout != null && keyboardLayoutListener != null) {
 			rootLayout.getViewTreeObserver().removeOnGlobalLayoutListener(keyboardLayoutListener);
@@ -459,11 +463,13 @@ public class PrivateChatActivity extends AppCompatActivity {
 		rvThread.setClipToPadding(false);
 		threadContainer.addView(rvThread, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-		// Typing indicator bubble (••••• waving animation)
+		// Typing indicator bubble (••• waving animation)
 		typingBubbleRow = new LinearLayout(this);
 		typingBubbleRow.setOrientation(LinearLayout.HORIZONTAL);
 		typingBubbleRow.setGravity(Gravity.CENTER_VERTICAL);
-		typingBubbleRow.setPadding((int) (12 * d), (int) (4 * d), (int) (12 * d), (int) (6 * d));
+		typingBubbleRow.setClipChildren(false);
+		typingBubbleRow.setClipToPadding(false);
+		typingBubbleRow.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
 		typingBubbleRow.setVisibility(View.GONE);
 
 		ivTypingAvatar = new ImageView(this);
@@ -481,18 +487,19 @@ public class PrivateChatActivity extends AppCompatActivity {
 		LinearLayout typingBubble = new LinearLayout(this);
 		typingBubble.setOrientation(LinearLayout.HORIZONTAL);
 		typingBubble.setGravity(Gravity.CENTER_VERTICAL);
-		typingBubble.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
+		typingBubble.setClipChildren(false);
+		typingBubble.setClipToPadding(false);
+		typingBubble.setPadding((int) (14 * d), (int) (15 * d), (int) (14 * d), (int) (13 * d));
 		GradientDrawable typBg = new GradientDrawable();
 		typBg.setColor(Color.parseColor("#1B2030"));
 		float tr = 18 * d;
 		typBg.setCornerRadii(new float[]{tr, tr, tr, tr, tr, tr, 4 * d, 4 * d});
-		typBg.setStroke((int) (1 * d), Color.parseColor("#2E374D"));
 		typingBubble.setBackground(typBg);
-		for (int di = 0; di < 5; di++) {
+		for (int di = 0; di < 3; di++) {
 			View dot = new View(this);
-			int ds = (int) (6 * d);
+			int ds = (int) (6.5f * d);
 			LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(ds, ds);
-			if (di > 0) dlp.leftMargin = (int) (5 * d);
+			if (di > 0) dlp.leftMargin = (int) (5.5f * d);
 			dot.setLayoutParams(dlp);
 			GradientDrawable dbg = new GradientDrawable();
 			dbg.setShape(GradientDrawable.OVAL);
@@ -500,10 +507,10 @@ public class PrivateChatActivity extends AppCompatActivity {
 			dot.setBackground(dbg);
 			typingBubble.addView(dot);
 
-			android.animation.ObjectAnimator anim = android.animation.ObjectAnimator.ofFloat(dot, "translationY", 0f, -5.5f * d, 0f);
-			anim.setDuration(700L);
+			android.animation.ObjectAnimator anim = android.animation.ObjectAnimator.ofFloat(dot, "translationY", 1f * d, -4f * d, 1f * d);
+			anim.setDuration(680L);
 			anim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-			anim.setStartDelay(di * 110L);
+			anim.setStartDelay(di * 130L);
 			anim.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
 			typingAnimators.add(anim);
 		}
@@ -827,19 +834,26 @@ public class PrivateChatActivity extends AppCompatActivity {
 			? etSearchInbox.getText().toString().trim().toLowerCase(Locale.US) : "";
 
 		final ArrayList<String[]> items = new ArrayList<>();
+		final HashMap<String, Integer> unreadCounts = new HashMap<>();
 		LinkedHashMap<String, HashMap<String, Object>> convos = new LinkedHashMap<>();
 		for (HashMap<String, Object> m : allMessages) {
 			String s = safeStr(m, "sender_email", "").trim().toLowerCase(Locale.US);
 			String r = safeStr(m, "receiver_email", "").trim().toLowerCase(Locale.US);
 			String peer = s.equals(myEmail) ? r : s;
-			if (!peer.isEmpty() && !peer.equals(myEmail) && !convos.containsKey(peer)) {
-				convos.put(peer, m);
+			if (!peer.isEmpty() && !peer.equals(myEmail)) {
+				if (!convos.containsKey(peer)) convos.put(peer, m);
+				if (s.equals(peer) && r.equals(myEmail) && !"true".equalsIgnoreCase(safeStr(m, "is_read", ""))) {
+					Integer cur = unreadCounts.get(peer);
+					unreadCounts.put(peer, (cur == null ? 0 : cur) + 1);
+				}
 			}
 		}
+		final ArrayList<String> activeInboxPeers = new ArrayList<>();
 		for (String peer : convos.keySet()) {
 			if (deletedPeers.contains(peer)) continue;
 			boolean isArch = archivedPeers.contains(peer);
 			if (isViewingArchived != isArch) continue;
+			activeInboxPeers.add(peer);
 			resolveProfile(peer, new Runnable() {
 				@Override public void run() { if (rvInbox.getAdapter() != null) rvInbox.getAdapter().notifyDataSetChanged(); }
 			});
@@ -851,6 +865,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 			}
 			items.add(new String[]{peer, info[0], lastMsg, info[1]});
 		}
+		syncInboxTypingListeners(activeInboxPeers);
 		// Pinned conversation always stays at top
 		java.util.Collections.sort(items, new java.util.Comparator<String[]>() {
 			@Override public int compare(String[] a, String[] b) {
@@ -861,6 +876,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 			}
 		});
 
+		final int badgeColor = ThemeAccentHelper.getPrimaryColor(this);
 		rvInbox.setAdapter(new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 			@NonNull @Override
 			public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -906,15 +922,41 @@ public class PrivateChatActivity extends AppCompatActivity {
 				col.addView(t2);
 				row.addView(col);
 
+				LinearLayout rightMeta = new LinearLayout(parent.getContext());
+				rightMeta.setOrientation(LinearLayout.HORIZONTAL);
+				rightMeta.setGravity(Gravity.CENTER_VERTICAL);
+				LinearLayout.LayoutParams rmLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+				rmLp.leftMargin = (int) (8 * d);
+				rightMeta.setLayoutParams(rmLp);
+
 				ImageView ivPin = new ImageView(parent.getContext());
 				ivPin.setTag("pin_icon");
 				LinearLayout.LayoutParams pinLp = new LinearLayout.LayoutParams((int) (16 * d), (int) (16 * d));
-				pinLp.leftMargin = (int) (8 * d);
 				ivPin.setLayoutParams(pinLp);
 				ivPin.setImageResource(R.drawable.ic_pin);
 				ivPin.setColorFilter(Color.parseColor("#94A3B8"), PorterDuff.Mode.SRC_IN);
 				ivPin.setVisibility(View.GONE);
-				row.addView(ivPin);
+				rightMeta.addView(ivPin);
+
+				TextView tvUnread = new TextView(parent.getContext());
+				tvUnread.setTag("unread_badge");
+				tvUnread.setTextColor(Color.WHITE);
+				tvUnread.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+				tvUnread.setTypeface(null, Typeface.BOLD);
+				tvUnread.setGravity(Gravity.CENTER);
+				tvUnread.setMinWidth((int) (20 * d));
+				tvUnread.setPadding((int) (6 * d), (int) (2 * d), (int) (6 * d), (int) (2 * d));
+				GradientDrawable uBg = new GradientDrawable();
+				uBg.setColor(badgeColor);
+				uBg.setCornerRadius(999f);
+				tvUnread.setBackground(uBg);
+				LinearLayout.LayoutParams ubLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (int) (20 * d));
+				ubLp.leftMargin = (int) (6 * d);
+				tvUnread.setLayoutParams(ubLp);
+				tvUnread.setVisibility(View.GONE);
+				rightMeta.addView(tvUnread);
+
+				row.addView(rightMeta);
 				return new RecyclerView.ViewHolder(row) {};
 			}
 
@@ -926,11 +968,28 @@ public class PrivateChatActivity extends AppCompatActivity {
 				TextView t1 = holder.itemView.findViewById(android.R.id.text1);
 				TextView t2 = holder.itemView.findViewById(android.R.id.text2);
 				ImageView ivPin = holder.itemView.findViewWithTag("pin_icon");
+				TextView tvUnread = holder.itemView.findViewWithTag("unread_badge");
 				t1.setText(live[0]);
 				if (ivPin != null) ivPin.setVisibility(pinnedPeers.contains(it[0]) ? View.VISIBLE : View.GONE);
-				String previewTxt = it[2];
-				if (previewTxt.startsWith("[FLIIX_SHARE:")) previewTxt = "Membagikan video Fliix";
-				t2.setText(previewTxt);
+				Integer uCountObj = unreadCounts.get(it[0]);
+				int uCount = uCountObj == null ? 0 : uCountObj;
+				if (tvUnread != null) {
+					if (uCount > 0) {
+						tvUnread.setText(uCount > 99 ? "99+" : String.valueOf(uCount));
+						tvUnread.setVisibility(View.VISIBLE);
+					} else {
+						tvUnread.setVisibility(View.GONE);
+					}
+				}
+				if (inboxTypingPeers.contains(it[0])) {
+					t2.setText("Mengetik...");
+					t2.setTextColor(Color.parseColor("#38BDF8"));
+				} else {
+					String previewTxt = it[2];
+					if (previewTxt.startsWith("[FLIIX_SHARE:")) previewTxt = "Membagikan video Fliix";
+					t2.setText(previewTxt);
+					t2.setTextColor(Color.parseColor("#94A3B8"));
+				}
 				String av = !live[1].isEmpty() ? live[1] : it[3];
 				if (!av.isEmpty()) Glide.with(PrivateChatActivity.this).load(av).circleCrop().into(iv);
 				else iv.setImageDrawable(createInitialsDrawable(live[0], d));
@@ -1116,7 +1175,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 
 					ImageView ivTick = new ImageView(parent.getContext());
 					ivTick.setTag("msg_tick");
-					LinearLayout.LayoutParams tkLp = new LinearLayout.LayoutParams((int) (16 * d), (int) (16 * d));
+					LinearLayout.LayoutParams tkLp = new LinearLayout.LayoutParams((int) (18 * d), (int) (18 * d));
 					tkLp.leftMargin = (int) (4 * d);
 					ivTick.setLayoutParams(tkLp);
 					ivTick.setImageResource(R.drawable.ic_check);
@@ -1174,7 +1233,6 @@ public class PrivateChatActivity extends AppCompatActivity {
 						bg.setStroke((int) (1 * d), Color.parseColor("#33FFFFFF"));
 					} else {
 						bg.setCornerRadii(new float[]{r, r, r, r, r, r, tail, tail});
-						bg.setStroke((int) (1 * d), Color.parseColor("#2E374D"));
 					}
 					bubbleCol.setBackground(bg);
 
@@ -1694,6 +1752,52 @@ public class PrivateChatActivity extends AppCompatActivity {
 		}
 		activePeerTypingRef = null;
 		activePeerTypingListener = null;
+	}
+
+	private void syncInboxTypingListeners(ArrayList<String> peers) {
+		if (myEmail.isEmpty()) return;
+		HashSet<String> keep = new HashSet<>(peers);
+		ArrayList<String> toRemove = new ArrayList<>();
+		for (String existing : inboxTypingRefs.keySet()) {
+			if (!keep.contains(existing)) toRemove.add(existing);
+		}
+		for (String rem : toRemove) {
+			com.google.firebase.database.DatabaseReference r = inboxTypingRefs.remove(rem);
+			ValueEventListener l = inboxTypingListeners.remove(rem);
+			if (r != null && l != null) r.removeEventListener(l);
+			inboxTypingPeers.remove(rem);
+		}
+		for (final String p : peers) {
+			if (inboxTypingRefs.containsKey(p)) continue;
+			String pair = buildTypingPairKey(myEmail, p);
+			com.google.firebase.database.DatabaseReference ref = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+				.getReference("private_chat_typing").child(pair).child(p.replace(".", ","));
+			ValueEventListener listener = new ValueEventListener() {
+				@Override public void onDataChange(@NonNull DataSnapshot snap) {
+					if (isFinishing() || isDestroyed()) return;
+					boolean typingNow = snap.exists() && snap.getValue() != null;
+					boolean changed = typingNow ? inboxTypingPeers.add(p) : inboxTypingPeers.remove(p);
+					if (changed && peerEmail.isEmpty() && rvInbox != null && rvInbox.getAdapter() != null) {
+						rvInbox.getAdapter().notifyDataSetChanged();
+					}
+				}
+				@Override public void onCancelled(@NonNull DatabaseError error) {}
+			};
+			inboxTypingRefs.put(p, ref);
+			inboxTypingListeners.put(p, listener);
+			ref.addValueEventListener(listener);
+		}
+	}
+
+	private void clearInboxTypingListeners() {
+		for (String p : inboxTypingRefs.keySet()) {
+			com.google.firebase.database.DatabaseReference r = inboxTypingRefs.get(p);
+			ValueEventListener l = inboxTypingListeners.get(p);
+			if (r != null && l != null) r.removeEventListener(l);
+		}
+		inboxTypingRefs.clear();
+		inboxTypingListeners.clear();
+		inboxTypingPeers.clear();
 	}
 
 	private void showTypingBubble() {
