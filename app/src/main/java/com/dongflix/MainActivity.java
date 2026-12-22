@@ -330,10 +330,280 @@ public class MainActivity extends AppCompatActivity {
 			DongflixNotificationHelper.attachUnreadBadgeAndSystemPush(this, btnTopNotif);
 			DongflixNotificationHelper.refreshPrivateChatUnreadBadge(this, btnTopChat);
 			UpdateCheckerDialog.checkForUpdate(this);
+			scheduleNotifPermissionDialog();
 		} else {
 			MaintenanceGuard.markBlockedOnCreate(this);
 		}
 		handleExternalFeedIntent(getIntent());
+	}
+
+	private boolean hasShownNotifPermDialog = false;
+
+	private void scheduleNotifPermissionDialog() {
+		if (hasShownNotifPermDialog || isOfflineMode) return;
+		boolean enabled = androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled();
+		if (enabled) return;
+		hasShownNotifPermDialog = true;
+
+		new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+			@Override public void run() {
+				if (isFinishing() || isDestroyed()) return;
+				showNotifPermissionBottomSheet();
+			}
+		}, 900L);
+	}
+
+	private void showNotifPermissionBottomSheet() {
+		final float d = getResources().getDisplayMetrics().density;
+		final int accent = ThemeAccentHelper.getPrimaryColor(this);
+		final BottomSheetDialog dlg = new BottomSheetDialog(this);
+
+		LinearLayout root = new LinearLayout(this);
+		root.setOrientation(LinearLayout.VERTICAL);
+		root.setPadding((int) (20 * d), (int) (12 * d), (int) (20 * d), (int) (24 * d));
+		GradientDrawable bg = new GradientDrawable();
+		bg.setColor(Color.parseColor("#131722"));
+		bg.setCornerRadii(new float[]{22 * d, 22 * d, 22 * d, 22 * d, 0, 0, 0, 0});
+		root.setBackground(bg);
+
+		View handle = new View(this);
+		GradientDrawable hBg = new GradientDrawable();
+		hBg.setColor(Color.parseColor("#33FFFFFF"));
+		hBg.setCornerRadius(999f);
+		handle.setBackground(hBg);
+		LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams((int) (36 * d), (int) (4 * d));
+		hLp.gravity = Gravity.CENTER_HORIZONTAL;
+		hLp.bottomMargin = (int) (16 * d);
+		handle.setLayoutParams(hLp);
+		root.addView(handle);
+
+		LinearLayout titleRow = new LinearLayout(this);
+		titleRow.setOrientation(LinearLayout.HORIZONTAL);
+		titleRow.setGravity(Gravity.CENTER_VERTICAL);
+
+		ImageView ivBell = new ImageView(this);
+		int bRes = resolveNotificationDrawableRes();
+		ivBell.setImageResource(bRes);
+		ivBell.setColorFilter(Color.parseColor("#FACC15"), PorterDuff.Mode.SRC_IN);
+		LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams((int) (24 * d), (int) (24 * d));
+		bLp.rightMargin = (int) (10 * d);
+		ivBell.setLayoutParams(bLp);
+		titleRow.addView(ivBell);
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText("Aktifkan notifikasi?");
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+		tvTitle.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		titleRow.addView(tvTitle);
+		root.addView(titleRow);
+
+		TextView tvSub = new TextView(this);
+		tvSub.setText("Kamu belum mengizinkan notifikasi. Aktifkan biar nggak ketinggalan update episode & balasan.");
+		tvSub.setTextColor(Color.parseColor("#CBD5E1"));
+		tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		tvSub.setLineSpacing(2 * d, 1f);
+		LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		sLp.topMargin = (int) (8 * d);
+		sLp.bottomMargin = (int) (16 * d);
+		tvSub.setLayoutParams(sLp);
+		root.addView(tvSub);
+
+		LinearLayout rowCard = new LinearLayout(this);
+		rowCard.setOrientation(LinearLayout.HORIZONTAL);
+		rowCard.setGravity(Gravity.CENTER_VERTICAL);
+		rowCard.setPadding((int) (16 * d), (int) (14 * d), (int) (14 * d), (int) (14 * d));
+		GradientDrawable rcBg = new GradientDrawable();
+		rcBg.setColor(Color.parseColor("#1B2130"));
+		rcBg.setCornerRadius(14 * d);
+		rcBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1FFFFFFF"));
+		rowCard.setBackground(rcBg);
+
+		TextView tvRowLabel = new TextView(this);
+		tvRowLabel.setText("Notifikasi push");
+		tvRowLabel.setTextColor(Color.WHITE);
+		tvRowLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+		tvRowLabel.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+		tvRowLabel.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		rowCard.addView(tvRowLabel);
+
+		android.widget.Switch sw = new android.widget.Switch(this);
+		sw.setChecked(false);
+		sw.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				dlg.dismiss();
+				openAppNotificationSettings();
+			}
+		});
+		rowCard.addView(sw);
+		LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		rLp.bottomMargin = (int) (16 * d);
+		rowCard.setLayoutParams(rLp);
+		root.addView(rowCard);
+
+		TextView btnSettings = new TextView(this);
+		btnSettings.setText("Buka Pengaturan");
+		btnSettings.setTextColor(Color.WHITE);
+		btnSettings.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+		btnSettings.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		btnSettings.setGravity(Gravity.CENTER);
+		btnSettings.setPadding(0, (int) (14 * d), 0, (int) (14 * d));
+		GradientDrawable btnBg = new GradientDrawable();
+		btnBg.setColor(accent);
+		btnBg.setCornerRadius(14 * d);
+		btnSettings.setBackground(btnBg);
+		btnSettings.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				dlg.dismiss();
+				openAppNotificationSettings();
+			}
+		});
+		root.addView(btnSettings, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+		dlg.setContentView(root);
+		dlg.setOnShowListener(new DialogInterface.OnShowListener() {
+			@Override public void onShow(DialogInterface d1) {
+				View s = dlg.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+				if (s != null) s.setBackgroundColor(Color.TRANSPARENT);
+			}
+		});
+		dlg.show();
+	}
+
+	private void openAppNotificationSettings() {
+		try {
+			Intent i = new Intent();
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+				i.setAction(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+				i.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+			} else {
+				i.setAction(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+				i.setData(Uri.fromParts("package", getPackageName(), null));
+			}
+			startActivity(i);
+		} catch (Exception ignored) {}
+	}
+
+	private void bindPopularDongflixLandscape(RecyclerView rv, final ArrayList<HashMap<String, Object>> list) {
+		if (rv == null || list == null) return;
+		rv.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
+		final float d = getResources().getDisplayMetrics().density;
+		rv.setAdapter(new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+			@NonNull @Override
+			public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+				FrameLayout card = new FrameLayout(parent.getContext());
+				RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams((int) (228 * d), (int) (136 * d));
+				lp.rightMargin = (int) (12 * d);
+				card.setLayoutParams(lp);
+				GradientDrawable bg = new GradientDrawable();
+				bg.setColor(Color.parseColor("#161A24"));
+				bg.setCornerRadius(16 * d);
+				card.setBackground(bg);
+				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) card.setClipToOutline(true);
+
+				ImageView iv = new ImageView(parent.getContext());
+				iv.setTag("img");
+				iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+				card.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+				View scrim = new View(parent.getContext());
+				scrim.setBackground(new GradientDrawable(
+					GradientDrawable.Orientation.BOTTOM_TOP,
+					new int[]{Color.parseColor("#E6000000"), Color.parseColor("#66000000"), Color.TRANSPARENT}
+				));
+				card.addView(scrim, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (88 * d), Gravity.BOTTOM));
+
+				TextView tvBadge = new TextView(parent.getContext());
+				tvBadge.setTag("badge");
+				tvBadge.setText("Ongoing");
+				tvBadge.setTextColor(Color.WHITE);
+				tvBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+				tvBadge.setTypeface(FontHelper.getBold(parent.getContext()), Typeface.BOLD);
+				tvBadge.setPadding((int) (10 * d), (int) (4 * d), (int) (10 * d), (int) (4 * d));
+				GradientDrawable bBg = new GradientDrawable();
+				bBg.setColor(Color.parseColor("#732563EB"));
+				bBg.setCornerRadius(999f);
+				tvBadge.setBackground(bBg);
+				FrameLayout.LayoutParams bLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
+				bLp.leftMargin = (int) (10 * d);
+				bLp.topMargin = (int) (10 * d);
+				card.addView(tvBadge, bLp);
+
+				LinearLayout info = new LinearLayout(parent.getContext());
+				info.setOrientation(LinearLayout.VERTICAL);
+				info.setPadding((int) (12 * d), 0, (int) (12 * d), (int) (10 * d));
+				FrameLayout.LayoutParams iLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+				info.setLayoutParams(iLp);
+
+				TextView tvTitle = new TextView(parent.getContext());
+				tvTitle.setTag("title");
+				tvTitle.setTextColor(Color.WHITE);
+				tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+				tvTitle.setTypeface(FontHelper.getBold(parent.getContext()), Typeface.BOLD);
+				tvTitle.setMaxLines(1);
+				tvTitle.setEllipsize(TextUtils.TruncateAt.END);
+				info.addView(tvTitle);
+
+				TextView tvMeta = new TextView(parent.getContext());
+				tvMeta.setTag("meta");
+				tvMeta.setTextColor(Color.parseColor("#CBD5E1"));
+				tvMeta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+				tvMeta.setMaxLines(1);
+				tvMeta.setEllipsize(TextUtils.TruncateAt.END);
+				LinearLayout.LayoutParams mLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+				mLp.topMargin = (int) (2 * d);
+				info.addView(tvMeta, mLp);
+
+				card.addView(info);
+				return new RecyclerView.ViewHolder(card) {};
+			}
+
+			@Override public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int pos) {
+				final HashMap<String, Object> item = list.get(pos);
+				ImageView iv = holder.itemView.findViewWithTag("img");
+				TextView tvTitle = holder.itemView.findViewWithTag("title");
+				TextView tvMeta = holder.itemView.findViewWithTag("meta");
+				TextView tvBadge = holder.itemView.findViewWithTag("badge");
+
+				String title = safeStr(item, "title", "");
+				if (title.isEmpty()) title = safeStr(item, "name", "Donghua");
+				tvTitle.setText(title);
+
+				String status = safeStr(item, "status", "").trim();
+				if (status.isEmpty() || "donghua".equalsIgnoreCase(status)) status = "Ongoing";
+				tvBadge.setText(status);
+
+				String imgUrl = safeStr(item, "banner", "");
+				if (imgUrl.isEmpty()) imgUrl = safeStr(item, "poster", "");
+				if (imgUrl.isEmpty()) imgUrl = safeStr(item, "cover", "");
+				if (imgUrl.isEmpty()) imgUrl = safeStr(item, "thumbnail", "");
+				if (!imgUrl.isEmpty()) Glide.with(MainActivity.this).load(imgUrl).centerCrop().into(iv);
+
+				String ep = safeStr(item, "episode", "");
+				if (ep.isEmpty()) ep = safeStr(item, "latest_episode", "");
+				String slug = safeStr(item, "slug", "");
+				long views = 0L;
+				if (!slug.isEmpty()) {
+					String sk = slug.replaceAll("[.#$\\[\\]/]", "_");
+					Long vObj = viewsTotalMap.get(sk);
+					if (vObj != null) views = vObj;
+				}
+				String viewsTxt = views >= 1000000L
+					? String.format(Locale.US, "%.1fjt", views / 1000000.0).replace(".", ",")
+					: (views >= 1000L ? String.format(Locale.US, "%.1frb", views / 1000.0).replace(".", ",") : String.valueOf(views));
+				String meta = (!ep.isEmpty() ? ("Eps " + ep.replaceAll("[^0-9]", "") + " • ") : "") + viewsTxt + " ditonton";
+				tvMeta.setText(meta);
+
+				final String fSlug = slug;
+				holder.itemView.setOnClickListener(new View.OnClickListener() {
+					@Override public void onClick(View v) {
+						if (!fSlug.isEmpty()) openWatchBySlug(fSlug);
+					}
+				});
+			}
+
+			@Override public int getItemCount() { return list.size(); }
+		});
 	}
 
 	private String pendingOpenFliixPostId = "";
@@ -5963,7 +6233,7 @@ public class MainActivity extends AppCompatActivity {
 		ArrayList<HashMap<String, Object>> todaySlice = new ArrayList<>(todaySorted.subList(0, Math.min(8, todaySorted.size())));
 		ArrayList<HashMap<String, Object>> dongflixPopularSlice = new ArrayList<>(dongflixSorted.subList(0, Math.min(10, dongflixSorted.size())));
 		bindSectionLikePopularToday(recyclerPopular, todaySlice);
-		bindSectionLikePopularToday(recyclerPopularDongflix, dongflixPopularSlice);
+		bindPopularDongflixLandscape(recyclerPopularDongflix, dongflixPopularSlice);
 		if (recyclerSearchList != null && (inputSearch == null || inputSearch.getText().toString().trim().isEmpty())) {
 			recyclerSearchList.setAdapter(new ListPopularAdapter(dongflixPopularSlice));
 		}
@@ -6702,7 +6972,7 @@ public class MainActivity extends AppCompatActivity {
 					startHeroAutoSlider();
 				}
 				bindSectionLikePopularToday(recyclerPopular, listMap);
-				bindSectionLikePopularToday(recyclerPopularDongflix, listMap);
+				bindPopularDongflixLandscape(recyclerPopularDongflix, listMap);
 				populateCategorizedSections();
 				sortAndRenderPopularSections();
 				renderJelajahiGrid();
