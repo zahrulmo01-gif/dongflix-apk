@@ -116,7 +116,7 @@ public final class FeedStorageConfig {
 					String cleanExt = (ext == null || ext.trim().isEmpty()) ? "bin" : ext.trim().toLowerCase(Locale.US);
 					String contentType = (mimeType == null || mimeType.trim().isEmpty()) ? "application/octet-stream" : mimeType;
 					byte[] bytes;
-					if (contentType.startsWith("image/") && !contentType.contains("gif")) {
+					if (contentType.startsWith("image/") && !contentType.contains("gif") && !contentType.contains("webp")) {
 						bytes = compressImageBytes(context, fileUri);
 						cleanExt = "jpg";
 						contentType = "image/jpeg";
