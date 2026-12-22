@@ -1068,7 +1068,7 @@ public class ChatActivity extends AppCompatActivity {
 		ImageView imageIcon = new ImageView(this);
 		int imgIconSize = (int) (18 * d);
 		imageIcon.setLayoutParams(new FrameLayout.LayoutParams(imgIconSize, imgIconSize, Gravity.CENTER));
-		imageIcon.setImageResource(R.drawable.ic_image);
+		imageIcon.setImageResource(R.drawable.ic_set_banner_hide);
 		imageIcon.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
 		imageIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
 		imageBtn.addView(imageIcon);
@@ -3237,6 +3237,7 @@ public class ChatActivity extends AppCompatActivity {
 		if (sharedStickerPanel != null && sharedStickerPanel.isOpen()) {
 			sharedStickerPanel.hide();
 			if (stickerToggleIcon != null) stickerToggleIcon.setImageResource(R.drawable.ic_sticker);
+			ViewCompat.requestApplyInsets(chatRoot);
 			return;
 		}
 		super.onBackPressed();

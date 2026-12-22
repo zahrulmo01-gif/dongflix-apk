@@ -117,19 +117,49 @@ public class DongflixNotificationHelper {
 			@Override
 			public void onSuccess(java.util.ArrayList<java.util.HashMap<String, Object>> list) {
 				if (activity.isFinishing() || activity.isDestroyed()) return;
+				android.content.SharedPreferences dmSp = activity.getSharedPreferences("dongflix_dm_notif_prefs", Context.MODE_PRIVATE);
+				String seedKey = "dm_seeded_" + myEmail;
+				String idsKey = "dm_notified_ids_" + myEmail;
+				boolean alreadySeeded = dmSp.getBoolean(seedKey, false);
+				Set<String> notifiedIds = new HashSet<>(dmSp.getStringSet(idsKey, new HashSet<String>()));
+				boolean prefsChanged = false;
+
 				int unreadCount = 0;
 				if (list != null) {
 					for (java.util.HashMap<String, Object> m : list) {
+						Object idObj = m.get("id");
 						Object sObj = m.get("sender_email");
 						Object rObj = m.get("receiver_email");
 						Object irObj = m.get("is_read");
+						Object msgObj = m.get("message");
+						Object refObj = m.get("story_ref");
+						String id = idObj != null ? idObj.toString().trim() : "";
 						String s = sObj != null ? sObj.toString().trim().toLowerCase(Locale.US) : "";
 						String r = rObj != null ? rObj.toString().trim().toLowerCase(Locale.US) : "";
 						String isRead = irObj != null ? irObj.toString().trim() : "";
 						if (r.equals(myEmail) && !s.isEmpty() && !s.equals(myEmail) && !"true".equalsIgnoreCase(isRead)) {
 							unreadCount++;
+							if (!id.isEmpty() && !notifiedIds.contains(id)) {
+								notifiedIds.add(id);
+								prefsChanged = true;
+								if (alreadySeeded) {
+									String body = msgObj != null ? msgObj.toString().trim() : "";
+									String ref = refObj != null ? refObj.toString().trim() : "";
+									if (body.isEmpty() && ref.startsWith("http")) body = "Mengirim stiker";
+									else if (body.startsWith("[FLIIX_SHARE:")) body = "Membagikan video Fliix";
+									else if (body.isEmpty()) body = "Pesan baru";
+									String title = s.contains("@") ? s.substring(0, s.indexOf("@")) : s;
+									pushPrivateMessageNotification(activity, title, body, s, id.hashCode());
+								}
+							}
 						}
 					}
+				}
+				if (!alreadySeeded || prefsChanged) {
+					dmSp.edit()
+						.putBoolean(seedKey, true)
+						.putStringSet(idsKey, notifiedIds)
+						.apply();
 				}
 				if (unreadCount > 0) {
 					badgeView.setText(unreadCount >= 10 ? "9+" : String.valueOf(unreadCount));
@@ -142,6 +172,38 @@ public class DongflixNotificationHelper {
 			@Override
 			public void onError(String message) {}
 		});
+	}
+
+	private static void pushPrivateMessageNotification(Context context, String title, String message, String senderEmail, int notifId) {
+		if (context == null) return;
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+			&& context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+			return;
+		}
+		try {
+			NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+			if (nm == null) return;
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+				NotificationChannel ch = new NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH);
+				nm.createNotificationChannel(ch);
+			}
+			Intent intent = new Intent(context, PrivateChatActivity.class);
+			intent.putExtra("peer_email", senderEmail);
+			intent.putExtra("from_profile", false);
+			intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+			int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+			PendingIntent pi = PendingIntent.getActivity(context, notifId, intent, flags);
+
+			NotificationCompat.Builder nb = new NotificationCompat.Builder(context, CHANNEL_ID)
+				.setSmallIcon(R.mipmap.ic_launcher)
+				.setContentTitle(title)
+				.setContentText(message)
+				.setAutoCancel(true)
+				.setPriority(NotificationCompat.PRIORITY_HIGH)
+				.setContentIntent(pi);
+			nm.notify(notifId, nb.build());
+		} catch (Exception ignored) {}
 	}
 
 	public static void detachListener() {

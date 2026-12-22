@@ -48,6 +48,8 @@ public class PrivateChatActivity extends AppCompatActivity {
 
 	private static final String FIREBASE_DB_URL = "https://donghu-91808-default-rtdb.asia-southeast1.firebasedatabase.app";
 	private static final String CACHE_PREFS = "dongflix_private_chat_cache";
+	private static final String BROADCAST_PEER = "__ADMIN_BROADCAST__";
+	private static final String ADMIN_EMAIL = "zahrulms01@gmail.com";
 	private static final int REQ_PICK_STICKER = 9412;
 
 	private String myEmail = "";
@@ -160,7 +162,13 @@ public class PrivateChatActivity extends AppCompatActivity {
 	@Override
 	protected void onResume() {
 		super.onResume();
-		DongflixPlayerManager.getInstance().removeMiniPlayerFromActivity(this);
+		DongflixPlayerManager pm = DongflixPlayerManager.getInstance();
+		if (pm.sharedMediaPlayer != null) {
+			try {
+				if (pm.sharedMediaPlayer.isPlaying()) pm.sharedMediaPlayer.pause();
+			} catch (Exception ignored) {}
+		}
+		pm.removeMiniPlayerFromActivity(this);
 	}
 
 	private void loadActiveStoryAuthors() {
@@ -270,6 +278,16 @@ public class PrivateChatActivity extends AppCompatActivity {
 		});
 		ivInboxArchiveTop.setVisibility(View.GONE);
 		inboxTop.addView(ivInboxArchiveTop);
+
+		if (ADMIN_EMAIL.equalsIgnoreCase(myEmail)) {
+			ImageView ivAdminBroadcast = buildSelHeaderIcon(R.drawable.ic_crown_admin, Color.parseColor("#FACC15"), d, new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					peerEmail = BROADCAST_PEER;
+					updateModeVisibility();
+				}
+			});
+			inboxTop.addView(ivAdminBroadcast);
+		}
 		inboxContainer.addView(inboxTop);
 
 		// Inbox Selection Header
@@ -819,6 +837,16 @@ public class PrivateChatActivity extends AppCompatActivity {
 
 	private void updateThreadHeader() {
 		final float d = getResources().getDisplayMetrics().density;
+		if (BROADCAST_PEER.equals(peerEmail)) {
+			tvThreadName.setText("Broadcast Admin");
+			tvThreadName.setCompoundDrawables(null, null, null, null);
+			tvThreadSub.setText("Kirim pesan ke semua pengguna");
+			ivThreadAvatar.setImageResource(R.drawable.ic_crown_admin);
+			ivThreadAvatar.setColorFilter(Color.parseColor("#FACC15"), PorterDuff.Mode.SRC_IN);
+			if (threadAvatarRing != null) threadAvatarRing.setBackground(null);
+			return;
+		}
+		ivThreadAvatar.clearColorFilter();
 		String[] info = getCachedUser(peerEmail);
 		tvThreadName.setText(info[0]);
 		applyUserRoleBadge(tvThreadName, info.length > 3 ? info[3] : "", d);
@@ -868,6 +896,11 @@ public class PrivateChatActivity extends AppCompatActivity {
 		activeReplyQuote = "";
 		if (replyBar != null) replyBar.setVisibility(View.GONE);
 		shouldForceScrollThread = true;
+
+		if (BROADCAST_PEER.equals(peerEmail)) {
+			sendBroadcastToAllUsers(txt);
+			return;
+		}
 
 		HashMap<String, Object> optMsg = new HashMap<>();
 		optMsg.put("sender_email", myEmail);
@@ -2372,6 +2405,35 @@ public class PrivateChatActivity extends AppCompatActivity {
 	private void hideStickerPanel() {
 		if (stickerPanel != null) stickerPanel.hide();
 		if (ivStickerToggle != null) ivStickerToggle.setImageResource(R.drawable.ic_sticker);
+	}
+
+	private void sendBroadcastToAllUsers(final String txt) {
+		DongflixToast.show(this, "Mengirim pesan ke semua pengguna...");
+		FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users")
+			.addListenerForSingleValueEvent(new ValueEventListener() {
+				@Override public void onDataChange(@NonNull DataSnapshot snap) {
+					int sentCount = 0;
+					for (DataSnapshot ch : snap.getChildren()) {
+						String key = ch.getKey();
+						if (key == null) continue;
+						String dest = key.replace(",", ".").trim().toLowerCase(Locale.US);
+						if (dest.isEmpty() || !dest.contains("@") || dest.equals(myEmail)) continue;
+						sentCount++;
+						FeedStorageConfig.sendPrivateMessageToSupabase(myEmail, dest, txt, "", null);
+					}
+					HashMap<String, Object> local = new HashMap<>();
+					local.put("sender_email", myEmail);
+					local.put("receiver_email", BROADCAST_PEER);
+					local.put("message", txt);
+					local.put("created_at", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(new Date()));
+					allMessages.add(0, local);
+					renderThread();
+					DongflixToast.show(PrivateChatActivity.this, "Broadcast dikirim ke " + sentCount + " pengguna");
+				}
+				@Override public void onCancelled(@NonNull DatabaseError error) {
+					DongflixToast.show(PrivateChatActivity.this, "Gagal memuat daftar pengguna");
+				}
+			});
 	}
 
 	private void sendStickerMessage(final String url) {
