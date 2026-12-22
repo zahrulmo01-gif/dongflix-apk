@@ -38,6 +38,7 @@ public class DongflixNotificationHelper {
 	private static DatabaseReference activeNotifRef;
 	private static ValueEventListener activeNotifListener;
 	private static final Set<String> shownSystemNotifIds = new HashSet<>();
+	private static final java.util.HashMap<String, String> dmSenderNameCache = new java.util.HashMap<>();
 	private static boolean initialSnapshotLoaded = false;
 
 	public static void attachUnreadBadgeAndSystemPush(final Activity activity, final FrameLayout bellContainer) {
@@ -148,8 +149,7 @@ public class DongflixNotificationHelper {
 									if (body.isEmpty() && ref.startsWith("http")) body = "Mengirim stiker";
 									else if (body.startsWith("[FLIIX_SHARE:")) body = "Membagikan video Fliix";
 									else if (body.isEmpty()) body = "Pesan baru";
-									String title = s.contains("@") ? s.substring(0, s.indexOf("@")) : s;
-									pushPrivateMessageNotification(activity, title, body, s, id.hashCode());
+									resolveSenderNameAndNotify(activity, s, body, id.hashCode());
 								}
 							}
 						}
@@ -172,6 +172,42 @@ public class DongflixNotificationHelper {
 			@Override
 			public void onError(String message) {}
 		});
+	}
+
+	private static void resolveSenderNameAndNotify(final Context context, final String senderEmail, final String body, final int notifId) {
+		final String fallback = senderEmail.contains("@") ? senderEmail.substring(0, senderEmail.indexOf("@")) : senderEmail;
+		String cached = dmSenderNameCache.get(senderEmail);
+		if (cached != null && !cached.isEmpty()) {
+			pushPrivateMessageNotification(context, cached, body, senderEmail, notifId);
+			return;
+		}
+		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("users")
+			.orderByChild("email")
+			.equalTo(senderEmail)
+			.limitToFirst(1)
+			.addListenerForSingleValueEvent(new ValueEventListener() {
+				@Override
+				public void onDataChange(@NonNull DataSnapshot snapshot) {
+					String displayName = fallback;
+					for (DataSnapshot child : snapshot.getChildren()) {
+						Object nObj = child.child("name").getValue();
+						Object uObj = child.child("username").getValue();
+						String n = nObj != null ? nObj.toString().trim() : "";
+						String u = uObj != null ? uObj.toString().trim() : "";
+						if (!n.isEmpty()) displayName = n;
+						else if (!u.isEmpty()) displayName = u;
+						break;
+					}
+					if (!displayName.equals(fallback)) dmSenderNameCache.put(senderEmail, displayName);
+					pushPrivateMessageNotification(context, displayName, body, senderEmail, notifId);
+				}
+
+				@Override
+				public void onCancelled(@NonNull DatabaseError error) {
+					pushPrivateMessageNotification(context, fallback, body, senderEmail, notifId);
+				}
+			});
 	}
 
 	private static void pushPrivateMessageNotification(Context context, String title, String message, String senderEmail, int notifId) {

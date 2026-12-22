@@ -322,9 +322,17 @@ public class WatchActivity extends AppCompatActivity {
 		}
 	}
 
+	private static java.lang.ref.WeakReference<WatchActivity> activeInstanceRef;
+
 	@Override
 	protected void onCreate(Bundle _savedInstanceState) {
 		super.onCreate(_savedInstanceState);
+		// Close any previously open WatchActivity so pressing Back never returns to a stale player
+		WatchActivity prev = activeInstanceRef != null ? activeInstanceRef.get() : null;
+		if (prev != null && prev != this && !prev.isFinishing()) {
+			prev.finish();
+		}
+		activeInstanceRef = new java.lang.ref.WeakReference<>(this);
 		setContentView(R.layout.activity_watch);
 		DongflixPlayerManager.getInstance().initWithApplication(getApplication());
 		initialize(_savedInstanceState);
@@ -7413,6 +7421,9 @@ public class WatchActivity extends AppCompatActivity {
 
 	@Override
 	public void onDestroy() {
+		if (activeInstanceRef != null && activeInstanceRef.get() == this) {
+			activeInstanceRef = null;
+		}
 		extractionRequestToken++;
 		detachCommentsListener();
 		if (downloadProgressReceiver != null) {
