@@ -85,6 +85,9 @@ public class RecapActivity extends AppCompatActivity {
 	private int currentSlide = 0;
 	private boolean isUnlocked = false;
 	private boolean isMuted = false;
+	private boolean activityResumed = false;
+	private boolean showingSavedSummaryOnly = false;
+	private static final String RECAP_PREFS = "dongflix_recap_prefs";
 
 	// Audio engine (dynamic per-slide mood + optional Firebase sounds URL)
 	private MediaPlayer bgPlayer;
@@ -338,6 +341,12 @@ public class RecapActivity extends AppCompatActivity {
 		// Switch ambient synth mood smoothly per chapter
 		synthMoodIdx = (pos < 6) ? 0 : (pos < 13) ? 1 : (pos < 22) ? 2 : (pos < 30) ? 3 : 4;
 
+		if (pos >= TOTAL_SLIDES - 1) {
+			getSharedPreferences(RECAP_PREFS, MODE_PRIVATE).edit()
+				.putBoolean("completed_" + recapYear + "_" + userKey, true)
+				.apply();
+		}
+
 		RecyclerView.ViewHolder vh = rvSlides.findViewHolderForAdapterPosition(pos);
 		if (vh != null) {
 			staggerAnimateSlide(vh.itemView);
@@ -589,13 +598,13 @@ public class RecapActivity extends AppCompatActivity {
 				surpriseItem = yearlyItems.get(rIdx);
 
 				isUnlocked = true;
-				overlayStateFrame.setVisibility(View.GONE);
-				rvSlides.setVisibility(View.VISIBLE);
-				verticalProgressTrack.setVisibility(View.VISIBLE);
-				btnSound.setVisibility(View.VISIBLE);
-				tvTopCounter.setText("1 / " + TOTAL_SLIDES);
-				rvSlides.setAdapter(new SlideAdapter());
-				startBackgroundMusic();
+				boolean alreadyCompleted = getSharedPreferences(RECAP_PREFS, MODE_PRIVATE)
+					.getBoolean("completed_" + recapYear + "_" + userKey, false);
+				if (alreadyCompleted) {
+					showSavedSummaryScreen();
+				} else {
+					startFullRecapPlayback();
+				}
 			}
 
 			@Override public void onCancelled(@NonNull DatabaseError error) {
@@ -622,9 +631,44 @@ public class RecapActivity extends AppCompatActivity {
 		}
 	}
 
+	private void startFullRecapPlayback() {
+		showingSavedSummaryOnly = false;
+		currentSlide = 0;
+		overlayStateFrame.setVisibility(View.GONE);
+		rvSlides.setVisibility(View.VISIBLE);
+		verticalProgressTrack.setVisibility(View.VISIBLE);
+		btnSound.setVisibility(View.VISIBLE);
+		tvTopCounter.setText("1 / " + TOTAL_SLIDES);
+		verticalProgressFill.setScaleY(1f / TOTAL_SLIDES);
+		applySlideTheme(0);
+		rvSlides.setAdapter(new SlideAdapter());
+		rvSlides.scrollToPosition(0);
+		if (activityResumed && !isMuted) startBackgroundMusic();
+	}
+
+	private void showSavedSummaryScreen() {
+		showingSavedSummaryOnly = true;
+		synthRunning = false;
+		if (bgPlayer != null) { try { bgPlayer.pause(); } catch (Exception ignored) {} }
+		rvSlides.setVisibility(View.GONE);
+		verticalProgressTrack.setVisibility(View.GONE);
+		btnSound.setVisibility(View.GONE);
+		tvTopCounter.setText("Tersimpan");
+		applySlideTheme(TOTAL_SLIDES - 1);
+		overlayStateFrame.setVisibility(View.VISIBLE);
+		overlayStateFrame.removeAllViews();
+		View summary = buildLuxurySummarySlide(getResources().getDisplayMetrics().density);
+		overlayStateFrame.addView(summary, new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		staggerAnimateSlide(summary);
+	}
+
 	// ---- AUDIO ENGINE (dynamic per-slide synth moods + optional Firebase sounds URL) ----
 	private void startBackgroundMusic() {
-		if (isMuted) return;
+		if (isMuted || !activityResumed || showingSavedSummaryOnly) return;
+		if (bgPlayer != null) {
+			try { bgPlayer.setVolume(0.95f, 0.95f); bgPlayer.start(); return; } catch (Exception ignored) {}
+		}
 		FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("sounds").limitToFirst(1)
 			.addListenerForSingleValueEvent(new ValueEventListener() {
 				@Override public void onDataChange(@NonNull DataSnapshot snap) {
@@ -633,7 +677,7 @@ public class RecapActivity extends AppCompatActivity {
 						Object u = c.child("url").getValue();
 						if (u != null && u.toString().startsWith("http")) { url = u.toString().trim(); break; }
 					}
-					if (!url.isEmpty() && !isFinishing() && !isDestroyed() && !isMuted) {
+					if (!url.isEmpty() && !isFinishing() && !isDestroyed() && !isMuted && activityResumed && !showingSavedSummaryOnly) {
 						try {
 							bgPlayer = new MediaPlayer();
 							bgPlayer.setAudioAttributes(new AudioAttributes.Builder()
@@ -641,10 +685,10 @@ public class RecapActivity extends AppCompatActivity {
 								.setUsage(AudioAttributes.USAGE_MEDIA).build());
 							bgPlayer.setDataSource(url);
 							bgPlayer.setLooping(true);
-							bgPlayer.setVolume(0.45f, 0.45f);
+							bgPlayer.setVolume(0.95f, 0.95f);
 							bgPlayer.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
 								@Override public void onPrepared(MediaPlayer mp) {
-									if (!isMuted && !isFinishing() && !isDestroyed()) mp.start();
+									if (!isMuted && !isFinishing() && !isDestroyed() && activityResumed && !showingSavedSummaryOnly) mp.start();
 								}
 							});
 							bgPlayer.setOnErrorListener(new MediaPlayer.OnErrorListener() {
@@ -663,7 +707,7 @@ public class RecapActivity extends AppCompatActivity {
 	}
 
 	private void startAmbientSynth() {
-		if (synthRunning || isMuted) return;
+		if (synthRunning || isMuted || !activityResumed || showingSavedSummaryOnly) return;
 		synthRunning = true;
 		synthThread = new Thread(new Runnable() {
 			@Override public void run() {
@@ -677,16 +721,16 @@ public class RecapActivity extends AppCompatActivity {
 					track.play();
 					short[] buf = new short[1024];
 					long sample = 0;
-					while (synthRunning && !isFinishing() && !isDestroyed()) {
+					while (synthRunning && activityResumed && !isFinishing() && !isDestroyed()) {
 						double[][] chords = MOOD_CHORDS[synthMoodIdx % MOOD_CHORDS.length];
 						int chordIdx = (int) ((sample / (sr * 3L)) % chords.length);
 						double[] ch = chords[chordIdx];
 						for (int i = 0; i < buf.length; i++) {
 							double t = (sample + i) / (double) sr;
-							double lfo = 0.62 + 0.38 * Math.sin(2.0 * Math.PI * (0.20 + synthMoodIdx * 0.05) * t);
+							double lfo = 0.65 + 0.35 * Math.sin(2.0 * Math.PI * (0.20 + synthMoodIdx * 0.05) * t);
 							double v = 0.0;
-							for (double f : ch) v += Math.sin(2.0 * Math.PI * f * t) + 0.28 * Math.sin(2.0 * Math.PI * f * 0.5 * t);
-							v = (v / (ch.length * 1.45)) * lfo * (isMuted ? 0.0 : 0.20);
+							for (double f : ch) v += Math.sin(2.0 * Math.PI * f * t) + 0.32 * Math.sin(2.0 * Math.PI * f * 0.5 * t);
+							v = (v / (ch.length * 1.25)) * lfo * (isMuted ? 0.0 : 0.65);
 							buf[i] = (short) Math.max(-32767, Math.min(32767, v * 32767));
 						}
 						track.write(buf, 0, buf.length);
@@ -707,8 +751,12 @@ public class RecapActivity extends AppCompatActivity {
 		btnSound.setText(isMuted ? "🔇" : "♫");
 		btnSound.setAlpha(isMuted ? 0.6f : 1f);
 		if (bgPlayer != null) {
-			try { bgPlayer.setVolume(isMuted ? 0f : 0.45f, isMuted ? 0f : 0.45f); } catch (Exception ignored) {}
-		} else if (!isMuted) startAmbientSynth();
+			try { bgPlayer.setVolume(isMuted ? 0f : 0.95f, isMuted ? 0f : 0.95f); } catch (Exception ignored) {}
+		} else if (!isMuted && activityResumed && !showingSavedSummaryOnly) {
+			startAmbientSynth();
+		} else if (isMuted) {
+			synthRunning = false;
+		}
 	}
 
 	// ---- SLIDE BUILDERS (35 UNIQUE SLIDES) ----
@@ -1356,14 +1404,22 @@ public class RecapActivity extends AppCompatActivity {
 		wlp.topMargin = (int) (18 * d); card.addView(wm, wlp);
 		col.addView(card);
 
-		// Share as PNG Image Button
+		// Share as PNG Image Button + Replay Button
 		TextView btnShare = makePill("Bagikan Gambar Kartu", true, d);
 		LinearLayout.LayoutParams shLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		shLp.topMargin = (int) (18 * d);
+		shLp.topMargin = (int) (16 * d);
 		btnShare.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) { shareCardAsImage(card); }
 		});
 		col.addView(btnShare, shLp);
+
+		TextView btnReplay = makePill("Putar Lagi", false, d);
+		LinearLayout.LayoutParams rpLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		rpLp.topMargin = (int) (10 * d);
+		btnReplay.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { startFullRecapPlayback(); }
+		});
+		col.addView(btnReplay, rpLp);
 		return col;
 	}
 
@@ -1442,12 +1498,17 @@ public class RecapActivity extends AppCompatActivity {
 
 	@Override protected void onPause() {
 		super.onPause();
+		activityResumed = false;
+		synthRunning = false;
 		if (bgPlayer != null) { try { if (bgPlayer.isPlaying()) bgPlayer.pause(); } catch (Exception ignored) {} }
 	}
 
 	@Override protected void onResume() {
 		super.onResume();
-		if (!isMuted && bgPlayer != null) { try { bgPlayer.start(); } catch (Exception ignored) {} }
+		activityResumed = true;
+		if (isUnlocked && !isMuted && !showingSavedSummaryOnly) {
+			startBackgroundMusic();
+		}
 	}
 
 	@Override protected void onDestroy() {
