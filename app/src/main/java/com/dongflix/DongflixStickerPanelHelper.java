@@ -942,7 +942,7 @@ public class DongflixStickerPanelHelper {
 			ArrayList<Bitmap> frames = new ArrayList<>();
 			for (int i = 0; i < frameCount; i++) {
 				long tUs = (durMs * 1000L * i) / Math.max(1, frameCount);
-				Bitmap raw = mmr.getFrameAtTime(tUs, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+				Bitmap raw = mmr.getFrameAtTime(tUs, android.media.MediaMetadataRetriever.OPTION_CLOSEST);
 				if (raw == null) continue;
 				float scale = Math.min(200f / raw.getWidth(), 200f / raw.getHeight());
 				int nw = Math.max(1, Math.round(raw.getWidth() * scale));
@@ -952,6 +952,12 @@ public class DongflixStickerPanelHelper {
 			if (frames.size() < 2) return null;
 			File gifOut = new File(act.getCacheDir(), "sticker_live_" + System.currentTimeMillis() + ".gif");
 			writeLoopingGif(frames, 12, gifOut);
+			final int fc = frames.size();
+			act.runOnUiThread(new Runnable() {
+				@Override public void run() {
+					DongflixToast.show(act, "Foto Live diubah ke GIF (" + fc + " frame)");
+				}
+			});
 			return gifOut;
 		} catch (Exception ignored) {
 			return null;
