@@ -496,14 +496,15 @@ public class PrivateChatActivity extends AppCompatActivity {
 		final GradientDrawable thGrad = new GradientDrawable(
 			GradientDrawable.Orientation.TOP_BOTTOM,
 			new int[]{
-				Color.parseColor("#F50E1118"),
-				Color.parseColor("#D40E1118"),
-				Color.parseColor("#660E1118"),
+				Color.parseColor("#FF0E1118"),
+				Color.parseColor("#FF0E1118"),
+				Color.parseColor("#CC0E1118"),
+				Color.parseColor("#550E1118"),
 				Color.parseColor("#000E1118")
 			}
 		);
 		threadTop.setBackground(thGrad);
-		threadTop.setPadding((int) (12 * d), (int) (12 * d), (int) (16 * d), (int) (34 * d));
+		threadTop.setPadding((int) (12 * d), (int) (12 * d), (int) (16 * d), (int) (50 * d));
 
 		ImageView ivThreadBack = new ImageView(this);
 		ivThreadBack.setImageResource(R.drawable.ic_back_arrow);
@@ -573,7 +574,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 		threadTopSelection.setOrientation(LinearLayout.HORIZONTAL);
 		threadTopSelection.setGravity(Gravity.CENTER_VERTICAL);
 		threadTopSelection.setBackground(thGrad.getConstantState() != null ? thGrad.getConstantState().newDrawable().mutate() : thGrad);
-		threadTopSelection.setPadding((int) (12 * d), (int) (12 * d), (int) (12 * d), (int) (34 * d));
+		threadTopSelection.setPadding((int) (12 * d), (int) (12 * d), (int) (12 * d), (int) (50 * d));
 		threadTopSelection.setVisibility(View.GONE);
 
 		TextView tvSelClose = new TextView(this);
@@ -841,6 +842,9 @@ public class PrivateChatActivity extends AppCompatActivity {
 	}
 
 	private void updateModeVisibility() {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			getWindow().setStatusBarColor(Color.parseColor(peerEmail.isEmpty() ? "#0B0C10" : "#0E1118"));
+		}
 		float w = getResources().getDisplayMetrics().widthPixels;
 		if (peerEmail.isEmpty()) {
 			hideStickerPanel();
