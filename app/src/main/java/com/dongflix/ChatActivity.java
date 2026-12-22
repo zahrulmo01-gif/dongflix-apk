@@ -842,7 +842,8 @@ public class ChatActivity extends AppCompatActivity {
 		chatBottomBar.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
-		chatBottomBar.setPadding((int) (14 * d), (int) (6 * d), (int) (14 * d), (int) (8 * d));
+		chatBottomBar.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
+		chatBottomBar.setBackgroundColor(Color.parseColor("#0B0C10"));
 		chatBottomBar.setClipChildren(false);
 		chatBottomBar.setClipToPadding(false);
 
@@ -1165,13 +1166,34 @@ public class ChatActivity extends AppCompatActivity {
 			},
 			null
 		);
-		LinearLayout bottomDock = new LinearLayout(this);
+		final LinearLayout bottomDock = new LinearLayout(this);
 		bottomDock.setOrientation(LinearLayout.VERTICAL);
 		bottomDock.setLayoutParams(new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM
 		));
 		bottomDock.addView(chatBottomBar);
 		bottomDock.addView(sharedStickerPanel.root);
+		bottomDock.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+			@Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or2, int ob) {
+				int newH = b - t;
+				if (chatScroll != null && newH > 0 && chatScroll.getPaddingBottom() != newH) {
+					boolean grew = newH > chatScroll.getPaddingBottom();
+					chatScroll.setPadding(
+						chatScroll.getPaddingLeft(),
+						chatScroll.getPaddingTop(),
+						chatScroll.getPaddingRight(),
+						newH
+					);
+					if (grew && messagesContainer != null) {
+						chatScroll.post(new Runnable() {
+							@Override public void run() {
+								chatScroll.fullScroll(View.FOCUS_DOWN);
+							}
+						});
+					}
+				}
+			}
+		});
 		chatRoot.addView(bottomDock);
 		setContentView(chatRoot);
 	}

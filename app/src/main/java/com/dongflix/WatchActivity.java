@@ -285,6 +285,8 @@ public class WatchActivity extends AppCompatActivity {
 	private final Map<String, List<HashMap<String, Object>>> repliesByParentMap = new HashMap<>();
 	private final Map<String, Set<String>> commentLikesByCommentId = new HashMap<>();
 	private final ArrayList<String> stickerList = new ArrayList<>();
+	private DongflixStickerPanelHelper.StickerPanel activeInlineStickerPanel;
+	private ImageView activeInlineStickerBtn;
 
 	private TikTokCommentAdapter activeCommentSheetAdapter;
 	private TextView activeCommentSheetHeader;
@@ -3553,6 +3555,8 @@ public class WatchActivity extends AppCompatActivity {
 			},
 			null
 		);
+		activeInlineStickerPanel = inlineStickerPanel;
+		activeInlineStickerBtn = btnSticker;
 		etInput.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
 				if (inlineStickerPanel.isOpen()) {
@@ -7618,6 +7622,14 @@ public class WatchActivity extends AppCompatActivity {
 
 	@Override
 	public void onBackPressed() {
+		if (activeInlineStickerPanel != null && activeInlineStickerPanel.isOpen()) {
+			activeInlineStickerPanel.hide();
+			if (activeInlineStickerBtn != null) {
+				float d = getResources().getDisplayMetrics().density;
+				activeInlineStickerBtn.setImageDrawable(resolveVectorDrawable("ic_sticker", createStickerSvgDrawable(Color.parseColor("#CBD5E1"), Math.max(1.6f, 1.5f * d))));
+			}
+			return;
+		}
 		if (isScreenLocked) {
 			showUnlockPillTemporarily();
 			return;

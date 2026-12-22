@@ -64,7 +64,7 @@ public class DongflixStickerPanelHelper {
 	private static final String PREFS = "dongflix_sticker_panel";
 	private static final String KEY_KB_HEIGHT = "keyboard_height_px";
 	private static final String KEY_RECENTS = "recent_sticker_urls";
-	private static final int MAX_RECENTS = 8;
+	private static final int MAX_RECENTS = 4;
 	private static final String[] DEFAULT_TAGS = {"Meme", "Donghua", "Lucu", "Sedih", "Marah"};
 	private static final String ADMIN_EMAIL = "zahrulms01@gmail.com";
 
@@ -102,13 +102,34 @@ public class DongflixStickerPanelHelper {
 		return (fu != null && fu.getEmail() != null) ? fu.getEmail().trim().toLowerCase(Locale.US) : "";
 	}
 
+	private static boolean cachedIsAdmin = false;
+
+	private static void checkCurrentUserAdminStatus() {
+		String me = getCurrentUserEmail();
+		if (me.isEmpty()) return;
+		if (ADMIN_EMAIL.equalsIgnoreCase(me)) {
+			cachedIsAdmin = true;
+			return;
+		}
+		String key = me.replace(".", ",");
+		FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users").child(key)
+			.addListenerForSingleValueEvent(new ValueEventListener() {
+				@Override public void onDataChange(@NonNull DataSnapshot snap) {
+					if (!snap.exists()) return;
+					String st = snap.child("status").getValue() != null ? snap.child("status").getValue().toString().trim() : "";
+					String rl = snap.child("role").getValue() != null ? snap.child("role").getValue().toString().trim() : "";
+					cachedIsAdmin = "admin".equalsIgnoreCase(st) || "admin".equalsIgnoreCase(rl);
+				}
+				@Override public void onCancelled(@NonNull DatabaseError error) {}
+			});
+	}
+
 	private static boolean canDeleteSticker(StickerItem item) {
 		if (item == null || item.key.isEmpty()) return false;
 		String me = getCurrentUserEmail();
 		if (me.isEmpty()) return false;
-		if (ADMIN_EMAIL.equalsIgnoreCase(me)) return true;
-		if (!item.createdBy.isEmpty() && me.equalsIgnoreCase(item.createdBy)) return true;
-		return false;
+		if (ADMIN_EMAIL.equalsIgnoreCase(me) || cachedIsAdmin) return true;
+		return !item.createdBy.isEmpty() && me.equalsIgnoreCase(item.createdBy);
 	}
 
 	public static void launchImagePicker(Activity activity) {
@@ -867,6 +888,7 @@ public class DongflixStickerPanelHelper {
 
 			availableTags.add("Semua");
 			availableTags.addAll(Arrays.asList(DEFAULT_TAGS));
+			checkCurrentUserAdminStatus();
 
 			final float d = activity.getResources().getDisplayMetrics().density;
 			root = new LinearLayout(activity);
@@ -1090,7 +1112,9 @@ public class DongflixStickerPanelHelper {
 			tvRecentHeader.setVisibility(View.VISIBLE);
 			recentGrid.setVisibility(View.VISIBLE);
 			int cellSz = (activity.getResources().getDisplayMetrics().widthPixels - (int) (56 * d)) / 4;
-			for (final String url : recents) {
+			int maxShow = Math.min(recents.size(), 4);
+			for (int ri = 0; ri < maxShow; ri++) {
+				final String url = recents.get(ri);
 				StickerItem matched = null;
 				for (StickerItem si : loadedItems) {
 					if (url.equals(si.url)) { matched = si; break; }

@@ -820,6 +820,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 		final float d = getResources().getDisplayMetrics().density;
 		String[] info = getCachedUser(peerEmail);
 		tvThreadName.setText(info[0]);
+		applyUserRoleBadge(tvThreadName, info.length > 3 ? info[3] : "", d);
 		tvThreadSub.setText(!info[2].isEmpty() ? ("@" + info[2]) : peerEmail);
 		if (!info[1].isEmpty()) Glide.with(this).load(info[1]).circleCrop().into(ivThreadAvatar);
 		else ivThreadAvatar.setImageDrawable(createInitialsDrawable(info[0], d));
@@ -838,6 +839,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 			@Override public void run() {
 				String[] live = getCachedUser(peerEmail);
 				tvThreadName.setText(live[0]);
+				applyUserRoleBadge(tvThreadName, live.length > 3 ? live[3] : "", d);
 				tvThreadSub.setText(!live[2].isEmpty() ? ("@" + live[2]) : peerEmail);
 				if (!live[1].isEmpty()) Glide.with(PrivateChatActivity.this).load(live[1]).circleCrop().into(ivThreadAvatar);
 			}
@@ -1172,6 +1174,9 @@ public class PrivateChatActivity extends AppCompatActivity {
 						if (!selectedInboxPeers.isEmpty()) {
 							toggleInboxSelection(it[0]);
 							return;
+						}
+						if (isInboxSearchOpen) {
+							setInboxSearchOpen(false);
 						}
 						peerEmail = it[0];
 						updateModeVisibility();
