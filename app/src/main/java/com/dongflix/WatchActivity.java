@@ -4189,19 +4189,43 @@ public class WatchActivity extends AppCompatActivity {
 			}
 		};
 
+		final DongflixStickerPanelHelper.StickerPanel commentStickerPanel = new DongflixStickerPanelHelper.StickerPanel(
+			this,
+			new DongflixStickerPanelHelper.OnStickerSelectedListener() {
+				@Override public void onStickerSelected(String url) {
+					selectedStickerUrl[0] = url;
+					ivStickerPreview.setImageURI(null);
+					Glide.with(WatchActivity.this).load(Uri.parse(url)).into(ivStickerPreview);
+					stickerPreviewBox.setVisibility(View.VISIBLE);
+					refreshSendVisibility.run();
+				}
+			},
+			null
+		);
+
+		etInput.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				if (commentStickerPanel.isOpen()) {
+					commentStickerPanel.hide();
+					btnSticker.setImageDrawable(resolveVectorDrawable("ic_sticker", createStickerSvgDrawable(Color.parseColor("#CBD5E1"), Math.max(1.6f, 1.5f * d))));
+				}
+			}
+		});
+
 		btnSticker.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
-				openStickerPickerDialog(new OnStickerPickedListener() {
-					@Override
-					public void onStickerPicked(String url) {
-						selectedStickerUrl[0] = url;
-						ivStickerPreview.setImageURI(null);
-						Glide.with(WatchActivity.this).load(Uri.parse(url)).into(ivStickerPreview);
-						stickerPreviewBox.setVisibility(View.VISIBLE);
-						refreshSendVisibility.run();
-					}
-				});
+				InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+				if (commentStickerPanel.isOpen()) {
+					commentStickerPanel.hide();
+					btnSticker.setImageDrawable(resolveVectorDrawable("ic_sticker", createStickerSvgDrawable(Color.parseColor("#CBD5E1"), Math.max(1.6f, 1.5f * d))));
+					etInput.requestFocus();
+					if (imm != null) imm.showSoftInput(etInput, InputMethodManager.SHOW_IMPLICIT);
+				} else {
+					if (imm != null) imm.hideSoftInputFromWindow(etInput.getWindowToken(), 0);
+					commentStickerPanel.show();
+					btnSticker.setImageResource(R.drawable.ic_keyboard);
+				}
 			}
 		});
 
@@ -4364,6 +4388,20 @@ public class WatchActivity extends AppCompatActivity {
 		bottomBar.addView(inputPill);
 		bottomBar.addView(btnSendIcon);
 		root.addView(bottomBar);
+		root.addView(commentStickerPanel.root);
+
+		sheet.setOnKeyListener(new DialogInterface.OnKeyListener() {
+			@Override public boolean onKey(DialogInterface dialog, int keyCode, android.view.KeyEvent event) {
+				if (keyCode == android.view.KeyEvent.KEYCODE_BACK && event.getAction() == android.view.KeyEvent.ACTION_UP) {
+					if (commentStickerPanel.isOpen()) {
+						commentStickerPanel.hide();
+						btnSticker.setImageDrawable(resolveVectorDrawable("ic_sticker", createStickerSvgDrawable(Color.parseColor("#CBD5E1"), Math.max(1.6f, 1.5f * d))));
+						return true;
+					}
+				}
+				return false;
+			}
+		});
 
 		sheet.setContentView(root);
 

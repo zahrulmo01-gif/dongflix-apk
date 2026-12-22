@@ -1162,9 +1162,8 @@ public class ChatActivity extends AppCompatActivity {
 			},
 			null
 		);
-		chatBottomBar.addView(sharedStickerPanel.root);
-
 		chatRoot.addView(chatBottomBar);
+		chatRoot.addView(sharedStickerPanel.root);
 		setContentView(chatRoot);
 	}
 
@@ -3195,6 +3194,16 @@ public class ChatActivity extends AppCompatActivity {
 		} catch (Exception e) {
 			DongflixToast.show(this, "Tidak dapat membuka galeri");
 		}
+	}
+
+	@Override
+	public void onBackPressed() {
+		if (sharedStickerPanel != null && sharedStickerPanel.isOpen()) {
+			sharedStickerPanel.hide();
+			if (stickerToggleIcon != null) stickerToggleIcon.setImageResource(R.drawable.ic_sticker);
+			return;
+		}
+		super.onBackPressed();
 	}
 
 	@Override

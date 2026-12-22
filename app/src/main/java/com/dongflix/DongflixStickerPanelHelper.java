@@ -11,6 +11,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.Typeface;
@@ -22,12 +23,15 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.GridLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -48,7 +52,9 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 
 public class DongflixStickerPanelHelper {
@@ -59,6 +65,7 @@ public class DongflixStickerPanelHelper {
 	private static final String KEY_KB_HEIGHT = "keyboard_height_px";
 	private static final String KEY_RECENTS = "recent_sticker_urls";
 	private static final int MAX_RECENTS = 8;
+	private static final String[] DEFAULT_TAGS = {"Meme", "Donghua", "Lucu", "Sedih", "Marah"};
 
 	public interface OnStickerSelectedListener {
 		void onStickerSelected(String stickerUrl);
@@ -69,15 +76,17 @@ public class DongflixStickerPanelHelper {
 	}
 
 	public interface OnStickerCreatedListener {
-		void onCreated(String url, String name);
+		void onCreated(String url, String name, String tag);
 	}
 
 	public static class StickerItem {
 		public final String url;
 		public final String name;
-		public StickerItem(String url, String name) {
+		public final String tag;
+		public StickerItem(String url, String name, String tag) {
 			this.url = url != null ? url : "";
 			this.name = name != null ? name : "";
+			this.tag = tag != null ? tag : "";
 		}
 	}
 
@@ -166,15 +175,195 @@ public class DongflixStickerPanelHelper {
 	public static boolean handlePendingActivityResult(Activity activity, int requestCode, int resultCode, Intent data) {
 		if (requestCode == REQ_PICK_STICKER && resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
 			openStickerEditorDialog(activity, data.getData(), new OnStickerCreatedListener() {
-				@Override public void onCreated(String url, String name) {
+				@Override public void onCreated(String url, String name, String tag) {
 					if (activePendingPanel != null) {
-						activePendingPanel.addCreatedSticker(url, name);
+						activePendingPanel.addCreatedSticker(url, name, tag);
 					}
 				}
 			});
 			return true;
 		}
 		return false;
+	}
+
+	public static void showStickerSearchDialog(
+		final Activity activity,
+		final ArrayList<StickerItem> allItems,
+		final ArrayList<String> availableTags,
+		final OnStickerSelectedListener onSelect
+	) {
+		final float d = activity.getResources().getDisplayMetrics().density;
+		final BottomSheetDialog dlg = new BottomSheetDialog(activity);
+
+		LinearLayout root = new LinearLayout(activity);
+		root.setOrientation(LinearLayout.VERTICAL);
+		root.setPadding((int) (14 * d), (int) (10 * d), (int) (14 * d), (int) (16 * d));
+		GradientDrawable bg = new GradientDrawable();
+		bg.setColor(Color.parseColor("#131722"));
+		bg.setCornerRadii(new float[]{22 * d, 22 * d, 22 * d, 22 * d, 0, 0, 0, 0});
+		root.setBackground(bg);
+
+		View handle = new View(activity);
+		GradientDrawable hBg = new GradientDrawable();
+		hBg.setColor(Color.parseColor("#33FFFFFF"));
+		hBg.setCornerRadius(999f);
+		handle.setBackground(hBg);
+		LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams((int) (36 * d), (int) (4 * d));
+		hLp.gravity = Gravity.CENTER_HORIZONTAL;
+		hLp.bottomMargin = (int) (12 * d);
+		handle.setLayoutParams(hLp);
+		root.addView(handle);
+
+		LinearLayout searchPill = new LinearLayout(activity);
+		searchPill.setOrientation(LinearLayout.HORIZONTAL);
+		searchPill.setGravity(Gravity.CENTER_VERTICAL);
+		GradientDrawable spBg = new GradientDrawable();
+		spBg.setColor(Color.parseColor("#1E2331"));
+		spBg.setCornerRadius(12 * d);
+		searchPill.setBackground(spBg);
+		searchPill.setPadding((int) (12 * d), 0, (int) (6 * d), 0);
+		LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (40 * d));
+		spLp.bottomMargin = (int) (10 * d);
+		searchPill.setLayoutParams(spLp);
+
+		ImageView ivS = new ImageView(activity);
+		ivS.setImageResource(R.drawable.ic_search);
+		ivS.setColorFilter(Color.parseColor("#64748B"), PorterDuff.Mode.SRC_IN);
+		LinearLayout.LayoutParams isLp = new LinearLayout.LayoutParams((int) (18 * d), (int) (18 * d));
+		isLp.rightMargin = (int) (8 * d);
+		ivS.setLayoutParams(isLp);
+		searchPill.addView(ivS);
+
+		final EditText etQ = new EditText(activity);
+		etQ.setHint("Cari stiker...");
+		etQ.setHintTextColor(Color.parseColor("#64748B"));
+		etQ.setTextColor(Color.WHITE);
+		etQ.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		etQ.setSingleLine(true);
+		etQ.setBackground(null);
+		etQ.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		searchPill.addView(etQ);
+
+		final TextView tvClr = new TextView(activity);
+		tvClr.setText("✕");
+		tvClr.setTextColor(Color.parseColor("#94A3B8"));
+		tvClr.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		tvClr.setGravity(Gravity.CENTER);
+		tvClr.setVisibility(View.GONE);
+		tvClr.setLayoutParams(new LinearLayout.LayoutParams((int) (30 * d), (int) (30 * d)));
+		tvClr.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { etQ.setText(""); }
+		});
+		searchPill.addView(tvClr);
+		root.addView(searchPill);
+
+		final String[] activeTag = new String[]{"Semua"};
+		final LinearLayout tagRow = new LinearLayout(activity);
+		tagRow.setOrientation(LinearLayout.HORIZONTAL);
+		HorizontalScrollView tagScroll = new HorizontalScrollView(activity);
+		tagScroll.setHorizontalScrollBarEnabled(false);
+		LinearLayout.LayoutParams tsLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		tsLp.bottomMargin = (int) (10 * d);
+		tagScroll.setLayoutParams(tsLp);
+		tagScroll.addView(tagRow);
+		root.addView(tagScroll);
+
+		final GridLayout grid = new GridLayout(activity);
+		grid.setColumnCount(4);
+		ScrollView sv = new ScrollView(activity);
+		sv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (360 * d)));
+		sv.addView(grid);
+		root.addView(sv);
+
+		final Runnable[] renderHolder = new Runnable[1];
+		final Runnable render = new Runnable() {
+			@Override public void run() {
+				tagRow.removeAllViews();
+				for (final String t : availableTags) {
+					boolean sel = t.equalsIgnoreCase(activeTag[0]);
+					TextView chip = buildTagChip(activity, t, sel, d);
+					chip.setOnClickListener(new View.OnClickListener() {
+						@Override public void onClick(View v) {
+							activeTag[0] = t;
+							if (renderHolder[0] != null) renderHolder[0].run();
+						}
+					});
+					tagRow.addView(chip);
+				}
+
+				String q = etQ.getText() != null ? etQ.getText().toString().trim().toLowerCase(Locale.US) : "";
+				grid.removeAllViews();
+				int cellSz = (activity.getResources().getDisplayMetrics().widthPixels - (int) (60 * d)) / 4;
+				for (final StickerItem item : allItems) {
+					if (!"Semua".equalsIgnoreCase(activeTag[0]) && !item.tag.equalsIgnoreCase(activeTag[0])) continue;
+					if (!q.isEmpty() && !item.name.toLowerCase(Locale.US).contains(q) && !item.tag.toLowerCase(Locale.US).contains(q)) continue;
+					grid.addView(createStaticTile(activity, item.url, cellSz, d, new View.OnClickListener() {
+						@Override public void onClick(View v) {
+							recordRecentSticker(activity, item.url);
+							dlg.dismiss();
+							if (onSelect != null) onSelect.onStickerSelected(item.url);
+						}
+					}));
+				}
+			}
+		};
+		renderHolder[0] = render;
+
+		etQ.addTextChangedListener(new TextWatcher() {
+			@Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+			@Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+				tvClr.setVisibility(s != null && s.length() > 0 ? View.VISIBLE : View.GONE);
+				render.run();
+			}
+			@Override public void afterTextChanged(Editable s) {}
+		});
+		render.run();
+
+		dlg.setContentView(root);
+		dlg.setOnShowListener(new DialogInterface.OnShowListener() {
+			@Override public void onShow(DialogInterface d1) {
+				View s = dlg.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+				if (s != null) s.setBackgroundColor(Color.TRANSPARENT);
+			}
+		});
+		dlg.show();
+	}
+
+	private static TextView buildTagChip(Context ctx, String label, boolean selected, float d) {
+		TextView tv = new TextView(ctx);
+		tv.setText(label);
+		tv.setTextColor(selected ? Color.WHITE : Color.parseColor("#CBD5E1"));
+		tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tv.setTypeface(selected ? FontHelper.getSemiBold(ctx) : FontHelper.getRegular(ctx));
+		tv.setPadding((int) (13 * d), (int) (6 * d), (int) (13 * d), (int) (6 * d));
+		GradientDrawable bg = new GradientDrawable();
+		bg.setColor(selected ? ThemeAccentHelper.getPrimaryColor(ctx) : Color.parseColor("#1E2331"));
+		bg.setCornerRadius(10 * d);
+		tv.setBackground(bg);
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		lp.rightMargin = (int) (6 * d);
+		tv.setLayoutParams(lp);
+		return tv;
+	}
+
+	private static View createStaticTile(Context ctx, String url, int cellSz, float d, View.OnClickListener onClick) {
+		ImageView iv = new ImageView(ctx);
+		GridLayout.LayoutParams glp = new GridLayout.LayoutParams();
+		glp.width = cellSz;
+		glp.height = cellSz;
+		glp.setMargins((int) (4 * d), (int) (4 * d), (int) (4 * d), (int) (4 * d));
+		iv.setLayoutParams(glp);
+		iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			GradientDrawable roundBg = new GradientDrawable();
+			roundBg.setColor(Color.parseColor("#1D2230"));
+			roundBg.setCornerRadius(12 * d);
+			iv.setBackground(roundBg);
+			iv.setClipToOutline(true);
+		}
+		Glide.with(ctx).load(url).transform(new RoundedCorners((int) (12 * d))).into(iv);
+		iv.setOnClickListener(onClick);
+		return iv;
 	}
 
 	public static void openStickerEditorDialog(
@@ -191,8 +380,8 @@ public class DongflixStickerPanelHelper {
 		activeEditorBase = original;
 
 		final boolean[] cutoutOn = new boolean[]{false};
-		final String[] overlayText = new String[]{""};
-		final Bitmap[] composedRef = new Bitmap[]{original};
+		final String[] selectedTag = new String[]{""};
+		final ArrayList<String> tagOptions = new ArrayList<>(Arrays.asList(DEFAULT_TAGS));
 
 		final float d = activity.getResources().getDisplayMetrics().density;
 		final Dialog dlg = new Dialog(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
@@ -220,15 +409,13 @@ public class DongflixStickerPanelHelper {
 		topBar.addView(btnClose);
 		root.addView(topBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (44 * d)));
 
-		// Center rounded square preview
+		// Center rounded square preview (supports pinch zoom/pan to crop + draggable/scalable text)
 		FrameLayout previewWrap = new FrameLayout(activity);
-		LinearLayout.LayoutParams pwLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
-		previewWrap.setLayoutParams(pwLp);
+		previewWrap.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-		int boxSz = Math.min(activity.getResources().getDisplayMetrics().widthPixels - (int) (56 * d), (int) (310 * d));
-		FrameLayout previewFrame = new FrameLayout(activity);
-		FrameLayout.LayoutParams pfLp = new FrameLayout.LayoutParams(boxSz, boxSz, Gravity.CENTER);
-		previewFrame.setLayoutParams(pfLp);
+		final int boxSz = Math.min(activity.getResources().getDisplayMetrics().widthPixels - (int) (56 * d), (int) (310 * d));
+		final FrameLayout previewFrame = new FrameLayout(activity);
+		previewFrame.setLayoutParams(new FrameLayout.LayoutParams(boxSz, boxSz, Gravity.CENTER));
 		GradientDrawable pfBg = new GradientDrawable();
 		pfBg.setColor(Color.parseColor("#0B0C10"));
 		pfBg.setCornerRadius(20 * d);
@@ -238,56 +425,141 @@ public class DongflixStickerPanelHelper {
 
 		final ImageView ivPreview = new ImageView(activity);
 		ivPreview.setScaleType(ImageView.ScaleType.FIT_CENTER);
-		ivPreview.setPadding((int) (10 * d), (int) (10 * d), (int) (10 * d), (int) (10 * d));
 		ivPreview.setImageBitmap(original);
 		previewFrame.addView(ivPreview, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+		// Pinch-zoom & pan on image for cropping
+		final float[] imgScale = new float[]{1f};
+		final float[] imgTx = new float[]{0f};
+		final float[] imgTy = new float[]{0f};
+		final ScaleGestureDetector imgScaleDetector = new ScaleGestureDetector(activity, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+			@Override public boolean onScale(ScaleGestureDetector detector) {
+				imgScale[0] = Math.max(0.6f, Math.min(4.0f, imgScale[0] * detector.getScaleFactor()));
+				ivPreview.setScaleX(imgScale[0]);
+				ivPreview.setScaleY(imgScale[0]);
+				return true;
+			}
+		});
+		final float[] imgLast = new float[2];
+		ivPreview.setOnTouchListener(new View.OnTouchListener() {
+			@Override public boolean onTouch(View v, MotionEvent ev) {
+				imgScaleDetector.onTouchEvent(ev);
+				switch (ev.getActionMasked()) {
+					case MotionEvent.ACTION_DOWN:
+						imgLast[0] = ev.getRawX();
+						imgLast[1] = ev.getRawY();
+						break;
+					case MotionEvent.ACTION_MOVE:
+						if (!imgScaleDetector.isInProgress() && ev.getPointerCount() == 1) {
+							imgTx[0] += ev.getRawX() - imgLast[0];
+							imgTy[0] += ev.getRawY() - imgLast[1];
+							ivPreview.setTranslationX(imgTx[0]);
+							ivPreview.setTranslationY(imgTy[0]);
+						}
+						imgLast[0] = ev.getRawX();
+						imgLast[1] = ev.getRawY();
+						break;
+				}
+				return true;
+			}
+		});
+
+		// Draggable & pinch-to-resize overlay text view
+		final TextView tvOverlay = new TextView(activity);
+		tvOverlay.setTextColor(Color.WHITE);
+		tvOverlay.setTypeface(Typeface.DEFAULT_BOLD);
+		tvOverlay.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f);
+		tvOverlay.setShadowLayer(6f, 0f, 0f, Color.BLACK);
+		tvOverlay.setGravity(Gravity.CENTER);
+		tvOverlay.setVisibility(View.GONE);
+		FrameLayout.LayoutParams ovLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER | Gravity.BOTTOM);
+		ovLp.bottomMargin = (int) (20 * d);
+		tvOverlay.setLayoutParams(ovLp);
+		final float[] txtScale = new float[]{1f};
+		final ScaleGestureDetector txtScaleDetector = new ScaleGestureDetector(activity, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+			@Override public boolean onScale(ScaleGestureDetector detector) {
+				txtScale[0] = Math.max(0.5f, Math.min(3.5f, txtScale[0] * detector.getScaleFactor()));
+				tvOverlay.setScaleX(txtScale[0]);
+				tvOverlay.setScaleY(txtScale[0]);
+				return true;
+			}
+		});
+		final float[] txtLast = new float[2];
+		tvOverlay.setOnTouchListener(new View.OnTouchListener() {
+			@Override public boolean onTouch(View v, MotionEvent ev) {
+				txtScaleDetector.onTouchEvent(ev);
+				switch (ev.getActionMasked()) {
+					case MotionEvent.ACTION_DOWN:
+						txtLast[0] = ev.getRawX();
+						txtLast[1] = ev.getRawY();
+						break;
+					case MotionEvent.ACTION_MOVE:
+						if (!txtScaleDetector.isInProgress() && ev.getPointerCount() == 1) {
+							tvOverlay.setTranslationX(tvOverlay.getTranslationX() + (ev.getRawX() - txtLast[0]));
+							tvOverlay.setTranslationY(tvOverlay.getTranslationY() + (ev.getRawY() - txtLast[1]));
+						}
+						txtLast[0] = ev.getRawX();
+						txtLast[1] = ev.getRawY();
+						break;
+				}
+				return true;
+			}
+		});
+		previewFrame.addView(tvOverlay);
+
 		previewWrap.addView(previewFrame);
 		root.addView(previewWrap);
 
-		final Runnable refreshPreview = new Runnable() {
-			@Override public void run() {
-				Bitmap base = cutoutOn[0] ? applySimpleCutout(activeEditorBase) : activeEditorBase;
-				if (overlayText[0] != null && !overlayText[0].trim().isEmpty()) {
-					composedRef[0] = drawOverlayText(base, overlayText[0].trim());
-				} else {
-					composedRef[0] = base;
-				}
-				ivPreview.setImageBitmap(composedRef[0]);
-			}
-		};
-
-		// Two circular tool buttons: Cutout & Tambahkan teks
+		// Two vertically aligned circular tool buttons: Cutout & Tambahkan teks
 		LinearLayout toolsRow = new LinearLayout(activity);
 		toolsRow.setOrientation(LinearLayout.HORIZONTAL);
-		toolsRow.setGravity(Gravity.CENTER);
+		toolsRow.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.TOP);
 		LinearLayout.LayoutParams trLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		trLp.bottomMargin = (int) (18 * d);
+		trLp.bottomMargin = (int) (14 * d);
 		toolsRow.setLayoutParams(trLp);
 
-		final TextView tvCutoutCircle = buildToolCircle(activity, "✂", d);
-		LinearLayout colCutout = wrapToolColumn(activity, tvCutoutCircle, "Cutout", d);
+		final ImageView ivCutoutCircle = new ImageView(activity);
+		int cSz = (int) (56 * d);
+		ivCutoutCircle.setLayoutParams(new LinearLayout.LayoutParams(cSz, cSz));
+		ivCutoutCircle.setPadding((int) (16 * d), (int) (16 * d), (int) (16 * d), (int) (16 * d));
+		ivCutoutCircle.setImageResource(R.drawable.ic_cutout);
+		ivCutoutCircle.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+		GradientDrawable cutBg = new GradientDrawable();
+		cutBg.setShape(GradientDrawable.OVAL);
+		cutBg.setColor(Color.parseColor("#1E222D"));
+		ivCutoutCircle.setBackground(cutBg);
+		LinearLayout colCutout = wrapToolColumn(activity, ivCutoutCircle, "Cutout", d);
 		colCutout.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
 				cutoutOn[0] = !cutoutOn[0];
 				GradientDrawable bg = new GradientDrawable();
 				bg.setShape(GradientDrawable.OVAL);
 				bg.setColor(cutoutOn[0] ? ThemeAccentHelper.getPrimaryColor(activity) : Color.parseColor("#1E222D"));
-				tvCutoutCircle.setBackground(bg);
-				refreshPreview.run();
+				ivCutoutCircle.setBackground(bg);
+				ivPreview.setImageBitmap(cutoutOn[0] ? applySimpleCutout(activeEditorBase) : activeEditorBase);
 			}
 		});
 		toolsRow.addView(colCutout);
 
-		View spacer = new View(activity);
-		toolsRow.addView(spacer, new LinearLayout.LayoutParams((int) (28 * d), 1));
+		toolsRow.addView(new View(activity), new LinearLayout.LayoutParams((int) (32 * d), 1));
 
-		final TextView tvTextCircle = buildToolCircle(activity, "Aa", d);
+		final TextView tvTextCircle = new TextView(activity);
+		tvTextCircle.setText("Aa");
+		tvTextCircle.setTextColor(Color.WHITE);
+		tvTextCircle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
+		tvTextCircle.setTypeface(null, Typeface.BOLD);
+		tvTextCircle.setGravity(Gravity.CENTER);
+		tvTextCircle.setLayoutParams(new LinearLayout.LayoutParams(cSz, cSz));
+		GradientDrawable tBg = new GradientDrawable();
+		tBg.setShape(GradientDrawable.OVAL);
+		tBg.setColor(Color.parseColor("#1E222D"));
+		tvTextCircle.setBackground(tBg);
 		LinearLayout colText = wrapToolColumn(activity, tvTextCircle, "Tambahkan\nteks", d);
 		colText.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
 				final EditText etT = new EditText(activity);
 				etT.setHint("Tulis teks stiker...");
-				etT.setText(overlayText[0]);
+				etT.setText(tvOverlay.getText() != null ? tvOverlay.getText().toString() : "");
 				etT.setSingleLine(true);
 				int pad = (int) (16 * d);
 				LinearLayout wrap = new LinearLayout(activity);
@@ -298,14 +570,15 @@ public class DongflixStickerPanelHelper {
 					.setView(wrap)
 					.setPositiveButton("Pasang", new DialogInterface.OnClickListener() {
 						@Override public void onClick(DialogInterface d1, int w) {
-							overlayText[0] = etT.getText() != null ? etT.getText().toString().trim() : "";
-							refreshPreview.run();
+							String txt = etT.getText() != null ? etT.getText().toString().trim() : "";
+							tvOverlay.setText(txt);
+							tvOverlay.setVisibility(txt.isEmpty() ? View.GONE : View.VISIBLE);
 						}
 					})
 					.setNegativeButton("Hapus teks", new DialogInterface.OnClickListener() {
 						@Override public void onClick(DialogInterface d1, int w) {
-							overlayText[0] = "";
-							refreshPreview.run();
+							tvOverlay.setText("");
+							tvOverlay.setVisibility(View.GONE);
 						}
 					})
 					.show();
@@ -314,9 +587,68 @@ public class DongflixStickerPanelHelper {
 		toolsRow.addView(colText);
 		root.addView(toolsRow);
 
+		// Required tag selector chips
+		final LinearLayout editorTagRow = new LinearLayout(activity);
+		editorTagRow.setOrientation(LinearLayout.HORIZONTAL);
+		HorizontalScrollView editorTagScroll = new HorizontalScrollView(activity);
+		editorTagScroll.setHorizontalScrollBarEnabled(false);
+		LinearLayout.LayoutParams etsLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		etsLp.bottomMargin = (int) (10 * d);
+		editorTagScroll.setLayoutParams(etsLp);
+		editorTagScroll.addView(editorTagRow);
+		root.addView(editorTagScroll);
+
+		final Runnable[] refreshTagsHolder = new Runnable[1];
+		final Runnable refreshTags = new Runnable() {
+			@Override public void run() {
+				editorTagRow.removeAllViews();
+				for (final String t : tagOptions) {
+					boolean sel = t.equalsIgnoreCase(selectedTag[0]);
+					TextView chip = buildTagChip(activity, t, sel, d);
+					chip.setOnClickListener(new View.OnClickListener() {
+						@Override public void onClick(View v) {
+							selectedTag[0] = t;
+							if (refreshTagsHolder[0] != null) refreshTagsHolder[0].run();
+						}
+					});
+					editorTagRow.addView(chip);
+				}
+				TextView addTag = buildTagChip(activity, "+ Tag", false, d);
+				addTag.setOnClickListener(new View.OnClickListener() {
+					@Override public void onClick(View v) {
+						final EditText etTag = new EditText(activity);
+						etTag.setHint("Contoh: Reaksi, Kucing...");
+						etTag.setSingleLine(true);
+						int pad = (int) (16 * d);
+						LinearLayout w = new LinearLayout(activity);
+						w.setPadding(pad, pad / 2, pad, 0);
+						w.addView(etTag, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+						new AlertDialog.Builder(activity)
+							.setTitle("Tambah Tag Baru")
+							.setView(w)
+							.setPositiveButton("Pilih", new DialogInterface.OnClickListener() {
+								@Override public void onClick(DialogInterface d1, int which) {
+									String nt = etTag.getText() != null ? etTag.getText().toString().trim() : "";
+									if (!nt.isEmpty()) {
+										if (!tagOptions.contains(nt)) tagOptions.add(nt);
+										selectedTag[0] = nt;
+										if (refreshTagsHolder[0] != null) refreshTagsHolder[0].run();
+									}
+								}
+							})
+							.setNegativeButton("Batal", null)
+							.show();
+					}
+				});
+				editorTagRow.addView(addTag);
+			}
+		};
+		refreshTagsHolder[0] = refreshTags;
+		refreshTags.run();
+
 		// Required sticker name input
 		final EditText etName = new EditText(activity);
-		etName.setHint("Nama stiker (wajib agar bisa dicari)");
+		etName.setHint("Nama stiker (wajib)");
 		etName.setHintTextColor(Color.parseColor("#64748B"));
 		etName.setTextColor(Color.WHITE);
 		etName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
@@ -350,6 +682,11 @@ public class DongflixStickerPanelHelper {
 			@Override public void onClick(View v) {
 				if (uploading[0]) return;
 				final String name = etName.getText() != null ? etName.getText().toString().trim() : "";
+				final String tag = selectedTag[0] != null ? selectedTag[0].trim() : "";
+				if (tag.isEmpty()) {
+					DongflixToast.show(activity, "Pilih atau tambah tag stiker terlebih dahulu");
+					return;
+				}
 				if (name.isEmpty()) {
 					DongflixToast.show(activity, "Nama stiker wajib diisi");
 					etName.requestFocus();
@@ -359,9 +696,16 @@ public class DongflixStickerPanelHelper {
 				btnCreate.setText("Mengunggah...");
 				btnCreate.setAlpha(0.7f);
 				try {
+					// Capture exact preview frame (crop/zoom/pan + cutout + dragged/scaled text)
+					previewFrame.setBackground(null);
+					Bitmap outBmp = Bitmap.createBitmap(previewFrame.getWidth(), previewFrame.getHeight(), Bitmap.Config.ARGB_8888);
+					Canvas canvas = new Canvas(outBmp);
+					previewFrame.draw(canvas);
+					previewFrame.setBackground(pfBg);
+
 					File tmp = new File(activity.getCacheDir(), "sticker_" + System.currentTimeMillis() + ".png");
 					FileOutputStream fos = new FileOutputStream(tmp);
-					composedRef[0].compress(Bitmap.CompressFormat.PNG, 95, fos);
+					outBmp.compress(Bitmap.CompressFormat.PNG, 95, fos);
 					fos.flush();
 					fos.close();
 
@@ -371,6 +715,8 @@ public class DongflixStickerPanelHelper {
 							data.put("url", publicUrl);
 							data.put("name", name);
 							data.put("nameLower", name.toLowerCase(Locale.US));
+							data.put("tag", tag);
+							data.put("tagLower", tag.toLowerCase(Locale.US));
 							data.put("createdAt", System.currentTimeMillis());
 							FirebaseDatabase.getInstance(FIREBASE_DB_URL)
 								.getReference("stickers")
@@ -380,7 +726,7 @@ public class DongflixStickerPanelHelper {
 									@Override public void onSuccess(Void unused) {
 										dlg.dismiss();
 										DongflixToast.show(activity, "Stiker berhasil dibuat");
-										if (onCreated != null) onCreated.onCreated(publicUrl, name);
+										if (onCreated != null) onCreated.onCreated(publicUrl, name, tag);
 									}
 								})
 								.addOnFailureListener(new OnFailureListener() {
@@ -413,26 +759,11 @@ public class DongflixStickerPanelHelper {
 		dlg.show();
 	}
 
-	private static TextView buildToolCircle(Activity act, String label, float d) {
-		TextView tv = new TextView(act);
-		tv.setText(label);
-		tv.setTextColor(Color.WHITE);
-		tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
-		tv.setTypeface(null, Typeface.BOLD);
-		tv.setGravity(Gravity.CENTER);
-		int sz = (int) (56 * d);
-		tv.setLayoutParams(new LinearLayout.LayoutParams(sz, sz));
-		GradientDrawable bg = new GradientDrawable();
-		bg.setShape(GradientDrawable.OVAL);
-		bg.setColor(Color.parseColor("#1E222D"));
-		tv.setBackground(bg);
-		return tv;
-	}
-
 	private static LinearLayout wrapToolColumn(Activity act, View circle, String caption, float d) {
 		LinearLayout col = new LinearLayout(act);
 		col.setOrientation(LinearLayout.VERTICAL);
-		col.setGravity(Gravity.CENTER_HORIZONTAL);
+		col.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.TOP);
+		col.setLayoutParams(new LinearLayout.LayoutParams((int) (88 * d), ViewGroup.LayoutParams.WRAP_CONTENT));
 		col.addView(circle);
 		TextView tv = new TextView(act);
 		tv.setText(caption);
@@ -485,50 +816,27 @@ public class DongflixStickerPanelHelper {
 		return out;
 	}
 
-	private static Bitmap drawOverlayText(Bitmap src, String text) {
-		Bitmap out = src.copy(Bitmap.Config.ARGB_8888, true);
-		Canvas canvas = new Canvas(out);
-		float textSize = Math.max(28f, out.getWidth() * 0.12f);
-		Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-		stroke.setStyle(Paint.Style.STROKE);
-		stroke.setStrokeWidth(textSize * 0.18f);
-		stroke.setColor(Color.BLACK);
-		stroke.setTextSize(textSize);
-		stroke.setTextAlign(Paint.Align.CENTER);
-		stroke.setTypeface(Typeface.DEFAULT_BOLD);
-
-		Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-		fill.setStyle(Paint.Style.FILL);
-		fill.setColor(Color.WHITE);
-		fill.setTextSize(textSize);
-		fill.setTextAlign(Paint.Align.CENTER);
-		fill.setTypeface(Typeface.DEFAULT_BOLD);
-
-		float x = out.getWidth() / 2f;
-		float y = out.getHeight() - textSize * 0.45f;
-		canvas.drawText(text, x, y, stroke);
-		canvas.drawText(text, x, y, fill);
-		return out;
-	}
-
 	public static class StickerPanel {
 		public final LinearLayout root;
 		private final Activity activity;
 		private final OnStickerSelectedListener onSelect;
 		private final OnAddStickerClickListener onAdd;
-		private final EditText etSearch;
-		private final TextView tvSearchClear;
+		private final LinearLayout tagRow;
 		private final TextView tvRecentHeader;
 		private final TextView tvSavedHeader;
 		private final GridLayout recentGrid;
 		private final GridLayout savedGrid;
-		private final ProgressBar loadingBar;
 		private final ArrayList<StickerItem> loadedItems = new ArrayList<>();
+		private final ArrayList<String> availableTags = new ArrayList<>();
+		private String activeTag = "Semua";
 
 		public StickerPanel(Activity activity, OnStickerSelectedListener onSelect, OnAddStickerClickListener onAdd) {
 			this.activity = activity;
 			this.onSelect = onSelect;
 			this.onAdd = onAdd;
+
+			availableTags.add("Semua");
+			availableTags.addAll(Arrays.asList(DEFAULT_TAGS));
 
 			final float d = activity.getResources().getDisplayMetrics().density;
 			root = new LinearLayout(activity);
@@ -553,72 +861,50 @@ public class DongflixStickerPanelHelper {
 			LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams((int) (36 * d), (int) (4 * d));
 			hLp.gravity = Gravity.CENTER_HORIZONTAL;
 			hLp.topMargin = (int) (10 * d);
-			hLp.bottomMargin = (int) (8 * d);
+			hLp.bottomMargin = (int) (10 * d);
 			handle.setLayoutParams(hLp);
 			root.addView(handle);
 
-			// Search bar inside sticker panel
-			LinearLayout searchPill = new LinearLayout(activity);
-			searchPill.setOrientation(LinearLayout.HORIZONTAL);
-			searchPill.setGravity(Gravity.CENTER_VERTICAL);
-			GradientDrawable sBg = new GradientDrawable();
-			sBg.setColor(Color.parseColor("#1D2230"));
-			sBg.setCornerRadius(12 * d);
-			searchPill.setBackground(sBg);
-			searchPill.setPadding((int) (12 * d), 0, (int) (6 * d), 0);
-			LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (36 * d));
-			spLp.leftMargin = (int) (14 * d);
-			spLp.rightMargin = (int) (14 * d);
-			spLp.bottomMargin = (int) (8 * d);
-			searchPill.setLayoutParams(spLp);
+			// Search icon button + scrollable tag pills right next to it
+			LinearLayout topToolsRow = new LinearLayout(activity);
+			topToolsRow.setOrientation(LinearLayout.HORIZONTAL);
+			topToolsRow.setGravity(Gravity.CENTER_VERTICAL);
+			topToolsRow.setPadding((int) (12 * d), 0, (int) (12 * d), (int) (8 * d));
 
+			FrameLayout btnSearchIcon = new FrameLayout(activity);
+			int sbSz = (int) (34 * d);
+			LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(sbSz, sbSz);
+			sbLp.rightMargin = (int) (8 * d);
+			btnSearchIcon.setLayoutParams(sbLp);
+			GradientDrawable sbBg = new GradientDrawable();
+			sbBg.setColor(Color.parseColor("#1E2331"));
+			sbBg.setCornerRadius(10 * d);
+			btnSearchIcon.setBackground(sbBg);
 			ImageView ivSearch = new ImageView(activity);
 			ivSearch.setImageResource(R.drawable.ic_search);
-			ivSearch.setColorFilter(Color.parseColor("#64748B"), PorterDuff.Mode.SRC_IN);
-			LinearLayout.LayoutParams siLp = new LinearLayout.LayoutParams((int) (16 * d), (int) (16 * d));
-			siLp.rightMargin = (int) (8 * d);
-			ivSearch.setLayoutParams(siLp);
-			searchPill.addView(ivSearch);
-
-			etSearch = new EditText(activity);
-			etSearch.setHint("Cari stiker...");
-			etSearch.setHintTextColor(Color.parseColor("#64748B"));
-			etSearch.setTextColor(Color.WHITE);
-			etSearch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-			etSearch.setSingleLine(true);
-			etSearch.setBackground(null);
-			etSearch.setPadding(0, 0, 0, 0);
-			etSearch.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-			searchPill.addView(etSearch);
-
-			tvSearchClear = new TextView(activity);
-			tvSearchClear.setText("✕");
-			tvSearchClear.setTextColor(Color.parseColor("#94A3B8"));
-			tvSearchClear.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-			tvSearchClear.setGravity(Gravity.CENTER);
-			tvSearchClear.setVisibility(View.GONE);
-			tvSearchClear.setLayoutParams(new LinearLayout.LayoutParams((int) (28 * d), (int) (28 * d)));
-			tvSearchClear.setOnClickListener(new View.OnClickListener() {
-				@Override public void onClick(View v) { etSearch.setText(""); }
-			});
-			searchPill.addView(tvSearchClear);
-
-			etSearch.addTextChangedListener(new TextWatcher() {
-				@Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-				@Override public void onTextChanged(CharSequence s, int start, int before, int count) {
-					boolean has = s != null && s.length() > 0;
-					tvSearchClear.setVisibility(has ? View.VISIBLE : View.GONE);
-					renderRecents();
-					renderSaved();
+			ivSearch.setColorFilter(Color.parseColor("#CBD5E1"), PorterDuff.Mode.SRC_IN);
+			ivSearch.setLayoutParams(new FrameLayout.LayoutParams((int) (18 * d), (int) (18 * d), Gravity.CENTER));
+			btnSearchIcon.addView(ivSearch);
+			btnSearchIcon.setOnClickListener(new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					showStickerSearchDialog(StickerPanel.this.activity, loadedItems, availableTags, new OnStickerSelectedListener() {
+						@Override public void onStickerSelected(String stickerUrl) {
+							renderRecents();
+							if (StickerPanel.this.onSelect != null) StickerPanel.this.onSelect.onStickerSelected(stickerUrl);
+						}
+					});
 				}
-				@Override public void afterTextChanged(Editable s) {}
 			});
-			root.addView(searchPill);
+			topToolsRow.addView(btnSearchIcon);
 
-			loadingBar = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
-			loadingBar.setIndeterminate(true);
-			loadingBar.setVisibility(View.GONE);
-			root.addView(loadingBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (3 * d)));
+			HorizontalScrollView tagScroll = new HorizontalScrollView(activity);
+			tagScroll.setHorizontalScrollBarEnabled(false);
+			tagScroll.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+			tagRow = new LinearLayout(activity);
+			tagRow.setOrientation(LinearLayout.HORIZONTAL);
+			tagScroll.addView(tagRow);
+			topToolsRow.addView(tagScroll);
+			root.addView(topToolsRow);
 
 			ScrollView sv = new ScrollView(activity);
 			sv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -659,6 +945,7 @@ public class DongflixStickerPanelHelper {
 
 			sv.addView(content);
 			root.addView(sv);
+			renderTagBar();
 		}
 
 		public void setHeight(int heightPx) {
@@ -676,6 +963,7 @@ public class DongflixStickerPanelHelper {
 		public void show() {
 			setHeight(getSavedKeyboardHeight(activity));
 			root.setVisibility(View.VISIBLE);
+			renderTagBar();
 			renderRecents();
 			if (loadedItems.isEmpty()) loadFromFirebase();
 			else renderSaved();
@@ -685,8 +973,12 @@ public class DongflixStickerPanelHelper {
 			root.setVisibility(View.GONE);
 		}
 
-		public void addCreatedSticker(String url, String name) {
-			loadedItems.add(0, new StickerItem(url, name));
+		public void addCreatedSticker(String url, String name, String tag) {
+			loadedItems.add(0, new StickerItem(url, name, tag));
+			if (tag != null && !tag.isEmpty() && !availableTags.contains(tag)) {
+				availableTags.add(tag);
+				renderTagBar();
+			}
 			renderSaved();
 		}
 
@@ -697,12 +989,22 @@ public class DongflixStickerPanelHelper {
 					public void onDataChange(@NonNull DataSnapshot snap) {
 						if (activity.isFinishing() || activity.isDestroyed()) return;
 						loadedItems.clear();
+						LinkedHashSet<String> tagSet = new LinkedHashSet<>();
+						tagSet.add("Semua");
+						tagSet.addAll(Arrays.asList(DEFAULT_TAGS));
 						for (DataSnapshot ch : snap.getChildren()) {
 							String url = ch.child("url").getValue() != null ? ch.child("url").getValue().toString().trim()
 								: (ch.getValue() != null ? ch.getValue().toString().trim() : "");
 							String name = ch.child("name").getValue() != null ? ch.child("name").getValue().toString().trim() : "";
-							if (url.startsWith("http")) loadedItems.add(0, new StickerItem(url, name));
+							String tag = ch.child("tag").getValue() != null ? ch.child("tag").getValue().toString().trim() : "";
+							if (url.startsWith("http")) {
+								loadedItems.add(0, new StickerItem(url, name, tag));
+								if (!tag.isEmpty()) tagSet.add(tag);
+							}
 						}
+						availableTags.clear();
+						availableTags.addAll(tagSet);
+						renderTagBar();
 						renderRecents();
 						renderSaved();
 					}
@@ -710,36 +1012,54 @@ public class DongflixStickerPanelHelper {
 				});
 		}
 
-		private String currentQuery() {
-			return etSearch.getText() != null ? etSearch.getText().toString().trim().toLowerCase(Locale.US) : "";
+		private void renderTagBar() {
+			float d = activity.getResources().getDisplayMetrics().density;
+			tagRow.removeAllViews();
+			for (final String t : availableTags) {
+				boolean sel = t.equalsIgnoreCase(activeTag);
+				TextView chip = buildTagChip(activity, t, sel, d);
+				chip.setOnClickListener(new View.OnClickListener() {
+					@Override public void onClick(View v) {
+						activeTag = t;
+						renderTagBar();
+						renderRecents();
+						renderSaved();
+					}
+				});
+				tagRow.addView(chip);
+			}
 		}
 
 		private void renderRecents() {
 			float d = activity.getResources().getDisplayMetrics().density;
-			String q = currentQuery();
 			ArrayList<String> recents = loadRecentStickers(activity);
 			recentGrid.removeAllViews();
-			if (!q.isEmpty() || recents.isEmpty()) {
+			if (!"Semua".equalsIgnoreCase(activeTag) || recents.isEmpty()) {
 				tvRecentHeader.setVisibility(View.GONE);
 				recentGrid.setVisibility(View.GONE);
 				return;
 			}
 			tvRecentHeader.setVisibility(View.VISIBLE);
 			recentGrid.setVisibility(View.VISIBLE);
-			int cellSz = getCellSize(d);
+			int cellSz = (activity.getResources().getDisplayMetrics().widthPixels - (int) (56 * d)) / 4;
 			for (final String url : recents) {
-				recentGrid.addView(createStickerTile(url, cellSz, d));
+				recentGrid.addView(createStaticTile(activity, url, cellSz, d, new View.OnClickListener() {
+					@Override public void onClick(View v) {
+						recordRecentSticker(activity, url);
+						renderRecents();
+						if (onSelect != null) onSelect.onStickerSelected(url);
+					}
+				}));
 			}
 		}
 
 		private void renderSaved() {
 			float d = activity.getResources().getDisplayMetrics().density;
-			String q = currentQuery();
-			tvSavedHeader.setText(q.isEmpty() ? "Disimpan" : "Hasil pencarian");
+			tvSavedHeader.setText("Semua".equalsIgnoreCase(activeTag) ? "Disimpan" : activeTag);
 			savedGrid.removeAllViews();
-			int cellSz = getCellSize(d);
+			int cellSz = (activity.getResources().getDisplayMetrics().widthPixels - (int) (56 * d)) / 4;
 
-			if (q.isEmpty()) {
+			if ("Semua".equalsIgnoreCase(activeTag)) {
 				TextView btnAdd = new TextView(activity);
 				btnAdd.setText("+");
 				btnAdd.setTextColor(Color.parseColor("#CBD5E1"));
@@ -764,43 +1084,16 @@ public class DongflixStickerPanelHelper {
 				savedGrid.addView(btnAdd);
 			}
 
-			for (StickerItem item : loadedItems) {
-				if (!q.isEmpty() && !item.name.toLowerCase(Locale.US).contains(q)) continue;
-				savedGrid.addView(createStickerTile(item.url, cellSz, d));
+			for (final StickerItem item : loadedItems) {
+				if (!"Semua".equalsIgnoreCase(activeTag) && !item.tag.equalsIgnoreCase(activeTag)) continue;
+				savedGrid.addView(createStaticTile(activity, item.url, cellSz, d, new View.OnClickListener() {
+					@Override public void onClick(View v) {
+						recordRecentSticker(activity, item.url);
+						renderRecents();
+						if (onSelect != null) onSelect.onStickerSelected(item.url);
+					}
+				}));
 			}
-		}
-
-		private int getCellSize(float d) {
-			return (activity.getResources().getDisplayMetrics().widthPixels - (int) (56 * d)) / 4;
-		}
-
-		private View createStickerTile(final String url, int cellSz, float d) {
-			ImageView iv = new ImageView(activity);
-			GridLayout.LayoutParams glp = new GridLayout.LayoutParams();
-			glp.width = cellSz;
-			glp.height = cellSz;
-			glp.setMargins((int) (4 * d), (int) (4 * d), (int) (4 * d), (int) (4 * d));
-			iv.setLayoutParams(glp);
-			iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-				GradientDrawable roundBg = new GradientDrawable();
-				roundBg.setColor(Color.parseColor("#1D2230"));
-				roundBg.setCornerRadius(12 * d);
-				iv.setBackground(roundBg);
-				iv.setClipToOutline(true);
-			}
-			Glide.with(activity)
-				.load(url)
-				.transform(new RoundedCorners((int) (12 * d)))
-				.into(iv);
-			iv.setOnClickListener(new View.OnClickListener() {
-				@Override public void onClick(View v) {
-					recordRecentSticker(activity, url);
-					renderRecents();
-					if (onSelect != null) onSelect.onStickerSelected(url);
-				}
-			});
-			return iv;
 		}
 	}
 }
