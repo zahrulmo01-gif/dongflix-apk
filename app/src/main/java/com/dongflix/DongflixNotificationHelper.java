@@ -107,6 +107,43 @@ public class DongflixNotificationHelper {
 		activeNotifRef.limitToLast(40).addValueEventListener(activeNotifListener);
 	}
 
+	public static void refreshPrivateChatUnreadBadge(final Activity activity, final FrameLayout chatContainer) {
+		if (activity == null || chatContainer == null) return;
+		FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+		if (user == null || user.getEmail() == null) return;
+		final String myEmail = user.getEmail().trim().toLowerCase(Locale.US);
+		final TextView badgeView = ensureBadgeView(activity, chatContainer);
+		FeedStorageConfig.fetchPrivateMessagesForUser(myEmail, new FeedStorageConfig.SupabaseListCallback() {
+			@Override
+			public void onSuccess(java.util.ArrayList<java.util.HashMap<String, Object>> list) {
+				if (activity.isFinishing() || activity.isDestroyed()) return;
+				int unreadCount = 0;
+				if (list != null) {
+					for (java.util.HashMap<String, Object> m : list) {
+						Object sObj = m.get("sender_email");
+						Object rObj = m.get("receiver_email");
+						Object irObj = m.get("is_read");
+						String s = sObj != null ? sObj.toString().trim().toLowerCase(Locale.US) : "";
+						String r = rObj != null ? rObj.toString().trim().toLowerCase(Locale.US) : "";
+						String isRead = irObj != null ? irObj.toString().trim() : "";
+						if (r.equals(myEmail) && !s.isEmpty() && !s.equals(myEmail) && !"true".equalsIgnoreCase(isRead)) {
+							unreadCount++;
+						}
+					}
+				}
+				if (unreadCount > 0) {
+					badgeView.setText(unreadCount >= 10 ? "9+" : String.valueOf(unreadCount));
+					badgeView.setVisibility(View.VISIBLE);
+				} else {
+					badgeView.setVisibility(View.GONE);
+				}
+			}
+
+			@Override
+			public void onError(String message) {}
+		});
+	}
+
 	public static void detachListener() {
 		if (activeNotifRef != null && activeNotifListener != null) {
 			activeNotifRef.removeEventListener(activeNotifListener);

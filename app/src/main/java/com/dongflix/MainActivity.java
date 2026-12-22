@@ -328,6 +328,7 @@ public class MainActivity extends AppCompatActivity {
 			if (STORY_FEATURE_ENABLED) loadFeedStories();
 			loadFeedPosts();
 			DongflixNotificationHelper.attachUnreadBadgeAndSystemPush(this, btnTopNotif);
+			DongflixNotificationHelper.refreshPrivateChatUnreadBadge(this, btnTopChat);
 			UpdateCheckerDialog.checkForUpdate(this);
 		} else {
 			MaintenanceGuard.markBlockedOnCreate(this);
@@ -544,6 +545,9 @@ public class MainActivity extends AppCompatActivity {
 		registerDownloadReceiverSafely();
 		loadLocalDownloads();
 		refreshAccountUi();
+		if (!isOfflineMode && !MaintenanceGuard.isMaintenance()) {
+			DongflixNotificationHelper.refreshPrivateChatUnreadBadge(this, btnTopChat);
+		}
 		if (DongflixPlayerManager.getInstance().isMiniPlayerActive && DongflixPlayerManager.getInstance().sharedMediaPlayer != null) {
 			if (activeNavTabIndex == 4) {
 				resetNavbarToExpanded();
