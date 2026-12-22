@@ -649,9 +649,15 @@ public class NotificationActivity extends AppCompatActivity {
 			metaRow.addView(tvTime);
 			itemWrap.addView(metaRow);
 
+			final String actorKey = safe(item, "actorKey", "");
+			final String actorPhoto = safe(item, "actorPhoto", "");
+			final String finalActorName = actorName;
+			boolean isFollowNotif = "follow".equalsIgnoreCase(type) || "follow".equalsIgnoreCase(source);
 			boolean isCommentNotif = "comment".equalsIgnoreCase(source) || (!slug.isEmpty() && !"live-chat".equalsIgnoreCase(slug));
 			String actionPhrase;
-			if (isCommentNotif) {
+			if (isFollowNotif) {
+				actionPhrase = actorName + " mulai mengikuti Anda";
+			} else if (isCommentNotif) {
 				String contextLabel = !title.isEmpty()
 					? title + (!episode.isEmpty() ? " (" + episode + ")" : "")
 					: (!slug.isEmpty() ? slug : "komentar");
@@ -686,7 +692,9 @@ public class NotificationActivity extends AppCompatActivity {
 			itemWrap.setOnClickListener(new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
-					if (!slug.isEmpty() && !"live-chat".equalsIgnoreCase(slug)) {
+					if (isFollowNotif && !actorKey.isEmpty()) {
+						ProfileActivity.open(NotificationActivity.this, actorKey, finalActorName, actorPhoto, "");
+					} else if (!slug.isEmpty() && !"live-chat".equalsIgnoreCase(slug)) {
 						StreamExtractorHelper.prefetchForSlug(slug);
 						Intent i = new Intent(NotificationActivity.this, WatchActivity.class);
 						i.putExtra("slug", slug);

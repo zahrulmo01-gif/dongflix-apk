@@ -61,6 +61,7 @@ public class ProfileActivity extends AppCompatActivity {
 	private String myUid = "";
 	private boolean isOwnProfile = false;
 	private boolean isFollowing = false;
+	private boolean isFollowedByTarget = false;
 	private int activeTab = 0; // 0 = Koleksi, 1 = Fliix, 2 = Disukai, 3 = Riwayat
 	private final ArrayList<HashMap<String, Object>> cachedProfileFliixPosts = new ArrayList<>();
 	private boolean fliixPostsLoadedOnce = false;
@@ -1368,7 +1369,7 @@ public class ProfileActivity extends AppCompatActivity {
 			btnMainAction.setTextColor(Color.WHITE);
 			bg.setColor(Color.parseColor("#20242E"));
 		} else {
-			btnMainAction.setText("Ikuti");
+			btnMainAction.setText(isFollowedByTarget ? "Ikuti balik" : "Ikuti");
 			btnMainAction.setTextColor(Color.BLACK);
 			bg.setColor(Color.WHITE);
 		}
@@ -1423,6 +1424,33 @@ public class ProfileActivity extends AppCompatActivity {
 			});
 			isFollowing = true;
 			DongflixToast.show(this, "Berhasil mengikuti " + loadedName);
+			// Notify the followed user (deterministic key prevents duplicate spam on toggle)
+			final String fallbackActor = myEmail.contains("@") ? myEmail.substring(0, myEmail.indexOf("@")) : myEmail;
+			usersRef.child(myUserKey).addListenerForSingleValueEvent(new ValueEventListener() {
+				@Override public void onDataChange(@NonNull DataSnapshot meSnap) {
+					Object nObj = meSnap.child("name").getValue();
+					Object uObj = meSnap.child("username").getValue();
+					Object pObj = meSnap.child("photoUrl").getValue();
+					String aName = nObj != null && !nObj.toString().trim().isEmpty() ? nObj.toString().trim()
+						: (uObj != null && !uObj.toString().trim().isEmpty() ? uObj.toString().trim() : fallbackActor);
+					String aPhoto = pObj != null ? pObj.toString().trim() : "";
+					HashMap<String, Object> notif = new HashMap<>();
+					notif.put("type", "follow");
+					notif.put("source", "follow");
+					notif.put("actorKey", myUserKey);
+					notif.put("actorName", aName);
+					notif.put("actorPhoto", aPhoto);
+					notif.put("snippet", "mulai mengikuti Anda");
+					notif.put("timestamp", System.currentTimeMillis());
+					notif.put("read", false);
+					FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+						.getReference("notifications")
+						.child(targetUserKey)
+						.child("follow_" + myUserKey)
+						.setValue(notif);
+				}
+				@Override public void onCancelled(@NonNull DatabaseError error) {}
+			});
 		}
 		if (tvFollowersCount != null) tvFollowersCount.setText(formatCompactCount(loadedFollowersCount));
 		updateMainActionButtonStyle();
@@ -1827,6 +1855,7 @@ public class ProfileActivity extends AppCompatActivity {
 				if (tvFollowingCount != null) tvFollowingCount.setText(formatCompactCount(loadedFollowingCount));
 
 				isFollowing = !myUserKey.isEmpty() && snapshot.child("followers").hasChild(myUserKey);
+				isFollowedByTarget = !myUserKey.isEmpty() && snapshot.child("following").hasChild(myUserKey);
 				updateMainActionButtonStyle();
 				renderActiveTabContent();
 			}

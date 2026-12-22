@@ -580,6 +580,21 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 
 	private void bindDonghuaPopuler() {
 		if (rvDonghuaPopuler == null) return;
+		ArrayList<HashMap<String, Object>> cachedPop = null;
+		try {
+			String rawJson = getSharedPreferences("dongflix_popular_cache", MODE_PRIVATE)
+				.getString("popular_dongflix_json", "");
+			if (rawJson != null && !rawJson.trim().isEmpty()) {
+				cachedPop = new Gson().fromJson(
+					rawJson,
+					new TypeToken<ArrayList<HashMap<String, Object>>>(){}.getType()
+				);
+			}
+		} catch (Exception ignored) {}
+		if (cachedPop != null && !cachedPop.isEmpty()) {
+			rvDonghuaPopuler.setAdapter(new DonghuaCardAdapter(cachedPop, true, false));
+			return;
+		}
 		ArrayList<HashMap<String, Object>> pop = new ArrayList<>(catalogList);
 		Collections.sort(pop, new java.util.Comparator<HashMap<String, Object>>() {
 			@Override public int compare(HashMap<String, Object> a, HashMap<String, Object> b) {

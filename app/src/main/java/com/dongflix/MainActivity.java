@@ -1340,6 +1340,27 @@ public class MainActivity extends AppCompatActivity {
 		}
 	}
 
+	private android.graphics.drawable.Drawable createInitialsAvatarDrawable(String displayName, int sizePx) {
+		int s = Math.max(48, sizePx);
+		android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(s, s, android.graphics.Bitmap.Config.ARGB_8888);
+		android.graphics.Canvas c = new android.graphics.Canvas(bmp);
+		android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+		p.setColor(Color.parseColor("#1D4ED8"));
+		c.drawCircle(s / 2f, s / 2f, s / 2f, p);
+		String src = (displayName != null && !displayName.trim().isEmpty())
+			? displayName.trim()
+			: ((currentUserEmail != null && !currentUserEmail.trim().isEmpty()) ? currentUserEmail.trim() : "D");
+		String letter = src.substring(0, 1).toUpperCase(Locale.US);
+		p.setColor(Color.WHITE);
+		p.setTypeface(Typeface.DEFAULT_BOLD);
+		p.setTextAlign(android.graphics.Paint.Align.CENTER);
+		p.setTextSize(s * 0.46f);
+		android.graphics.Paint.FontMetrics fm = p.getFontMetrics();
+		float y = s / 2f - (fm.ascent + fm.descent) / 2f;
+		c.drawText(letter, s / 2f, y, p);
+		return new android.graphics.drawable.BitmapDrawable(getResources(), bmp);
+	}
+
 	private void applyCircularAvatar(ImageView target, String photoUrl) {
 		if (target == null) return;
 		float d = getResources().getDisplayMetrics().density;
@@ -1366,17 +1387,13 @@ public class MainActivity extends AppCompatActivity {
 				return;
 			}
 		}
-		int pad = (int) (3 * d);
-		GradientDrawable fallbackBg = new GradientDrawable();
-		fallbackBg.setShape(GradientDrawable.OVAL);
-		fallbackBg.setColor(Color.parseColor("#1D4ED8"));
-		target.setBackground(fallbackBg);
-		target.setScaleType(ImageView.ScaleType.FIT_CENTER);
-		target.setPadding(pad, pad, pad, pad);
-		target.setImageResource(R.drawable.ic_profile);
+		target.setPadding(0, 0, 0, 0);
+		target.clearColorFilter();
+		target.setBackground(null);
+		target.setScaleType(ImageView.ScaleType.CENTER_CROP);
 		target.setAlpha(1f);
 		target.setImageAlpha(255);
-		target.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+		target.setImageDrawable(createInitialsAvatarDrawable(currentDisplayName, sizePx));
 	}
 
 	private void syncNavbarProfileIcon() {
@@ -1395,15 +1412,11 @@ public class MainActivity extends AppCompatActivity {
 		if (currentPhotoUrl != null && !currentPhotoUrl.trim().isEmpty()) {
 			applyCircularAvatar(imgProfile, currentPhotoUrl.trim());
 		} else {
-			GradientDrawable blueCircle = new GradientDrawable();
-			blueCircle.setShape(GradientDrawable.OVAL);
-			blueCircle.setColor(Color.parseColor("#1D4ED8"));
-			imgProfile.setBackground(blueCircle);
-			int pad = (int) (6 * d);
-			imgProfile.setPadding(pad, pad, pad, pad);
-			imgProfile.setScaleType(ImageView.ScaleType.FIT_CENTER);
-			imgProfile.setImageResource(R.drawable.ic_profile);
-			imgProfile.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+			imgProfile.setPadding(0, 0, 0, 0);
+			imgProfile.clearColorFilter();
+			imgProfile.setBackground(null);
+			imgProfile.setScaleType(ImageView.ScaleType.CENTER_CROP);
+			imgProfile.setImageDrawable(createInitialsAvatarDrawable(currentDisplayName, iconPx));
 		}
 	}
 
@@ -6249,6 +6262,12 @@ public class MainActivity extends AppCompatActivity {
 		ArrayList<HashMap<String, Object>> dongflixSorted = sortCatalogByViews(fullCatalogList, viewsTotalMap, viewsDailyMap);
 		ArrayList<HashMap<String, Object>> todaySlice = new ArrayList<>(todaySorted.subList(0, Math.min(8, todaySorted.size())));
 		ArrayList<HashMap<String, Object>> dongflixPopularSlice = new ArrayList<>(dongflixSorted.subList(0, Math.min(10, dongflixSorted.size())));
+		try {
+			getSharedPreferences("dongflix_popular_cache", MODE_PRIVATE)
+				.edit()
+				.putString("popular_dongflix_json", new Gson().toJson(dongflixPopularSlice))
+				.apply();
+		} catch (Exception ignored) {}
 		bindSectionLikePopularToday(recyclerPopular, todaySlice);
 		bindPopularDongflixLandscape(recyclerPopularDongflix, dongflixPopularSlice);
 		if (recyclerSearchList != null && (inputSearch == null || inputSearch.getText().toString().trim().isEmpty())) {
