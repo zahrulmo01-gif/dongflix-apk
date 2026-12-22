@@ -70,6 +70,9 @@ public class PrivateChatActivity extends AppCompatActivity {
 	private LinearLayout threadTopSelection;
 	private LinearLayout inboxTopNormal;
 	private LinearLayout inboxTopSelection;
+	private LinearLayout inboxTopSearch;
+	private LinearLayout inboxSearchTrigger;
+	private boolean isInboxSearchOpen = false;
 	private TextView tvInboxTitle;
 	private ImageView ivInboxArchiveTop;
 	private boolean isViewingArchived = false;
@@ -298,29 +301,96 @@ public class PrivateChatActivity extends AppCompatActivity {
 		}));
 		inboxContainer.addView(inboxTopSelection);
 
-		View divInbox = new View(this);
-		divInbox.setBackgroundColor(Color.parseColor("#12FFFFFF"));
-		inboxContainer.addView(divInbox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
+		// Inbox Search Header (slides in when search trigger is tapped)
+		inboxTopSearch = new LinearLayout(this);
+		inboxTopSearch.setOrientation(LinearLayout.HORIZONTAL);
+		inboxTopSearch.setGravity(Gravity.CENTER_VERTICAL);
+		inboxTopSearch.setBackgroundColor(Color.parseColor("#0E1118"));
+		inboxTopSearch.setPadding((int) (12 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
+		inboxTopSearch.setVisibility(View.GONE);
+
+		LinearLayout searchHeaderPill = new LinearLayout(this);
+		searchHeaderPill.setOrientation(LinearLayout.HORIZONTAL);
+		searchHeaderPill.setGravity(Gravity.CENTER_VERTICAL);
+		GradientDrawable shBg = new GradientDrawable();
+		shBg.setColor(Color.parseColor("#161922"));
+		shBg.setCornerRadius(14 * d);
+		searchHeaderPill.setBackground(shBg);
+		searchHeaderPill.setPadding((int) (12 * d), (int) (4 * d), (int) (6 * d), (int) (4 * d));
+		searchHeaderPill.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (42 * d)));
+
+		ImageView ivSearchHeadIcon = new ImageView(this);
+		ivSearchHeadIcon.setImageResource(R.drawable.ic_search);
+		ivSearchHeadIcon.setColorFilter(Color.parseColor("#64748B"), PorterDuff.Mode.SRC_IN);
+		LinearLayout.LayoutParams shiLp = new LinearLayout.LayoutParams((int) (18 * d), (int) (18 * d));
+		shiLp.rightMargin = (int) (10 * d);
+		ivSearchHeadIcon.setLayoutParams(shiLp);
+		searchHeaderPill.addView(ivSearchHeadIcon);
 
 		etSearchInbox = new EditText(this);
-		etSearchInbox.setHint("Cari obrolan...");
+		etSearchInbox.setHint("Cari pengguna");
 		etSearchInbox.setHintTextColor(Color.parseColor("#64748B"));
 		etSearchInbox.setTextColor(Color.WHITE);
-		etSearchInbox.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-		etSearchInbox.setPadding((int) (14 * d), (int) (10 * d), (int) (14 * d), (int) (10 * d));
-		GradientDrawable sBg = new GradientDrawable();
-		sBg.setColor(Color.parseColor("#161922"));
-		sBg.setCornerRadius(14 * d);
-		etSearchInbox.setBackground(sBg);
-		LinearLayout.LayoutParams esLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		esLp.setMargins((int) (14 * d), (int) (10 * d), (int) (14 * d), (int) (8 * d));
-		etSearchInbox.setLayoutParams(esLp);
+		etSearchInbox.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		etSearchInbox.setSingleLine(true);
+		etSearchInbox.setBackground(null);
+		etSearchInbox.setPadding(0, 0, (int) (6 * d), 0);
+		etSearchInbox.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 		etSearchInbox.addTextChangedListener(new TextWatcher() {
 			@Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
 			@Override public void onTextChanged(CharSequence s, int start, int before, int count) { renderInbox(); }
 			@Override public void afterTextChanged(Editable s) {}
 		});
-		inboxContainer.addView(etSearchInbox);
+		searchHeaderPill.addView(etSearchInbox);
+
+		TextView tvSearchClose = new TextView(this);
+		tvSearchClose.setText("✕");
+		tvSearchClose.setTextColor(Color.parseColor("#94A3B8"));
+		tvSearchClose.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+		tvSearchClose.setGravity(Gravity.CENTER);
+		tvSearchClose.setLayoutParams(new LinearLayout.LayoutParams((int) (34 * d), (int) (34 * d)));
+		tvSearchClose.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { setInboxSearchOpen(false); }
+		});
+		searchHeaderPill.addView(tvSearchClose);
+
+		inboxTopSearch.addView(searchHeaderPill);
+		inboxContainer.addView(inboxTopSearch);
+
+		View divInbox = new View(this);
+		divInbox.setBackgroundColor(Color.parseColor("#12FFFFFF"));
+		inboxContainer.addView(divInbox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
+
+		inboxSearchTrigger = new LinearLayout(this);
+		inboxSearchTrigger.setOrientation(LinearLayout.HORIZONTAL);
+		inboxSearchTrigger.setGravity(Gravity.CENTER_VERTICAL);
+		inboxSearchTrigger.setPadding((int) (14 * d), (int) (10 * d), (int) (14 * d), (int) (10 * d));
+		GradientDrawable sBg = new GradientDrawable();
+		sBg.setColor(Color.parseColor("#161922"));
+		sBg.setCornerRadius(14 * d);
+		inboxSearchTrigger.setBackground(sBg);
+		LinearLayout.LayoutParams esLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		esLp.setMargins((int) (14 * d), (int) (10 * d), (int) (14 * d), (int) (8 * d));
+		inboxSearchTrigger.setLayoutParams(esLp);
+
+		ImageView ivSearchTrigIcon = new ImageView(this);
+		ivSearchTrigIcon.setImageResource(R.drawable.ic_search);
+		ivSearchTrigIcon.setColorFilter(Color.parseColor("#64748B"), PorterDuff.Mode.SRC_IN);
+		LinearLayout.LayoutParams stiLp = new LinearLayout.LayoutParams((int) (18 * d), (int) (18 * d));
+		stiLp.rightMargin = (int) (10 * d);
+		ivSearchTrigIcon.setLayoutParams(stiLp);
+		inboxSearchTrigger.addView(ivSearchTrigIcon);
+
+		TextView tvSearchTrig = new TextView(this);
+		tvSearchTrig.setText("Cari pengguna");
+		tvSearchTrig.setTextColor(Color.parseColor("#64748B"));
+		tvSearchTrig.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		inboxSearchTrigger.addView(tvSearchTrig);
+
+		inboxSearchTrigger.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { setInboxSearchOpen(true); }
+		});
+		inboxContainer.addView(inboxSearchTrigger);
 
 		inboxSkeletonHelper = new SkeletonPlaceholderHelper();
 		inboxSkeletonView = inboxSkeletonHelper.createListSkeleton(this, 6, true);
@@ -849,32 +919,41 @@ public class PrivateChatActivity extends AppCompatActivity {
 			}
 		}
 		final ArrayList<String> activeInboxPeers = new ArrayList<>();
-		for (String peer : convos.keySet()) {
-			if (deletedPeers.contains(peer)) continue;
-			boolean isArch = archivedPeers.contains(peer);
-			if (isViewingArchived != isArch) continue;
-			activeInboxPeers.add(peer);
-			resolveProfile(peer, new Runnable() {
-				@Override public void run() { if (rvInbox.getAdapter() != null) rvInbox.getAdapter().notifyDataSetChanged(); }
-			});
-			String[] info = getCachedUser(peer);
-			String lastMsg = safeStr(convos.get(peer), "message", "");
-			if (!q.isEmpty()) {
-				String hay = (info[0] + " " + info[2] + " " + peer + " " + lastMsg).toLowerCase(Locale.US);
-				if (!hay.contains(q)) continue;
+		if (isInboxSearchOpen && !q.isEmpty()) {
+			for (String[] u : allFirebaseUsers) {
+				String hay = (u[1] + " " + u[2] + " " + u[0]).toLowerCase(Locale.US);
+				if (hay.contains(q)) {
+					items.add(new String[]{u[0], u[1], "", u[3]});
+				}
 			}
-			items.add(new String[]{peer, info[0], lastMsg, info[1]});
+		} else {
+			for (String peer : convos.keySet()) {
+				if (deletedPeers.contains(peer)) continue;
+				if (!isInboxSearchOpen) {
+					boolean isArch = archivedPeers.contains(peer);
+					if (isViewingArchived != isArch) continue;
+				}
+				activeInboxPeers.add(peer);
+				resolveProfile(peer, new Runnable() {
+					@Override public void run() { if (rvInbox.getAdapter() != null) rvInbox.getAdapter().notifyDataSetChanged(); }
+				});
+				String[] info = getCachedUser(peer);
+				String lastMsg = safeStr(convos.get(peer), "message", "");
+				items.add(new String[]{peer, info[0], lastMsg, info[1]});
+			}
+			// Pinned conversation always stays at top
+			if (!isInboxSearchOpen) {
+				java.util.Collections.sort(items, new java.util.Comparator<String[]>() {
+					@Override public int compare(String[] a, String[] b) {
+						boolean pa = pinnedPeers.contains(a[0]);
+						boolean pb = pinnedPeers.contains(b[0]);
+						if (pa == pb) return 0;
+						return pa ? -1 : 1;
+					}
+				});
+			}
 		}
-		syncInboxTypingListeners(activeInboxPeers);
-		// Pinned conversation always stays at top
-		java.util.Collections.sort(items, new java.util.Comparator<String[]>() {
-			@Override public int compare(String[] a, String[] b) {
-				boolean pa = pinnedPeers.contains(a[0]);
-				boolean pb = pinnedPeers.contains(b[0]);
-				if (pa == pb) return 0;
-				return pa ? -1 : 1;
-			}
-		});
+		if (!isInboxSearchOpen) syncInboxTypingListeners(activeInboxPeers);
 
 		final int badgeColor = ThemeAccentHelper.getPrimaryColor(this);
 		rvInbox.setAdapter(new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
@@ -970,25 +1049,32 @@ public class PrivateChatActivity extends AppCompatActivity {
 				ImageView ivPin = holder.itemView.findViewWithTag("pin_icon");
 				TextView tvUnread = holder.itemView.findViewWithTag("unread_badge");
 				t1.setText(live[0]);
-				if (ivPin != null) ivPin.setVisibility(pinnedPeers.contains(it[0]) ? View.VISIBLE : View.GONE);
-				Integer uCountObj = unreadCounts.get(it[0]);
-				int uCount = uCountObj == null ? 0 : uCountObj;
-				if (tvUnread != null) {
-					if (uCount > 0) {
-						tvUnread.setText(uCount > 99 ? "99+" : String.valueOf(uCount));
-						tvUnread.setVisibility(View.VISIBLE);
-					} else {
-						tvUnread.setVisibility(View.GONE);
-					}
-				}
-				if (inboxTypingPeers.contains(it[0])) {
-					t2.setText("Mengetik...");
-					t2.setTextColor(Color.parseColor("#38BDF8"));
+				if (isInboxSearchOpen) {
+					if (ivPin != null) ivPin.setVisibility(View.GONE);
+					if (tvUnread != null) tvUnread.setVisibility(View.GONE);
+					t2.setVisibility(View.GONE);
 				} else {
-					String previewTxt = it[2];
-					if (previewTxt.startsWith("[FLIIX_SHARE:")) previewTxt = "Membagikan video Fliix";
-					t2.setText(previewTxt);
-					t2.setTextColor(Color.parseColor("#94A3B8"));
+					t2.setVisibility(View.VISIBLE);
+					if (ivPin != null) ivPin.setVisibility(pinnedPeers.contains(it[0]) ? View.VISIBLE : View.GONE);
+					Integer uCountObj = unreadCounts.get(it[0]);
+					int uCount = uCountObj == null ? 0 : uCountObj;
+					if (tvUnread != null) {
+						if (uCount > 0) {
+							tvUnread.setText(uCount > 99 ? "99+" : String.valueOf(uCount));
+							tvUnread.setVisibility(View.VISIBLE);
+						} else {
+							tvUnread.setVisibility(View.GONE);
+						}
+					}
+					if (inboxTypingPeers.contains(it[0])) {
+						t2.setText("Mengetik...");
+						t2.setTextColor(Color.parseColor("#38BDF8"));
+					} else {
+						String previewTxt = it[2];
+						if (previewTxt.startsWith("[FLIIX_SHARE:")) previewTxt = "Membagikan video Fliix";
+						t2.setText(previewTxt);
+						t2.setTextColor(Color.parseColor("#94A3B8"));
+					}
 				}
 				String av = !live[1].isEmpty() ? live[1] : it[3];
 				if (!av.isEmpty()) Glide.with(PrivateChatActivity.this).load(av).circleCrop().into(iv);
@@ -1383,7 +1469,6 @@ public class PrivateChatActivity extends AppCompatActivity {
 	private void loadFirebaseUsersList() {
 		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
 			.getReference("users")
-			.limitToFirst(40)
 			.addListenerForSingleValueEvent(new ValueEventListener() {
 				@Override public void onDataChange(@NonNull DataSnapshot snap) {
 					if (isFinishing() || isDestroyed()) return;
@@ -1948,6 +2033,59 @@ public class PrivateChatActivity extends AppCompatActivity {
 		}
 	}
 
+	private void setInboxSearchOpen(boolean open) {
+		if (isInboxSearchOpen == open) return;
+		isInboxSearchOpen = open;
+		final float d = getResources().getDisplayMetrics().density;
+		android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+		if (open) {
+			if (inboxTopNormal != null) inboxTopNormal.setVisibility(View.GONE);
+			if (inboxSearchTrigger != null) inboxSearchTrigger.setVisibility(View.GONE);
+			if (inboxTopSearch != null) {
+				inboxTopSearch.setVisibility(View.VISIBLE);
+				inboxTopSearch.setTranslationY(46 * d);
+				inboxTopSearch.setAlpha(0f);
+				inboxTopSearch.animate().translationY(0f).alpha(1f).setDuration(220L)
+					.setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+			}
+			if (etSearchInbox != null) {
+				etSearchInbox.requestFocus();
+				if (imm != null) imm.showSoftInput(etSearchInbox, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+			}
+		} else {
+			if (etSearchInbox != null) {
+				etSearchInbox.setText("");
+				etSearchInbox.clearFocus();
+				if (imm != null) imm.hideSoftInputFromWindow(etSearchInbox.getWindowToken(), 0);
+			}
+			if (inboxTopSearch != null) {
+				inboxTopSearch.animate().translationY(40 * d).alpha(0f).setDuration(180L)
+					.withEndAction(new Runnable() {
+						@Override public void run() {
+							if (!isInboxSearchOpen) {
+								inboxTopSearch.setVisibility(View.GONE);
+								inboxTopSearch.setTranslationY(0f);
+								inboxTopSearch.setAlpha(1f);
+							}
+						}
+					}).start();
+			}
+			if (inboxTopNormal != null) {
+				inboxTopNormal.setVisibility(View.VISIBLE);
+				inboxTopNormal.setAlpha(0f);
+				inboxTopNormal.animate().alpha(1f).setDuration(180L).start();
+			}
+			if (inboxSearchTrigger != null) {
+				inboxSearchTrigger.setVisibility(View.VISIBLE);
+				inboxSearchTrigger.setTranslationY(-36 * d);
+				inboxSearchTrigger.setAlpha(0f);
+				inboxSearchTrigger.animate().translationY(0f).alpha(1f).setDuration(220L)
+					.setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+			}
+		}
+		renderInbox();
+	}
+
 	private void handleThreadBack() {
 		if (!selectedInboxPeers.isEmpty()) {
 			clearInboxSelection();
@@ -1955,6 +2093,10 @@ public class PrivateChatActivity extends AppCompatActivity {
 		}
 		if (!selectedMsgPositions.isEmpty()) {
 			clearMessageSelection();
+			return;
+		}
+		if (peerEmail.isEmpty() && isInboxSearchOpen) {
+			setInboxSearchOpen(false);
 			return;
 		}
 		if (!peerEmail.isEmpty() && !openedFromProfile) {
@@ -1975,6 +2117,10 @@ public class PrivateChatActivity extends AppCompatActivity {
 		}
 		if (!selectedMsgPositions.isEmpty()) {
 			clearMessageSelection();
+			return;
+		}
+		if (peerEmail.isEmpty() && isInboxSearchOpen) {
+			setInboxSearchOpen(false);
 			return;
 		}
 		if (!peerEmail.isEmpty() && !openedFromProfile) {
