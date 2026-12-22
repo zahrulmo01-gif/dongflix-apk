@@ -118,8 +118,8 @@ public final class FeedStorageConfig {
 					byte[] bytes;
 					if (contentType.startsWith("image/") && !contentType.contains("gif") && !contentType.contains("webp")) {
 						bytes = compressImageBytes(context, fileUri);
-						cleanExt = "jpg";
-						contentType = "image/jpeg";
+						cleanExt = "webp";
+						contentType = "image/webp";
 					} else if (contentType.startsWith("video/")) {
 						bytes = compressVideoBytes(context, fileUri);
 						cleanExt = "mp4";
@@ -1610,7 +1610,11 @@ public final class FeedStorageConfig {
 			bmp = scaled;
 		}
 		ByteArrayOutputStream baos = new ByteArrayOutputStream();
-		bmp.compress(Bitmap.CompressFormat.JPEG, 65, baos);
+		if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+			bmp.compress(Bitmap.CompressFormat.WEBP_LOSSY, 80, baos);
+		} else {
+			bmp.compress(Bitmap.CompressFormat.WEBP, 80, baos);
+		}
 		bmp.recycle();
 		return baos.toByteArray();
 	}
