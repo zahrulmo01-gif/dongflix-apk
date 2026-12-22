@@ -244,16 +244,33 @@ public class PrivateChatActivity extends AppCompatActivity {
 
 		LinearLayout inboxTop = new LinearLayout(this);
 		inboxTopNormal = inboxTop;
-		inboxTop.setOrientation(LinearLayout.HORIZONTAL);
-		inboxTop.setGravity(Gravity.CENTER_VERTICAL);
-		inboxTop.setBackgroundColor(Color.parseColor("#0E1118"));
-		inboxTop.setPadding((int) (14 * d), (int) (14 * d), (int) (16 * d), (int) (14 * d));
+		inboxTop.setOrientation(LinearLayout.VERTICAL);
+		inboxTop.setBackgroundColor(Color.TRANSPARENT);
+
+		FrameLayout inboxTopBar = new FrameLayout(this);
+		inboxTopBar.setPadding((int) (14 * d), (int) (10 * d), (int) (14 * d), (int) (10 * d));
+		inboxTopBar.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+
+		FrameLayout btnInboxBack = new FrameLayout(this);
+		int backBtnSz = (int) (38 * d);
+		btnInboxBack.setLayoutParams(new FrameLayout.LayoutParams(
+			backBtnSz, backBtnSz, Gravity.START | Gravity.CENTER_VERTICAL
+		));
+		GradientDrawable backBg = new GradientDrawable();
+		backBg.setShape(GradientDrawable.OVAL);
+		backBg.setColor(Color.parseColor("#12141A"));
+		backBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
+		btnInboxBack.setBackground(backBg);
 
 		ImageView ivInboxBack = new ImageView(this);
+		int arrowSz = (int) (18 * d);
+		ivInboxBack.setLayoutParams(new FrameLayout.LayoutParams(arrowSz, arrowSz, Gravity.CENTER));
 		ivInboxBack.setImageResource(R.drawable.ic_back_arrow);
 		ivInboxBack.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
-		ivInboxBack.setPadding((int) (6 * d), (int) (6 * d), (int) (10 * d), (int) (6 * d));
-		ivInboxBack.setOnClickListener(new View.OnClickListener() {
+		btnInboxBack.addView(ivInboxBack);
+		btnInboxBack.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
 				if (isViewingArchived) {
 					setViewingArchived(false);
@@ -262,15 +279,22 @@ public class PrivateChatActivity extends AppCompatActivity {
 				}
 			}
 		});
-		inboxTop.addView(ivInboxBack, new LinearLayout.LayoutParams((int) (36 * d), (int) (36 * d)));
 
 		tvInboxTitle = new TextView(this);
-		tvInboxTitle.setText("Pesan Pribadi");
+		tvInboxTitle.setText("Pesan");
 		tvInboxTitle.setTextColor(Color.WHITE);
-		tvInboxTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
-		tvInboxTitle.setTypeface(null, Typeface.BOLD);
-		tvInboxTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-		inboxTop.addView(tvInboxTitle);
+		tvInboxTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
+		tvInboxTitle.setTypeface(FontHelper.getRegular(this), Typeface.NORMAL);
+		tvInboxTitle.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER
+		));
+
+		LinearLayout inboxRightActions = new LinearLayout(this);
+		inboxRightActions.setOrientation(LinearLayout.HORIZONTAL);
+		inboxRightActions.setGravity(Gravity.CENTER_VERTICAL);
+		inboxRightActions.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END | Gravity.CENTER_VERTICAL
+		));
 
 		ivInboxArchiveTop = buildSelHeaderIcon(R.drawable.ic_archive, Color.WHITE, d, new View.OnClickListener() {
 			@Override public void onClick(View v) {
@@ -278,7 +302,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 			}
 		});
 		ivInboxArchiveTop.setVisibility(View.GONE);
-		inboxTop.addView(ivInboxArchiveTop);
+		inboxRightActions.addView(ivInboxArchiveTop);
 
 		if (ADMIN_EMAIL.equalsIgnoreCase(myEmail)) {
 			ImageView ivAdminBroadcast = buildSelHeaderIcon(R.drawable.ic_crown_admin, Color.parseColor("#FACC15"), d, new View.OnClickListener() {
@@ -287,8 +311,13 @@ public class PrivateChatActivity extends AppCompatActivity {
 					updateModeVisibility();
 				}
 			});
-			inboxTop.addView(ivAdminBroadcast);
+			inboxRightActions.addView(ivAdminBroadcast);
 		}
+
+		inboxTopBar.addView(btnInboxBack);
+		inboxTopBar.addView(tvInboxTitle);
+		inboxTopBar.addView(inboxRightActions);
+		inboxTop.addView(inboxTopBar);
 		inboxContainer.addView(inboxTop);
 
 		// Inbox Selection Header
@@ -463,8 +492,16 @@ public class PrivateChatActivity extends AppCompatActivity {
 		threadTopNormal = threadTop;
 		threadTop.setOrientation(LinearLayout.HORIZONTAL);
 		threadTop.setGravity(Gravity.CENTER_VERTICAL);
-		threadTop.setBackgroundColor(Color.parseColor("#0E1118"));
-		threadTop.setPadding((int) (12 * d), (int) (12 * d), (int) (16 * d), (int) (12 * d));
+		GradientDrawable thGrad = new GradientDrawable(
+			GradientDrawable.Orientation.TOP_BOTTOM,
+			new int[]{
+				Color.parseColor("#F20E1118"),
+				Color.parseColor("#C40E1118"),
+				Color.parseColor("#000E1118")
+			}
+		);
+		threadTop.setBackground(thGrad);
+		threadTop.setPadding((int) (12 * d), (int) (12 * d), (int) (16 * d), (int) (20 * d));
 
 		ImageView ivThreadBack = new ImageView(this);
 		ivThreadBack.setImageResource(R.drawable.ic_back_arrow);
@@ -2061,7 +2098,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 
 	private void updateInboxHeaderState() {
 		if (tvInboxTitle != null) {
-			tvInboxTitle.setText(isViewingArchived ? "Diarsipkan" : "Pesan Pribadi");
+			tvInboxTitle.setText(isViewingArchived ? "Diarsipkan" : "Pesan");
 		}
 		if (ivInboxArchiveTop != null) {
 			ivInboxArchiveTop.setVisibility((!isViewingArchived && !archivedPeers.isEmpty()) ? View.VISIBLE : View.GONE);
