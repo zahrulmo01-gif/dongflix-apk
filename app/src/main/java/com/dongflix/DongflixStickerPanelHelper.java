@@ -414,8 +414,10 @@ public class DongflixStickerPanelHelper {
 		final OnStickerCreatedListener onCreated
 	) {
 		if (activity == null || imageUri == null || activity.isFinishing() || activity.isDestroyed()) return;
+		final String rawMime = activity.getContentResolver().getType(imageUri);
+		final boolean isAnimatedUpload = rawMime != null && (rawMime.toLowerCase(Locale.US).contains("gif") || rawMime.toLowerCase(Locale.US).contains("webp"));
 		final Bitmap original = decodeScaledBitmap(activity, imageUri, 512);
-		if (original == null) {
+		if (original == null && !isAnimatedUpload) {
 			DongflixToast.show(activity, "Gagal membaca gambar");
 			return;
 		}
@@ -467,7 +469,11 @@ public class DongflixStickerPanelHelper {
 
 		final ImageView ivPreview = new ImageView(activity);
 		ivPreview.setScaleType(ImageView.ScaleType.FIT_CENTER);
-		ivPreview.setImageBitmap(original);
+		if (isAnimatedUpload) {
+			Glide.with(activity).load(imageUri).into(ivPreview);
+		} else {
+			ivPreview.setImageBitmap(original);
+		}
 		previewFrame.addView(ivPreview, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
 		// Pinch-zoom & pan on image for cropping
@@ -738,20 +744,35 @@ public class DongflixStickerPanelHelper {
 				btnCreate.setText("Mengunggah...");
 				btnCreate.setAlpha(0.7f);
 				try {
-					// Capture exact preview frame (crop/zoom/pan + cutout + dragged/scaled text)
-					previewFrame.setBackground(null);
-					Bitmap outBmp = Bitmap.createBitmap(previewFrame.getWidth(), previewFrame.getHeight(), Bitmap.Config.ARGB_8888);
-					Canvas canvas = new Canvas(outBmp);
-					previewFrame.draw(canvas);
-					previewFrame.setBackground(pfBg);
+					boolean hasTextOverlay = tvOverlay.getVisibility() == View.VISIBLE && tvOverlay.getText() != null && tvOverlay.getText().length() > 0;
+					boolean keepAnimatedOriginal = isAnimatedUpload && !cutoutOn[0] && !hasTextOverlay;
+					final Uri uploadUri;
+					final String uploadMime;
+					final String uploadExt;
+					if (keepAnimatedOriginal) {
+						uploadUri = imageUri;
+						boolean isGif = rawMime != null && rawMime.toLowerCase(Locale.US).contains("gif");
+						uploadMime = isGif ? "image/gif" : "image/webp";
+						uploadExt = isGif ? "gif" : "webp";
+					} else {
+						// Capture exact preview frame (crop/zoom/pan + cutout + dragged/scaled text)
+						previewFrame.setBackground(null);
+						Bitmap outBmp = Bitmap.createBitmap(previewFrame.getWidth(), previewFrame.getHeight(), Bitmap.Config.ARGB_8888);
+						Canvas canvas = new Canvas(outBmp);
+						previewFrame.draw(canvas);
+						previewFrame.setBackground(pfBg);
 
-					File tmp = new File(activity.getCacheDir(), "sticker_" + System.currentTimeMillis() + ".png");
-					FileOutputStream fos = new FileOutputStream(tmp);
-					outBmp.compress(Bitmap.CompressFormat.PNG, 95, fos);
-					fos.flush();
-					fos.close();
+						File tmp = new File(activity.getCacheDir(), "sticker_" + System.currentTimeMillis() + ".png");
+						FileOutputStream fos = new FileOutputStream(tmp);
+						outBmp.compress(Bitmap.CompressFormat.PNG, 95, fos);
+						fos.flush();
+						fos.close();
+						uploadUri = Uri.fromFile(tmp);
+						uploadMime = "image/png";
+						uploadExt = "png";
+					}
 
-					FeedStorageConfig.uploadMediaToR2(activity, Uri.fromFile(tmp), "stickers", "image/png", "png", new FeedStorageConfig.R2UploadCallback() {
+					FeedStorageConfig.uploadMediaToR2(activity, uploadUri, "stickers", uploadMime, uploadExt, new FeedStorageConfig.R2UploadCallback() {
 						@Override public void onSuccess(final String publicUrl) {
 							HashMap<String, Object> data = new HashMap<>();
 							final String uploader = getCurrentUserEmail();
@@ -980,7 +1001,7 @@ public class DongflixStickerPanelHelper {
 			content.addView(recentGrid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
 			tvSavedHeader = new TextView(activity);
-			tvSavedHeader.setText("Disimpan");
+			tvSavedHeader.setText("Semua");
 			tvSavedHeader.setTextColor(Color.parseColor("#94A3B8"));
 			tvSavedHeader.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
 			tvSavedHeader.setTypeface(FontHelper.getSemiBold(activity), Typeface.NORMAL);
@@ -1126,7 +1147,7 @@ public class DongflixStickerPanelHelper {
 
 		private void renderSaved() {
 			float d = activity.getResources().getDisplayMetrics().density;
-			tvSavedHeader.setText("Semua".equalsIgnoreCase(activeTag) ? "Disimpan" : activeTag);
+			tvSavedHeader.setText("Semua".equalsIgnoreCase(activeTag) ? "Semua" : activeTag);
 			savedGrid.removeAllViews();
 			int cellSz = (activity.getResources().getDisplayMetrics().widthPixels - (int) (56 * d)) / 4;
 
@@ -1155,8 +1176,15 @@ public class DongflixStickerPanelHelper {
 				savedGrid.addView(btnAdd);
 			}
 
-			for (final StickerItem item : loadedItems) {
+			ArrayList<StickerItem> displayList = new ArrayList<>();
+			for (StickerItem item : loadedItems) {
 				if (!"Semua".equalsIgnoreCase(activeTag) && !item.tag.equalsIgnoreCase(activeTag)) continue;
+				displayList.add(item);
+			}
+			if ("Semua".equalsIgnoreCase(activeTag) && pendingDeleteKey.isEmpty()) {
+				java.util.Collections.shuffle(displayList);
+			}
+			for (final StickerItem item : displayList) {
 				savedGrid.addView(buildDeletableStickerTile(item, cellSz, d));
 			}
 		}
@@ -1180,7 +1208,7 @@ public class DongflixStickerPanelHelper {
 			ImageView iv = new ImageView(activity);
 			iv.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 			iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-			Glide.with(activity).load(item.url).transform(new RoundedCorners((int) (12 * d))).into(iv);
+			Glide.with(activity).load(item.url).into(iv);
 			cell.addView(iv);
 
 			final boolean showDel = !pendingDeleteKey.isEmpty() && !item.key.isEmpty() && pendingDeleteKey.equals(item.key);

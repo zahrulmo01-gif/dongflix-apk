@@ -1450,9 +1450,19 @@ public class PrivateChatActivity extends AppCompatActivity {
 						tvShareBadge.setVisibility(View.GONE);
 						Glide.with(PrivateChatActivity.this)
 							.load(storyRef)
-							.transform(new com.bumptech.glide.load.resource.bitmap.RoundedCorners((int) (14 * d)))
 							.into(ivShareThumb);
-						shareCard.setOnClickListener(null);
+						final int stPos = pos;
+						shareCard.setOnClickListener(new View.OnClickListener() {
+							@Override public void onClick(View v) {
+								if (!selectedMsgPositions.isEmpty()) toggleMessageSelection(stPos);
+							}
+						});
+						shareCard.setOnLongClickListener(new View.OnLongClickListener() {
+							@Override public boolean onLongClick(View v) {
+								toggleMessageSelection(stPos);
+								return true;
+							}
+						});
 						tvMsg.setVisibility(View.GONE);
 					} else if (rawMsg.startsWith("[FLIIX_SHARE:") && rawMsg.contains("]")) {
 						bubbleCol.setPadding((int) (14 * d), (int) (10 * d), (int) (14 * d), (int) (8 * d));
