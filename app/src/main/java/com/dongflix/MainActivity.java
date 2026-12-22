@@ -6527,21 +6527,8 @@ public class MainActivity extends AppCompatActivity {
 		layoutChatTicker = findViewById(R.id.layout_chat_global_ticker);
 		View recapCard = findViewById(R.id.layout_yearly_recap_card);
 		if (recapCard != null) {
-			ImageView ivRecapGif = findViewById(R.id.img_yearly_recap_gif);
-			if (ivRecapGif != null && !isFinishing() && !isDestroyed()) {
-				float rd = getResources().getDisplayMetrics().density;
-				GradientDrawable roundMask = new GradientDrawable();
-				roundMask.setColor(Color.TRANSPARENT);
-				roundMask.setCornerRadius(16 * rd);
-				ivRecapGif.setBackground(roundMask);
-				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-					ivRecapGif.setClipToOutline(true);
-				}
-				Glide.with(this)
-					.asGif()
-					.load(R.raw.banner_recap_2026)
-					.diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.DATA)
-					.into(ivRecapGif);
+			if (recapCard instanceof RekapBannerView) {
+				((RekapBannerView) recapCard).setFont(FontHelper.getRegular(this));
 			}
 			recapCard.setOnClickListener(new View.OnClickListener() {
 				@Override public void onClick(View v) {
