@@ -4645,7 +4645,7 @@ public class WatchActivity extends AppCompatActivity {
 				final String url = stickerList.get(pos);
 				ImageView iv = holder.itemView.findViewWithTag("sticker_img");
 				if (iv != null && !isFinishing() && !isDestroyed()) {
-					Glide.with(WatchActivity.this).load(Uri.parse(url)).into(iv);
+					DongflixStickerPanelHelper.loadAnimatedSticker(WatchActivity.this, url, iv);
 				}
 				holder.itemView.setOnClickListener(new View.OnClickListener() {
 					@Override

@@ -464,8 +464,7 @@ public class DongflixStickerPanelHelper {
 		final String detectedAnimMime = detectAnimatedMime(activity, imageUri);
 		final Uri effectiveUri = imageUri;
 		final String rawMime = detectedAnimMime != null ? detectedAnimMime : activity.getContentResolver().getType(imageUri);
-		final boolean isAnimatedUpload = "image/gif".equals(detectedAnimMime)
-			|| (rawMime != null && rawMime.toLowerCase(Locale.US).contains("gif"));
+		final boolean isAnimatedUpload = "image/gif".equals(detectedAnimMime) || "image/webp".equals(detectedAnimMime);
 		final Bitmap original = decodeScaledBitmap(activity, effectiveUri, 512);
 		if (original == null && !isAnimatedUpload) {
 			DongflixToast.show(activity, "Gagal membaca gambar");
@@ -520,7 +519,21 @@ public class DongflixStickerPanelHelper {
 		final ImageView ivPreview = new ImageView(activity);
 		ivPreview.setScaleType(ImageView.ScaleType.FIT_CENTER);
 		if (isAnimatedUpload) {
-			Glide.with(activity).load(effectiveUri).diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.DATA).dontTransform().into(ivPreview);
+			boolean shownViaDecoder = false;
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+				try {
+					android.graphics.ImageDecoder.Source src = android.graphics.ImageDecoder.createSource(activity.getContentResolver(), effectiveUri);
+					android.graphics.drawable.Drawable dr = android.graphics.ImageDecoder.decodeDrawable(src);
+					ivPreview.setImageDrawable(dr);
+					if (dr instanceof android.graphics.drawable.Animatable) {
+						((android.graphics.drawable.Animatable) dr).start();
+					}
+					shownViaDecoder = true;
+				} catch (Throwable ignored) {}
+			}
+			if (!shownViaDecoder) {
+				Glide.with(activity).load(effectiveUri).diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.DATA).dontTransform().into(ivPreview);
+			}
 		} else {
 			ivPreview.setImageBitmap(original);
 		}
@@ -800,10 +813,11 @@ public class DongflixStickerPanelHelper {
 					final String uploadMime;
 					final String uploadExt;
 					if (keepAnimatedOriginal) {
-						// Upload original GIF directly so it never turns blank on software Canvas capture
+						// Upload original animated GIF or WebP directly so it stays animated
 						uploadUri = effectiveUri;
-						uploadMime = "image/gif";
-						uploadExt = "gif";
+						boolean isWebp = "image/webp".equals(detectedAnimMime) || (rawMime != null && rawMime.toLowerCase(Locale.US).contains("webp"));
+						uploadMime = isWebp ? "image/webp" : "image/gif";
+						uploadExt = isWebp ? "webp" : "gif";
 					} else {
 						// Capture exact preview frame (crop/zoom/pan + cutout + dragged/scaled text)
 						previewFrame.setBackground(null);
@@ -917,14 +931,23 @@ public class DongflixStickerPanelHelper {
 		try {
 			is = act.getContentResolver().openInputStream(uri);
 			if (is == null) return null;
-			byte[] h = new byte[12];
+			byte[] h = new byte[256];
 			int read = is.read(h);
 			if (read >= 6 && h[0] == 'G' && h[1] == 'I' && h[2] == 'F' && h[3] == '8' && (h[4] == '7' || h[4] == '9') && h[5] == 'a') {
 				return "image/gif";
 			}
 			if (read >= 12 && h[0] == 'R' && h[1] == 'I' && h[2] == 'F' && h[3] == 'F'
 				&& h[8] == 'W' && h[9] == 'E' && h[10] == 'B' && h[11] == 'P') {
-				return "image/webp";
+				// VP8X animation flag (bit 1 of byte 20) covers TikTok/browser/WhatsApp animated WebP
+				if (read >= 21 && h[12] == 'V' && h[13] == 'P' && h[14] == '8' && h[15] == 'X' && (h[20] & 0x02) != 0) {
+					return "image/webp";
+				}
+				for (int i = 12; i + 4 <= read; i++) {
+					if ((h[i] == 'A' && h[i + 1] == 'N' && h[i + 2] == 'I' && h[i + 3] == 'M')
+						|| (h[i] == 'A' && h[i + 1] == 'N' && h[i + 2] == 'M' && h[i + 3] == 'F')) {
+						return "image/webp";
+					}
+				}
 			}
 		} catch (Exception ignored) {
 		} finally {
