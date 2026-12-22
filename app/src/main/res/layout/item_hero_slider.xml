@@ -35,22 +35,9 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-            <TextView
-                android:id="@+id/text_hero_item_title"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:fontFamily="@font/plus_jakarta_sans_bold"
-                android:maxLines="1"
-                android:singleLine="true"
-                android:text="Loading..."
-                android:textColor="#FFFFFF"
-                android:textSize="20sp" />
-
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -86,16 +73,29 @@
             </LinearLayout>
 
             <TextView
-                android:id="@+id/text_hero_item_desc"
+                android:id="@+id/text_hero_item_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:ellipsize="end"
-                android:lineSpacingMultiplier="1.25"
+                android:fontFamily="@font/plus_jakarta_sans_bold"
+                android:maxLines="1"
+                android:singleLine="true"
+                android:text="Loading..."
+                android:textColor="#FFFFFF"
+                android:textSize="20sp" />
+
+            <TextView
+                android:id="@+id/text_hero_item_desc"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:ellipsize="end"
+                android:lineSpacingMultiplier="1.2"
                 android:maxLines="2"
                 android:text="Memuat episode donghua terbaru..."
                 android:textColor="#E2E8F0"
-                android:textSize="12.5sp" />
+                android:textSize="11sp" />
         </LinearLayout>
     </androidx.cardview.widget.CardView>
 </FrameLayout>
