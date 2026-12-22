@@ -403,7 +403,7 @@ public class DongflixStickerPanelHelper {
 			iv.setBackground(roundBg);
 			iv.setClipToOutline(true);
 		}
-		Glide.with(ctx).load(url).dontTransform().into(iv);
+		Glide.with(ctx).load(url).diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.DATA).dontTransform().into(iv);
 		iv.setOnClickListener(onClick);
 		return iv;
 	}
@@ -414,8 +414,9 @@ public class DongflixStickerPanelHelper {
 		final OnStickerCreatedListener onCreated
 	) {
 		if (activity == null || imageUri == null || activity.isFinishing() || activity.isDestroyed()) return;
-		final String rawMime = activity.getContentResolver().getType(imageUri);
-		final boolean isAnimatedUpload = rawMime != null && (rawMime.toLowerCase(Locale.US).contains("gif") || rawMime.toLowerCase(Locale.US).contains("webp"));
+		final String detectedAnimMime = detectAnimatedMime(activity, imageUri);
+		final String rawMime = detectedAnimMime != null ? detectedAnimMime : activity.getContentResolver().getType(imageUri);
+		final boolean isAnimatedUpload = detectedAnimMime != null || (rawMime != null && (rawMime.toLowerCase(Locale.US).contains("gif") || rawMime.toLowerCase(Locale.US).contains("webp")));
 		final Bitmap original = decodeScaledBitmap(activity, imageUri, 512);
 		if (original == null && !isAnimatedUpload) {
 			DongflixToast.show(activity, "Gagal membaca gambar");
@@ -848,6 +849,29 @@ public class DongflixStickerPanelHelper {
 		return col;
 	}
 
+	private static String detectAnimatedMime(Activity act, Uri uri) {
+		InputStream is = null;
+		try {
+			is = act.getContentResolver().openInputStream(uri);
+			if (is == null) return null;
+			byte[] h = new byte[12];
+			int read = is.read(h);
+			if (read >= 6 && h[0] == 'G' && h[1] == 'I' && h[2] == 'F' && h[3] == '8' && (h[4] == '7' || h[4] == '9') && h[5] == 'a') {
+				return "image/gif";
+			}
+			if (read >= 12 && h[0] == 'R' && h[1] == 'I' && h[2] == 'F' && h[3] == 'F'
+				&& h[8] == 'W' && h[9] == 'E' && h[10] == 'B' && h[11] == 'P') {
+				return "image/webp";
+			}
+		} catch (Exception ignored) {
+		} finally {
+			if (is != null) {
+				try { is.close(); } catch (Exception ignored) {}
+			}
+		}
+		return null;
+	}
+
 	private static Bitmap decodeScaledBitmap(Activity act, Uri uri, int maxDim) {
 		try {
 			InputStream is = act.getContentResolver().openInputStream(uri);
@@ -1208,7 +1232,7 @@ public class DongflixStickerPanelHelper {
 			ImageView iv = new ImageView(activity);
 			iv.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 			iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-			Glide.with(activity).load(item.url).dontTransform().into(iv);
+			Glide.with(activity).load(item.url).diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.DATA).dontTransform().into(iv);
 			cell.addView(iv);
 
 			final boolean showDel = !pendingDeleteKey.isEmpty() && !item.key.isEmpty() && pendingDeleteKey.equals(item.key);

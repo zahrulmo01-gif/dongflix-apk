@@ -1454,6 +1454,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 						tvShareBadge.setVisibility(View.GONE);
 						Glide.with(PrivateChatActivity.this)
 							.load(storyRef)
+							.diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.DATA)
 							.dontTransform()
 							.into(ivShareThumb);
 						final int stPos = pos;

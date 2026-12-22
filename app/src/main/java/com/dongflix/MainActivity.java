@@ -330,7 +330,6 @@ public class MainActivity extends AppCompatActivity {
 			DongflixNotificationHelper.attachUnreadBadgeAndSystemPush(this, btnTopNotif);
 			DongflixNotificationHelper.refreshPrivateChatUnreadBadge(this, btnTopChat);
 			UpdateCheckerDialog.checkForUpdate(this);
-			scheduleNotifPermissionDialog();
 		} else {
 			MaintenanceGuard.markBlockedOnCreate(this);
 		}
@@ -461,10 +460,22 @@ public class MainActivity extends AppCompatActivity {
 		root.addView(btnSettings, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
 		dlg.setContentView(root);
+		if (dlg.getWindow() != null) {
+			dlg.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+		}
 		dlg.setOnShowListener(new DialogInterface.OnShowListener() {
 			@Override public void onShow(DialogInterface d1) {
 				View s = dlg.findViewById(com.google.android.material.R.id.design_bottom_sheet);
-				if (s != null) s.setBackgroundColor(Color.TRANSPARENT);
+				if (s != null) {
+					s.setBackgroundColor(Color.TRANSPARENT);
+					if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+						s.setBackgroundTintList(null);
+						s.setElevation(0f);
+					}
+					if (s.getParent() instanceof View) {
+						((View) s.getParent()).setBackgroundColor(Color.TRANSPARENT);
+					}
+				}
 			}
 		});
 		dlg.show();
@@ -616,6 +627,7 @@ public class MainActivity extends AppCompatActivity {
 			SharedPreferences sp = getSharedPreferences("dongflix_prefs", MODE_PRIVATE);
 			if (sp.getBoolean("donate_poster_shown_donatur", false)) {
 				hasShownDonatePromoDialog = true;
+				scheduleNotifPermissionDialog();
 				return;
 			}
 			sp.edit().putBoolean("donate_poster_shown_donatur", true).apply();
@@ -714,6 +726,11 @@ public class MainActivity extends AppCompatActivity {
 		card.setScaleX(0.94f);
 		card.setScaleY(0.94f);
 		try {
+			dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+				@Override public void onDismiss(DialogInterface d1) {
+					scheduleNotifPermissionDialog();
+				}
+			});
 			dialog.show();
 			card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(200L)
 				.setInterpolator(new DecelerateInterpolator()).start();
