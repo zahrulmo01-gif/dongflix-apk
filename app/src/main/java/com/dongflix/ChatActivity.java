@@ -2511,11 +2511,7 @@ public class ChatActivity extends AppCompatActivity {
 				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
 					stImg.setClipToOutline(true);
 				}
-				Glide.with(getApplicationContext())
-					.load(Uri.parse(stickerUrl))
-					.diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.DATA)
-					.dontTransform()
-					.into(stImg);
+				DongflixStickerPanelHelper.loadAnimatedSticker(this, stickerUrl, stImg);
 				bubble.addView(stImg);
 			}
 

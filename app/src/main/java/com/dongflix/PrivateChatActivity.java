@@ -1452,11 +1452,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 						shareCard.setVisibility(View.VISIBLE);
 						ivSharePlay.setVisibility(View.GONE);
 						tvShareBadge.setVisibility(View.GONE);
-						Glide.with(PrivateChatActivity.this)
-							.load(storyRef)
-							.diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.DATA)
-							.dontTransform()
-							.into(ivShareThumb);
+						DongflixStickerPanelHelper.loadAnimatedSticker(PrivateChatActivity.this, storyRef, ivShareThumb);
 						final int stPos = pos;
 						shareCard.setOnClickListener(new View.OnClickListener() {
 							@Override public void onClick(View v) {

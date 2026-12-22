@@ -388,6 +388,53 @@ public class DongflixStickerPanelHelper {
 		return tv;
 	}
 
+	// Shared animated sticker loader: uses Glide cache + ImageDecoder on API 28+ so both GIF and animated WebP play
+	public static void loadAnimatedSticker(final Context ctx, final String url, final ImageView iv) {
+		if (ctx == null || iv == null || url == null || url.trim().isEmpty()) return;
+		if (ctx instanceof Activity) {
+			Activity a = (Activity) ctx;
+			if (a.isFinishing() || a.isDestroyed()) return;
+		}
+		final String lower = url.toLowerCase(Locale.US);
+		final boolean maybeAnim = lower.contains(".webp") || lower.contains(".gif") || lower.contains("stickers/");
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && maybeAnim) {
+			iv.setTag(url);
+			Glide.with(ctx.getApplicationContext())
+				.asFile()
+				.load(url)
+				.diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.DATA)
+				.into(new com.bumptech.glide.request.target.CustomTarget<File>() {
+					@Override
+					public void onResourceReady(@NonNull final File file, com.bumptech.glide.request.transition.Transition<? super File> transition) {
+						if (!url.equals(iv.getTag())) return;
+						try {
+							android.graphics.ImageDecoder.Source src = android.graphics.ImageDecoder.createSource(file);
+							android.graphics.drawable.Drawable dr = android.graphics.ImageDecoder.decodeDrawable(src);
+							iv.setImageDrawable(dr);
+							if (dr instanceof android.graphics.drawable.Animatable) {
+								((android.graphics.drawable.Animatable) dr).start();
+							}
+						} catch (Throwable t) {
+							try {
+								Glide.with(ctx.getApplicationContext())
+									.load(file)
+									.diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.DATA)
+									.dontTransform()
+									.into(iv);
+							} catch (Throwable ignored) {}
+						}
+					}
+					@Override public void onLoadCleared(android.graphics.drawable.Drawable placeholder) {}
+				});
+			return;
+		}
+		Glide.with(ctx.getApplicationContext())
+			.load(url)
+			.diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.DATA)
+			.dontTransform()
+			.into(iv);
+	}
+
 	private static View createStaticTile(Context ctx, String url, int cellSz, float d, View.OnClickListener onClick) {
 		ImageView iv = new ImageView(ctx);
 		GridLayout.LayoutParams glp = new GridLayout.LayoutParams();
@@ -403,7 +450,7 @@ public class DongflixStickerPanelHelper {
 			iv.setBackground(roundBg);
 			iv.setClipToOutline(true);
 		}
-		Glide.with(ctx).load(url).diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.DATA).dontTransform().into(iv);
+		loadAnimatedSticker(ctx, url, iv);
 		iv.setOnClickListener(onClick);
 		return iv;
 	}
@@ -930,10 +977,10 @@ public class DongflixStickerPanelHelper {
 			int b = (i & 3) * 85;
 			os.write(r); os.write(g); os.write(b);
 		}
-		// Netscape 2.0 infinite loop extension
+		// Netscape 2.0 infinite loop extension (with required 0x00 block terminator!)
 		os.write(new byte[]{0x21, (byte) 0xFF, 0x0B});
 		os.write("NETSCAPE2.0".getBytes("US-ASCII"));
-		os.write(new byte[]{0x03, 0x01, 0x00, 0x00, 0x00});
+		os.write(new byte[]{0x03, 0x01, 0x00, 0x00, 0x00, 0x00});
 
 		int[] px = new int[w * h];
 		for (Bitmap bmp : frames) {
@@ -1372,7 +1419,7 @@ public class DongflixStickerPanelHelper {
 			ImageView iv = new ImageView(activity);
 			iv.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 			iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-			Glide.with(activity).load(item.url).diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.DATA).dontTransform().into(iv);
+			loadAnimatedSticker(activity, item.url, iv);
 			cell.addView(iv);
 
 			final boolean showDel = !pendingDeleteKey.isEmpty() && !item.key.isEmpty() && pendingDeleteKey.equals(item.key);
