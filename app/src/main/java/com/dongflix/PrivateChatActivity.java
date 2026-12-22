@@ -478,7 +478,9 @@ public class PrivateChatActivity extends AppCompatActivity {
 		ImageView ivWallpaper = new ImageView(this);
 		ivWallpaper.setImageResource(R.drawable.bg_chat_doodle);
 		ivWallpaper.setScaleType(ImageView.ScaleType.CENTER_CROP);
-		int fullScreenH = getResources().getDisplayMetrics().heightPixels;
+		android.util.DisplayMetrics realDm = new android.util.DisplayMetrics();
+		getWindowManager().getDefaultDisplay().getRealMetrics(realDm);
+		int fullScreenH = Math.max(realDm.heightPixels, getResources().getDisplayMetrics().heightPixels) + (int) (120 * d);
 		threadWrapper.addView(ivWallpaper, new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, fullScreenH, Gravity.TOP
 		));
@@ -618,7 +620,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 		LinearLayoutManager lm = new LinearLayoutManager(this);
 		lm.setStackFromEnd(true);
 		rvThread.setLayoutManager(lm);
-		rvThread.setPadding(0, (int) (80 * d), 0, (int) (8 * d));
+		rvThread.setPadding(0, (int) (80 * d), 0, (int) (16 * d));
 		rvThread.setClipToPadding(false);
 		threadMessagesFrame.addView(rvThread, new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
