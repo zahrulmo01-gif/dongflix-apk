@@ -48,11 +48,14 @@ public class PrivateChatActivity extends AppCompatActivity {
 
 	private static final String FIREBASE_DB_URL = "https://donghu-91808-default-rtdb.asia-southeast1.firebasedatabase.app";
 	private static final String CACHE_PREFS = "dongflix_private_chat_cache";
+	private static final int REQ_PICK_STICKER = 9412;
 
 	private String myEmail = "";
 	private String peerEmail = "";
 	private boolean openedFromProfile = false;
 	private ImageView ivSendBtn;
+	private ImageView ivStickerToggle;
+	private DongflixStickerPanelHelper.StickerPanel stickerPanel;
 
 	private LinearLayout inboxContainer;
 	private LinearLayout threadContainer;
@@ -651,17 +654,17 @@ public class PrivateChatActivity extends AppCompatActivity {
 		etMsgInput.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 		pillBox.addView(etMsgInput);
 
-		ImageView ivSticker = new ImageView(this);
+		ivStickerToggle = new ImageView(this);
 		LinearLayout.LayoutParams stkLp = new LinearLayout.LayoutParams((int) (40 * d), (int) (40 * d));
 		stkLp.rightMargin = (int) (6 * d);
-		ivSticker.setLayoutParams(stkLp);
-		ivSticker.setPadding((int) (9 * d), (int) (9 * d), (int) (9 * d), (int) (9 * d));
-		ivSticker.setImageResource(R.drawable.ic_sticker);
-		ivSticker.setColorFilter(Color.parseColor("#94A3B8"), PorterDuff.Mode.SRC_IN);
-		ivSticker.setOnClickListener(new View.OnClickListener() {
-			@Override public void onClick(View v) { openPrivateStickerPicker(); }
+		ivStickerToggle.setLayoutParams(stkLp);
+		ivStickerToggle.setPadding((int) (9 * d), (int) (9 * d), (int) (9 * d), (int) (9 * d));
+		ivStickerToggle.setImageResource(R.drawable.ic_sticker);
+		ivStickerToggle.setColorFilter(Color.parseColor("#94A3B8"), PorterDuff.Mode.SRC_IN);
+		ivStickerToggle.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { toggleStickerPanel(); }
 		});
-		pillBox.addView(ivSticker);
+		pillBox.addView(ivStickerToggle);
 		inputBar.addView(pillBox);
 
 		ivSendBtn = new ImageView(this);
@@ -691,8 +694,18 @@ public class PrivateChatActivity extends AppCompatActivity {
 			}
 			@Override public void afterTextChanged(Editable s) {}
 		});
+		etMsgInput.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				if (stickerPanel != null && stickerPanel.isOpen()) {
+					hideStickerPanel();
+				}
+			}
+		});
 		etMsgInput.setOnFocusChangeListener(new View.OnFocusChangeListener() {
 			@Override public void onFocusChange(View v, boolean hasFocus) {
+				if (hasFocus && stickerPanel != null && stickerPanel.isOpen()) {
+					hideStickerPanel();
+				}
 				updateMyTypingState(!peerEmail.isEmpty() && hasFocus && isKeyboardShowing);
 			}
 		});
@@ -704,6 +717,13 @@ public class PrivateChatActivity extends AppCompatActivity {
 				int screenHeight = rootLayout.getRootView().getHeight();
 				int keypadHeight = screenHeight - r.bottom;
 				boolean nowShowing = keypadHeight > screenHeight * 0.15f;
+				if (nowShowing) {
+					DongflixStickerPanelHelper.saveKeyboardHeight(PrivateChatActivity.this, keypadHeight);
+					if (stickerPanel != null) {
+						stickerPanel.setHeight(keypadHeight);
+						if (stickerPanel.isOpen()) hideStickerPanel();
+					}
+				}
 				if (nowShowing != isKeyboardShowing) {
 					isKeyboardShowing = nowShowing;
 					updateMyTypingState(!peerEmail.isEmpty() && isKeyboardShowing);
@@ -712,6 +732,23 @@ public class PrivateChatActivity extends AppCompatActivity {
 		};
 		root.getViewTreeObserver().addOnGlobalLayoutListener(keyboardLayoutListener);
 		threadContainer.addView(inputBar);
+
+		stickerPanel = new DongflixStickerPanelHelper.StickerPanel(
+			this,
+			new DongflixStickerPanelHelper.OnStickerSelectedListener() {
+				@Override public void onStickerSelected(String stickerUrl) {
+					sendStickerMessage(stickerUrl);
+				}
+			},
+			new DongflixStickerPanelHelper.OnAddStickerClickListener() {
+				@Override public void onAddStickerClicked() {
+					Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+					pick.setType("image/*");
+					startActivityForResult(Intent.createChooser(pick, "Pilih gambar stiker"), REQ_PICK_STICKER);
+				}
+			}
+		);
+		threadContainer.addView(stickerPanel.root);
 
 		root.addView(inboxContainer, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 		root.addView(threadContainer, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -722,6 +759,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 	private void updateModeVisibility() {
 		float w = getResources().getDisplayMetrics().widthPixels;
 		if (peerEmail.isEmpty()) {
+			hideStickerPanel();
 			updateMyTypingState(false);
 			detachPeerTypingListener();
 			hideTypingBubble();
@@ -872,6 +910,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 				m.put("sender_email", o.optString("sender_email", ""));
 				m.put("receiver_email", o.optString("receiver_email", ""));
 				m.put("message", o.optString("message", ""));
+				m.put("story_ref", o.optString("story_ref", ""));
 				m.put("created_at", o.optString("created_at", ""));
 				m.put("is_read", o.optString("is_read", "false"));
 				allMessages.add(m);
@@ -892,6 +931,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 				o.put("sender_email", safeStr(m, "sender_email", ""));
 				o.put("receiver_email", safeStr(m, "receiver_email", ""));
 				o.put("message", safeStr(m, "message", ""));
+				o.put("story_ref", safeStr(m, "story_ref", ""));
 				o.put("created_at", safeStr(m, "created_at", ""));
 				o.put("is_read", safeStr(m, "is_read", "false"));
 				arr.put(o);
@@ -955,6 +995,8 @@ public class PrivateChatActivity extends AppCompatActivity {
 				});
 				String[] info = getCachedUser(peer);
 				String lastMsg = safeStr(convos.get(peer), "message", "");
+				String lastRef = safeStr(convos.get(peer), "story_ref", "");
+				if (lastMsg.isEmpty() && lastRef.startsWith("http")) lastMsg = "Stiker";
 				items.add(new String[]{peer, info[0], lastMsg, info[1]});
 			}
 			// Pinned conversation always stays at top
@@ -1339,7 +1381,39 @@ public class PrivateChatActivity extends AppCompatActivity {
 					bubbleCol.setBackground(bg);
 
 					String rawMsg = safeStr(m, "message", "");
-					if (rawMsg.startsWith("[FLIIX_SHARE:") && rawMsg.contains("]")) {
+					String storyRef = safeStr(m, "story_ref", "").trim();
+					if (rawMsg.isEmpty() && storyRef.startsWith("http")) {
+						// Sticker message: render image directly without empty text bubble
+						bubbleCol.setBackground(null);
+						bubbleCol.setPadding(0, (int) (2 * d), 0, (int) (2 * d));
+						LinearLayout.LayoutParams scLp = (LinearLayout.LayoutParams) shareCard.getLayoutParams();
+						scLp.width = (int) (140 * d);
+						scLp.height = (int) (140 * d);
+						scLp.bottomMargin = (int) (2 * d);
+						shareCard.setLayoutParams(scLp);
+						shareCard.setBackground(null);
+						shareCard.setVisibility(View.VISIBLE);
+						ivSharePlay.setVisibility(View.GONE);
+						tvShareBadge.setVisibility(View.GONE);
+						Glide.with(PrivateChatActivity.this)
+							.load(storyRef)
+							.transform(new com.bumptech.glide.load.resource.bitmap.RoundedCorners((int) (14 * d)))
+							.into(ivShareThumb);
+						shareCard.setOnClickListener(null);
+						tvMsg.setVisibility(View.GONE);
+					} else if (rawMsg.startsWith("[FLIIX_SHARE:") && rawMsg.contains("]")) {
+						bubbleCol.setPadding((int) (14 * d), (int) (10 * d), (int) (14 * d), (int) (8 * d));
+						LinearLayout.LayoutParams scLp = (LinearLayout.LayoutParams) shareCard.getLayoutParams();
+						scLp.width = (int) (185 * d);
+						scLp.height = (int) (235 * d);
+						scLp.bottomMargin = (int) (6 * d);
+						shareCard.setLayoutParams(scLp);
+						GradientDrawable scBg = new GradientDrawable();
+						scBg.setColor(Color.parseColor("#0D111A"));
+						scBg.setCornerRadius(12 * d);
+						shareCard.setBackground(scBg);
+						tvShareBadge.setVisibility(View.VISIBLE);
+						tvMsg.setVisibility(View.VISIBLE);
 						int endIdx = rawMsg.indexOf("]");
 						String meta = rawMsg.substring("[FLIIX_SHARE:".length(), endIdx);
 						String extraCap = rawMsg.substring(endIdx + 1).trim();
@@ -1364,8 +1438,10 @@ public class PrivateChatActivity extends AppCompatActivity {
 							}
 						});
 					} else {
+						bubbleCol.setPadding((int) (14 * d), (int) (10 * d), (int) (14 * d), (int) (8 * d));
 						shareCard.setVisibility(View.GONE);
 						shareCard.setOnClickListener(null);
+						tvMsg.setVisibility(View.VISIBLE);
 						tvMsg.setText(rawMsg);
 					}
 
@@ -2177,6 +2253,10 @@ public class PrivateChatActivity extends AppCompatActivity {
 			setInboxSearchOpen(false);
 			return;
 		}
+		if (!peerEmail.isEmpty() && stickerPanel != null && stickerPanel.isOpen()) {
+			hideStickerPanel();
+			return;
+		}
 		if (!peerEmail.isEmpty() && !openedFromProfile) {
 			peerEmail = "";
 			updateModeVisibility();
@@ -2201,6 +2281,10 @@ public class PrivateChatActivity extends AppCompatActivity {
 			setInboxSearchOpen(false);
 			return;
 		}
+		if (!peerEmail.isEmpty() && stickerPanel != null && stickerPanel.isOpen()) {
+			hideStickerPanel();
+			return;
+		}
 		if (!peerEmail.isEmpty() && !openedFromProfile) {
 			peerEmail = "";
 			updateModeVisibility();
@@ -2211,77 +2295,69 @@ public class PrivateChatActivity extends AppCompatActivity {
 		}
 	}
 
-	private void openPrivateStickerPicker() {
-		if (peerEmail.isEmpty() || isFinishing() || isDestroyed()) return;
-		final float d = getResources().getDisplayMetrics().density;
-		final com.google.android.material.bottomsheet.BottomSheetDialog dlg = new com.google.android.material.bottomsheet.BottomSheetDialog(this);
-		LinearLayout root = new LinearLayout(this);
-		root.setOrientation(LinearLayout.VERTICAL);
-		root.setPadding((int) (16 * d), (int) (12 * d), (int) (16 * d), (int) (24 * d));
-		GradientDrawable bg = new GradientDrawable();
-		bg.setColor(Color.parseColor("#111318"));
-		bg.setCornerRadii(new float[]{22 * d, 22 * d, 22 * d, 22 * d, 0, 0, 0, 0});
-		root.setBackground(bg);
-
-		TextView tvHead = new TextView(this);
-		tvHead.setText("Pilih Stiker");
-		tvHead.setTextColor(Color.WHITE);
-		tvHead.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-		tvHead.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
-		LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-		hLp.bottomMargin = (int) (12 * d);
-		tvHead.setLayoutParams(hLp);
-		root.addView(tvHead);
-
-		final android.widget.GridLayout grid = new android.widget.GridLayout(this);
-		grid.setColumnCount(4);
-		android.widget.ScrollView sv = new android.widget.ScrollView(this);
-		sv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (260 * d)));
-		sv.addView(grid);
-		root.addView(sv);
-
-		FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("stickers")
-			.addListenerForSingleValueEvent(new ValueEventListener() {
-				@Override
-				public void onDataChange(@NonNull DataSnapshot snap) {
-					if (isFinishing() || isDestroyed()) return;
-					grid.removeAllViews();
-					int cellSz = (getResources().getDisplayMetrics().widthPixels - (int) (56 * d)) / 4;
-					for (DataSnapshot ch : snap.getChildren()) {
-						final String url = ch.child("url").getValue() != null ? ch.child("url").getValue().toString().trim()
-							: (ch.getValue() != null ? ch.getValue().toString().trim() : "");
-						if (!url.startsWith("http")) continue;
-						ImageView iv = new ImageView(PrivateChatActivity.this);
-						android.widget.GridLayout.LayoutParams glp = new android.widget.GridLayout.LayoutParams();
-						glp.width = cellSz;
-						glp.height = cellSz;
-						glp.setMargins((int) (4 * d), (int) (4 * d), (int) (4 * d), (int) (4 * d));
-						iv.setLayoutParams(glp);
-						iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-						Glide.with(PrivateChatActivity.this).load(url).into(iv);
-						iv.setOnClickListener(new View.OnClickListener() {
-							@Override public void onClick(View v) {
-								dlg.dismiss();
-								FeedStorageConfig.sendPrivateMessageToSupabase(myEmail, peerEmail, "", url, new FeedStorageConfig.SupabasePostCallback() {
-									@Override public void onSuccess() { fetchMessagesFromNetwork(true); }
-									@Override public void onError(String message) { DongflixToast.show(PrivateChatActivity.this, message); }
-								});
-							}
-						});
-						grid.addView(iv);
-					}
-				}
-				@Override public void onCancelled(@NonNull DatabaseError error) {}
-			});
-
-		dlg.setContentView(root);
-		dlg.setOnShowListener(new android.content.DialogInterface.OnShowListener() {
-			@Override public void onShow(android.content.DialogInterface d1) {
-				View s = dlg.findViewById(com.google.android.material.R.id.design_bottom_sheet);
-				if (s != null) s.setBackgroundColor(Color.TRANSPARENT);
+	private void toggleStickerPanel() {
+		if (stickerPanel == null) return;
+		android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+		if (stickerPanel.isOpen()) {
+			hideStickerPanel();
+			if (etMsgInput != null) {
+				etMsgInput.requestFocus();
+				if (imm != null) imm.showSoftInput(etMsgInput, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
 			}
+		} else {
+			if (etMsgInput != null && imm != null) {
+				imm.hideSoftInputFromWindow(etMsgInput.getWindowToken(), 0);
+			}
+			stickerPanel.show();
+			if (ivStickerToggle != null) {
+				ivStickerToggle.setImageResource(R.drawable.ic_keyboard);
+			}
+			if (rvThread != null && !threadMessages.isEmpty()) {
+				rvThread.postDelayed(new Runnable() {
+					@Override public void run() {
+						if (rvThread != null && !threadMessages.isEmpty()) {
+							rvThread.scrollToPosition(threadMessages.size() - 1);
+						}
+					}
+				}, 80L);
+			}
+		}
+	}
+
+	private void hideStickerPanel() {
+		if (stickerPanel != null) stickerPanel.hide();
+		if (ivStickerToggle != null) ivStickerToggle.setImageResource(R.drawable.ic_sticker);
+	}
+
+	private void sendStickerMessage(final String url) {
+		if (peerEmail.isEmpty() || url == null || url.trim().isEmpty()) return;
+		shouldForceScrollThread = true;
+		HashMap<String, Object> optMsg = new HashMap<>();
+		optMsg.put("sender_email", myEmail);
+		optMsg.put("receiver_email", peerEmail);
+		optMsg.put("message", "");
+		optMsg.put("story_ref", url);
+		optMsg.put("created_at", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(new Date()));
+		allMessages.add(0, optMsg);
+		renderThread();
+		FeedStorageConfig.sendPrivateMessageToSupabase(myEmail, peerEmail, "", url, new FeedStorageConfig.SupabasePostCallback() {
+			@Override public void onSuccess() { fetchMessagesFromNetwork(false); }
+			@Override public void onError(String message) { DongflixToast.show(PrivateChatActivity.this, message); }
 		});
-		dlg.show();
+	}
+
+	@Override
+	protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+		super.onActivityResult(requestCode, resultCode, data);
+		if (requestCode == REQ_PICK_STICKER && resultCode == RESULT_OK && data != null && data.getData() != null) {
+			if (stickerPanel != null) {
+				stickerPanel.uploadStickerFromUri(data.getData());
+			}
+		}
+	}
+
+	private void openPrivateStickerPicker() {
+		toggleStickerPanel();
 	}
 
 	private String safeStr(HashMap<String, Object> m, String key, String fb) {
