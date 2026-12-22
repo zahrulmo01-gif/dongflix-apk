@@ -444,6 +444,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 		// 2. THREAD VIEW (Chat Global-like UI, tanpa banner)
 		threadContainer = new LinearLayout(this);
 		threadContainer.setOrientation(LinearLayout.VERTICAL);
+		threadContainer.setBackgroundResource(R.drawable.bg_chat_doodle);
 
 		LinearLayout threadTop = new LinearLayout(this);
 		threadTopNormal = threadTop;
@@ -1039,8 +1040,9 @@ public class PrivateChatActivity extends AppCompatActivity {
 				String[] info = getCachedUser(peer);
 				String lastMsg = safeStr(convos.get(peer), "message", "");
 				String lastRef = safeStr(convos.get(peer), "story_ref", "");
+				String lastAt = safeStr(convos.get(peer), "created_at", "");
 				if (lastMsg.isEmpty() && lastRef.startsWith("http")) lastMsg = "Stiker";
-				items.add(new String[]{peer, info[0], lastMsg, info[1]});
+				items.add(new String[]{peer, info[0], lastMsg, info[1], lastAt});
 			}
 			// Pinned conversation always stays at top
 			if (!isInboxSearchOpen) {
@@ -1073,13 +1075,13 @@ public class PrivateChatActivity extends AppCompatActivity {
 
 				FrameLayout avRing = new FrameLayout(parent.getContext());
 				avRing.setId(android.R.id.background);
-				LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams((int) (50 * d), (int) (50 * d));
+				LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams((int) (56 * d), (int) (56 * d));
 				iLp.rightMargin = (int) (12 * d);
 				avRing.setLayoutParams(iLp);
 
 				ImageView iv = new ImageView(parent.getContext());
 				iv.setId(android.R.id.icon);
-				iv.setLayoutParams(new FrameLayout.LayoutParams((int) (44 * d), (int) (44 * d), Gravity.CENTER));
+				iv.setLayoutParams(new FrameLayout.LayoutParams((int) (50 * d), (int) (50 * d), Gravity.CENTER));
 				iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
 				GradientDrawable bg = new GradientDrawable();
 				bg.setShape(GradientDrawable.OVAL);
@@ -1092,13 +1094,38 @@ public class PrivateChatActivity extends AppCompatActivity {
 				LinearLayout col = new LinearLayout(parent.getContext());
 				col.setOrientation(LinearLayout.VERTICAL);
 				col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+				LinearLayout nameRow = new LinearLayout(parent.getContext());
+				nameRow.setOrientation(LinearLayout.HORIZONTAL);
+				nameRow.setGravity(Gravity.CENTER_VERTICAL);
+				nameRow.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+				LinearLayout nameWrap = new LinearLayout(parent.getContext());
+				nameWrap.setOrientation(LinearLayout.HORIZONTAL);
+				nameWrap.setGravity(Gravity.CENTER_VERTICAL);
+				nameWrap.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
 				TextView t1 = new TextView(parent.getContext());
 				t1.setId(android.R.id.text1);
 				t1.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 				t1.setTextColor(Color.WHITE);
 				t1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
 				t1.setTypeface(null, Typeface.BOLD);
-				col.addView(t1);
+				t1.setMaxLines(1);
+				t1.setEllipsize(TextUtils.TruncateAt.END);
+				nameWrap.addView(t1);
+				nameRow.addView(nameWrap);
+
+				TextView tvInboxTime = new TextView(parent.getContext());
+				tvInboxTime.setTag("inbox_time");
+				tvInboxTime.setTextColor(Color.parseColor("#64748B"));
+				tvInboxTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+				LinearLayout.LayoutParams tmLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+				tmLp.leftMargin = (int) (8 * d);
+				tvInboxTime.setLayoutParams(tmLp);
+				nameRow.addView(tvInboxTime);
+
+				col.addView(nameRow);
 				TextView t2 = new TextView(parent.getContext());
 				t2.setId(android.R.id.text2);
 				t2.setTextColor(Color.parseColor("#94A3B8"));
@@ -1155,13 +1182,20 @@ public class PrivateChatActivity extends AppCompatActivity {
 				TextView t2 = holder.itemView.findViewById(android.R.id.text2);
 				ImageView ivPin = holder.itemView.findViewWithTag("pin_icon");
 				TextView tvUnread = holder.itemView.findViewWithTag("unread_badge");
+				TextView tvInboxTime = holder.itemView.findViewWithTag("inbox_time");
 				t1.setText(live[0]);
 				applyUserRoleBadge(t1, live.length > 3 ? live[3] : "", d);
 				if (isInboxSearchOpen) {
 					if (ivPin != null) ivPin.setVisibility(View.GONE);
 					if (tvUnread != null) tvUnread.setVisibility(View.GONE);
+					if (tvInboxTime != null) tvInboxTime.setVisibility(View.GONE);
 					t2.setVisibility(View.GONE);
 				} else {
+					if (tvInboxTime != null) {
+						String ts = it.length > 4 ? formatInboxTimestamp(it[4]) : "";
+						tvInboxTime.setText(ts);
+						tvInboxTime.setVisibility(ts.isEmpty() ? View.GONE : View.VISIBLE);
+					}
 					t2.setVisibility(View.VISIBLE);
 					if (ivPin != null) ivPin.setVisibility(pinnedPeers.contains(it[0]) ? View.VISIBLE : View.GONE);
 					Integer uCountObj = unreadCounts.get(it[0]);
@@ -1754,6 +1788,40 @@ public class PrivateChatActivity extends AppCompatActivity {
 			}
 		}
 		tv.setCompoundDrawables(null, null, null, null);
+	}
+
+	private String formatInboxTimestamp(String isoUtc) {
+		if (isoUtc == null || isoUtc.length() < 16) return "";
+		try {
+			SimpleDateFormat inFmt = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
+			inFmt.setTimeZone(TimeZone.getTimeZone("UTC"));
+			Date d = inFmt.parse(isoUtc.substring(0, 19));
+			if (d == null) return "";
+			TimeZone wib = TimeZone.getTimeZone("Asia/Jakarta");
+			SimpleDateFormat dayKey = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+			dayKey.setTimeZone(wib);
+			String msgDay = dayKey.format(d);
+			long nowMs = System.currentTimeMillis();
+			if (msgDay.equals(dayKey.format(new Date(nowMs)))) {
+				SimpleDateFormat hm = new SimpleDateFormat("HH.mm", Locale.US);
+				hm.setTimeZone(wib);
+				return hm.format(d);
+			}
+			if (msgDay.equals(dayKey.format(new Date(nowMs - 86400000L)))) {
+				return "Kemarin";
+			}
+			long diffDays = (nowMs - d.getTime()) / 86400000L;
+			if (diffDays >= 0 && diffDays < 7) {
+				SimpleDateFormat dayName = new SimpleDateFormat("EEEE", new Locale("id", "ID"));
+				dayName.setTimeZone(wib);
+				return dayName.format(d);
+			}
+			SimpleDateFormat shortDate = new SimpleDateFormat("dd/MM/yy", Locale.US);
+			shortDate.setTimeZone(wib);
+			return shortDate.format(d);
+		} catch (Exception e) {
+			return "";
+		}
 	}
 
 	private String formatShortTime(String isoUtc) {

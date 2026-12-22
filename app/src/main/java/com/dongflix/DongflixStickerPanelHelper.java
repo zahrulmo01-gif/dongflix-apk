@@ -798,15 +798,70 @@ public class DongflixStickerPanelHelper {
 				btnCreate.setAlpha(0.7f);
 				try {
 					boolean hasTextOverlay = tvOverlay.getVisibility() == View.VISIBLE && tvOverlay.getText() != null && tvOverlay.getText().length() > 0;
-					boolean keepAnimatedOriginal = isAnimatedUpload && !cutoutOn[0] && !hasTextOverlay;
+					boolean alreadyGif = "image/gif".equalsIgnoreCase(rawMime);
+					final android.graphics.drawable.Drawable curDr = ivPreview.getDrawable();
+					boolean isLiveAnimatable = (curDr instanceof android.graphics.drawable.Animatable) && !alreadyGif;
+
+					if (isLiveAnimatable) {
+						// Capture 10 live frames directly from the animating preview and encode as looping GIF89a
+						btnCreate.setText("Mengonversi ke GIF...");
+						final ArrayList<Bitmap> captured = new ArrayList<>();
+						final android.os.Handler capHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+						final Runnable capTask = new Runnable() {
+							@Override public void run() {
+								if (activity.isFinishing() || activity.isDestroyed()) return;
+								try {
+									previewFrame.setBackground(null);
+									Bitmap raw = Bitmap.createBitmap(previewFrame.getWidth(), previewFrame.getHeight(), Bitmap.Config.ARGB_8888);
+									Canvas c = new Canvas(raw);
+									previewFrame.draw(c);
+									previewFrame.setBackground(pfBg);
+									float sc = Math.min(200f / raw.getWidth(), 200f / raw.getHeight());
+									int nw = Math.max(1, Math.round(raw.getWidth() * sc));
+									int nh = Math.max(1, Math.round(raw.getHeight() * sc));
+									captured.add(Bitmap.createScaledBitmap(raw, nw, nh, true));
+								} catch (Exception ignored) {}
+								if (captured.size() < 10) {
+									capHandler.postDelayed(this, 110L);
+								} else {
+									btnCreate.setText("Mengunggah...");
+									new Thread(new Runnable() {
+										@Override public void run() {
+											try {
+												final File gifTmp = new File(activity.getCacheDir(), "sticker_cap_" + System.currentTimeMillis() + ".gif");
+												writeLoopingGif(captured, 11, gifTmp);
+												activity.runOnUiThread(new Runnable() {
+													@Override public void run() {
+														uploadStickerFile(activity, Uri.fromFile(gifTmp), "image/gif", "gif", name, tag, dlg, uploading, btnCreate, onCreated);
+													}
+												});
+											} catch (Exception e) {
+												activity.runOnUiThread(new Runnable() {
+													@Override public void run() {
+														uploading[0] = false;
+														btnCreate.setText("Buat stiker");
+														btnCreate.setAlpha(1f);
+														DongflixToast.show(activity, "Gagal konversi GIF");
+													}
+												});
+											}
+										}
+									}).start();
+								}
+							}
+						};
+						capHandler.post(capTask);
+						return;
+					}
+
+					boolean keepAnimatedOriginal = alreadyGif && !cutoutOn[0] && !hasTextOverlay;
 					final Uri uploadUri;
 					final String uploadMime;
 					final String uploadExt;
 					if (keepAnimatedOriginal) {
 						uploadUri = effectiveUri;
-						boolean isGif = rawMime != null && rawMime.toLowerCase(Locale.US).contains("gif");
-						uploadMime = isGif ? "image/gif" : "image/webp";
-						uploadExt = isGif ? "gif" : "webp";
+						uploadMime = "image/gif";
+						uploadExt = "gif";
 					} else {
 						// Capture exact preview frame (crop/zoom/pan + cutout + dragged/scaled text)
 						previewFrame.setBackground(null);
@@ -824,51 +879,7 @@ public class DongflixStickerPanelHelper {
 						uploadMime = "image/png";
 						uploadExt = "png";
 					}
-
-					FeedStorageConfig.uploadMediaToR2(activity, uploadUri, "stickers", uploadMime, uploadExt, new FeedStorageConfig.R2UploadCallback() {
-						@Override public void onSuccess(final String publicUrl) {
-							HashMap<String, Object> data = new HashMap<>();
-							final String uploader = getCurrentUserEmail();
-							final long nowTs = System.currentTimeMillis();
-							data.put("url", publicUrl);
-							data.put("name", name);
-							data.put("nameLower", name.toLowerCase(Locale.US));
-							data.put("tag", tag);
-							data.put("tagLower", tag.toLowerCase(Locale.US));
-							data.put("createdBy", uploader);
-							data.put("createdAt", nowTs);
-							com.google.firebase.database.DatabaseReference newRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-								.getReference("stickers")
-								.push();
-							final String newKey = newRef.getKey() != null ? newRef.getKey() : "";
-							newRef.setValue(data)
-								.addOnSuccessListener(new OnSuccessListener<Void>() {
-									@Override public void onSuccess(Void unused) {
-										dlg.dismiss();
-										DongflixToast.show(activity, "Stiker berhasil dibuat");
-										if (activePendingPanel != null) {
-											activePendingPanel.addCreatedSticker(new StickerItem(newKey, publicUrl, name, tag, uploader, nowTs));
-										} else if (onCreated != null) {
-											onCreated.onCreated(publicUrl, name, tag);
-										}
-									}
-								})
-								.addOnFailureListener(new OnFailureListener() {
-									@Override public void onFailure(@NonNull Exception e) {
-										uploading[0] = false;
-										btnCreate.setText("Buat stiker");
-										btnCreate.setAlpha(1f);
-										DongflixToast.show(activity, "Gagal menyimpan ke Firebase");
-									}
-								});
-						}
-						@Override public void onError(String message) {
-							uploading[0] = false;
-							btnCreate.setText("Buat stiker");
-							btnCreate.setAlpha(1f);
-							DongflixToast.show(activity, message != null ? message : "Gagal unggah stiker");
-						}
-					});
+					uploadStickerFile(activity, uploadUri, uploadMime, uploadExt, name, tag, dlg, uploading, btnCreate, onCreated);
 				} catch (Exception e) {
 					uploading[0] = false;
 					btnCreate.setText("Buat stiker");
@@ -881,6 +892,64 @@ public class DongflixStickerPanelHelper {
 
 		dlg.setContentView(root);
 		dlg.show();
+	}
+
+	private static void uploadStickerFile(
+		final Activity activity,
+		final Uri uploadUri,
+		final String uploadMime,
+		final String uploadExt,
+		final String name,
+		final String tag,
+		final Dialog dlg,
+		final boolean[] uploading,
+		final TextView btnCreate,
+		final OnStickerCreatedListener onCreated
+	) {
+		FeedStorageConfig.uploadMediaToR2(activity, uploadUri, "stickers", uploadMime, uploadExt, new FeedStorageConfig.R2UploadCallback() {
+			@Override public void onSuccess(final String publicUrl) {
+				HashMap<String, Object> data = new HashMap<>();
+				final String uploader = getCurrentUserEmail();
+				final long nowTs = System.currentTimeMillis();
+				data.put("url", publicUrl);
+				data.put("name", name);
+				data.put("nameLower", name.toLowerCase(Locale.US));
+				data.put("tag", tag);
+				data.put("tagLower", tag.toLowerCase(Locale.US));
+				data.put("createdBy", uploader);
+				data.put("createdAt", nowTs);
+				com.google.firebase.database.DatabaseReference newRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+					.getReference("stickers")
+					.push();
+				final String newKey = newRef.getKey() != null ? newRef.getKey() : "";
+				newRef.setValue(data)
+					.addOnSuccessListener(new OnSuccessListener<Void>() {
+						@Override public void onSuccess(Void unused) {
+							dlg.dismiss();
+							DongflixToast.show(activity, "Stiker berhasil dibuat");
+							if (activePendingPanel != null) {
+								activePendingPanel.addCreatedSticker(new StickerItem(newKey, publicUrl, name, tag, uploader, nowTs));
+							} else if (onCreated != null) {
+								onCreated.onCreated(publicUrl, name, tag);
+							}
+						}
+					})
+					.addOnFailureListener(new OnFailureListener() {
+						@Override public void onFailure(@NonNull Exception e) {
+							uploading[0] = false;
+							btnCreate.setText("Buat stiker");
+							btnCreate.setAlpha(1f);
+							DongflixToast.show(activity, "Gagal menyimpan ke Firebase");
+						}
+					});
+			}
+			@Override public void onError(String message) {
+				uploading[0] = false;
+				btnCreate.setText("Buat stiker");
+				btnCreate.setAlpha(1f);
+				DongflixToast.show(activity, message != null ? message : "Gagal unggah stiker");
+			}
+		});
 	}
 
 	private static LinearLayout wrapToolColumn(Activity act, View circle, String caption, float d) {
