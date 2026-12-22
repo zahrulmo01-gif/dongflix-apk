@@ -134,8 +134,9 @@ public class DongflixStickerPanelHelper {
 
 	public static void launchImagePicker(Activity activity) {
 		Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
-		pick.setType("image/*");
-		activity.startActivityForResult(Intent.createChooser(pick, "Pilih gambar stiker"), REQ_PICK_STICKER);
+		pick.setType("*/*");
+		pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"});
+		activity.startActivityForResult(Intent.createChooser(pick, "Pilih gambar, GIF, atau foto live"), REQ_PICK_STICKER);
 	}
 
 	public static int getSavedKeyboardHeight(Context ctx) {
@@ -462,7 +463,7 @@ public class DongflixStickerPanelHelper {
 	) {
 		if (activity == null || imageUri == null || activity.isFinishing() || activity.isDestroyed()) return;
 		final String detectedAnimMime = detectAnimatedMime(activity, imageUri);
-		final File motionGifFile = (detectedAnimMime == null) ? tryConvertMotionPhotoToGif(activity, imageUri) : null;
+		final File motionGifFile = !"image/gif".equals(detectedAnimMime) ? tryConvertMotionPhotoToGif(activity, imageUri) : null;
 		final Uri effectiveUri = motionGifFile != null ? Uri.fromFile(motionGifFile) : imageUri;
 		final String rawMime = motionGifFile != null ? "image/gif"
 			: (detectedAnimMime != null ? detectedAnimMime : activity.getContentResolver().getType(imageUri));
@@ -900,45 +901,53 @@ public class DongflixStickerPanelHelper {
 		return col;
 	}
 
-	// Extract embedded MP4 from Android Motion Photo (JPEG+MP4) and encode as looping GIF89a
-	private static File tryConvertMotionPhotoToGif(Activity act, Uri uri) {
+	// Convert Android Motion Photo (JPEG+MP4) or short video clip directly to a looping GIF89a
+	private static File tryConvertMotionPhotoToGif(final Activity act, Uri uri) {
 		InputStream is = null;
 		File mp4Tmp = null;
 		android.media.MediaMetadataRetriever mmr = null;
 		try {
-			is = act.getContentResolver().openInputStream(uri);
-			if (is == null) return null;
-			java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
-			byte[] buf = new byte[16384];
-			int n, total = 0;
-			while ((n = is.read(buf)) != -1) {
-				total += n;
-				if (total > 18 * 1024 * 1024) return null;
-				baos.write(buf, 0, n);
-			}
-			byte[] all = baos.toByteArray();
-			// Only inspect JPEG files
-			if (all.length < 1024 || (all[0] & 0xFF) != 0xFF || (all[1] & 0xFF) != 0xD8) return null;
-			int mp4Start = -1;
-			for (int i = 4; i < all.length - 8; i++) {
-				if (all[i] == 'f' && all[i + 1] == 't' && all[i + 2] == 'y' && all[i + 3] == 'p') {
-					mp4Start = i - 4;
-					break;
-				}
-			}
-			if (mp4Start <= 0 || mp4Start >= all.length - 1024) return null;
-
-			mp4Tmp = new File(act.getCacheDir(), "motion_" + System.currentTimeMillis() + ".mp4");
-			FileOutputStream fos = new FileOutputStream(mp4Tmp);
-			fos.write(all, mp4Start, all.length - mp4Start);
-			fos.flush();
-			fos.close();
-
+			String mime = act.getContentResolver().getType(uri);
+			boolean isVideoUri = mime != null && mime.toLowerCase(Locale.US).startsWith("video/");
 			mmr = new android.media.MediaMetadataRetriever();
-			mmr.setDataSource(mp4Tmp.getAbsolutePath());
+			if (isVideoUri) {
+				mmr.setDataSource(act, uri);
+			} else {
+				is = act.getContentResolver().openInputStream(uri);
+				if (is == null) return null;
+				java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+				byte[] buf = new byte[16384];
+				int n, total = 0;
+				while ((n = is.read(buf)) != -1) {
+					total += n;
+					if (total > 28 * 1024 * 1024) return null;
+					baos.write(buf, 0, n);
+				}
+				byte[] all = baos.toByteArray();
+				// Search from near the end for an embedded MP4/MOV ftyp box (isom, mp41, mp42, qt, M4V)
+				int mp4Start = -1;
+				for (int i = all.length - 12; i >= 4; i--) {
+					if (all[i] == 'f' && all[i + 1] == 't' && all[i + 2] == 'y' && all[i + 3] == 'p') {
+						String brand = new String(all, i + 4, 4, "US-ASCII");
+						if (brand.startsWith("isom") || brand.startsWith("mp4") || brand.startsWith("qt") || brand.startsWith("M4V")) {
+							mp4Start = i - 4;
+							break;
+						}
+					}
+				}
+				if (mp4Start <= 0 || mp4Start >= all.length - 1024) return null;
+
+				mp4Tmp = new File(act.getCacheDir(), "motion_" + System.currentTimeMillis() + ".mp4");
+				FileOutputStream fos = new FileOutputStream(mp4Tmp);
+				fos.write(all, mp4Start, all.length - mp4Start);
+				fos.flush();
+				fos.close();
+				mmr.setDataSource(mp4Tmp.getAbsolutePath());
+			}
+
 			String durStr = mmr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
-			long durMs = durStr != null ? Long.parseLong(durStr) : 1500L;
-			int frameCount = Math.max(4, Math.min(10, (int) (durMs / 180L)));
+			long durMs = durStr != null ? Math.min(3500L, Long.parseLong(durStr)) : 1500L;
+			int frameCount = Math.max(5, Math.min(12, (int) (durMs / 150L)));
 			ArrayList<Bitmap> frames = new ArrayList<>();
 			for (int i = 0; i < frameCount; i++) {
 				long tUs = (durMs * 1000L * i) / Math.max(1, frameCount);
