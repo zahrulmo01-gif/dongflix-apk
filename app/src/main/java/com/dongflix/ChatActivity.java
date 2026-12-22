@@ -1157,11 +1157,17 @@ public class ChatActivity extends AppCompatActivity {
 				@Override public void onStickerSelected(String url) {
 					selectedStickerUrl = url;
 					if (stickerPreviewImg != null && stickerPreviewBox != null) {
-						Glide.with(getApplicationContext()).load(Uri.parse(url)).into(stickerPreviewImg);
+						Glide.with(getApplicationContext())
+							.load(Uri.parse(url))
+							.diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.DATA)
+							.dontTransform()
+							.into(stickerPreviewImg);
 						stickerPreviewBox.setVisibility(View.VISIBLE);
 					}
 					if (sharedStickerPanel != null) sharedStickerPanel.hide();
 					if (stickerToggleIcon != null) stickerToggleIcon.setImageResource(R.drawable.ic_sticker);
+					updateSendButtonVisibility();
+					ViewCompat.requestApplyInsets(chatRoot);
 				}
 			},
 			null
@@ -2497,8 +2503,19 @@ public class ChatActivity extends AppCompatActivity {
 					stLp.topMargin = (int) (6 * d);
 				}
 				stImg.setLayoutParams(stLp);
-				stImg.setScaleType(ImageView.ScaleType.FIT_CENTER);
-				Glide.with(getApplicationContext()).load(Uri.parse(stickerUrl)).into(stImg);
+				stImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+				GradientDrawable stBg = new GradientDrawable();
+				stBg.setColor(Color.TRANSPARENT);
+				stBg.setCornerRadius(14 * d);
+				stImg.setBackground(stBg);
+				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+					stImg.setClipToOutline(true);
+				}
+				Glide.with(getApplicationContext())
+					.load(Uri.parse(stickerUrl))
+					.diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.DATA)
+					.dontTransform()
+					.into(stImg);
 				bubble.addView(stImg);
 			}
 

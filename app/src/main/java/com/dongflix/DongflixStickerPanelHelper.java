@@ -415,9 +415,13 @@ public class DongflixStickerPanelHelper {
 	) {
 		if (activity == null || imageUri == null || activity.isFinishing() || activity.isDestroyed()) return;
 		final String detectedAnimMime = detectAnimatedMime(activity, imageUri);
-		final String rawMime = detectedAnimMime != null ? detectedAnimMime : activity.getContentResolver().getType(imageUri);
-		final boolean isAnimatedUpload = detectedAnimMime != null || (rawMime != null && (rawMime.toLowerCase(Locale.US).contains("gif") || rawMime.toLowerCase(Locale.US).contains("webp")));
-		final Bitmap original = decodeScaledBitmap(activity, imageUri, 512);
+		final File motionGifFile = (detectedAnimMime == null) ? tryConvertMotionPhotoToGif(activity, imageUri) : null;
+		final Uri effectiveUri = motionGifFile != null ? Uri.fromFile(motionGifFile) : imageUri;
+		final String rawMime = motionGifFile != null ? "image/gif"
+			: (detectedAnimMime != null ? detectedAnimMime : activity.getContentResolver().getType(imageUri));
+		final boolean isAnimatedUpload = motionGifFile != null || detectedAnimMime != null
+			|| (rawMime != null && (rawMime.toLowerCase(Locale.US).contains("gif") || rawMime.toLowerCase(Locale.US).contains("webp")));
+		final Bitmap original = decodeScaledBitmap(activity, effectiveUri, 512);
 		if (original == null && !isAnimatedUpload) {
 			DongflixToast.show(activity, "Gagal membaca gambar");
 			return;
@@ -471,7 +475,7 @@ public class DongflixStickerPanelHelper {
 		final ImageView ivPreview = new ImageView(activity);
 		ivPreview.setScaleType(ImageView.ScaleType.FIT_CENTER);
 		if (isAnimatedUpload) {
-			Glide.with(activity).load(imageUri).into(ivPreview);
+			Glide.with(activity).load(effectiveUri).diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.DATA).dontTransform().into(ivPreview);
 		} else {
 			ivPreview.setImageBitmap(original);
 		}
@@ -751,7 +755,7 @@ public class DongflixStickerPanelHelper {
 					final String uploadMime;
 					final String uploadExt;
 					if (keepAnimatedOriginal) {
-						uploadUri = imageUri;
+						uploadUri = effectiveUri;
 						boolean isGif = rawMime != null && rawMime.toLowerCase(Locale.US).contains("gif");
 						uploadMime = isGif ? "image/gif" : "image/webp";
 						uploadExt = isGif ? "gif" : "webp";
@@ -847,6 +851,142 @@ public class DongflixStickerPanelHelper {
 		tv.setLayoutParams(lp);
 		col.addView(tv);
 		return col;
+	}
+
+	// Extract embedded MP4 from Android Motion Photo (JPEG+MP4) and encode as looping GIF89a
+	private static File tryConvertMotionPhotoToGif(Activity act, Uri uri) {
+		InputStream is = null;
+		File mp4Tmp = null;
+		android.media.MediaMetadataRetriever mmr = null;
+		try {
+			is = act.getContentResolver().openInputStream(uri);
+			if (is == null) return null;
+			java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+			byte[] buf = new byte[16384];
+			int n, total = 0;
+			while ((n = is.read(buf)) != -1) {
+				total += n;
+				if (total > 18 * 1024 * 1024) return null;
+				baos.write(buf, 0, n);
+			}
+			byte[] all = baos.toByteArray();
+			// Only inspect JPEG files
+			if (all.length < 1024 || (all[0] & 0xFF) != 0xFF || (all[1] & 0xFF) != 0xD8) return null;
+			int mp4Start = -1;
+			for (int i = 4; i < all.length - 8; i++) {
+				if (all[i] == 'f' && all[i + 1] == 't' && all[i + 2] == 'y' && all[i + 3] == 'p') {
+					mp4Start = i - 4;
+					break;
+				}
+			}
+			if (mp4Start <= 0 || mp4Start >= all.length - 1024) return null;
+
+			mp4Tmp = new File(act.getCacheDir(), "motion_" + System.currentTimeMillis() + ".mp4");
+			FileOutputStream fos = new FileOutputStream(mp4Tmp);
+			fos.write(all, mp4Start, all.length - mp4Start);
+			fos.flush();
+			fos.close();
+
+			mmr = new android.media.MediaMetadataRetriever();
+			mmr.setDataSource(mp4Tmp.getAbsolutePath());
+			String durStr = mmr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
+			long durMs = durStr != null ? Long.parseLong(durStr) : 1500L;
+			int frameCount = Math.max(4, Math.min(10, (int) (durMs / 180L)));
+			ArrayList<Bitmap> frames = new ArrayList<>();
+			for (int i = 0; i < frameCount; i++) {
+				long tUs = (durMs * 1000L * i) / Math.max(1, frameCount);
+				Bitmap raw = mmr.getFrameAtTime(tUs, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+				if (raw == null) continue;
+				float scale = Math.min(200f / raw.getWidth(), 200f / raw.getHeight());
+				int nw = Math.max(1, Math.round(raw.getWidth() * scale));
+				int nh = Math.max(1, Math.round(raw.getHeight() * scale));
+				frames.add(Bitmap.createScaledBitmap(raw, nw, nh, true));
+			}
+			if (frames.size() < 2) return null;
+			File gifOut = new File(act.getCacheDir(), "sticker_live_" + System.currentTimeMillis() + ".gif");
+			writeLoopingGif(frames, 12, gifOut);
+			return gifOut;
+		} catch (Exception ignored) {
+			return null;
+		} finally {
+			if (is != null) { try { is.close(); } catch (Exception ignored) {} }
+			if (mmr != null) { try { mmr.release(); } catch (Exception ignored) {} }
+			if (mp4Tmp != null && mp4Tmp.exists()) mp4Tmp.delete();
+		}
+	}
+
+	// Minimal valid looping GIF89a encoder using RGB332 palette and clear-code LZW blocks
+	private static void writeLoopingGif(ArrayList<Bitmap> frames, int delayCs, File outFile) throws Exception {
+		int w = frames.get(0).getWidth();
+		int h = frames.get(0).getHeight();
+		FileOutputStream os = new FileOutputStream(outFile);
+		os.write("GIF89a".getBytes("US-ASCII"));
+		os.write(w & 0xFF); os.write((w >> 8) & 0xFF);
+		os.write(h & 0xFF); os.write((h >> 8) & 0xFF);
+		os.write(0xF7); os.write(0); os.write(0); // GCT flag, 256 colors
+		for (int i = 0; i < 256; i++) {
+			int r = ((i >> 5) & 7) * 36;
+			int g = ((i >> 2) & 7) * 36;
+			int b = (i & 3) * 85;
+			os.write(r); os.write(g); os.write(b);
+		}
+		// Netscape 2.0 infinite loop extension
+		os.write(new byte[]{0x21, (byte) 0xFF, 0x0B});
+		os.write("NETSCAPE2.0".getBytes("US-ASCII"));
+		os.write(new byte[]{0x03, 0x01, 0x00, 0x00, 0x00});
+
+		int[] px = new int[w * h];
+		for (Bitmap bmp : frames) {
+			Bitmap fit = (bmp.getWidth() == w && bmp.getHeight() == h) ? bmp : Bitmap.createScaledBitmap(bmp, w, h, true);
+			fit.getPixels(px, 0, w, 0, 0, w, h);
+			// Graphic Control Extension
+			os.write(new byte[]{0x21, (byte) 0xF9, 0x04, 0x04, (byte) (delayCs & 0xFF), (byte) ((delayCs >> 8) & 0xFF), 0x00, 0x00});
+			// Image Descriptor
+			os.write(0x2C);
+			os.write(0); os.write(0); os.write(0); os.write(0);
+			os.write(w & 0xFF); os.write((w >> 8) & 0xFF);
+			os.write(h & 0xFF); os.write((h >> 8) & 0xFF);
+			os.write(0);
+			// Uncompressed 9-bit LZW stream with periodic Clear Code (256)
+			os.write(8);
+			java.io.ByteArrayOutputStream sub = new java.io.ByteArrayOutputStream();
+			int bitBuf = 0, bitCnt = 0;
+			int codeSize = 9;
+			// Write initial Clear Code
+			bitBuf |= (256 << bitCnt); bitCnt += codeSize;
+			int emitted = 0;
+			for (int p : px) {
+				int idx = (((p >> 16) & 0xE0)) | (((p >> 11) & 0x1C)) | (((p >> 6) & 0x03));
+				bitBuf |= (idx << bitCnt); bitCnt += codeSize;
+				emitted++;
+				if (emitted >= 200) {
+					bitBuf |= (256 << bitCnt); bitCnt += codeSize;
+					emitted = 0;
+				}
+				while (bitCnt >= 8) {
+					sub.write(bitBuf & 0xFF);
+					bitBuf >>>= 8;
+					bitCnt -= 8;
+				}
+			}
+			// End of Information Code (257)
+			bitBuf |= (257 << bitCnt); bitCnt += codeSize;
+			while (bitCnt > 0) {
+				sub.write(bitBuf & 0xFF);
+				bitBuf >>>= 8;
+				bitCnt -= 8;
+			}
+			byte[] data = sub.toByteArray();
+			for (int pos = 0; pos < data.length; pos += 255) {
+				int len = Math.min(255, data.length - pos);
+				os.write(len);
+				os.write(data, pos, len);
+			}
+			os.write(0);
+		}
+		os.write(0x3B);
+		os.flush();
+		os.close();
 	}
 
 	private static String detectAnimatedMime(Activity act, Uri uri) {
