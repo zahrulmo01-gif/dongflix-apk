@@ -6551,11 +6551,7 @@ public class MainActivity extends AppCompatActivity {
 		TextView tvLabel = findViewById(R.id.tv_chat_ticker_label);
 		if (layoutChatTicker == null) return;
 		float d = getResources().getDisplayMetrics().density;
-		GradientDrawable pillBg = new GradientDrawable();
-		pillBg.setColor(Color.parseColor("#B3161922"));
-		pillBg.setCornerRadius(999f);
-		pillBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#14FFFFFF"));
-		layoutChatTicker.setBackground(pillBg);
+		layoutChatTicker.setBackground(new ChatGlobalBannerDrawable(layoutChatTicker, d));
 		if (viewChatOnlineDot != null) {
 			GradientDrawable dotBg = new GradientDrawable();
 			dotBg.setShape(GradientDrawable.OVAL);
