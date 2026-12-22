@@ -242,22 +242,10 @@
 								android:padding="16dp"
 								android:orientation="vertical">
 
-								<TextView
-									android:id="@+id/text_hero_title"
-									android:layout_width="match_parent"
-									android:layout_height="wrap_content"
-									android:text="Loading..."
-									android:textSize="20sp"
-									android:textColor="#FFFFFF"
-									android:maxLines="1"
-									android:singleLine="true"
-									android:ellipsize="end" />
-
 								<LinearLayout
 									android:id="@+id/hero_badges_row"
 									android:layout_width="wrap_content"
 									android:layout_height="wrap_content"
-									android:layout_marginTop="8dp"
 									android:gravity="center_vertical"
 									android:orientation="horizontal">
 
@@ -288,12 +276,24 @@
 								</LinearLayout>
 
 								<TextView
-									android:id="@+id/text_hero_desc"
+									android:id="@+id/text_hero_title"
 									android:layout_width="match_parent"
 									android:layout_height="wrap_content"
 									android:layout_marginTop="8dp"
+									android:text="Loading..."
+									android:textSize="20sp"
+									android:textColor="#FFFFFF"
+									android:maxLines="1"
+									android:singleLine="true"
+									android:ellipsize="end" />
+
+								<TextView
+									android:id="@+id/text_hero_desc"
+									android:layout_width="match_parent"
+									android:layout_height="wrap_content"
+									android:layout_marginTop="5dp"
 									android:text="Memuat episode donghua terbaru..."
-									android:textSize="12.5sp"
+									android:textSize="11.5sp"
 									android:textColor="#E2E8F0"
 									android:maxLines="2"
 									android:ellipsize="end" />

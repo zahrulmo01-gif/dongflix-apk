@@ -4542,9 +4542,7 @@ public class MainActivity extends AppCompatActivity {
 		donateBanner.setLayoutParams(donLp);
 		GradientDrawable donBg = new GradientDrawable();
 		donBg.setColor(Color.parseColor("#111318"));
-		donBg.setCornerRadius(22 * d);
-		donBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#14FFFFFF"));
-		donateBanner.setBackground(donBg);
+		donateBanner.setBackground(new DonateBannerDrawable(donateBanner, d));
 
 		FrameLayout donIconBox = new FrameLayout(this);
 		int donBoxSz = (int) (36 * d);
