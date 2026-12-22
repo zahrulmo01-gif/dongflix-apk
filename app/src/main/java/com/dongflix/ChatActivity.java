@@ -1176,18 +1176,18 @@ public class ChatActivity extends AppCompatActivity {
 		bottomDock.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
 			@Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or2, int ob) {
 				int newH = b - t;
-				if (chatScroll != null && newH > 0 && chatScroll.getPaddingBottom() != newH) {
-					boolean grew = newH > chatScroll.getPaddingBottom();
-					chatScroll.setPadding(
-						chatScroll.getPaddingLeft(),
-						chatScroll.getPaddingTop(),
-						chatScroll.getPaddingRight(),
+				if (chatScrollView != null && newH > 0 && chatScrollView.getPaddingBottom() != newH) {
+					boolean grew = newH > chatScrollView.getPaddingBottom();
+					chatScrollView.setPadding(
+						chatScrollView.getPaddingLeft(),
+						chatScrollView.getPaddingTop(),
+						chatScrollView.getPaddingRight(),
 						newH
 					);
 					if (grew && messagesContainer != null) {
-						chatScroll.post(new Runnable() {
+						chatScrollView.post(new Runnable() {
 							@Override public void run() {
-								chatScroll.fullScroll(View.FOCUS_DOWN);
+								chatScrollView.fullScroll(View.FOCUS_DOWN);
 							}
 						});
 					}
