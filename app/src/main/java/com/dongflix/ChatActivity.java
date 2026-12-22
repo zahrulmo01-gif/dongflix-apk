@@ -842,7 +842,7 @@ public class ChatActivity extends AppCompatActivity {
 		chatBottomBar.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
-		chatBottomBar.setPadding((int) (14 * d), (int) (6 * d), (int) (14 * d), (int) (14 * d));
+		chatBottomBar.setPadding((int) (14 * d), (int) (6 * d), (int) (14 * d), (int) (8 * d));
 		chatBottomBar.setClipChildren(false);
 		chatBottomBar.setClipToPadding(false);
 
@@ -1008,14 +1008,14 @@ public class ChatActivity extends AppCompatActivity {
 		refreshTestModeBanner();
 
 		FrameLayout inputGlassFrame = new FrameLayout(this);
-		FrameLayout.LayoutParams igLp = new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		LinearLayout.LayoutParams igLp = new LinearLayout.LayoutParams(
+			0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
 		);
 		inputGlassFrame.setMinimumHeight((int) (50 * d));
 		inputGlassFrame.setLayoutParams(igLp);
-		inputGlassFrame.setBackground(createSolidSurface(24 * d, Color.parseColor("#F2141824"), Color.parseColor("#28FFFFFF")));
+		inputGlassFrame.setBackground(createSolidSurface(25 * d, Color.parseColor("#191D28"), Color.parseColor("#24FFFFFF")));
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-			inputGlassFrame.setElevation(18f);
+			inputGlassFrame.setElevation(12f);
 		}
 
 		LinearLayout inputRow = new LinearLayout(this);
@@ -1112,22 +1112,22 @@ public class ChatActivity extends AppCompatActivity {
 		});
 
 		sendBtn = new FrameLayout(this);
-		int sendPx = (int) (38 * d);
+		int sendPx = (int) (50 * d);
 		LinearLayout.LayoutParams sendLp = new LinearLayout.LayoutParams(sendPx, sendPx);
 		sendLp.gravity = Gravity.CENTER_VERTICAL;
-		sendLp.leftMargin = (int) (6 * d);
+		sendLp.leftMargin = (int) (8 * d);
 		sendBtn.setLayoutParams(sendLp);
 		sendBtn.setVisibility(View.GONE);
 		GradientDrawable sendBg = new GradientDrawable();
 		sendBg.setShape(GradientDrawable.OVAL);
-		sendBg.setColor(Color.parseColor("#38BDF8"));
+		sendBg.setColor(ThemeAccentHelper.getPrimaryColor(this));
 		sendBtn.setBackground(sendBg);
 
 		ImageView sendIcon = new ImageView(this);
-		int sendIconSize = (int) (18 * d);
+		int sendIconSize = (int) (22 * d);
 		sendIcon.setLayoutParams(new FrameLayout.LayoutParams(sendIconSize, sendIconSize, Gravity.CENTER));
 		sendIcon.setImageResource(R.drawable.ic_send);
-		sendIcon.setColorFilter(Color.parseColor("#07101C"), PorterDuff.Mode.SRC_IN);
+		sendIcon.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
 		sendIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
 		sendBtn.addView(sendIcon);
 		sendBtn.setOnClickListener(new View.OnClickListener() {
@@ -1140,11 +1140,15 @@ public class ChatActivity extends AppCompatActivity {
 		inputRow.addView(chatInput);
 		inputRow.addView(imageBtn);
 		inputRow.addView(stickerBtn);
-		inputRow.addView(sendBtn);
 		inputGlassFrame.addView(inputRow, new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
-		chatBottomBar.addView(inputGlassFrame);
+		LinearLayout composerRow = new LinearLayout(this);
+		composerRow.setOrientation(LinearLayout.HORIZONTAL);
+		composerRow.setGravity(Gravity.CENTER_VERTICAL);
+		composerRow.addView(inputGlassFrame);
+		composerRow.addView(sendBtn);
+		chatBottomBar.addView(composerRow);
 
 		sharedStickerPanel = new DongflixStickerPanelHelper.StickerPanel(
 			this,

@@ -60,6 +60,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 	private LinearLayout inboxContainer;
 	private LinearLayout threadContainer;
 	private RecyclerView rvInbox;
+	private TextView tvInboxEmpty;
 	private RecyclerView rvThread;
 	private EditText etSearchInbox;
 	private EditText etMsgInput;
@@ -413,6 +414,14 @@ public class PrivateChatActivity extends AppCompatActivity {
 		rvInbox.setLayoutManager(new LinearLayoutManager(this));
 		rvInbox.setVisibility(View.GONE);
 		inboxContainer.addView(rvInbox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+		tvInboxEmpty = new TextView(this);
+		tvInboxEmpty.setText("Belum ada pesan masuk");
+		tvInboxEmpty.setTextColor(Color.parseColor("#94A3B8"));
+		tvInboxEmpty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		tvInboxEmpty.setGravity(Gravity.CENTER);
+		tvInboxEmpty.setVisibility(View.GONE);
+		inboxContainer.addView(tvInboxEmpty, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
 		// 2. THREAD VIEW (Chat Global-like UI, tanpa banner)
 		threadContainer = new LinearLayout(this);
@@ -1011,6 +1020,11 @@ public class PrivateChatActivity extends AppCompatActivity {
 		}
 		if (!isInboxSearchOpen) syncInboxTypingListeners(activeInboxPeers);
 
+		if (tvInboxEmpty != null) {
+			boolean showEmpty = items.isEmpty() && !isInboxSearchOpen;
+			tvInboxEmpty.setVisibility(showEmpty ? View.VISIBLE : View.GONE);
+			rvInbox.setVisibility(showEmpty ? View.GONE : View.VISIBLE);
+		}
 		final int badgeColor = ThemeAccentHelper.getPrimaryColor(this);
 		rvInbox.setAdapter(new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 			@NonNull @Override
@@ -1105,6 +1119,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 				ImageView ivPin = holder.itemView.findViewWithTag("pin_icon");
 				TextView tvUnread = holder.itemView.findViewWithTag("unread_badge");
 				t1.setText(live[0]);
+				applyUserRoleBadge(t1, live.length > 3 ? live[3] : "", d);
 				if (isInboxSearchOpen) {
 					if (ivPin != null) ivPin.setVisibility(View.GONE);
 					if (tvUnread != null) tvUnread.setVisibility(View.GONE);
@@ -1649,7 +1664,14 @@ public class PrivateChatActivity extends AppCompatActivity {
 						String av = snap.child("photoURL").getValue() != null ? snap.child("photoURL").getValue().toString().trim() : "";
 						String u = snap.child("username").getValue() != null ? snap.child("username").getValue().toString().trim() : "";
 						if (n.isEmpty()) n = !u.isEmpty() ? u : email;
-						userCache.put(email, new String[]{n, av, u});
+						String role = "";
+						String st = snap.child("status").getValue() != null ? snap.child("status").getValue().toString().trim() : "";
+						String rl = snap.child("role").getValue() != null ? snap.child("role").getValue().toString().trim() : "";
+						boolean isAdm = "zahrulms01@gmail.com".equalsIgnoreCase(email) || "admin".equalsIgnoreCase(st) || "admin".equalsIgnoreCase(rl);
+						boolean isDon = Boolean.TRUE.equals(snap.child("isDonatur").getValue()) || "donatur".equalsIgnoreCase(st) || "true".equalsIgnoreCase(String.valueOf(snap.child("isDonatur").getValue()));
+						if (isAdm) role = "admin";
+						else if (isDon) role = "donatur";
+						userCache.put(email, new String[]{n, av, u, role});
 						if (onDone != null) onDone.run();
 					}
 				}
@@ -1661,7 +1683,25 @@ public class PrivateChatActivity extends AppCompatActivity {
 		String[] info = userCache.get(email);
 		if (info != null) return info;
 		String fb = email.contains("@") ? email.substring(0, email.indexOf("@")) : email;
-		return new String[]{fb, "", ""};
+		return new String[]{fb, "", "", ""};
+	}
+
+	private void applyUserRoleBadge(TextView tv, String role, float d) {
+		if (tv == null) return;
+		int iconRes = 0;
+		if ("admin".equalsIgnoreCase(role)) iconRes = R.drawable.ic_crown_admin;
+		else if ("donatur".equalsIgnoreCase(role)) iconRes = R.drawable.ic_verified_blue;
+		if (iconRes != 0) {
+			android.graphics.drawable.Drawable dr = androidx.core.content.ContextCompat.getDrawable(this, iconRes);
+			if (dr != null) {
+				int sz = (int) (15 * d);
+				dr.setBounds(0, 0, sz, sz);
+				tv.setCompoundDrawables(null, null, dr, null);
+				tv.setCompoundDrawablePadding((int) (4 * d));
+				return;
+			}
+		}
+		tv.setCompoundDrawables(null, null, null, null);
 	}
 
 	private String formatShortTime(String isoUtc) {

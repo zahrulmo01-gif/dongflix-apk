@@ -106,7 +106,9 @@ public class DongflixStickerPanelHelper {
 		if (item == null || item.key.isEmpty()) return false;
 		String me = getCurrentUserEmail();
 		if (me.isEmpty()) return false;
-		return ADMIN_EMAIL.equalsIgnoreCase(me) || me.equalsIgnoreCase(item.createdBy);
+		if (ADMIN_EMAIL.equalsIgnoreCase(me)) return true;
+		if (!item.createdBy.isEmpty() && me.equalsIgnoreCase(item.createdBy)) return true;
+		return false;
 	}
 
 	public static void launchImagePicker(Activity activity) {
@@ -1089,13 +1091,12 @@ public class DongflixStickerPanelHelper {
 			recentGrid.setVisibility(View.VISIBLE);
 			int cellSz = (activity.getResources().getDisplayMetrics().widthPixels - (int) (56 * d)) / 4;
 			for (final String url : recents) {
-				recentGrid.addView(createStaticTile(activity, url, cellSz, d, new View.OnClickListener() {
-					@Override public void onClick(View v) {
-						recordRecentSticker(activity, url);
-						renderRecents();
-						if (onSelect != null) onSelect.onStickerSelected(url);
-					}
-				}));
+				StickerItem matched = null;
+				for (StickerItem si : loadedItems) {
+					if (url.equals(si.url)) { matched = si; break; }
+				}
+				if (matched == null) matched = new StickerItem("", url, "", "", "", 0L);
+				recentGrid.addView(buildDeletableStickerTile(matched, cellSz, d));
 			}
 		}
 
@@ -1132,67 +1133,76 @@ public class DongflixStickerPanelHelper {
 
 			for (final StickerItem item : loadedItems) {
 				if (!"Semua".equalsIgnoreCase(activeTag) && !item.tag.equalsIgnoreCase(activeTag)) continue;
-				FrameLayout cell = new FrameLayout(activity);
-				GridLayout.LayoutParams clp = new GridLayout.LayoutParams();
-				clp.width = cellSz;
-				clp.height = cellSz;
-				clp.setMargins((int) (4 * d), (int) (4 * d), (int) (4 * d), (int) (4 * d));
-				cell.setLayoutParams(clp);
-				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-					GradientDrawable roundBg = new GradientDrawable();
-					roundBg.setColor(Color.parseColor("#1D2230"));
-					roundBg.setCornerRadius(12 * d);
-					cell.setBackground(roundBg);
-					cell.setClipToOutline(true);
-				}
-				ImageView iv = new ImageView(activity);
-				iv.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-				iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-				Glide.with(activity).load(item.url).transform(new RoundedCorners((int) (12 * d))).into(iv);
-				cell.addView(iv);
-
-				final boolean showDel = !pendingDeleteKey.isEmpty() && pendingDeleteKey.equals(item.key);
-				if (showDel) {
-					FrameLayout delOverlay = new FrameLayout(activity);
-					delOverlay.setBackgroundColor(Color.parseColor("#B3000000"));
-					delOverlay.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-					ImageView ivDel = new ImageView(activity);
-					ivDel.setImageResource(R.drawable.ic_delete);
-					ivDel.setColorFilter(Color.parseColor("#FB7185"), PorterDuff.Mode.SRC_IN);
-					ivDel.setLayoutParams(new FrameLayout.LayoutParams((int) (28 * d), (int) (28 * d), Gravity.CENTER));
-					delOverlay.addView(ivDel);
-					delOverlay.setOnClickListener(new View.OnClickListener() {
-						@Override public void onClick(View v) {
-							deleteStickerFromFirebase(item);
-						}
-					});
-					cell.addView(delOverlay);
-				}
-
-				cell.setOnClickListener(new View.OnClickListener() {
-					@Override public void onClick(View v) {
-						if (!pendingDeleteKey.isEmpty()) {
-							pendingDeleteKey = "";
-							renderSaved();
-							return;
-						}
-						recordRecentSticker(activity, item.url);
-						renderRecents();
-						if (onSelect != null) onSelect.onStickerSelected(item.url);
-					}
-				});
-				cell.setOnLongClickListener(new View.OnLongClickListener() {
-					@Override public boolean onLongClick(View v) {
-						if (canDeleteSticker(item)) {
-							pendingDeleteKey = pendingDeleteKey.equals(item.key) ? "" : item.key;
-							renderSaved();
-							return true;
-						}
-						return false;
-					}
-				});
-				savedGrid.addView(cell);
+				savedGrid.addView(buildDeletableStickerTile(item, cellSz, d));
 			}
+		}
+
+		private View buildDeletableStickerTile(final StickerItem item, int cellSz, float d) {
+			FrameLayout cell = new FrameLayout(activity);
+			GridLayout.LayoutParams clp = new GridLayout.LayoutParams();
+			clp.width = cellSz;
+			clp.height = cellSz;
+			clp.setMargins((int) (4 * d), (int) (4 * d), (int) (4 * d), (int) (4 * d));
+			cell.setLayoutParams(clp);
+			cell.setClickable(true);
+			cell.setLongClickable(true);
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+				GradientDrawable roundBg = new GradientDrawable();
+				roundBg.setColor(Color.parseColor("#1D2230"));
+				roundBg.setCornerRadius(12 * d);
+				cell.setBackground(roundBg);
+				cell.setClipToOutline(true);
+			}
+			ImageView iv = new ImageView(activity);
+			iv.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+			iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+			Glide.with(activity).load(item.url).transform(new RoundedCorners((int) (12 * d))).into(iv);
+			cell.addView(iv);
+
+			final boolean showDel = !pendingDeleteKey.isEmpty() && !item.key.isEmpty() && pendingDeleteKey.equals(item.key);
+			if (showDel) {
+				FrameLayout delOverlay = new FrameLayout(activity);
+				delOverlay.setBackgroundColor(Color.parseColor("#B3000000"));
+				delOverlay.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+				ImageView ivDel = new ImageView(activity);
+				ivDel.setImageResource(R.drawable.ic_delete);
+				ivDel.setColorFilter(Color.parseColor("#FB7185"), PorterDuff.Mode.SRC_IN);
+				ivDel.setLayoutParams(new FrameLayout.LayoutParams((int) (28 * d), (int) (28 * d), Gravity.CENTER));
+				delOverlay.addView(ivDel);
+				delOverlay.setOnClickListener(new View.OnClickListener() {
+					@Override public void onClick(View v) {
+						deleteStickerFromFirebase(item);
+					}
+				});
+				cell.addView(delOverlay);
+			}
+
+			cell.setOnClickListener(new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					if (!pendingDeleteKey.isEmpty()) {
+						pendingDeleteKey = "";
+						renderRecents();
+						renderSaved();
+						return;
+					}
+					recordRecentSticker(activity, item.url);
+					renderRecents();
+					if (onSelect != null) onSelect.onStickerSelected(item.url);
+				}
+			});
+			cell.setOnLongClickListener(new View.OnLongClickListener() {
+				@Override public boolean onLongClick(View v) {
+					if (canDeleteSticker(item)) {
+						v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+						pendingDeleteKey = pendingDeleteKey.equals(item.key) ? "" : item.key;
+						renderRecents();
+						renderSaved();
+						return true;
+					}
+					return false;
+				}
+			});
+			return cell;
 		}
 
 		private void deleteStickerFromFirebase(final StickerItem item) {
