@@ -356,7 +356,7 @@ public class MainActivity extends AppCompatActivity {
 	private void showNotifPermissionBottomSheet() {
 		final float d = getResources().getDisplayMetrics().density;
 		final int accent = ThemeAccentHelper.getPrimaryColor(this);
-		final BottomSheetDialog dlg = new BottomSheetDialog(this);
+		final com.google.android.material.bottomsheet.BottomSheetDialog dlg = new com.google.android.material.bottomsheet.BottomSheetDialog(this);
 
 		LinearLayout root = new LinearLayout(this);
 		root.setOrientation(LinearLayout.VERTICAL);
