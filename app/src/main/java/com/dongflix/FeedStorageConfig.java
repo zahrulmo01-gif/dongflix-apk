@@ -861,6 +861,7 @@ public final class FeedStorageConfig {
 							m.put("message", o.optString("message", ""));
 							m.put("story_ref", o.optString("story_ref", ""));
 							m.put("created_at", o.optString("created_at", ""));
+							m.put("is_read", String.valueOf(o.optBoolean("is_read", false)));
 							list.add(m);
 						}
 						MAIN_HANDLER.post(new Runnable() {
@@ -1077,7 +1078,14 @@ public final class FeedStorageConfig {
 	}
 
 	public static void deletePrivateMessageInSupabase(final String msgId, final SupabasePostCallback callback) {
-		if (!isSupabaseConfigured() || msgId == null || msgId.trim().isEmpty()) return;
+		if (!isSupabaseConfigured() || msgId == null || msgId.trim().isEmpty()) {
+			MAIN_HANDLER.post(new Runnable() {
+				@Override public void run() {
+					if (callback != null) callback.onError("ID pesan tidak valid");
+				}
+			});
+			return;
+		}
 		IO_EXEC.execute(new Runnable() {
 			@Override public void run() {
 				try {
@@ -1088,19 +1096,198 @@ public final class FeedStorageConfig {
 					conn.setReadTimeout(10000);
 					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
 					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Prefer", "return=representation");
 					final int code = conn.getResponseCode();
+					String resp = (code >= 200 && code < 300) ? readStream(conn.getInputStream()) : "";
 					conn.disconnect();
+					final boolean deletedOk = (code >= 200 && code < 300) && !resp.trim().equals("[]");
 					MAIN_HANDLER.post(new Runnable() {
 						@Override public void run() {
 							if (callback != null) {
-								if (code >= 200 && code < 300) callback.onSuccess();
-								else callback.onError("Gagal menghapus pesan");
+								if (deletedOk) callback.onSuccess();
+								else callback.onError("Gagal menghapus pesan (cek izin RLS Supabase)");
 							}
 						}
 					});
 				} catch (Exception e) {
 					MAIN_HANDLER.post(new Runnable() {
 						@Override public void run() { if (callback != null) callback.onError("Gagal menghapus pesan"); }
+					});
+				}
+			}
+		});
+	}
+
+	public static void deletePrivateConversationInSupabase(final String myEmail, final String peerEmail, final SupabasePostCallback callback) {
+		if (!isSupabaseConfigured() || myEmail == null || peerEmail == null || myEmail.trim().isEmpty() || peerEmail.trim().isEmpty()) {
+			MAIN_HANDLER.post(new Runnable() {
+				@Override public void run() { if (callback != null) callback.onError("Data obrolan tidak valid"); }
+			});
+			return;
+		}
+		IO_EXEC.execute(new Runnable() {
+			@Override public void run() {
+				try {
+					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+					String me = URLEncoder.encode(myEmail.trim().toLowerCase(Locale.US), "UTF-8");
+					String pe = URLEncoder.encode(peerEmail.trim().toLowerCase(Locale.US), "UTF-8");
+					String urlStr = base + "/rest/v1/private_messages?or=(and(sender_email.eq." + me + ",receiver_email.eq." + pe + "),and(sender_email.eq." + pe + ",receiver_email.eq." + me + "))";
+					HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+					conn.setRequestMethod("DELETE");
+					conn.setConnectTimeout(10000);
+					conn.setReadTimeout(10000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Prefer", "return=representation");
+					final int code = conn.getResponseCode();
+					String resp = (code >= 200 && code < 300) ? readStream(conn.getInputStream()) : "";
+					conn.disconnect();
+					final boolean deletedOk = (code >= 200 && code < 300) && !resp.trim().equals("[]");
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() {
+							if (callback != null) {
+								if (deletedOk) callback.onSuccess();
+								else callback.onError("Gagal menghapus obrolan (cek izin RLS Supabase)");
+							}
+						}
+					});
+				} catch (Exception e) {
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() { if (callback != null) callback.onError("Gagal menghapus obrolan"); }
+					});
+				}
+			}
+		});
+	}
+
+	public static void markPrivateConversationReadInSupabase(final String myEmail, final String peerEmail) {
+		if (!isSupabaseConfigured() || myEmail == null || peerEmail == null || myEmail.trim().isEmpty() || peerEmail.trim().isEmpty()) return;
+		IO_EXEC.execute(new Runnable() {
+			@Override public void run() {
+				try {
+					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+					String me = URLEncoder.encode(myEmail.trim().toLowerCase(Locale.US), "UTF-8");
+					String pe = URLEncoder.encode(peerEmail.trim().toLowerCase(Locale.US), "UTF-8");
+					String urlStr = base + "/rest/v1/private_messages?sender_email=eq." + pe + "&receiver_email=eq." + me + "&is_read=eq.false";
+					JSONObject body = new JSONObject();
+					body.put("is_read", true);
+					HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+					conn.setRequestMethod("PATCH");
+					conn.setDoOutput(true);
+					conn.setConnectTimeout(10000);
+					conn.setReadTimeout(10000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Content-Type", "application/json");
+					conn.setRequestProperty("Prefer", "return=minimal");
+					OutputStream os = conn.getOutputStream();
+					os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+					os.flush();
+					os.close();
+					conn.getResponseCode();
+					conn.disconnect();
+				} catch (Exception ignored) {}
+			}
+		});
+	}
+
+	public static void fetchPrivateChatSettings(final String myEmail, final SupabaseListCallback callback) {
+		if (!isSupabaseConfigured() || myEmail == null || myEmail.trim().isEmpty()) {
+			MAIN_HANDLER.post(new Runnable() {
+				@Override public void run() {
+					if (callback != null) callback.onSuccess(new ArrayList<HashMap<String, Object>>());
+				}
+			});
+			return;
+		}
+		IO_EXEC.execute(new Runnable() {
+			@Override public void run() {
+				try {
+					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+					String em = URLEncoder.encode(myEmail.trim().toLowerCase(Locale.US), "UTF-8");
+					String urlStr = base + "/rest/v1/private_chat_settings?user_email=eq." + em;
+					HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+					conn.setRequestMethod("GET");
+					conn.setConnectTimeout(10000);
+					conn.setReadTimeout(10000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					int code = conn.getResponseCode();
+					String raw = (code >= 200 && code < 300) ? readStream(conn.getInputStream()) : "";
+					conn.disconnect();
+					if (code >= 200 && code < 300) {
+						JSONArray arr = new JSONArray(raw);
+						final ArrayList<HashMap<String, Object>> list = new ArrayList<>();
+						for (int i = 0; i < arr.length(); i++) {
+							JSONObject o = arr.optJSONObject(i);
+							if (o == null) continue;
+							HashMap<String, Object> m = new HashMap<>();
+							m.put("peer_email", o.optString("peer_email", ""));
+							m.put("is_pinned", String.valueOf(o.optBoolean("is_pinned", false)));
+							m.put("is_archived", String.valueOf(o.optBoolean("is_archived", false)));
+							list.add(m);
+						}
+						MAIN_HANDLER.post(new Runnable() {
+							@Override public void run() { if (callback != null) callback.onSuccess(list); }
+						});
+					} else {
+						MAIN_HANDLER.post(new Runnable() {
+							@Override public void run() { if (callback != null) callback.onError("Gagal memuat pengaturan chat"); }
+						});
+					}
+				} catch (Exception e) {
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() { if (callback != null) callback.onError("Gagal memuat pengaturan chat"); }
+					});
+				}
+			}
+		});
+	}
+
+	public static void upsertPrivateChatSetting(
+		final String myEmail,
+		final String peerEmail,
+		final boolean isPinned,
+		final boolean isArchived,
+		final SupabasePostCallback callback
+	) {
+		if (!isSupabaseConfigured() || myEmail == null || peerEmail == null || myEmail.trim().isEmpty() || peerEmail.trim().isEmpty()) return;
+		IO_EXEC.execute(new Runnable() {
+			@Override public void run() {
+				try {
+					String base = SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+					JSONObject body = new JSONObject();
+					body.put("user_email", myEmail.trim().toLowerCase(Locale.US));
+					body.put("peer_email", peerEmail.trim().toLowerCase(Locale.US));
+					body.put("is_pinned", isPinned);
+					body.put("is_archived", isArchived);
+					String urlStr = base + "/rest/v1/private_chat_settings?on_conflict=user_email,peer_email";
+					HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+					conn.setRequestMethod("POST");
+					conn.setDoOutput(true);
+					conn.setConnectTimeout(10000);
+					conn.setReadTimeout(10000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Content-Type", "application/json");
+					conn.setRequestProperty("Prefer", "resolution=merge-duplicates,return=minimal");
+					OutputStream os = conn.getOutputStream();
+					os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+					os.flush();
+					os.close();
+					final int code = conn.getResponseCode();
+					conn.disconnect();
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() {
+							if (callback != null) {
+								if (code >= 200 && code < 300) callback.onSuccess();
+								else callback.onError("Gagal menyimpan pengaturan chat");
+							}
+						}
+					});
+				} catch (Exception e) {
+					MAIN_HANDLER.post(new Runnable() {
+						@Override public void run() { if (callback != null) callback.onError("Gagal menyimpan pengaturan chat"); }
 					});
 				}
 			}

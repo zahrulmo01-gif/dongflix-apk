@@ -70,6 +70,9 @@ public class PrivateChatActivity extends AppCompatActivity {
 	private LinearLayout threadTopSelection;
 	private LinearLayout inboxTopNormal;
 	private LinearLayout inboxTopSelection;
+	private TextView tvInboxTitle;
+	private ImageView ivInboxArchiveTop;
+	private boolean isViewingArchived = false;
 	private TextView tvInboxSelCount;
 	private TextView tvThreadSelCount;
 	private ImageView ivSelEdit, ivSelCopy, ivSelForward, ivSelDelete;
@@ -124,6 +127,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 
 		buildUi();
 		loadCachedMessages();
+		loadChatSettingsFromSupabase();
 		loadFirebaseUsersList();
 		loadActiveStoryAuthors();
 		fetchMessagesFromNetwork(true);
@@ -203,16 +207,35 @@ public class PrivateChatActivity extends AppCompatActivity {
 		ivInboxBack.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
 		ivInboxBack.setPadding((int) (6 * d), (int) (6 * d), (int) (10 * d), (int) (6 * d));
 		ivInboxBack.setOnClickListener(new View.OnClickListener() {
-			@Override public void onClick(View v) { finish(); }
+			@Override public void onClick(View v) {
+				if (isViewingArchived) {
+					isViewingArchived = false;
+					updateInboxHeaderState();
+					renderInbox();
+				} else {
+					finish();
+				}
+			}
 		});
 		inboxTop.addView(ivInboxBack, new LinearLayout.LayoutParams((int) (36 * d), (int) (36 * d)));
 
-		TextView tvInboxTitle = new TextView(this);
+		tvInboxTitle = new TextView(this);
 		tvInboxTitle.setText("Pesan Pribadi");
 		tvInboxTitle.setTextColor(Color.WHITE);
 		tvInboxTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
 		tvInboxTitle.setTypeface(null, Typeface.BOLD);
+		tvInboxTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 		inboxTop.addView(tvInboxTitle);
+
+		ivInboxArchiveTop = buildSelHeaderIcon(R.drawable.ic_archive, Color.WHITE, d, new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				isViewingArchived = true;
+				updateInboxHeaderState();
+				renderInbox();
+			}
+		});
+		ivInboxArchiveTop.setVisibility(View.GONE);
+		inboxTop.addView(ivInboxArchiveTop);
 		inboxContainer.addView(inboxTop);
 
 		// Inbox Selection Header
@@ -565,6 +588,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 			}
 			updateThreadHeader();
 			renderThread();
+			markConversationReadIfNeeded();
 		}
 	}
 
@@ -641,7 +665,10 @@ public class PrivateChatActivity extends AppCompatActivity {
 				if (msgs != null) allMessages.addAll(msgs);
 				saveCachedMessages();
 				if (peerEmail.isEmpty()) renderInbox();
-				else renderThread();
+				else {
+					markConversationReadIfNeeded();
+					renderThread();
+				}
 			}
 			@Override public void onError(String message) {
 				if (isFinishing() || isDestroyed()) return;
@@ -667,6 +694,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 				m.put("receiver_email", o.optString("receiver_email", ""));
 				m.put("message", o.optString("message", ""));
 				m.put("created_at", o.optString("created_at", ""));
+				m.put("is_read", o.optString("is_read", "false"));
 				allMessages.add(m);
 			}
 			if (peerEmail.isEmpty()) renderInbox();
@@ -686,6 +714,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 				o.put("receiver_email", safeStr(m, "receiver_email", ""));
 				o.put("message", safeStr(m, "message", ""));
 				o.put("created_at", safeStr(m, "created_at", ""));
+				o.put("is_read", safeStr(m, "is_read", "false"));
 				arr.put(o);
 			}
 			getSharedPreferences(CACHE_PREFS, MODE_PRIVATE).edit().putString("msgs_" + myEmail, arr.toString()).apply();
@@ -699,6 +728,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 		if (inboxSkeletonHelper != null) inboxSkeletonHelper.stop();
 		rvInbox.setVisibility(View.VISIBLE);
 		final float d = getResources().getDisplayMetrics().density;
+		updateInboxHeaderState();
 		String q = etSearchInbox != null && etSearchInbox.getText() != null
 			? etSearchInbox.getText().toString().trim().toLowerCase(Locale.US) : "";
 
@@ -714,7 +744,9 @@ public class PrivateChatActivity extends AppCompatActivity {
 				}
 			}
 			for (String peer : convos.keySet()) {
-				if (deletedPeers.contains(peer) || archivedPeers.contains(peer)) continue;
+				if (deletedPeers.contains(peer)) continue;
+				boolean isArch = archivedPeers.contains(peer);
+				if (isViewingArchived != isArch) continue;
 				resolveProfile(peer, new Runnable() {
 					@Override public void run() { if (rvInbox.getAdapter() != null) rvInbox.getAdapter().notifyDataSetChanged(); }
 				});
@@ -854,8 +886,15 @@ public class PrivateChatActivity extends AppCompatActivity {
 		}
 
 		final int accent = ThemeAccentHelper.getPrimaryColor(this);
+		int readOutCount = 0;
+		for (HashMap<String, Object> tm : threadMessages) {
+			if (myEmail.equals(safeStr(tm, "sender_email", "").trim().toLowerCase(Locale.US))
+				&& "true".equalsIgnoreCase(safeStr(tm, "is_read", ""))) {
+				readOutCount++;
+			}
+		}
 		StringBuilder sigBuilder = new StringBuilder();
-		sigBuilder.append(peerEmail).append('|').append(threadMessages.size());
+		sigBuilder.append(peerEmail).append('|').append(threadMessages.size()).append('|').append(readOutCount);
 		if (!threadMessages.isEmpty()) {
 			HashMap<String, Object> last = threadMessages.get(threadMessages.size() - 1);
 			sigBuilder.append('|').append(safeStr(last, "id", ""))
@@ -976,7 +1015,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 
 					ImageView ivTick = new ImageView(parent.getContext());
 					ivTick.setTag("msg_tick");
-					LinearLayout.LayoutParams tkLp = new LinearLayout.LayoutParams((int) (13 * d), (int) (13 * d));
+					LinearLayout.LayoutParams tkLp = new LinearLayout.LayoutParams((int) (16 * d), (int) (16 * d));
 					tkLp.leftMargin = (int) (4 * d);
 					ivTick.setLayoutParams(tkLp);
 					ivTick.setImageResource(R.drawable.ic_check);
@@ -1443,10 +1482,63 @@ public class PrivateChatActivity extends AppCompatActivity {
 		}
 	}
 
+	private void updateInboxHeaderState() {
+		if (tvInboxTitle != null) {
+			tvInboxTitle.setText(isViewingArchived ? "Diarsipkan" : "Pesan Pribadi");
+		}
+		if (ivInboxArchiveTop != null) {
+			ivInboxArchiveTop.setVisibility((!isViewingArchived && !archivedPeers.isEmpty()) ? View.VISIBLE : View.GONE);
+		}
+	}
+
+	private void loadChatSettingsFromSupabase() {
+		FeedStorageConfig.fetchPrivateChatSettings(myEmail, new FeedStorageConfig.SupabaseListCallback() {
+			@Override public void onSuccess(ArrayList<HashMap<String, Object>> settings) {
+				if (isFinishing() || isDestroyed() || settings == null) return;
+				pinnedPeers.clear();
+				archivedPeers.clear();
+				for (HashMap<String, Object> s : settings) {
+					String p = safeStr(s, "peer_email", "").trim().toLowerCase(Locale.US);
+					if (p.isEmpty()) continue;
+					if ("true".equalsIgnoreCase(safeStr(s, "is_pinned", ""))) pinnedPeers.add(p);
+					if ("true".equalsIgnoreCase(safeStr(s, "is_archived", ""))) archivedPeers.add(p);
+				}
+				saveInboxFlags();
+				updateInboxHeaderState();
+				if (peerEmail.isEmpty()) renderInbox();
+			}
+			@Override public void onError(String message) {}
+		});
+	}
+
+	private void markConversationReadIfNeeded() {
+		if (peerEmail.isEmpty() || myEmail.isEmpty()) return;
+		boolean hasUnread = false;
+		for (HashMap<String, Object> m : allMessages) {
+			String s = safeStr(m, "sender_email", "").trim().toLowerCase(Locale.US);
+			String r = safeStr(m, "receiver_email", "").trim().toLowerCase(Locale.US);
+			if (s.equals(peerEmail) && r.equals(myEmail) && !"true".equalsIgnoreCase(safeStr(m, "is_read", ""))) {
+				m.put("is_read", "true");
+				hasUnread = true;
+			}
+		}
+		if (hasUnread) {
+			saveCachedMessages();
+			FeedStorageConfig.markPrivateConversationReadInSupabase(myEmail, peerEmail);
+		}
+	}
+
 	private void handleInboxPin() {
-		for (String p : selectedInboxPeers) {
-			if (pinnedPeers.contains(p)) pinnedPeers.remove(p);
-			else pinnedPeers.add(p);
+		final ArrayList<String> targets = new ArrayList<>(selectedInboxPeers);
+		for (String p : targets) {
+			final boolean newPin = !pinnedPeers.contains(p);
+			if (newPin) pinnedPeers.add(p);
+			else pinnedPeers.remove(p);
+			final boolean curArch = archivedPeers.contains(p);
+			FeedStorageConfig.upsertPrivateChatSetting(myEmail, p, newPin, curArch, new FeedStorageConfig.SupabasePostCallback() {
+				@Override public void onSuccess() {}
+				@Override public void onError(String message) { DongflixToast.show(PrivateChatActivity.this, message); }
+			});
 		}
 		saveInboxFlags();
 		DongflixToast.show(this, "Status semat diperbarui");
@@ -1454,17 +1546,53 @@ public class PrivateChatActivity extends AppCompatActivity {
 	}
 
 	private void handleInboxArchive() {
-		for (String p : selectedInboxPeers) archivedPeers.add(p);
+		final ArrayList<String> targets = new ArrayList<>(selectedInboxPeers);
+		final boolean targetArchive = !isViewingArchived;
+		for (String p : targets) {
+			if (targetArchive) archivedPeers.add(p);
+			else archivedPeers.remove(p);
+			final boolean curPin = pinnedPeers.contains(p);
+			FeedStorageConfig.upsertPrivateChatSetting(myEmail, p, curPin, targetArchive, new FeedStorageConfig.SupabasePostCallback() {
+				@Override public void onSuccess() {}
+				@Override public void onError(String message) { DongflixToast.show(PrivateChatActivity.this, message); }
+			});
+		}
 		saveInboxFlags();
-		DongflixToast.show(this, "Obrolan diarsipkan");
+		if (isViewingArchived && archivedPeers.isEmpty()) isViewingArchived = false;
+		updateInboxHeaderState();
+		DongflixToast.show(this, targetArchive ? "Obrolan diarsipkan" : "Obrolan dikeluarkan dari arsip");
 		clearInboxSelection();
 	}
 
 	private void handleInboxDelete() {
-		for (String p : selectedInboxPeers) deletedPeers.add(p);
-		saveInboxFlags();
-		DongflixToast.show(this, "Obrolan dihapus");
+		final ArrayList<String> targets = new ArrayList<>(selectedInboxPeers);
 		clearInboxSelection();
+		if (targets.isEmpty()) return;
+		for (final String p : targets) {
+			FeedStorageConfig.deletePrivateConversationInSupabase(myEmail, p, new FeedStorageConfig.SupabasePostCallback() {
+				@Override public void onSuccess() {
+					deletedPeers.remove(p);
+					pinnedPeers.remove(p);
+					archivedPeers.remove(p);
+					saveInboxFlags();
+					for (int i = allMessages.size() - 1; i >= 0; i--) {
+						HashMap<String, Object> m = allMessages.get(i);
+						String s = safeStr(m, "sender_email", "").trim().toLowerCase(Locale.US);
+						String r = safeStr(m, "receiver_email", "").trim().toLowerCase(Locale.US);
+						if ((s.equals(myEmail) && r.equals(p)) || (s.equals(p) && r.equals(myEmail))) {
+							allMessages.remove(i);
+						}
+					}
+					saveCachedMessages();
+					updateInboxHeaderState();
+					renderInbox();
+					DongflixToast.show(PrivateChatActivity.this, "Obrolan dihapus");
+				}
+				@Override public void onError(String message) {
+					DongflixToast.show(PrivateChatActivity.this, message);
+				}
+			});
+		}
 	}
 
 	private android.graphics.drawable.Drawable createInitialsDrawable(String name, float d) {
@@ -1530,6 +1658,10 @@ public class PrivateChatActivity extends AppCompatActivity {
 		if (!peerEmail.isEmpty() && !openedFromProfile) {
 			peerEmail = "";
 			updateModeVisibility();
+		} else if (isViewingArchived) {
+			isViewingArchived = false;
+			updateInboxHeaderState();
+			renderInbox();
 		} else {
 			finish();
 		}
@@ -1548,6 +1680,10 @@ public class PrivateChatActivity extends AppCompatActivity {
 		if (!peerEmail.isEmpty() && !openedFromProfile) {
 			peerEmail = "";
 			updateModeVisibility();
+		} else if (isViewingArchived) {
+			isViewingArchived = false;
+			updateInboxHeaderState();
+			renderInbox();
 		} else {
 			super.onBackPressed();
 		}
