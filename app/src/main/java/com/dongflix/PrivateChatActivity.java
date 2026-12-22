@@ -94,6 +94,10 @@ public class PrivateChatActivity extends AppCompatActivity {
 	private final ArrayList<HashMap<String, Object>> allMessages = new ArrayList<>();
 	private final ArrayList<HashMap<String, Object>> threadMessages = new ArrayList<>();
 	private final ArrayList<String[]> allFirebaseUsers = new ArrayList<>();
+	private final ArrayList<String[]> searchResults = new ArrayList<>();
+	private final Handler searchDebounceHandler = new Handler(Looper.getMainLooper());
+	private Runnable searchDebounceRunnable;
+	private String activeSearchToken = "";
 	private final HashMap<String, String[]> userCache = new HashMap<>();
 	private final HashSet<String> pendingProfiles = new HashSet<>();
 	private final HashSet<String> storyAuthorEmails = new HashSet<>();
@@ -144,7 +148,6 @@ public class PrivateChatActivity extends AppCompatActivity {
 		buildUi();
 		loadCachedMessages();
 		loadChatSettingsFromSupabase();
-		loadFirebaseUsersList();
 		loadActiveStoryAuthors();
 		fetchMessagesFromNetwork(true);
 		pollHandler.postDelayed(pollRunnable, 3500);
@@ -207,6 +210,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 			rootLayout.getViewTreeObserver().removeOnGlobalLayoutListener(keyboardLayoutListener);
 		}
 		if (inboxSkeletonHelper != null) inboxSkeletonHelper.stop();
+		searchDebounceHandler.removeCallbacksAndMessages(null);
 		pollHandler.removeCallbacksAndMessages(null);
 		super.onDestroy();
 	}
@@ -338,7 +342,11 @@ public class PrivateChatActivity extends AppCompatActivity {
 		etSearchInbox.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 		etSearchInbox.addTextChangedListener(new TextWatcher() {
 			@Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-			@Override public void onTextChanged(CharSequence s, int start, int before, int count) { renderInbox(); }
+			@Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+				String q = s != null ? s.toString().trim() : "";
+				scheduleUserSearch(q);
+				renderInbox();
+			}
 			@Override public void afterTextChanged(Editable s) {}
 		});
 		searchHeaderPill.addView(etSearchInbox);
@@ -920,9 +928,17 @@ public class PrivateChatActivity extends AppCompatActivity {
 		}
 		final ArrayList<String> activeInboxPeers = new ArrayList<>();
 		if (isInboxSearchOpen && !q.isEmpty()) {
-			for (String[] u : allFirebaseUsers) {
+			HashSet<String> seen = new HashSet<>();
+			for (String peer : convos.keySet()) {
+				String[] info = getCachedUser(peer);
+				String hay = (info[0] + " " + info[2] + " " + peer).toLowerCase(Locale.US);
+				if (hay.contains(q) && seen.add(peer)) {
+					items.add(new String[]{peer, info[0], "", info[1]});
+				}
+			}
+			for (String[] u : searchResults) {
 				String hay = (u[1] + " " + u[2] + " " + u[0]).toLowerCase(Locale.US);
-				if (hay.contains(q)) {
+				if (hay.contains(q) && seen.add(u[0])) {
 					items.add(new String[]{u[0], u[1], "", u[3]});
 				}
 			}
@@ -1466,29 +1482,83 @@ public class PrivateChatActivity extends AppCompatActivity {
 		dlg.show();
 	}
 
+	private void scheduleUserSearch(final String rawQuery) {
+		if (searchDebounceRunnable != null) {
+			searchDebounceHandler.removeCallbacks(searchDebounceRunnable);
+		}
+		final String trimmed = rawQuery != null ? rawQuery.trim() : "";
+		if (trimmed.length() < 2) {
+			activeSearchToken = "";
+			searchResults.clear();
+			return;
+		}
+		activeSearchToken = trimmed.toLowerCase(Locale.US);
+		searchDebounceRunnable = new Runnable() {
+			@Override public void run() {
+				runCaseInsensitivePrefixSearch(trimmed);
+			}
+		};
+		searchDebounceHandler.postDelayed(searchDebounceRunnable, 300L);
+	}
+
+	private void runCaseInsensitivePrefixSearch(final String rawQuery) {
+		final String token = rawQuery.toLowerCase(Locale.US);
+		if (!token.equals(activeSearchToken) || isFinishing() || isDestroyed()) return;
+
+		String lower = rawQuery.toLowerCase(Locale.US);
+		String cap = lower.substring(0, 1).toUpperCase(Locale.US) + lower.substring(1);
+		String upper = rawQuery.toUpperCase(Locale.US);
+
+		final HashSet<String> variants = new HashSet<>();
+		variants.add(lower);
+		variants.add(cap);
+		if (!rawQuery.equals(lower) && !rawQuery.equals(cap)) variants.add(rawQuery);
+		if (rawQuery.length() <= 4) variants.add(upper);
+
+		final HashMap<String, String[]> merged = new HashMap<>();
+		final String[] fields = new String[]{"username", "name"};
+		com.google.firebase.database.DatabaseReference usersRef =
+			FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users");
+
+		for (String field : fields) {
+			for (String v : variants) {
+				usersRef.orderByChild(field)
+					.startAt(v)
+					.endAt(v + "\uf8ff")
+					.limitToFirst(15)
+					.addListenerForSingleValueEvent(new ValueEventListener() {
+						@Override public void onDataChange(@NonNull DataSnapshot snap) {
+							if (isFinishing() || isDestroyed() || !token.equals(activeSearchToken)) return;
+							boolean added = false;
+							for (DataSnapshot ch : snap.getChildren()) {
+								String key = ch.getKey();
+								if (key == null) continue;
+								String em = key.replace(",", ".").trim().toLowerCase(Locale.US);
+								if (em.equals(myEmail)) continue;
+								String n = ch.child("name").getValue() != null ? ch.child("name").getValue().toString().trim() : "";
+								String u = ch.child("username").getValue() != null ? ch.child("username").getValue().toString().trim() : "";
+								String av = ch.child("photoURL").getValue() != null ? ch.child("photoURL").getValue().toString().trim() : "";
+								if (n.isEmpty()) n = !u.isEmpty() ? u : (em.contains("@") ? em.substring(0, em.indexOf("@")) : em);
+								userCache.put(em, new String[]{n, av, u});
+								if (!merged.containsKey(em)) {
+									merged.put(em, new String[]{em, n, u, av});
+									added = true;
+								}
+							}
+							if (added) {
+								searchResults.clear();
+								searchResults.addAll(merged.values());
+								if (peerEmail.isEmpty()) renderInbox();
+							}
+						}
+						@Override public void onCancelled(@NonNull DatabaseError error) {}
+					});
+			}
+		}
+	}
+
 	private void loadFirebaseUsersList() {
-		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-			.getReference("users")
-			.addListenerForSingleValueEvent(new ValueEventListener() {
-				@Override public void onDataChange(@NonNull DataSnapshot snap) {
-					if (isFinishing() || isDestroyed()) return;
-					allFirebaseUsers.clear();
-					for (DataSnapshot ch : snap.getChildren()) {
-						String key = ch.getKey();
-						if (key == null) continue;
-						String em = key.replace(",", ".").trim().toLowerCase(Locale.US);
-						if (em.equals(myEmail)) continue;
-						String n = ch.child("name").getValue() != null ? ch.child("name").getValue().toString().trim() : "";
-						String u = ch.child("username").getValue() != null ? ch.child("username").getValue().toString().trim() : "";
-						String av = ch.child("photoURL").getValue() != null ? ch.child("photoURL").getValue().toString().trim() : "";
-						if (n.isEmpty()) n = !u.isEmpty() ? u : (em.contains("@") ? em.substring(0, em.indexOf("@")) : em);
-						userCache.put(em, new String[]{n, av, u});
-						allFirebaseUsers.add(new String[]{em, n, u, av});
-					}
-					if (peerEmail.isEmpty()) renderInbox();
-				}
-				@Override public void onCancelled(@NonNull DatabaseError error) {}
-			});
+		// Kept intentionally empty; user search now uses debounced prefix queries (limitToFirst(15)).
 	}
 
 	private void resolveProfile(final String email, final Runnable onDone) {
@@ -1634,14 +1704,22 @@ public class PrivateChatActivity extends AppCompatActivity {
 		clearMessageSelection();
 		if (forwardTxt.isEmpty()) return;
 
-		if (allFirebaseUsers.isEmpty()) {
-			DongflixToast.show(this, "Daftar pengguna belum dimuat");
+		ArrayList<String[]> targets = new ArrayList<>(allFirebaseUsers);
+		if (targets.isEmpty()) {
+			for (String em : userCache.keySet()) {
+				if (em.equals(myEmail)) continue;
+				String[] info = userCache.get(em);
+				if (info != null) targets.add(new String[]{em, info[0], info[2], info[1]});
+			}
+		}
+		if (targets.isEmpty()) {
+			DongflixToast.show(this, "Belum ada daftar pengguna");
 			return;
 		}
-		final String[] names = new String[allFirebaseUsers.size()];
-		final String[] emails = new String[allFirebaseUsers.size()];
-		for (int i = 0; i < allFirebaseUsers.size(); i++) {
-			String[] u = allFirebaseUsers.get(i);
+		final String[] names = new String[targets.size()];
+		final String[] emails = new String[targets.size()];
+		for (int i = 0; i < targets.size(); i++) {
+			String[] u = targets.get(i);
 			names[i] = u[1] + (u[2].isEmpty() ? "" : " (@" + u[2] + ")");
 			emails[i] = u[0];
 		}
