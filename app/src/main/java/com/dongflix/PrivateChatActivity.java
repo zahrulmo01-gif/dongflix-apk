@@ -1444,12 +1444,17 @@ public class PrivateChatActivity extends AppCompatActivity {
 						scLp.height = (int) (140 * d);
 						scLp.bottomMargin = (int) (2 * d);
 						shareCard.setLayoutParams(scLp);
-						shareCard.setBackground(null);
+						GradientDrawable stRoundBg = new GradientDrawable();
+						stRoundBg.setColor(Color.TRANSPARENT);
+						stRoundBg.setCornerRadius(14 * d);
+						shareCard.setBackground(stRoundBg);
+						if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) shareCard.setClipToOutline(true);
 						shareCard.setVisibility(View.VISIBLE);
 						ivSharePlay.setVisibility(View.GONE);
 						tvShareBadge.setVisibility(View.GONE);
 						Glide.with(PrivateChatActivity.this)
 							.load(storyRef)
+							.dontTransform()
 							.into(ivShareThumb);
 						final int stPos = pos;
 						shareCard.setOnClickListener(new View.OnClickListener() {

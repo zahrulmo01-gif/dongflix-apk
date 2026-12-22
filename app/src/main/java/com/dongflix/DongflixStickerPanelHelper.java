@@ -403,7 +403,7 @@ public class DongflixStickerPanelHelper {
 			iv.setBackground(roundBg);
 			iv.setClipToOutline(true);
 		}
-		Glide.with(ctx).load(url).transform(new RoundedCorners((int) (12 * d))).into(iv);
+		Glide.with(ctx).load(url).dontTransform().into(iv);
 		iv.setOnClickListener(onClick);
 		return iv;
 	}
@@ -1208,7 +1208,7 @@ public class DongflixStickerPanelHelper {
 			ImageView iv = new ImageView(activity);
 			iv.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 			iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-			Glide.with(activity).load(item.url).into(iv);
+			Glide.with(activity).load(item.url).dontTransform().into(iv);
 			cell.addView(iv);
 
 			final boolean showDel = !pendingDeleteKey.isEmpty() && !item.key.isEmpty() && pendingDeleteKey.equals(item.key);
