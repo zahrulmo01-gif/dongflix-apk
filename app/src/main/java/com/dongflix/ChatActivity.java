@@ -178,6 +178,8 @@ public class ChatActivity extends AppCompatActivity {
 	private EditText chatInput;
 	private LinearLayout stickerPanel;
 	private LinearLayout stickerGridContainer;
+	private ImageView stickerToggleIcon;
+	private DongflixStickerPanelHelper.StickerPanel sharedStickerPanel;
 
 	private final Map<String, HashMap<String, Object>> liveUsersMap = new HashMap<>();
 	private final List<HashMap<String, Object>> allUsersList = new ArrayList<>();
@@ -1088,6 +1090,7 @@ public class ChatActivity extends AppCompatActivity {
 		stickerBtn.setBackground(stBtnBg);
 
 		ImageView stickerIcon = new ImageView(this);
+		stickerToggleIcon = stickerIcon;
 		int stIconSize = (int) (20 * d);
 		stickerIcon.setLayoutParams(new FrameLayout.LayoutParams(stIconSize, stIconSize, Gravity.CENTER));
 		stickerIcon.setImageResource(R.drawable.ic_sticker);
@@ -1098,6 +1101,14 @@ public class ChatActivity extends AppCompatActivity {
 			@Override
 			public void onClick(View v) {
 				toggleStickerPanel();
+			}
+		});
+		chatInput.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				if (sharedStickerPanel != null && sharedStickerPanel.isOpen()) {
+					sharedStickerPanel.hide();
+					if (stickerToggleIcon != null) stickerToggleIcon.setImageResource(R.drawable.ic_sticker);
+				}
 			}
 		});
 
@@ -1136,36 +1147,22 @@ public class ChatActivity extends AppCompatActivity {
 		));
 		chatBottomBar.addView(inputGlassFrame);
 
-		stickerPanel = new LinearLayout(this);
-		stickerPanel.setOrientation(LinearLayout.VERTICAL);
-		GradientDrawable spPanelBg = new GradientDrawable();
-		spPanelBg.setColor(Color.parseColor("#F212151E"));
-		spPanelBg.setCornerRadius(16 * d);
-		stickerPanel.setBackground(spPanelBg);
-		stickerPanel.setPadding((int) (12 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
-		stickerPanel.setVisibility(View.GONE);
-		LinearLayout.LayoutParams panelLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		sharedStickerPanel = new DongflixStickerPanelHelper.StickerPanel(
+			this,
+			new DongflixStickerPanelHelper.OnStickerSelectedListener() {
+				@Override public void onStickerSelected(String url) {
+					selectedStickerUrl = url;
+					if (stickerPreviewImg != null && stickerPreviewBox != null) {
+						Glide.with(getApplicationContext()).load(Uri.parse(url)).into(stickerPreviewImg);
+						stickerPreviewBox.setVisibility(View.VISIBLE);
+					}
+					if (sharedStickerPanel != null) sharedStickerPanel.hide();
+					if (stickerToggleIcon != null) stickerToggleIcon.setImageResource(R.drawable.ic_sticker);
+				}
+			},
+			null
 		);
-		panelLp.topMargin = (int) (8 * d);
-		stickerPanel.setLayoutParams(panelLp);
-
-		TextView stTitle = new TextView(this);
-		stTitle.setText("Pilih Stiker & GIF");
-		stTitle.setTextColor(Color.WHITE);
-		stTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-		stTitle.setPadding(0, 0, 0, (int) (8 * d));
-		styleText(stTitle);
-
-		HorizontalScrollView stScroll = new HorizontalScrollView(this);
-		stScroll.setHorizontalScrollBarEnabled(false);
-		stickerGridContainer = new LinearLayout(this);
-		stickerGridContainer.setOrientation(LinearLayout.HORIZONTAL);
-		stScroll.addView(stickerGridContainer);
-
-		stickerPanel.addView(stTitle);
-		stickerPanel.addView(stScroll);
-		chatBottomBar.addView(stickerPanel);
+		chatBottomBar.addView(sharedStickerPanel.root);
 
 		chatRoot.addView(chatBottomBar);
 		setContentView(chatRoot);
@@ -1792,10 +1789,22 @@ public class ChatActivity extends AppCompatActivity {
 	}
 
 	private void toggleStickerPanel() {
-		if (stickerPanel == null) return;
-		boolean nextVis = stickerPanel.getVisibility() != View.VISIBLE;
-		stickerPanel.setVisibility(nextVis ? View.VISIBLE : View.GONE);
-		if (nextVis) renderStickerRow();
+		if (sharedStickerPanel == null) return;
+		android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+		if (sharedStickerPanel.isOpen()) {
+			sharedStickerPanel.hide();
+			if (stickerToggleIcon != null) stickerToggleIcon.setImageResource(R.drawable.ic_sticker);
+			if (chatInput != null) {
+				chatInput.requestFocus();
+				if (imm != null) imm.showSoftInput(chatInput, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+			}
+		} else {
+			if (chatInput != null && imm != null) {
+				imm.hideSoftInputFromWindow(chatInput.getWindowToken(), 0);
+			}
+			sharedStickerPanel.show();
+			if (stickerToggleIcon != null) stickerToggleIcon.setImageResource(R.drawable.ic_keyboard);
+		}
 	}
 
 	private void loadStickersFromFirebase() {
@@ -3191,6 +3200,9 @@ public class ChatActivity extends AppCompatActivity {
 	@Override
 	protected void onActivityResult(int requestCode, int resultCode, Intent data) {
 		super.onActivityResult(requestCode, resultCode, data);
+		if (DongflixStickerPanelHelper.handlePendingActivityResult(this, requestCode, resultCode, data)) {
+			return;
+		}
 		if (requestCode == REQ_PICK_CHAT_IMAGE && resultCode == RESULT_OK && data != null && data.getData() != null) {
 			uploadChatImageToCloudinary(data.getData());
 		}

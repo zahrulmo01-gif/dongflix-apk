@@ -4459,7 +4459,24 @@ public class WatchActivity extends AppCompatActivity {
 		sheet.show();
 	}
 
+	@Override
+	protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+		super.onActivityResult(requestCode, resultCode, data);
+		if (DongflixStickerPanelHelper.handlePendingActivityResult(this, requestCode, resultCode, data)) {
+			return;
+		}
+	}
+
 	private void openStickerPickerDialog(final OnStickerPickedListener listener) {
+		DongflixStickerPanelHelper.showStickerPickerDialog(
+			this,
+			new DongflixStickerPanelHelper.OnStickerSelectedListener() {
+				@Override public void onStickerSelected(String url) {
+					if (listener != null) listener.onStickerPicked(url);
+				}
+			}
+		);
+		if (true) return;
 		final float d = getResources().getDisplayMetrics().density;
 		final BottomSheetDialog picker = new BottomSheetDialog(this);
 

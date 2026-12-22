@@ -742,9 +742,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 			},
 			new DongflixStickerPanelHelper.OnAddStickerClickListener() {
 				@Override public void onAddStickerClicked() {
-					Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
-					pick.setType("image/*");
-					startActivityForResult(Intent.createChooser(pick, "Pilih gambar stiker"), REQ_PICK_STICKER);
+					DongflixStickerPanelHelper.launchImagePicker(PrivateChatActivity.this);
 				}
 			}
 		);
@@ -2349,10 +2347,8 @@ public class PrivateChatActivity extends AppCompatActivity {
 	@Override
 	protected void onActivityResult(int requestCode, int resultCode, Intent data) {
 		super.onActivityResult(requestCode, resultCode, data);
-		if (requestCode == REQ_PICK_STICKER && resultCode == RESULT_OK && data != null && data.getData() != null) {
-			if (stickerPanel != null) {
-				stickerPanel.uploadStickerFromUri(data.getData());
-			}
+		if (DongflixStickerPanelHelper.handlePendingActivityResult(this, requestCode, resultCode, data)) {
+			return;
 		}
 	}
 
