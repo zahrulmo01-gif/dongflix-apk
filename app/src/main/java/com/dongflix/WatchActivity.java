@@ -3541,16 +3541,39 @@ public class WatchActivity extends AppCompatActivity {
 				replyBanner.setVisibility(View.GONE);
 			}
 		});
+		final DongflixStickerPanelHelper.StickerPanel inlineStickerPanel = new DongflixStickerPanelHelper.StickerPanel(
+			this,
+			new DongflixStickerPanelHelper.OnStickerSelectedListener() {
+				@Override public void onStickerSelected(String url) {
+					selectedStickerUrl[0] = url;
+					stickerPreviewBox.setVisibility(View.VISIBLE);
+					Glide.with(WatchActivity.this).load(url).into(ivStickerPreview);
+					updateSendVisibility.run();
+				}
+			},
+			null
+		);
+		etInput.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				if (inlineStickerPanel.isOpen()) {
+					inlineStickerPanel.hide();
+					btnSticker.setImageDrawable(resolveVectorDrawable("ic_sticker", createStickerSvgDrawable(Color.parseColor("#CBD5E1"), Math.max(1.6f, 1.5f * d))));
+				}
+			}
+		});
 		btnSticker.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
-				openStickerPickerDialog(new OnStickerPickedListener() {
-					@Override public void onStickerPicked(String url) {
-						selectedStickerUrl[0] = url;
-						stickerPreviewBox.setVisibility(View.VISIBLE);
-						Glide.with(WatchActivity.this).load(url).into(ivStickerPreview);
-						updateSendVisibility.run();
-					}
-				});
+				InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+				if (inlineStickerPanel.isOpen()) {
+					inlineStickerPanel.hide();
+					btnSticker.setImageDrawable(resolveVectorDrawable("ic_sticker", createStickerSvgDrawable(Color.parseColor("#CBD5E1"), Math.max(1.6f, 1.5f * d))));
+					etInput.requestFocus();
+					if (imm != null) imm.showSoftInput(etInput, InputMethodManager.SHOW_IMPLICIT);
+				} else {
+					if (imm != null) imm.hideSoftInputFromWindow(etInput.getWindowToken(), 0);
+					inlineStickerPanel.show();
+					btnSticker.setImageResource(R.drawable.ic_keyboard);
+				}
 			}
 		});
 
@@ -3665,10 +3688,12 @@ public class WatchActivity extends AppCompatActivity {
 			floatingCommentBar.addView(replyBanner);
 			floatingCommentBar.addView(stickerPreviewBox);
 			floatingCommentBar.addView(inputRow);
+			floatingCommentBar.addView(inlineStickerPanel.root);
 		} else {
 			inlineBox.addView(replyBanner);
 			inlineBox.addView(stickerPreviewBox);
 			inlineBox.addView(inputRow);
+			inlineBox.addView(inlineStickerPanel.root);
 		}
 	}
 

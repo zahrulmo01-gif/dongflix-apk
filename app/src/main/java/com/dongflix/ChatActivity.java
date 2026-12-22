@@ -839,10 +839,9 @@ public class ChatActivity extends AppCompatActivity {
 
 		chatBottomBar = new LinearLayout(this);
 		chatBottomBar.setOrientation(LinearLayout.VERTICAL);
-		FrameLayout.LayoutParams bottomLp = new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM
-		);
-		chatBottomBar.setLayoutParams(bottomLp);
+		chatBottomBar.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
 		chatBottomBar.setPadding((int) (14 * d), (int) (6 * d), (int) (14 * d), (int) (14 * d));
 		chatBottomBar.setClipChildren(false);
 		chatBottomBar.setClipToPadding(false);
@@ -1162,8 +1161,14 @@ public class ChatActivity extends AppCompatActivity {
 			},
 			null
 		);
-		chatRoot.addView(chatBottomBar);
-		chatRoot.addView(sharedStickerPanel.root);
+		LinearLayout bottomDock = new LinearLayout(this);
+		bottomDock.setOrientation(LinearLayout.VERTICAL);
+		bottomDock.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM
+		));
+		bottomDock.addView(chatBottomBar);
+		bottomDock.addView(sharedStickerPanel.root);
+		chatRoot.addView(bottomDock);
 		setContentView(chatRoot);
 	}
 

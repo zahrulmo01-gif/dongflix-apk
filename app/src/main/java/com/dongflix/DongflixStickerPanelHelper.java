@@ -66,6 +66,7 @@ public class DongflixStickerPanelHelper {
 	private static final String KEY_RECENTS = "recent_sticker_urls";
 	private static final int MAX_RECENTS = 8;
 	private static final String[] DEFAULT_TAGS = {"Meme", "Donghua", "Lucu", "Sedih", "Marah"};
+	private static final String ADMIN_EMAIL = "zahrulms01@gmail.com";
 
 	public interface OnStickerSelectedListener {
 		void onStickerSelected(String stickerUrl);
@@ -80,14 +81,32 @@ public class DongflixStickerPanelHelper {
 	}
 
 	public static class StickerItem {
+		public final String key;
 		public final String url;
 		public final String name;
 		public final String tag;
-		public StickerItem(String url, String name, String tag) {
+		public final String createdBy;
+		public final long createdAt;
+		public StickerItem(String key, String url, String name, String tag, String createdBy, long createdAt) {
+			this.key = key != null ? key : "";
 			this.url = url != null ? url : "";
 			this.name = name != null ? name : "";
 			this.tag = tag != null ? tag : "";
+			this.createdBy = createdBy != null ? createdBy : "";
+			this.createdAt = createdAt;
 		}
+	}
+
+	private static String getCurrentUserEmail() {
+		com.google.firebase.auth.FirebaseUser fu = com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
+		return (fu != null && fu.getEmail() != null) ? fu.getEmail().trim().toLowerCase(Locale.US) : "";
+	}
+
+	private static boolean canDeleteSticker(StickerItem item) {
+		if (item == null || item.key.isEmpty()) return false;
+		String me = getCurrentUserEmail();
+		if (me.isEmpty()) return false;
+		return ADMIN_EMAIL.equalsIgnoreCase(me) || me.equalsIgnoreCase(item.createdBy);
 	}
 
 	public static void launchImagePicker(Activity activity) {
@@ -712,21 +731,29 @@ public class DongflixStickerPanelHelper {
 					FeedStorageConfig.uploadMediaToR2(activity, Uri.fromFile(tmp), "stickers", "image/png", "png", new FeedStorageConfig.R2UploadCallback() {
 						@Override public void onSuccess(final String publicUrl) {
 							HashMap<String, Object> data = new HashMap<>();
+							final String uploader = getCurrentUserEmail();
+							final long nowTs = System.currentTimeMillis();
 							data.put("url", publicUrl);
 							data.put("name", name);
 							data.put("nameLower", name.toLowerCase(Locale.US));
 							data.put("tag", tag);
 							data.put("tagLower", tag.toLowerCase(Locale.US));
-							data.put("createdAt", System.currentTimeMillis());
-							FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+							data.put("createdBy", uploader);
+							data.put("createdAt", nowTs);
+							com.google.firebase.database.DatabaseReference newRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
 								.getReference("stickers")
-								.push()
-								.setValue(data)
+								.push();
+							final String newKey = newRef.getKey() != null ? newRef.getKey() : "";
+							newRef.setValue(data)
 								.addOnSuccessListener(new OnSuccessListener<Void>() {
 									@Override public void onSuccess(Void unused) {
 										dlg.dismiss();
 										DongflixToast.show(activity, "Stiker berhasil dibuat");
-										if (onCreated != null) onCreated.onCreated(publicUrl, name, tag);
+										if (activePendingPanel != null) {
+											activePendingPanel.addCreatedSticker(new StickerItem(newKey, publicUrl, name, tag, uploader, nowTs));
+										} else if (onCreated != null) {
+											onCreated.onCreated(publicUrl, name, tag);
+										}
 									}
 								})
 								.addOnFailureListener(new OnFailureListener() {
@@ -829,6 +856,7 @@ public class DongflixStickerPanelHelper {
 		private final ArrayList<StickerItem> loadedItems = new ArrayList<>();
 		private final ArrayList<String> availableTags = new ArrayList<>();
 		private String activeTag = "Semua";
+		private String pendingDeleteKey = "";
 
 		public StickerPanel(Activity activity, OnStickerSelectedListener onSelect, OnAddStickerClickListener onAdd) {
 			this.activity = activity;
@@ -974,9 +1002,13 @@ public class DongflixStickerPanelHelper {
 		}
 
 		public void addCreatedSticker(String url, String name, String tag) {
-			loadedItems.add(0, new StickerItem(url, name, tag));
-			if (tag != null && !tag.isEmpty() && !availableTags.contains(tag)) {
-				availableTags.add(tag);
+			addCreatedSticker(new StickerItem("", url, name, tag, getCurrentUserEmail(), System.currentTimeMillis()));
+		}
+
+		public void addCreatedSticker(StickerItem item) {
+			loadedItems.add(0, item);
+			if (item.tag != null && !item.tag.isEmpty() && !availableTags.contains(item.tag)) {
+				availableTags.add(item.tag);
 				renderTagBar();
 			}
 			renderSaved();
@@ -993,15 +1025,29 @@ public class DongflixStickerPanelHelper {
 						tagSet.add("Semua");
 						tagSet.addAll(Arrays.asList(DEFAULT_TAGS));
 						for (DataSnapshot ch : snap.getChildren()) {
+							String key = ch.getKey() != null ? ch.getKey() : "";
 							String url = ch.child("url").getValue() != null ? ch.child("url").getValue().toString().trim()
 								: (ch.getValue() != null ? ch.getValue().toString().trim() : "");
 							String name = ch.child("name").getValue() != null ? ch.child("name").getValue().toString().trim() : "";
 							String tag = ch.child("tag").getValue() != null ? ch.child("tag").getValue().toString().trim() : "";
+							String createdBy = ch.child("createdBy").getValue() != null ? ch.child("createdBy").getValue().toString().trim() : "";
+							long createdAt = 0L;
+							Object tsObj = ch.child("createdAt").getValue();
+							if (tsObj instanceof Number) createdAt = ((Number) tsObj).longValue();
+							else if (tsObj != null) {
+								try { createdAt = Long.parseLong(tsObj.toString()); } catch (Exception ignored) {}
+							}
 							if (url.startsWith("http")) {
-								loadedItems.add(0, new StickerItem(url, name, tag));
+								loadedItems.add(0, new StickerItem(key, url, name, tag, createdBy, createdAt));
 								if (!tag.isEmpty()) tagSet.add(tag);
 							}
 						}
+						// Newest stickers always first
+						java.util.Collections.sort(loadedItems, new java.util.Comparator<StickerItem>() {
+							@Override public int compare(StickerItem a, StickerItem b) {
+								return Long.compare(b.createdAt, a.createdAt);
+							}
+						});
 						availableTags.clear();
 						availableTags.addAll(tagSet);
 						renderTagBar();
@@ -1086,14 +1132,95 @@ public class DongflixStickerPanelHelper {
 
 			for (final StickerItem item : loadedItems) {
 				if (!"Semua".equalsIgnoreCase(activeTag) && !item.tag.equalsIgnoreCase(activeTag)) continue;
-				savedGrid.addView(createStaticTile(activity, item.url, cellSz, d, new View.OnClickListener() {
+				FrameLayout cell = new FrameLayout(activity);
+				GridLayout.LayoutParams clp = new GridLayout.LayoutParams();
+				clp.width = cellSz;
+				clp.height = cellSz;
+				clp.setMargins((int) (4 * d), (int) (4 * d), (int) (4 * d), (int) (4 * d));
+				cell.setLayoutParams(clp);
+				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+					GradientDrawable roundBg = new GradientDrawable();
+					roundBg.setColor(Color.parseColor("#1D2230"));
+					roundBg.setCornerRadius(12 * d);
+					cell.setBackground(roundBg);
+					cell.setClipToOutline(true);
+				}
+				ImageView iv = new ImageView(activity);
+				iv.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+				iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+				Glide.with(activity).load(item.url).transform(new RoundedCorners((int) (12 * d))).into(iv);
+				cell.addView(iv);
+
+				final boolean showDel = !pendingDeleteKey.isEmpty() && pendingDeleteKey.equals(item.key);
+				if (showDel) {
+					FrameLayout delOverlay = new FrameLayout(activity);
+					delOverlay.setBackgroundColor(Color.parseColor("#B3000000"));
+					delOverlay.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+					ImageView ivDel = new ImageView(activity);
+					ivDel.setImageResource(R.drawable.ic_delete);
+					ivDel.setColorFilter(Color.parseColor("#FB7185"), PorterDuff.Mode.SRC_IN);
+					ivDel.setLayoutParams(new FrameLayout.LayoutParams((int) (28 * d), (int) (28 * d), Gravity.CENTER));
+					delOverlay.addView(ivDel);
+					delOverlay.setOnClickListener(new View.OnClickListener() {
+						@Override public void onClick(View v) {
+							deleteStickerFromFirebase(item);
+						}
+					});
+					cell.addView(delOverlay);
+				}
+
+				cell.setOnClickListener(new View.OnClickListener() {
 					@Override public void onClick(View v) {
+						if (!pendingDeleteKey.isEmpty()) {
+							pendingDeleteKey = "";
+							renderSaved();
+							return;
+						}
 						recordRecentSticker(activity, item.url);
 						renderRecents();
 						if (onSelect != null) onSelect.onStickerSelected(item.url);
 					}
-				}));
+				});
+				cell.setOnLongClickListener(new View.OnLongClickListener() {
+					@Override public boolean onLongClick(View v) {
+						if (canDeleteSticker(item)) {
+							pendingDeleteKey = pendingDeleteKey.equals(item.key) ? "" : item.key;
+							renderSaved();
+							return true;
+						}
+						return false;
+					}
+				});
+				savedGrid.addView(cell);
 			}
+		}
+
+		private void deleteStickerFromFirebase(final StickerItem item) {
+			if (item == null || item.key.isEmpty()) return;
+			pendingDeleteKey = "";
+			FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+				.getReference("stickers")
+				.child(item.key)
+				.removeValue()
+				.addOnSuccessListener(new OnSuccessListener<Void>() {
+					@Override public void onSuccess(Void unused) {
+						loadedItems.remove(item);
+						ArrayList<String> rec = loadRecentStickers(activity);
+						if (rec.remove(item.url)) {
+							JSONArray arr = new JSONArray();
+							for (String u : rec) arr.put(u);
+							activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_RECENTS, arr.toString()).apply();
+						}
+						renderRecents();
+						renderSaved();
+						DongflixToast.show(activity, "Stiker dihapus");
+					}
+				})
+				.addOnFailureListener(new OnFailureListener() {
+					@Override public void onFailure(@NonNull Exception e) {
+						DongflixToast.show(activity, "Gagal menghapus stiker");
+					}
+				});
 		}
 	}
 }
