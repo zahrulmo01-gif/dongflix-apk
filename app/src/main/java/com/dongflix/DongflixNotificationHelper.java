@@ -195,8 +195,12 @@ public class DongflixNotificationHelper {
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
 			PendingIntent pi = PendingIntent.getActivity(context, notifId, intent, flags);
 
+			int smallIcon = context.getResources().getIdentifier("ic_notifications", "drawable", context.getPackageName());
+			if (smallIcon <= 0) smallIcon = R.drawable.ic_play1;
+
 			NotificationCompat.Builder nb = new NotificationCompat.Builder(context, CHANNEL_ID)
-				.setSmallIcon(R.mipmap.ic_launcher)
+				.setSmallIcon(smallIcon)
+				.setColor(Color.parseColor("#3B82F6"))
 				.setContentTitle(title)
 				.setContentText(message)
 				.setAutoCancel(true)
