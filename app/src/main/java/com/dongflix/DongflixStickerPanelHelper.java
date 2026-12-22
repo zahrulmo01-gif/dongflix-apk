@@ -133,10 +133,11 @@ public class DongflixStickerPanelHelper {
 	}
 
 	public static void launchImagePicker(Activity activity) {
-		Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+		Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+		pick.addCategory(Intent.CATEGORY_OPENABLE);
 		pick.setType("*/*");
 		pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"});
-		activity.startActivityForResult(Intent.createChooser(pick, "Pilih gambar, GIF, atau foto live"), REQ_PICK_STICKER);
+		activity.startActivityForResult(pick, REQ_PICK_STICKER);
 	}
 
 	public static int getSavedKeyboardHeight(Context ctx) {
@@ -950,7 +951,15 @@ public class DongflixStickerPanelHelper {
 						}
 					}
 				}
-				if (mp4Start <= 0 || mp4Start >= all.length - 1024) return null;
+				if (mp4Start <= 0 || mp4Start >= all.length - 1024) {
+					final String mInfo = (mime != null ? mime : "?") + " (" + (all.length / 1024) + "KB)";
+					act.runOnUiThread(new Runnable() {
+						@Override public void run() {
+							DongflixToast.show(act, "Info file: " + mInfo + " — tidak ada video gerak");
+						}
+					});
+					return null;
+				}
 
 				mp4Tmp = new File(act.getCacheDir(), "motion_" + System.currentTimeMillis() + ".mp4");
 				FileOutputStream fos = new FileOutputStream(mp4Tmp);

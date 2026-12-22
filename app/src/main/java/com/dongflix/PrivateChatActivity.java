@@ -1139,6 +1139,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 				LinearLayout rightCol = new LinearLayout(parent.getContext());
 				rightCol.setOrientation(LinearLayout.VERTICAL);
 				rightCol.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+				rightCol.setMinimumWidth((int) (46 * d));
 				LinearLayout.LayoutParams rmLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 				rmLp.leftMargin = (int) (8 * d);
 				rightCol.setLayoutParams(rmLp);
@@ -1147,7 +1148,11 @@ public class PrivateChatActivity extends AppCompatActivity {
 				tvInboxTime.setTag("inbox_time");
 				tvInboxTime.setTextColor(Color.parseColor("#64748B"));
 				tvInboxTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+				tvInboxTime.setSingleLine(true);
+				tvInboxTime.setMaxLines(1);
+				tvInboxTime.setEllipsize(null);
 				tvInboxTime.setGravity(Gravity.END);
+				tvInboxTime.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 				rightCol.addView(tvInboxTime);
 
 				LinearLayout rightMeta = new LinearLayout(parent.getContext());
@@ -1198,9 +1203,9 @@ public class PrivateChatActivity extends AppCompatActivity {
 				TextView t2 = holder.itemView.findViewById(android.R.id.text2);
 				ImageView ivPin = holder.itemView.findViewWithTag("pin_icon");
 				TextView tvUnread = holder.itemView.findViewWithTag("unread_badge");
-				TextView tvInboxTime = holder.itemView.findViewWithTag("inbox_time");
 				t1.setText(live[0]);
 				applyUserRoleBadge(t1, live.length > 3 ? live[3] : "", d);
+				TextView tvInboxTime = holder.itemView.findViewWithTag("inbox_time");
 				if (isInboxSearchOpen) {
 					if (ivPin != null) ivPin.setVisibility(View.GONE);
 					if (tvUnread != null) tvUnread.setVisibility(View.GONE);
