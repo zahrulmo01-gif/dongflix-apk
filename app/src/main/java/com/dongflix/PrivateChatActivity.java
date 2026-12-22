@@ -49,6 +49,10 @@ public class PrivateChatActivity extends AppCompatActivity {
 	private static final String FIREBASE_DB_URL = "https://donghu-91808-default-rtdb.asia-southeast1.firebasedatabase.app";
 	private static final String CACHE_PREFS = "dongflix_private_chat_cache";
 	private static final String BROADCAST_PEER = "__ADMIN_BROADCAST__";
+	private static final String LIVE_CHAT_PEER = "__LIVE_CHAT__";
+	private String liveChatLastPreview = "Ketuk untuk buka obrolan global";
+	private String liveChatLastIso = "";
+	private boolean liveChatLoaded = false;
 	private static final String ADMIN_EMAIL = "zahrulms01@gmail.com";
 	private static final int REQ_PICK_STICKER = 9412;
 
@@ -147,7 +151,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 		openedFromProfile = getIntent().getBooleanExtra("from_profile", false);
 
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-			getWindow().setStatusBarColor(Color.parseColor("#0E1118"));
+			getWindow().setStatusBarColor(Color.parseColor("#0B0C10"));
 			getWindow().setNavigationBarColor(Color.parseColor("#0B0C10"));
 		}
 		loadInboxFlags();
@@ -156,6 +160,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 		loadCachedMessages();
 		loadChatSettingsFromSupabase();
 		loadActiveStoryAuthors();
+		loadLiveChatPreview();
 		fetchMessagesFromNetwork(true);
 		pollHandler.postDelayed(pollRunnable, 3500);
 	}
@@ -324,7 +329,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 		inboxTopSelection = new LinearLayout(this);
 		inboxTopSelection.setOrientation(LinearLayout.HORIZONTAL);
 		inboxTopSelection.setGravity(Gravity.CENTER_VERTICAL);
-		inboxTopSelection.setBackgroundColor(Color.parseColor("#141926"));
+		inboxTopSelection.setBackgroundColor(Color.parseColor("#0B0C10"));
 		inboxTopSelection.setPadding((int) (12 * d), (int) (12 * d), (int) (12 * d), (int) (12 * d));
 		inboxTopSelection.setVisibility(View.GONE);
 
@@ -361,7 +366,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 		inboxTopSearch = new LinearLayout(this);
 		inboxTopSearch.setOrientation(LinearLayout.HORIZONTAL);
 		inboxTopSearch.setGravity(Gravity.CENTER_VERTICAL);
-		inboxTopSearch.setBackgroundColor(Color.parseColor("#0E1118"));
+		inboxTopSearch.setBackgroundColor(Color.parseColor("#0B0C10"));
 		inboxTopSearch.setPadding((int) (12 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
 		inboxTopSearch.setVisibility(View.GONE);
 
@@ -416,10 +421,6 @@ public class PrivateChatActivity extends AppCompatActivity {
 
 		inboxTopSearch.addView(searchHeaderPill);
 		inboxContainer.addView(inboxTopSearch);
-
-		View divInbox = new View(this);
-		divInbox.setBackgroundColor(Color.parseColor("#12FFFFFF"));
-		inboxContainer.addView(divInbox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
 
 		inboxSearchTrigger = new LinearLayout(this);
 		inboxSearchTrigger.setOrientation(LinearLayout.HORIZONTAL);
@@ -492,16 +493,17 @@ public class PrivateChatActivity extends AppCompatActivity {
 		threadTopNormal = threadTop;
 		threadTop.setOrientation(LinearLayout.HORIZONTAL);
 		threadTop.setGravity(Gravity.CENTER_VERTICAL);
-		GradientDrawable thGrad = new GradientDrawable(
+		final GradientDrawable thGrad = new GradientDrawable(
 			GradientDrawable.Orientation.TOP_BOTTOM,
 			new int[]{
-				Color.parseColor("#F20E1118"),
-				Color.parseColor("#C40E1118"),
+				Color.parseColor("#F50E1118"),
+				Color.parseColor("#D40E1118"),
+				Color.parseColor("#660E1118"),
 				Color.parseColor("#000E1118")
 			}
 		);
 		threadTop.setBackground(thGrad);
-		threadTop.setPadding((int) (12 * d), (int) (12 * d), (int) (16 * d), (int) (20 * d));
+		threadTop.setPadding((int) (12 * d), (int) (12 * d), (int) (16 * d), (int) (34 * d));
 
 		ImageView ivThreadBack = new ImageView(this);
 		ivThreadBack.setImageResource(R.drawable.ic_back_arrow);
@@ -565,14 +567,13 @@ public class PrivateChatActivity extends AppCompatActivity {
 		});
 		nameCol.setOnClickListener(openPeerProfile);
 		threadTop.addView(nameCol);
-		threadContainer.addView(threadTop);
 
-		// Selection Mode Header
+		// Selection Mode Header (exact same fading gradient, zero stroke)
 		threadTopSelection = new LinearLayout(this);
 		threadTopSelection.setOrientation(LinearLayout.HORIZONTAL);
 		threadTopSelection.setGravity(Gravity.CENTER_VERTICAL);
-		threadTopSelection.setBackgroundColor(Color.parseColor("#182032"));
-		threadTopSelection.setPadding((int) (12 * d), (int) (12 * d), (int) (12 * d), (int) (12 * d));
+		threadTopSelection.setBackground(thGrad.getConstantState() != null ? thGrad.getConstantState().newDrawable().mutate() : thGrad);
+		threadTopSelection.setPadding((int) (12 * d), (int) (12 * d), (int) (12 * d), (int) (34 * d));
 		threadTopSelection.setVisibility(View.GONE);
 
 		TextView tvSelClose = new TextView(this);
@@ -609,19 +610,25 @@ public class PrivateChatActivity extends AppCompatActivity {
 		threadTopSelection.addView(ivSelCopy);
 		threadTopSelection.addView(ivSelForward);
 		threadTopSelection.addView(ivSelDelete);
-		threadContainer.addView(threadTopSelection);
 
-		View divThread = new View(this);
-		divThread.setBackgroundColor(Color.parseColor("#12FFFFFF"));
-		threadContainer.addView(divThread, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
-
+		// Overlay header directly above rvThread so message bubbles scroll cleanly beneath the fading gradient
+		FrameLayout threadMessagesFrame = new FrameLayout(this);
 		rvThread = new RecyclerView(this);
 		LinearLayoutManager lm = new LinearLayoutManager(this);
 		lm.setStackFromEnd(true);
 		rvThread.setLayoutManager(lm);
-		rvThread.setPadding(0, (int) (8 * d), 0, (int) (8 * d));
+		rvThread.setPadding(0, (int) (80 * d), 0, (int) (8 * d));
 		rvThread.setClipToPadding(false);
-		threadContainer.addView(rvThread, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+		threadMessagesFrame.addView(rvThread, new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+		));
+		threadMessagesFrame.addView(threadTop, new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP
+		));
+		threadMessagesFrame.addView(threadTopSelection, new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP
+		));
+		threadContainer.addView(threadMessagesFrame, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
 		// Typing indicator bubble (••• waving animation)
 		typingBubbleRow = new LinearLayout(this);
@@ -1094,14 +1101,20 @@ public class PrivateChatActivity extends AppCompatActivity {
 				if (lastMsg.isEmpty() && lastRef.startsWith("http")) lastMsg = "Stiker";
 				items.add(new String[]{peer, info[0], lastMsg, info[1], lastAt});
 			}
-			// Pinned conversation always stays at top
+			// Include Live Chat (Chat Global) in inbox list sorted chronologically by newest message
+			if (!isInboxSearchOpen && !isViewingArchived && liveChatLoaded) {
+				items.add(new String[]{LIVE_CHAT_PEER, "Chat Global", liveChatLastPreview, "", liveChatLastIso});
+			}
+			// Pinned conversation stays at top; remaining conversations sorted newest-first
 			if (!isInboxSearchOpen) {
 				java.util.Collections.sort(items, new java.util.Comparator<String[]>() {
 					@Override public int compare(String[] a, String[] b) {
 						boolean pa = pinnedPeers.contains(a[0]);
 						boolean pb = pinnedPeers.contains(b[0]);
-						if (pa == pb) return 0;
-						return pa ? -1 : 1;
+						if (pa != pb) return pa ? -1 : 1;
+						long ta = parseIsoUtcMillis(a.length > 4 ? a[4] : "");
+						long tb = parseIsoUtcMillis(b.length > 4 ? b[4] : "");
+						return Long.compare(tb, ta);
 					}
 				});
 			}
@@ -1276,6 +1289,41 @@ public class PrivateChatActivity extends AppCompatActivity {
 						t2.setTextColor(Color.parseColor("#94A3B8"));
 					}
 				}
+				if (LIVE_CHAT_PEER.equals(it[0])) {
+					t1.setText("Chat Global");
+					t1.setCompoundDrawables(null, null, null, null);
+					t2.setText(it[2]);
+					t2.setTextColor(Color.parseColor("#94A3B8"));
+					t2.setVisibility(View.VISIBLE);
+					if (ivPin != null) ivPin.setVisibility(View.GONE);
+					if (tvUnread != null) tvUnread.setVisibility(View.GONE);
+					TextView tvLcTime = holder.itemView.findViewWithTag("inbox_time");
+					if (tvLcTime != null) {
+						String ts = it.length > 4 ? formatInboxTimestamp(it[4]) : "";
+						tvLcTime.setText(ts);
+						tvLcTime.setVisibility(ts.isEmpty() ? View.GONE : View.VISIBLE);
+					}
+					iv.setImageResource(R.drawable.ic_chat);
+					iv.setColorFilter(Color.parseColor("#38BDF8"), PorterDuff.Mode.SRC_IN);
+					iv.setPadding((int) (12 * d), (int) (12 * d), (int) (12 * d), (int) (12 * d));
+					GradientDrawable lcBg = new GradientDrawable();
+					lcBg.setShape(GradientDrawable.OVAL);
+					lcBg.setColor(Color.parseColor("#1D2E40"));
+					iv.setBackground(lcBg);
+					if (avRing != null) { avRing.setBackground(null); avRing.setOnClickListener(null); }
+					holder.itemView.setBackgroundColor(Color.TRANSPARENT);
+					holder.itemView.setOnClickListener(new View.OnClickListener() {
+						@Override public void onClick(View v) {
+							if (!selectedInboxPeers.isEmpty()) return;
+							startActivity(new Intent(PrivateChatActivity.this, ChatActivity.class));
+						}
+					});
+					holder.itemView.setOnLongClickListener(null);
+					return;
+				}
+				iv.clearColorFilter();
+				iv.setPadding(0, 0, 0, 0);
+				iv.setBackground(null);
 				String av = !live[1].isEmpty() ? live[1] : it[3];
 				if (!av.isEmpty()) Glide.with(PrivateChatActivity.this).load(av).circleCrop().into(iv);
 				else iv.setImageDrawable(createInitialsDrawable(live[0], d));
@@ -1846,6 +1894,58 @@ public class PrivateChatActivity extends AppCompatActivity {
 			}
 		}
 		tv.setCompoundDrawables(null, null, null, null);
+	}
+
+	private void loadLiveChatPreview() {
+		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("live_chat")
+			.limitToLast(1)
+			.addListenerForSingleValueEvent(new ValueEventListener() {
+				@Override public void onDataChange(@NonNull DataSnapshot snapshot) {
+					if (isFinishing() || isDestroyed()) return;
+					for (DataSnapshot child : snapshot.getChildren()) {
+						String author = child.child("author").getValue() != null ? String.valueOf(child.child("author").getValue()).trim() : "";
+						if (author.isEmpty() && child.child("username").getValue() != null) {
+							author = String.valueOf(child.child("username").getValue()).trim();
+						}
+						if (author.isEmpty()) author = "Anonim";
+						String text = child.child("text").getValue() != null ? String.valueOf(child.child("text").getValue()).trim() : "";
+						String st = child.child("stickerUrl").getValue() != null ? String.valueOf(child.child("stickerUrl").getValue()).trim() : "";
+						if (text.isEmpty() && !st.isEmpty()) text = "Stiker";
+						if (text.isEmpty()) text = "Obrolan baru";
+						liveChatLastPreview = author + ": " + text;
+
+						Object tsObj = child.child("timestamp").getValue();
+						long tsMs = 0L;
+						if (tsObj instanceof Number) tsMs = ((Number) tsObj).longValue();
+						else if (tsObj != null) {
+							try { tsMs = Long.parseLong(tsObj.toString().trim()); } catch (Exception ignored) {}
+						}
+						if (tsMs > 0L) {
+							SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
+							iso.setTimeZone(TimeZone.getTimeZone("UTC"));
+							liveChatLastIso = iso.format(new Date(tsMs));
+						}
+						liveChatLoaded = true;
+						break;
+					}
+					if (!liveChatLoaded) liveChatLoaded = true;
+					renderInbox();
+				}
+				@Override public void onCancelled(@NonNull DatabaseError error) {}
+			});
+	}
+
+	private long parseIsoUtcMillis(String isoUtc) {
+		if (isoUtc == null || isoUtc.length() < 16) return 0L;
+		try {
+			SimpleDateFormat inFmt = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
+			inFmt.setTimeZone(TimeZone.getTimeZone("UTC"));
+			Date d = inFmt.parse(isoUtc.substring(0, 19));
+			return d != null ? d.getTime() : 0L;
+		} catch (Exception e) {
+			return 0L;
+		}
 	}
 
 	private String formatInboxTimestamp(String isoUtc) {
