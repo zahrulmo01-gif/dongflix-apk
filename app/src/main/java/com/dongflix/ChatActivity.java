@@ -607,9 +607,9 @@ public class ChatActivity extends AppCompatActivity {
 			public WindowInsetsCompat onApplyWindowInsets(@NonNull View v, @NonNull WindowInsetsCompat insets) {
 				Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
 				Insets nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars());
-				int bottomPadding = ime.bottom > 0
-					? ime.bottom + (int) (8 * d)
-					: nav.bottom + (int) (14 * d);
+				int bottomPadding = (sharedStickerPanel != null && sharedStickerPanel.isOpen())
+					? (int) (8 * d)
+					: (ime.bottom > 0 ? ime.bottom + (int) (8 * d) : nav.bottom + (int) (14 * d));
 
 				chatBottomBar.setPadding(
 					(int) (14 * d),
@@ -842,8 +842,8 @@ public class ChatActivity extends AppCompatActivity {
 		chatBottomBar.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
-		chatBottomBar.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
-		chatBottomBar.setBackgroundColor(Color.parseColor("#0B0C10"));
+		chatBottomBar.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (8 * d));
+		chatBottomBar.setBackgroundColor(Color.TRANSPARENT);
 		chatBottomBar.setClipChildren(false);
 		chatBottomBar.setClipToPadding(false);
 
@@ -1824,6 +1824,7 @@ public class ChatActivity extends AppCompatActivity {
 		if (sharedStickerPanel.isOpen()) {
 			sharedStickerPanel.hide();
 			if (stickerToggleIcon != null) stickerToggleIcon.setImageResource(R.drawable.ic_sticker);
+			ViewCompat.requestApplyInsets(chatRoot);
 			if (chatInput != null) {
 				chatInput.requestFocus();
 				if (imm != null) imm.showSoftInput(chatInput, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
@@ -1833,6 +1834,10 @@ public class ChatActivity extends AppCompatActivity {
 				imm.hideSoftInputFromWindow(chatInput.getWindowToken(), 0);
 			}
 			sharedStickerPanel.show();
+			if (chatBottomBar != null) {
+				float d = getResources().getDisplayMetrics().density;
+				chatBottomBar.setPadding((int) (14 * d), (int) (6 * d), (int) (14 * d), (int) (8 * d));
+			}
 			if (stickerToggleIcon != null) stickerToggleIcon.setImageResource(R.drawable.ic_keyboard);
 		}
 	}

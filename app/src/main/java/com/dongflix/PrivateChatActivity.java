@@ -468,6 +468,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 		nameCol.setOrientation(LinearLayout.VERTICAL);
 		nameCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 		tvThreadName = new TextView(this);
+		tvThreadName.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 		tvThreadName.setTextColor(Color.WHITE);
 		tvThreadName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
 		tvThreadName.setTypeface(null, Typeface.BOLD);
@@ -1060,6 +1061,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 				col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 				TextView t1 = new TextView(parent.getContext());
 				t1.setId(android.R.id.text1);
+				t1.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 				t1.setTextColor(Color.WHITE);
 				t1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
 				t1.setTypeface(null, Typeface.BOLD);

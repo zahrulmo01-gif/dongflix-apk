@@ -65,7 +65,7 @@ public class DongflixStickerPanelHelper {
 	private static final String KEY_KB_HEIGHT = "keyboard_height_px";
 	private static final String KEY_RECENTS = "recent_sticker_urls";
 	private static final int MAX_RECENTS = 4;
-	private static final String[] DEFAULT_TAGS = {"Meme", "Donghua", "Lucu", "Sedih", "Marah"};
+	private static final String[] DEFAULT_TAGS = {"Meme", "Donghua"};
 	private static final String ADMIN_EMAIL = "zahrulms01@gmail.com";
 
 	public interface OnStickerSelectedListener {
