@@ -80,6 +80,7 @@ public class RecapActivity extends AppCompatActivity {
 	private View verticalProgressTrack;
 	private TextView tvTopCounter, btnSound;
 	private View lastSummaryCardView;
+	private LuxeFx.Sparkle sparkle;
 
 	private final Handler uiHandler = new Handler(Looper.getMainLooper());
 	private int currentSlide = 0;
@@ -327,6 +328,10 @@ public class RecapActivity extends AppCompatActivity {
 		rootFrame.addView(topBar, new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
 
+		LuxeFx.attach(rvSlides);
+		sparkle = new LuxeFx.Sparkle(this);
+		rootFrame.addView(sparkle, new FrameLayout.LayoutParams(-1, -1));
+		
 		setContentView(rootFrame);
 		applySlideTheme(0);
 	}
@@ -334,6 +339,7 @@ public class RecapActivity extends AppCompatActivity {
 	private void onSlideSnapped(int pos) {
 		currentSlide = pos;
 		applySlideTheme(pos);
+		if (pos == 6 || pos == 13 || pos >= 32) sparkle.burst();
 		tvTopCounter.setText((pos + 1) + " / " + TOTAL_SLIDES);
 		float frac = Math.max(0.03f, (pos + 1) / (float) TOTAL_SLIDES);
 		verticalProgressFill.animate().scaleY(frac).setDuration(300L).setInterpolator(new DecelerateInterpolator()).start();
@@ -362,6 +368,7 @@ public class RecapActivity extends AppCompatActivity {
 	}
 
 	private void staggerAnimateSlide(View root) {
+		LuxeFx.enhance(root);
 		if (!(root instanceof ViewGroup)) return;
 		ViewGroup vg = (ViewGroup) root;
 		for (int i = 0; i < vg.getChildCount(); i++) {
@@ -898,6 +905,7 @@ public class RecapActivity extends AppCompatActivity {
 		GradientDrawable fb = new GradientDrawable();
 		fb.setColor(Color.parseColor(colorHex)); fb.setCornerRadius(999f); fill.setBackground(fb);
 		fill.setPivotX(0f); fill.setScaleX(Math.max(0.05f, Math.min(1f, pct)));
+		fill.setTag("bar");
 		track.addView(fill, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 		w.addView(track);
 		return w;
@@ -1044,6 +1052,7 @@ public class RecapActivity extends AppCompatActivity {
 			bBg.setColor(i == peakMonthIdx ? Color.parseColor("#FBBF24") : Color.parseColor("#55FFFFFF"));
 			bar.setBackground(bBg);
 			bc.addView(bar, new LinearLayout.LayoutParams((int) (12 * d), hPx));
+			bar.setTag("col");
 			TextView ml = new TextView(this);
 			ml.setText(MONTH_SHORT[i]);
 			ml.setTextColor(i == peakMonthIdx ? Color.parseColor("#FBBF24") : Color.parseColor("#94A3B8"));
@@ -1289,16 +1298,11 @@ public class RecapActivity extends AppCompatActivity {
 		LinearLayout col = newCenteredSlide(d);
 		col.addView(makeEyebrow("EDISI KOLEKTOR " + recapYear, "#FDE68A"));
 
-		final LinearLayout card = new LinearLayout(this);
+		final LinearLayout card = new LuxeFx.Card(this);
 		card.setOrientation(LinearLayout.VERTICAL);
 		card.setPadding((int) (20 * d), (int) (22 * d), (int) (20 * d), (int) (20 * d));
 		LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 		clp.topMargin = (int) (14 * d); card.setLayoutParams(clp);
-		GradientDrawable cBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-			new int[]{Color.parseColor("#0D1528"), Color.parseColor("#24113D"), Color.parseColor("#180F04")});
-		cBg.setCornerRadius(26 * d);
-		cBg.setStroke((int) (2 * d), Color.parseColor("#88FDE68A"));
-		card.setBackground(cBg);
 		lastSummaryCardView = card;
 
 		// Header: Avatar + Name + Rank
@@ -1440,7 +1444,10 @@ public class RecapActivity extends AppCompatActivity {
 				new int[]{0xFF060A18, 0xFF1E1038, 0xFF090D18}, null, Shader.TileMode.CLAMP));
 			c.drawRect(0, 0, bw, bh, bgP);
 			c.translate(pad, pad);
+			((LuxeFx.Card) card).still = true;
 			card.draw(c);
+			((LuxeFx.Card) card).still = false;
+			card.invalidate();
 
 			File out = new File(getCacheDir(), "dongflix_wrapped_" + recapYear + ".png");
 			FileOutputStream fos = new FileOutputStream(out);
