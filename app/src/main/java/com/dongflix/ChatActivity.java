@@ -1852,30 +1852,37 @@ public class ChatActivity extends AppCompatActivity {
 		stickerUrls.clear();
 		Collections.addAll(stickerUrls, DEFAULT_STICKERS);
 
-		D1ApiClient.get("/stickers?limit=200", false, new D1ApiClient.JsonCallback() {
-			@Override
-			public void onSuccess(org.json.JSONObject res) {
-				if (isFinishing() || isDestroyed()) return;
-				org.json.JSONArray items = res.optJSONArray("items");
-				if (items == null) return;
-				List<String> fetched = new ArrayList<>();
-				for (int i = 0; i < items.length(); i++) {
-					org.json.JSONObject o = items.optJSONObject(i);
-					String u = o != null ? o.optString("url", "").trim() : "";
-					if (!u.isEmpty()) fetched.add(u);
-				}
-				if (!fetched.isEmpty()) {
-					stickerUrls.clear();
-					stickerUrls.addAll(fetched);
-					if (stickerPanel != null && stickerPanel.getVisibility() == View.VISIBLE) {
-						renderStickerRow();
+		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("stickers")
+			.addListenerForSingleValueEvent(new ValueEventListener() {
+				@Override
+				public void onDataChange(@NonNull DataSnapshot snapshot) {
+					if (!snapshot.exists()) return;
+					List<String> fetched = new ArrayList<>();
+					for (DataSnapshot child : snapshot.getChildren()) {
+						Object val = child.getValue();
+						if (val instanceof String && !val.toString().trim().isEmpty()) {
+							fetched.add(val.toString().trim());
+						} else if (val instanceof Map) {
+							Map<?, ?> m = (Map<?, ?>) val;
+							Object u = m.get("url") != null ? m.get("url") : (m.get("link") != null ? m.get("link") : m.get("image"));
+							if (u != null && !u.toString().trim().isEmpty()) {
+								fetched.add(u.toString().trim());
+							}
+						}
+					}
+					if (!fetched.isEmpty()) {
+						stickerUrls.clear();
+						stickerUrls.addAll(fetched);
+						if (stickerPanel != null && stickerPanel.getVisibility() == View.VISIBLE) {
+							renderStickerRow();
+						}
 					}
 				}
-			}
 
-			@Override
-			public void onError(String message) {}
-		});
+				@Override
+				public void onCancelled(@NonNull DatabaseError error) {}
+			});
 	}
 
 	private void renderStickerRow() {

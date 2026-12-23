@@ -2068,76 +2068,79 @@ public class ProfileActivity extends AppCompatActivity {
 			contentContainer.addView(skeletonHelper.createGridSkeleton(this, 6));
 			skeletonHelper.start();
 			final float fd = d;
-			D1ApiClient.get("/liked?userKey=" + D1ApiClient.encode(targetUserKey), false, new D1ApiClient.JsonCallback() {
-				@Override
-				public void onSuccess(org.json.JSONObject res) {
-					if (isFinishing() || isDestroyed()) return;
-					if (skeletonHelper != null) skeletonHelper.stop();
-					reactionLikesLoadedOnce = true;
-					cachedReactionLikes.clear();
-					HashMap<String, HashMap<String, String>> metaMap = new HashMap<>();
-					if (latestSnapshot != null) {
-						String[] metaNodes = {"liked", "favorites", "history"};
-						for (String node : metaNodes) {
-							DataSnapshot ns = latestSnapshot.child(node);
-							if (!ns.exists()) continue;
-							for (DataSnapshot c : ns.getChildren()) {
-								String s = strVal(c, "slug");
-								if (s.isEmpty() && c.getKey() != null) s = c.getKey();
-								String k = s.replaceAll("[.#$\\[\\]/]", "_");
-								if (k.isEmpty() || metaMap.containsKey(k)) continue;
-								String cov = strVal(c, "cover");
-								if (cov.isEmpty()) cov = strVal(c, "poster");
-								String ttl = strVal(c, "title");
-								if (!cov.isEmpty() || !ttl.isEmpty()) {
-									HashMap<String, String> mm = new HashMap<>();
-									mm.put("slug", s);
-									mm.put("cover", cov);
-									mm.put("title", ttl);
-									metaMap.put(k, mm);
+			FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("media_stats")
+				.addListenerForSingleValueEvent(new ValueEventListener() {
+					@Override
+					public void onDataChange(@NonNull DataSnapshot snap) {
+						if (isFinishing() || isDestroyed()) return;
+						if (skeletonHelper != null) skeletonHelper.stop();
+						reactionLikesLoadedOnce = true;
+						cachedReactionLikes.clear();
+						HashMap<String, HashMap<String, String>> metaMap = new HashMap<>();
+						if (latestSnapshot != null) {
+							String[] metaNodes = {"liked", "favorites", "history"};
+							for (String node : metaNodes) {
+								DataSnapshot ns = latestSnapshot.child(node);
+								if (!ns.exists()) continue;
+								for (DataSnapshot c : ns.getChildren()) {
+									String s = strVal(c, "slug");
+									if (s.isEmpty() && c.getKey() != null) s = c.getKey();
+									String k = s.replaceAll("[.#$\\[\\]/]", "_");
+									if (k.isEmpty() || metaMap.containsKey(k)) continue;
+									String cov = strVal(c, "cover");
+									if (cov.isEmpty()) cov = strVal(c, "poster");
+									String ttl = strVal(c, "title");
+									if (!cov.isEmpty() || !ttl.isEmpty()) {
+										HashMap<String, String> mm = new HashMap<>();
+										mm.put("slug", s);
+										mm.put("cover", cov);
+										mm.put("title", ttl);
+										metaMap.put(k, mm);
+									}
 								}
 							}
 						}
-					}
-					org.json.JSONArray items = res.optJSONArray("items");
-					if (items != null) {
-						for (int i = 0; i < items.length(); i++) {
-							org.json.JSONObject o = items.optJSONObject(i);
-							if (o == null) continue;
-							String slugKey = o.optString("slug", "").trim();
-							if (slugKey.isEmpty()) continue;
-							HashMap<String, String> mm = metaMap.get(slugKey);
-							String msCover = o.optString("cover", "").trim();
-							String msTitle = o.optString("title", "").trim();
-							String msSlug = slugKey;
-							if (msCover.isEmpty() && mm != null && mm.get("cover") != null) msCover = mm.get("cover");
-							if (msTitle.isEmpty() && mm != null && mm.get("title") != null) msTitle = mm.get("title");
-							if (mm != null && mm.get("slug") != null && !mm.get("slug").isEmpty()) msSlug = mm.get("slug");
-							if (msTitle.isEmpty()) msTitle = slugKey;
-							HashMap<String, String> item = new HashMap<>();
-							item.put("slug", msSlug);
-							item.put("poster", msCover);
-							item.put("title", msTitle);
-							cachedReactionLikes.add(item);
+						if (snap.exists() && !targetUserKey.isEmpty()) {
+							for (DataSnapshot mChild : snap.getChildren()) {
+								String slugKey = mChild.getKey();
+								if (slugKey == null || slugKey.isEmpty()) continue;
+								Object rObj = mChild.child("reactions").child(targetUserKey).getValue();
+								String rVal = rObj != null ? rObj.toString().trim() : "";
+								if ("like".equalsIgnoreCase(rVal)) {
+									HashMap<String, String> mm = metaMap.get(slugKey);
+									String msCover = strVal(mChild, "cover");
+									String msTitle = strVal(mChild, "title");
+									String msSlug = strVal(mChild, "slug");
+									if (msCover.isEmpty() && mm != null && mm.get("cover") != null) msCover = mm.get("cover");
+									if (msTitle.isEmpty() && mm != null && mm.get("title") != null) msTitle = mm.get("title");
+									if (msSlug.isEmpty() && mm != null && mm.get("slug") != null) msSlug = mm.get("slug");
+									if (msSlug.isEmpty()) msSlug = slugKey;
+									if (msTitle.isEmpty()) msTitle = slugKey;
+									HashMap<String, String> item = new HashMap<>();
+									item.put("slug", msSlug);
+									item.put("poster", msCover);
+									item.put("title", msTitle);
+									cachedReactionLikes.add(item);
+								}
+							}
+						}
+						if (activeTab == 2) {
+							contentContainer.removeAllViews();
+							renderDisukaiGrid(fd);
 						}
 					}
-					if (activeTab == 2) {
-						contentContainer.removeAllViews();
-						renderDisukaiGrid(fd);
-					}
-				}
 
-				@Override
-				public void onError(String message) {
-					if (isFinishing() || isDestroyed()) return;
-					if (skeletonHelper != null) skeletonHelper.stop();
-					reactionLikesLoadedOnce = true;
-					if (activeTab == 2) {
-						contentContainer.removeAllViews();
-						addEmptyState("Belum ada donghua yang disukai.", fd);
+					@Override
+					public void onCancelled(@NonNull DatabaseError error) {
+						if (isFinishing() || isDestroyed()) return;
+						if (skeletonHelper != null) skeletonHelper.stop();
+						reactionLikesLoadedOnce = true;
+						if (activeTab == 2) {
+							contentContainer.removeAllViews();
+							addEmptyState("Belum ada donghua yang disukai.", fd);
+						}
 					}
-				}
-			});
+				});
 			return;
 		}
 		renderDisukaiGrid(d);

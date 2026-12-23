@@ -822,24 +822,49 @@ public class WatchActivity extends AppCompatActivity {
 			viewsTotalRef.removeEventListener(viewsTotalListener);
 		}
 
-		final String slugKey = getSanitizedSlugKey();
-		boolean hasUser = FirebaseAuth.getInstance().getCurrentUser() != null;
-		D1ApiClient.get("/stats/" + D1ApiClient.encode(slugKey), hasUser, new D1ApiClient.JsonCallback() {
+		String slugKey = getSanitizedSlugKey();
+		statsRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("media_stats")
+			.child(slugKey);
+
+		statsListener = new ValueEventListener() {
 			@Override
-			public void onSuccess(JSONObject res) {
+			public void onDataChange(@NonNull DataSnapshot snap) {
 				if (isFinishing() || isDestroyed()) return;
-				likeCount = res.optLong("likes", 0L);
-				dislikeCount = res.optLong("dislikes", 0L);
-				userReaction = res.isNull("myReaction") ? "" : res.optString("myReaction", "").trim();
-				detailViewsCount = res.optLong("viewsTotal", 0L);
-				if (textViewsMeta != null) {
-					textViewsMeta.setText(formatViewsText(detailViewsCount));
+				likeCount = parseLongSafe(snap.child("likes").getValue(), 0L);
+				dislikeCount = parseLongSafe(snap.child("dislikes").getValue(), 0L);
+
+				String uKey = getCurrentUserKey();
+				if (!uKey.isEmpty()) {
+					Object rObj = snap.child("reactions").child(uKey).getValue();
+					userReaction = rObj != null ? rObj.toString().trim() : "";
+				} else {
+					userReaction = "";
 				}
 				refreshLikeDislikeVisuals();
 			}
 
-			@Override public void onError(String message) {}
-		});
+			@Override public void onCancelled(@NonNull DatabaseError error) {}
+		};
+		statsRef.addValueEventListener(statsListener);
+
+		viewsTotalRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("views_total")
+			.child(currentSlug);
+
+		viewsTotalListener = new ValueEventListener() {
+			@Override
+			public void onDataChange(@NonNull DataSnapshot snap) {
+				if (isFinishing() || isDestroyed()) return;
+				detailViewsCount = parseLongSafe(snap.getValue(), 0L);
+				if (textViewsMeta != null) {
+					textViewsMeta.setText(formatViewsText(detailViewsCount));
+				}
+			}
+
+			@Override public void onCancelled(@NonNull DatabaseError error) {}
+		};
+		viewsTotalRef.addValueEventListener(viewsTotalListener);
 	}
 
 	private void incrementEpisodeViewCount() {
@@ -848,22 +873,33 @@ public class WatchActivity extends AppCompatActivity {
 		if (epMarker.equals(lastViewedSlugEpisodeKey)) return;
 		lastViewedSlugEpisodeKey = epMarker;
 
-		JSONObject body = new JSONObject();
-		try {
-			body.put("title", getCurrentTitleForDownload());
-			body.put("cover", detailCover != null ? detailCover : "");
-		} catch (Exception ignored) {}
-		D1ApiClient.post("/stats/" + D1ApiClient.encode(currentSlug) + "/view", body, false, new D1ApiClient.JsonCallback() {
+		DatabaseReference targetRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("views_total")
+			.child(currentSlug);
+
+		targetRef.runTransaction(new Transaction.Handler() {
+			@NonNull
 			@Override
-			public void onSuccess(JSONObject res) {
-				if (isFinishing() || isDestroyed()) return;
-				detailViewsCount = res.optLong("viewsTotal", detailViewsCount + 1L);
-				if (textViewsMeta != null) {
-					textViewsMeta.setText(formatViewsText(detailViewsCount));
-				}
+			public Transaction.Result doTransaction(@NonNull MutableData currentData) {
+				long curTotal = parseLongSafe(currentData.getValue(), 0L);
+				currentData.setValue(curTotal + 1L);
+				return Transaction.success(currentData);
 			}
 
-			@Override public void onError(String message) {}
+			@Override
+			public void onComplete(DatabaseError error, boolean committed, DataSnapshot currentData) {
+				if (committed && currentData != null) {
+					detailViewsCount = parseLongSafe(currentData.getValue(), detailViewsCount + 1L);
+					runOnUiThread(new Runnable() {
+						@Override
+						public void run() {
+							if (textViewsMeta != null) {
+								textViewsMeta.setText(formatViewsText(detailViewsCount));
+							}
+						}
+					});
+				}
+			}
 		});
 	}
 
@@ -877,45 +913,84 @@ public class WatchActivity extends AppCompatActivity {
 		final String uKey = getCurrentUserKey();
 		if (uKey.isEmpty()) return;
 
-		final String slugKey = getSanitizedSlugKey();
+		String slugKey = getSanitizedSlugKey();
+		DatabaseReference slugStatsRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("media_stats")
+			.child(slugKey);
+
 		final String prevReactionBeforeClick = userReaction;
-		final String nextReaction = targetReaction.equals(prevReactionBeforeClick) ? "" : targetReaction;
-
-		JSONObject body = new JSONObject();
-		try {
-			body.put("reaction", nextReaction.isEmpty() ? JSONObject.NULL : nextReaction);
-			body.put("title", getCurrentTitleForDownload());
-			body.put("cover", detailCover != null ? detailCover : "");
-		} catch (Exception ignored) {}
-
-		D1ApiClient.post("/stats/" + D1ApiClient.encode(slugKey) + "/react", body, true, new D1ApiClient.JsonCallback() {
+		slugStatsRef.runTransaction(new Transaction.Handler() {
+			@NonNull
 			@Override
-			public void onSuccess(JSONObject res) {
-				if (isFinishing() || isDestroyed()) return;
-				likeCount = res.optLong("likes", likeCount);
-				dislikeCount = res.optLong("dislikes", dislikeCount);
-				userReaction = res.isNull("myReaction") ? "" : res.optString("myReaction", "").trim();
-				DatabaseReference userLikedRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-					.getReference("users").child(uKey).child("liked").child(slugKey);
-				if ("like".equals(userReaction)) {
-					Map<String, Object> likedMeta = new HashMap<>();
-					likedMeta.put("slug", currentSlug);
-					likedMeta.put("title", getCurrentTitleForDownload());
-					likedMeta.put("cover", detailCover != null ? detailCover : "");
-					likedMeta.put("updatedAt", System.currentTimeMillis());
-					userLikedRef.setValue(likedMeta);
+			public Transaction.Result doTransaction(@NonNull MutableData currentData) {
+				long curLikes = parseLongSafe(currentData.child("likes").getValue(), 0L);
+				long curDislikes = parseLongSafe(currentData.child("dislikes").getValue(), 0L);
+				Object prevObj = currentData.child("reactions").child(uKey).getValue();
+				String prev = prevObj != null ? prevObj.toString().trim() : "";
+
+				String next;
+				if (targetReaction.equals(prev)) {
+					next = "";
+					if ("like".equals(prev)) curLikes = Math.max(0L, curLikes - 1L);
+					else if ("dislike".equals(prev)) curDislikes = Math.max(0L, curDislikes - 1L);
 				} else {
-					userLikedRef.removeValue();
+					next = targetReaction;
+					if ("like".equals(prev)) curLikes = Math.max(0L, curLikes - 1L);
+					else if ("dislike".equals(prev)) curDislikes = Math.max(0L, curDislikes - 1L);
+
+					if ("like".equals(next)) curLikes += 1L;
+					else if ("dislike".equals(next)) curDislikes += 1L;
 				}
-				if ("like".equals(userReaction) && !"like".equals(prevReactionBeforeClick)) {
-					addExpToCurrentUser(300L + new java.util.Random().nextInt(100));
+
+				currentData.child("likes").setValue(curLikes);
+				currentData.child("dislikes").setValue(curDislikes);
+				if (next.isEmpty()) {
+					currentData.child("reactions").child(uKey).setValue(null);
+				} else {
+					currentData.child("reactions").child(uKey).setValue(next);
 				}
-				refreshLikeDislikeVisuals();
+				return Transaction.success(currentData);
 			}
 
 			@Override
-			public void onError(String message) {
-				DongflixToast.show(WatchActivity.this, "Gagal memperbarui reaksi");
+			public void onComplete(DatabaseError error, boolean committed, DataSnapshot currentData) {
+				if (committed && currentData != null) {
+					likeCount = parseLongSafe(currentData.child("likes").getValue(), likeCount);
+					dislikeCount = parseLongSafe(currentData.child("dislikes").getValue(), dislikeCount);
+					FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+						.getReference("likes_total")
+						.child(slugKey)
+						.setValue(likeCount);
+					Object rObj = currentData.child("reactions").child(uKey).getValue();
+					userReaction = rObj != null ? rObj.toString().trim() : "";
+					DatabaseReference userLikedRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+						.getReference("users").child(uKey).child("liked").child(slugKey);
+					if ("like".equals(userReaction)) {
+						Map<String, Object> msMeta = new HashMap<>();
+						msMeta.put("slug", currentSlug);
+						msMeta.put("title", getCurrentTitleForDownload());
+						msMeta.put("cover", detailCover != null ? detailCover : "");
+						FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+							.getReference("media_stats").child(slugKey).updateChildren(msMeta);
+						Map<String, Object> likedMeta = new HashMap<>();
+						likedMeta.put("slug", currentSlug);
+						likedMeta.put("title", getCurrentTitleForDownload());
+						likedMeta.put("cover", detailCover != null ? detailCover : "");
+						likedMeta.put("updatedAt", System.currentTimeMillis());
+						userLikedRef.setValue(likedMeta);
+					} else {
+						userLikedRef.removeValue();
+					}
+					if ("like".equals(userReaction) && !"like".equals(prevReactionBeforeClick)) {
+						addExpToCurrentUser(300L + new java.util.Random().nextInt(100));
+					}
+					runOnUiThread(new Runnable() {
+						@Override
+						public void run() {
+							refreshLikeDislikeVisuals();
+						}
+					});
+				}
 			}
 		});
 	}
@@ -2055,14 +2130,11 @@ public class WatchActivity extends AppCompatActivity {
 			@Override
 			public void onClick(View v) {
 				String cleanKey = getSanitizedSlugKey();
-				D1ApiClient.delete("/comments/" + D1ApiClient.encode(cleanKey) + "/" + D1ApiClient.encode(commentId), true, new D1ApiClient.JsonCallback() {
-					@Override public void onSuccess(JSONObject res) {
-						if (!isFinishing() && !isDestroyed()) attachCommentsListener();
-					}
-					@Override public void onError(String message) {
-						DongflixToast.show(WatchActivity.this, "Gagal menghapus komentar");
-					}
-				});
+				FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+					.getReference("comments")
+					.child(cleanKey)
+					.child(commentId)
+					.removeValue();
 				dialog.dismiss();
 			}
 		});
@@ -3583,14 +3655,11 @@ public class WatchActivity extends AppCompatActivity {
 				String cleanSlugKey = getSanitizedSlugKey();
 				if (!editId.isEmpty()) {
 					if (text.isEmpty()) return;
-					JSONObject upd = new JSONObject();
-					try { upd.put("text", text); } catch (Exception ignored) {}
-					D1ApiClient.put("/comments/" + D1ApiClient.encode(cleanSlugKey) + "/" + D1ApiClient.encode(editId), upd, true, new D1ApiClient.JsonCallback() {
-						@Override public void onSuccess(JSONObject res) {
-							if (!isFinishing() && !isDestroyed()) attachCommentsListener();
-						}
-						@Override public void onError(String message) {}
-					});
+					Map<String, Object> upd = new HashMap<>();
+					upd.put("text", text);
+					upd.put("edited", true);
+					FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("comments")
+						.child(cleanSlugKey).child(editId).updateChildren(upd);
 					etInput.setText("");
 					activeEditCommentId[0] = "";
 					btnSticker.setVisibility(View.VISIBLE);
@@ -3606,24 +3675,31 @@ public class WatchActivity extends AppCompatActivity {
 				final long senderExp = parseLongSafe(p.get("exp"), 0L);
 				final boolean isAdm = isUserAdmin(p, senderEmail);
 				final long nowTs = System.currentTimeMillis();
-				JSONObject payload = new JSONObject();
-				try {
-					payload.put("id", String.valueOf(nowTs));
-					payload.put("slug", cleanSlugKey);
-					payload.put("author", senderName);
-					payload.put("username", senderUsername);
-					payload.put("photoURL", p.get("photoURL") != null ? p.get("photoURL") : "");
-					payload.put("text", text);
-					payload.put("stickerUrl", stUrl);
-					if (!pId.isEmpty()) payload.put("parentId", pId);
-				} catch (Exception ignored) {}
-				D1ApiClient.post("/comments", payload, true, new D1ApiClient.JsonCallback() {
-					@Override public void onSuccess(JSONObject res) {
-						dispatchCommentNotifications(text, stUrl, replyTargetKey, senderName, senderUsername, senderEmail, senderExp, isAdm, nowTs);
-						if (!isFinishing() && !isDestroyed()) attachCommentsListener();
-					}
-					@Override public void onError(String message) {}
-				});
+				Map<String, Object> payload = new HashMap<>();
+				payload.put("uid", u.getUid());
+				payload.put("email", senderEmail);
+				payload.put("text", text);
+				payload.put("stickerUrl", stUrl);
+				payload.put("timestamp", nowTs);
+				payload.put("isAdmin", isAdm);
+				if (!pId.isEmpty()) payload.put("parentId", pId);
+				FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("comments")
+					.child(cleanSlugKey).child(String.valueOf(nowTs)).setValue(payload)
+					.addOnCompleteListener(new OnCompleteListener<Void>() {
+						@Override public void onComplete(@NonNull Task<Void> task) {
+							if (task.isSuccessful()) {
+								String senderKey = !senderEmail.isEmpty() ? senderEmail.toLowerCase(Locale.US).replace(".", ",") : u.getUid();
+								Map<String, Object> idx = new HashMap<>();
+								idx.put("slug", cleanSlugKey);
+								idx.put("text", text);
+								idx.put("stickerUrl", stUrl);
+								idx.put("timestamp", nowTs);
+								FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("user_comments")
+									.child(senderKey).child(String.valueOf(nowTs)).setValue(idx);
+								dispatchCommentNotifications(text, stUrl, replyTargetKey, senderName, senderUsername, senderEmail, senderExp, isAdm, nowTs);
+							}
+						}
+					});
 				addExpToCurrentUser(500L + new java.util.Random().nextInt(100));
 				DailyEventHelper.recordDonghuaComment();
 				etInput.setText("");
@@ -3664,31 +3740,27 @@ public class WatchActivity extends AppCompatActivity {
 		if (commentSkeletonHelper != null) commentSkeletonHelper.start();
 
 		String cleanKey = getSanitizedSlugKey();
-		D1ApiClient.get("/comments?slug=" + D1ApiClient.encode(cleanKey) + "&limit=50", false, new D1ApiClient.JsonCallback() {
+		commentsRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("comments")
+			.child(cleanKey);
+
+		commentsListener = new ValueEventListener() {
 			@Override
-			public void onSuccess(JSONObject res) {
+			public void onDataChange(@NonNull DataSnapshot snap) {
 				if (isFinishing() || isDestroyed()) return;
 
 				ArrayList<HashMap<String, Object>> allItems = new ArrayList<>();
-				JSONArray items = res.optJSONArray("items");
-				if (items != null) {
-					for (int i = 0; i < items.length(); i++) {
-						JSONObject o = items.optJSONObject(i);
-						if (o == null) continue;
-						HashMap<String, Object> map = new HashMap<>();
-						map.put("id", o.optString("id", ""));
-						map.put("uid", o.optString("uid", ""));
-						map.put("email", o.optString("email", ""));
-						map.put("author", o.optString("author", ""));
-						map.put("username", o.optString("username", ""));
-						map.put("photoURL", o.optString("photoURL", ""));
-						map.put("text", o.optString("text", ""));
-						map.put("stickerUrl", o.optString("stickerUrl", ""));
-						if (!o.isNull("parentId")) map.put("parentId", o.optString("parentId", ""));
-						map.put("isAdmin", o.optInt("isAdmin", 0) == 1);
-						map.put("isPinned", o.optInt("isPinned", 0) == 1);
-						map.put("timestamp", o.optLong("timestamp", 0L));
-						allItems.add(map);
+				if (snap.exists()) {
+					for (DataSnapshot child : snap.getChildren()) {
+						Object val = child.getValue();
+						if (val instanceof Map) {
+							HashMap<String, Object> map = new HashMap<>();
+							for (Map.Entry<?, ?> e : ((Map<?, ?>) val).entrySet()) {
+								if (e.getKey() != null) map.put(e.getKey().toString(), e.getValue());
+							}
+							map.put("id", child.getKey());
+							allItems.add(map);
+						}
 					}
 				}
 
@@ -3741,14 +3813,15 @@ public class WatchActivity extends AppCompatActivity {
 				if (activeCommentSheetAdapter != null) activeCommentSheetAdapter.notifyDataSetChanged();
 			}
 
-			@Override
-			public void onError(String message) {
+			@Override public void onCancelled(@NonNull DatabaseError error) {
 				isCommentsLoading = false;
 				if (commentSkeletonView != null) commentSkeletonView.setVisibility(View.GONE);
 				if (commentSkeletonHelper != null) commentSkeletonHelper.stop();
 				if (emptyCommentStateView != null) emptyCommentStateView.setVisibility(mainCommentList.isEmpty() ? View.VISIBLE : View.GONE);
 			}
-		});
+		};
+
+		commentsRef.limitToLast(50).addValueEventListener(commentsListener);
 		refreshCommentLikesFromSupabase(cleanKey);
 	}
 
@@ -4276,14 +4349,14 @@ public class WatchActivity extends AppCompatActivity {
 						DongflixToast.show(WatchActivity.this, "Komentar tidak boleh kosong");
 						return;
 					}
-					JSONObject upd = new JSONObject();
-					try { upd.put("text", text); } catch (Exception ignored) {}
-					D1ApiClient.put("/comments/" + D1ApiClient.encode(cleanSlugKey) + "/" + D1ApiClient.encode(editId), upd, true, new D1ApiClient.JsonCallback() {
-						@Override public void onSuccess(JSONObject res) {
-							if (!isFinishing() && !isDestroyed()) attachCommentsListener();
-						}
-						@Override public void onError(String message) {}
-					});
+					Map<String, Object> upd = new HashMap<>();
+					upd.put("text", text);
+					upd.put("edited", true);
+					FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+						.getReference("comments")
+						.child(cleanSlugKey)
+						.child(editId)
+						.updateChildren(upd);
 
 					etInput.setText("");
 					activeEditCommentId[0] = "";
@@ -4300,6 +4373,7 @@ public class WatchActivity extends AppCompatActivity {
 
 				if (text.isEmpty() && stUrl.isEmpty()) return;
 
+				final String uKey = sanitizeUserKey(u.getEmail(), u.getUid());
 				final HashMap<String, String> p = resolveUserProfile(u.getEmail(), u.getUid());
 				final String senderEmail = u.getEmail() != null ? u.getEmail().trim() : "";
 				final String senderName = p.get("name") != null ? p.get("name") : "User";
@@ -4308,38 +4382,41 @@ public class WatchActivity extends AppCompatActivity {
 				final boolean isAdm = isUserAdmin(p, senderEmail);
 				final long nowTs = System.currentTimeMillis();
 
-				String entryId = String.valueOf(nowTs);
-				JSONObject payload = new JSONObject();
-				try {
-					payload.put("id", entryId);
-					payload.put("slug", cleanSlugKey);
-					payload.put("author", senderName);
-					payload.put("username", senderUsername);
-					payload.put("photoURL", p.get("photoURL") != null ? p.get("photoURL") : "");
-					payload.put("text", text);
-					payload.put("stickerUrl", stUrl);
-					if (!pId.isEmpty()) payload.put("parentId", pId);
-				} catch (Exception ignored) {}
+				Map<String, Object> payload = new HashMap<>();
+				payload.put("uid", u.getUid());
+				payload.put("email", senderEmail);
+				payload.put("text", text);
+				payload.put("stickerUrl", stUrl);
+				payload.put("timestamp", nowTs);
+				payload.put("isAdmin", isAdm);
+				if (!pId.isEmpty()) {
+					payload.put("parentId", pId);
+				}
 
-				D1ApiClient.post("/comments", payload, true, new D1ApiClient.JsonCallback() {
-					@Override
-					public void onSuccess(JSONObject res) {
-						dispatchCommentNotifications(
-							text,
-							stUrl,
-							replyTargetKey,
-							senderName,
-							senderUsername,
-							senderEmail,
-							senderExp,
-							isAdm,
-							nowTs
-						);
-						if (!isFinishing() && !isDestroyed()) attachCommentsListener();
-					}
-					@Override
-					public void onError(String message) {}
-				});
+				String entryId = String.valueOf(nowTs);
+				FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+					.getReference("comments")
+					.child(cleanSlugKey)
+					.child(entryId)
+					.setValue(payload)
+					.addOnCompleteListener(new OnCompleteListener<Void>() {
+						@Override
+						public void onComplete(@NonNull Task<Void> task) {
+							if (task.isSuccessful()) {
+								dispatchCommentNotifications(
+									text,
+									stUrl,
+									replyTargetKey,
+									senderName,
+									senderUsername,
+									senderEmail,
+									senderExp,
+									isAdm,
+									nowTs
+								);
+							}
+						}
+					});
 
 				addExpToCurrentUser(500L + new java.util.Random().nextInt(100));
 				DailyEventHelper.recordDonghuaComment();
@@ -4353,7 +4430,6 @@ public class WatchActivity extends AppCompatActivity {
 				rvMentionList.setVisibility(View.GONE);
 				refreshSendVisibility.run();
 
-				final String uKey = sanitizeUserKey(u.getEmail(), u.getUid());
 				if (!uKey.isEmpty() && !userProfileMap.containsKey(uKey)) {
 					userProfileMap.put(uKey, p);
 				}
