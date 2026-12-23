@@ -33,6 +33,7 @@ public class StreamExtractorHelper {
 	private static final String DETAIL_API_PREFIX = "https://dongflix-api1.zahrulmo01.workers.dev/?slug=";
 	private static final ConcurrentHashMap<String, CachedExtraction> EXTRACTION_CACHE = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<String, String> DETAIL_JSON_CACHE = new ConcurrentHashMap<>();
+	private static final ConcurrentHashMap<String, Boolean> IN_FLIGHT_PREEXTRACT = new ConcurrentHashMap<>();
 
 	private static final class CachedExtraction {
 		final ArrayList<String> names;
@@ -81,8 +82,8 @@ public class StreamExtractorHelper {
 						URL url = new URL(DETAIL_API_PREFIX + Uri.encode(slug));
 						conn = (HttpURLConnection) url.openConnection();
 						conn.setRequestMethod("GET");
-						conn.setConnectTimeout(6000);
-						conn.setReadTimeout(6000);
+						conn.setConnectTimeout(4500);
+						conn.setReadTimeout(4500);
 						conn.setRequestProperty("User-Agent", UA);
 						if (conn.getResponseCode() >= 200 && conn.getResponseCode() < 300) {
 							BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
@@ -147,9 +148,15 @@ public class StreamExtractorHelper {
 		else if (!clean.startsWith("http")) clean = "https://" + clean;
 		CachedExtraction cached = EXTRACTION_CACHE.get(clean);
 		if (cached != null && !cached.isExpired()) return;
+		if (IN_FLIGHT_PREEXTRACT.putIfAbsent(clean, Boolean.TRUE) != null) return;
+		final String key = clean;
 		extract(server, clean, new ExtractionCallback() {
-			@Override public void onSuccess(ArrayList<String> q, ArrayList<String> u, String r, String c) {}
-			@Override public void onNeedSniffer(String s, String r) {}
+			@Override public void onSuccess(ArrayList<String> q, ArrayList<String> u, String r, String c) {
+				IN_FLIGHT_PREEXTRACT.remove(key);
+			}
+			@Override public void onNeedSniffer(String s, String r) {
+				IN_FLIGHT_PREEXTRACT.remove(key);
+			}
 		});
 	}
 
@@ -337,46 +344,84 @@ public class StreamExtractorHelper {
 		return "";
 	}
 
-	private static void extractOkRu(String finalTargetUrl, Handler mainHandler, ExtractionCallback callback) {
-		String vidId = extractOkId(finalTargetUrl);
-		String embedUrl = !vidId.isEmpty() ? "https://ok.ru/videoembed/" + vidId : finalTargetUrl;
+	private static void extractOkRu(String finalTargetUrl, final Handler mainHandler, final ExtractionCallback callback) {
+		final String vidId = extractOkId(finalTargetUrl);
+		final String embedUrl = !vidId.isEmpty() ? "https://ok.ru/videoembed/" + vidId : finalTargetUrl;
 
+		if (vidId.isEmpty()) {
+			ArrayList<String> names = new ArrayList<>();
+			ArrayList<String> urls = new ArrayList<>();
+			String cookie = "";
+			String hls = "";
+			try {
+				HttpFetchResult r = fetchHttp(embedUrl, "https://ok.ru/", true);
+				cookie = r.cookie;
+				hls = parseOkHtml(r.body, names, urls);
+			} catch (Exception ignored) {}
+			if (urls.isEmpty() && !hls.isEmpty()) addUniqueQuality(names, urls, "Auto", hls);
+			if (!urls.isEmpty()) postSuccess(mainHandler, callback, names, urls, "https://ok.ru/", cookie);
+			else postSniffer(mainHandler, callback, embedUrl, "https://ok.ru/");
+			return;
+		}
+
+		// Race the tiny metadata JSON API against the embed HTML; first valid result wins immediately.
+		final AtomicBoolean won = new AtomicBoolean(false);
+		final java.util.concurrent.CountDownLatch raceLatch = new java.util.concurrent.CountDownLatch(2);
+
+		new Thread(new Runnable() {
+			@Override
+			public void run() {
+				try {
+					String api = postHttp("https://ok.ru/dk?cmd=videoPlayerMetadata",
+						"cmd=videoPlayerMetadata&mid=" + vidId,
+						"application/x-www-form-urlencoded", "https://ok.ru/");
+					if (api != null && !api.trim().isEmpty()) {
+						ArrayList<String> names = new ArrayList<>();
+						ArrayList<String> urls = new ArrayList<>();
+						String hls = parseOkMetadata(new JSONObject(api), names, urls);
+						if (urls.isEmpty() && !hls.isEmpty()) addUniqueQuality(names, urls, "Auto", hls);
+						if (!urls.isEmpty() && won.compareAndSet(false, true)) {
+							postSuccess(mainHandler, callback, names, urls, "https://ok.ru/", "");
+						}
+					}
+				} catch (Exception ignored) {
+				} finally {
+					raceLatch.countDown();
+				}
+			}
+		}).start();
+
+		try {
+			HttpFetchResult r = fetchHttp(embedUrl, "https://ok.ru/", true);
+			ArrayList<String> names = new ArrayList<>();
+			ArrayList<String> urls = new ArrayList<>();
+			String hls = parseOkHtml(r.body, names, urls);
+			if (urls.isEmpty() && !hls.isEmpty()) addUniqueQuality(names, urls, "Auto", hls);
+			if (!urls.isEmpty() && won.compareAndSet(false, true)) {
+				postSuccess(mainHandler, callback, names, urls, "https://ok.ru/", r.cookie);
+			}
+		} catch (Exception ignored) {
+		} finally {
+			raceLatch.countDown();
+		}
+
+		if (won.get()) return;
+		try {
+			raceLatch.await(4800, java.util.concurrent.TimeUnit.MILLISECONDS);
+		} catch (InterruptedException ignored) {}
+		if (won.get()) return;
+
+		// Final fallback: full video page
 		ArrayList<String> names = new ArrayList<>();
 		ArrayList<String> urls = new ArrayList<>();
 		String cookie = "";
 		String hls = "";
-
-		List<String> pages = new ArrayList<>();
-		pages.add(embedUrl);
-		if (!vidId.isEmpty()) {
-			pages.add("https://ok.ru/video/" + vidId);
-		}
-		for (String page : pages) {
-			if (!urls.isEmpty()) break;
-			try {
-				HttpFetchResult r = fetchHttp(page, "https://ok.ru/", true);
-				if (cookie.isEmpty() && !r.cookie.isEmpty()) cookie = r.cookie;
-				String foundHls = parseOkHtml(r.body, names, urls);
-				if (hls.isEmpty()) hls = foundHls;
-			} catch (Exception ignored) {}
-		}
-
-		if (urls.isEmpty() && !vidId.isEmpty()) {
-			try {
-				String api = postHttp("https://ok.ru/dk?cmd=videoPlayerMetadata",
-					"cmd=videoPlayerMetadata&mid=" + vidId,
-					"application/x-www-form-urlencoded", "https://ok.ru/");
-				if (api != null && !api.trim().isEmpty()) {
-					String foundHls = parseOkMetadata(new JSONObject(api), names, urls);
-					if (hls.isEmpty()) hls = foundHls;
-				}
-			} catch (Exception ignored) {}
-		}
-
-		if (urls.isEmpty() && !hls.isEmpty()) {
-			addUniqueQuality(names, urls, "Auto", hls);
-		}
-
+		try {
+			HttpFetchResult r = fetchHttp("https://ok.ru/video/" + vidId, "https://ok.ru/", true);
+			cookie = r.cookie;
+			hls = parseOkHtml(r.body, names, urls);
+		} catch (Exception ignored) {}
+		if (urls.isEmpty() && !hls.isEmpty()) addUniqueQuality(names, urls, "Auto", hls);
 		if (!urls.isEmpty()) {
 			postSuccess(mainHandler, callback, names, urls, "https://ok.ru/", cookie);
 		} else {
@@ -600,8 +645,8 @@ public class StreamExtractorHelper {
 			HttpURLConnection conn = (HttpURLConnection) url.openConnection();
 			try {
 				conn.setRequestMethod("GET");
-				conn.setConnectTimeout(6500);
-				conn.setReadTimeout(6500);
+				conn.setConnectTimeout(4500);
+				conn.setReadTimeout(4500);
 				conn.setInstanceFollowRedirects(false);
 				conn.setRequestProperty("User-Agent", UA);
 				conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,application/json,*/*;q=0.8");
@@ -672,8 +717,8 @@ public class StreamExtractorHelper {
 		HttpURLConnection conn = (HttpURLConnection) url.openConnection();
 		try {
 			conn.setRequestMethod("POST");
-			conn.setConnectTimeout(6500);
-			conn.setReadTimeout(6500);
+			conn.setConnectTimeout(4500);
+			conn.setReadTimeout(4500);
 			conn.setDoOutput(true);
 			conn.setRequestProperty("Content-Type", contentType);
 			conn.setRequestProperty("Accept", "application/json,*/*;q=0.8");

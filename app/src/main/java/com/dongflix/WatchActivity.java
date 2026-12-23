@@ -1082,7 +1082,7 @@ public class WatchActivity extends AppCompatActivity {
 			setCenterLoadingVisible(true);
 		}
 		if (!isAutoQualityMode || hasAutoDowngradedCurrentStream) return;
-		if (now - lastPlayPosChangeMs >= 4500L && now - lastDowngradeAtMs >= 10000L) {
+		if (now - lastPlayPosChangeMs >= 3000L && now - lastDowngradeAtMs >= 8000L) {
 			lastDowngradeAtMs = now;
 			lastPlayPosChangeMs = now;
 			triggerAutoDowngrade();
@@ -2835,6 +2835,18 @@ public class WatchActivity extends AppCompatActivity {
 			historyLoaded = true;
 			tryStartEpisodeFromHistoryIfReady();
 			return;
+		}
+
+		if (playerHandler != null) {
+			playerHandler.postDelayed(new Runnable() {
+				@Override
+				public void run() {
+					if (!historyLoaded && !isFinishing() && !isDestroyed()) {
+						historyLoaded = true;
+						tryStartEpisodeFromHistoryIfReady();
+					}
+				}
+			}, 1200L);
 		}
 
 		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
@@ -5336,12 +5348,10 @@ public class WatchActivity extends AppCompatActivity {
 			public void onResponse(String _param1, String _param2, HashMap<String, Object> _param3) {
 				final String _tag = _param1;
 				final String _response = _param2;
-				if (networkReqStartMs > 0L && _response != null && _response.length() > 1024) {
+				if (networkReqStartMs > 0L && _response != null && _response.length() >= 32768) {
 					long elapsedMs = Math.max(1L, System.currentTimeMillis() - networkReqStartMs);
 					double mbps = (_response.length() * 8.0) / (elapsedMs * 1000.0);
-					if (measuredDownMbps < 0.0 || mbps > measuredDownMbps) {
-						measuredDownMbps = mbps;
-					}
+					measuredDownMbps = (measuredDownMbps < 0.0) ? mbps : (measuredDownMbps * 0.6 + mbps * 0.4);
 				}
 				if (_tag.equals("slug")) {
 					DongflixPlayerManager.getInstance().cachedEpisodesJson = _response;
@@ -7596,9 +7606,8 @@ public class WatchActivity extends AppCompatActivity {
 
 		int targetHeight = 480;
 		if (measuredDownMbps > 0.0) {
-			if (measuredDownMbps >= 10.0) targetHeight = 1080;
-			else if (measuredDownMbps >= 3.5) targetHeight = 720;
-			else if (measuredDownMbps >= 1.2) targetHeight = 480;
+			if (measuredDownMbps >= 5.0) targetHeight = 720;
+			else if (measuredDownMbps >= 1.8) targetHeight = 480;
 			else targetHeight = 360;
 		} else {
 			try {
@@ -7609,21 +7618,16 @@ public class WatchActivity extends AppCompatActivity {
 						if (caps != null) {
 							if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
 								int downMbps = caps.getLinkDownstreamBandwidthKbps() / 1000;
-								if (downMbps >= 15) targetHeight = 1080;
-								else if (downMbps >= 5) targetHeight = 720;
-								else targetHeight = 480;
+								targetHeight = (downMbps >= 8) ? 720 : 480;
 							} else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
 								int downMbps = caps.getLinkDownstreamBandwidthKbps() / 1000;
-								if (downMbps >= 10) targetHeight = 720;
-								else if (downMbps >= 2) targetHeight = 480;
-								else targetHeight = 360;
+								targetHeight = (downMbps >= 6) ? 480 : 360;
 							}
 						}
 					} else {
 						NetworkInfo info = cm.getActiveNetworkInfo();
 						if (info != null && info.isConnected()) {
-							if (info.getType() == ConnectivityManager.TYPE_WIFI) targetHeight = 720;
-							else targetHeight = 480;
+							targetHeight = (info.getType() == ConnectivityManager.TYPE_WIFI) ? 720 : 480;
 						}
 					}
 				}
@@ -8146,7 +8150,7 @@ public class WatchActivity extends AppCompatActivity {
 				try {
 					if (playerHandler != null && autoDowngradeRunnable != null && isAutoQualityMode && !hasAutoDowngradedCurrentStream) {
 						playerHandler.removeCallbacks(autoDowngradeRunnable);
-						playerHandler.postDelayed(autoDowngradeRunnable, 6000);
+						playerHandler.postDelayed(autoDowngradeRunnable, 4000);
 					}
 					lastPlayPosValue = -1;
 					lastPlayPosChangeMs = System.currentTimeMillis();
@@ -8192,7 +8196,7 @@ public class WatchActivity extends AppCompatActivity {
 						String filePath = cleanUrl.startsWith("file://") ? cleanUrl.substring(7) : cleanUrl;
 						mpInstance.setDataSource(WatchActivity.this, Uri.fromFile(new java.io.File(filePath)));
 					} else {
-						prewarmVideoStream(cleanUrl, headers);
+						// Do not run prewarmVideoStream here: downloading 1 MB on a throwaway connection steals bandwidth from prepareAsync().
 						mpInstance.setDataSource(WatchActivity.this, Uri.parse(cleanUrl), headers);
 					}
 					mpInstance.setAudioStreamType(AudioManager.STREAM_MUSIC);
@@ -9931,14 +9935,27 @@ public class WatchActivity extends AppCompatActivity {
 			} else {
 				sArray = new JSONArray(rawServers.toString());
 			}
-			for (int i = 0; i < Math.min(2, sArray.length()); i++) {
+			String chosenName = "";
+			String chosenLink = "";
+			for (int i = 0; i < sArray.length(); i++) {
 				Object itemObj = sArray.get(i);
 				JSONObject sObj = (itemObj instanceof HashMap) ? new JSONObject((HashMap<?, ?>) itemObj) : sArray.getJSONObject(i);
 				String sName = sObj.optString("name", "");
 				String sLink = sObj.optString("link", "");
-				if (!sLink.isEmpty()) {
-					StreamExtractorHelper.preExtract(sName, sLink);
+				if (sLink.isEmpty()) continue;
+				if (chosenLink.isEmpty()) {
+					chosenName = sName;
+					chosenLink = sLink;
 				}
+				String low = sName.toLowerCase(Locale.US);
+				if (low.contains("ok") || low.contains("odnoklassniki") || low.contains("df server") || sLink.toLowerCase(Locale.US).contains("ok.ru")) {
+					chosenName = sName;
+					chosenLink = sLink;
+					break;
+				}
+			}
+			if (!chosenLink.isEmpty()) {
+				StreamExtractorHelper.preExtract(chosenName, chosenLink);
 			}
 		} catch (Throwable ignored) {}
 	}
