@@ -167,10 +167,80 @@ public class DongflixNotificationHelper {
 				} else {
 					badgeView.setVisibility(View.GONE);
 				}
+				refreshAnnouncementUnreadAndNotify(activity, badgeView, myEmail, unreadCount);
 			}
 
 			@Override
 			public void onError(String message) {}
+		});
+	}
+
+	private static void refreshAnnouncementUnreadAndNotify(
+		final Activity activity,
+		final TextView badgeView,
+		final String myEmail,
+		final int dmUnreadCount
+	) {
+		FeedStorageConfig.fetchAnnouncementsFromSupabase(new FeedStorageConfig.SupabaseListCallback() {
+			@Override
+			public void onSuccess(final java.util.ArrayList<java.util.HashMap<String, Object>> anns) {
+				if (activity.isFinishing() || activity.isDestroyed() || anns == null || anns.isEmpty()) return;
+				FeedStorageConfig.fetchAnnouncementViewsFromSupabase(new FeedStorageConfig.SupabaseListCallback() {
+					@Override
+					public void onSuccess(java.util.ArrayList<java.util.HashMap<String, Object>> views) {
+						if (activity.isFinishing() || activity.isDestroyed()) return;
+						Set<String> viewedByMe = new HashSet<>();
+						if (views != null) {
+							for (java.util.HashMap<String, Object> v : views) {
+								Object aid = v.get("announcement_id");
+								Object ve = v.get("viewer_email");
+								if (aid != null && ve != null && myEmail.equals(ve.toString().trim().toLowerCase(Locale.US))) {
+									viewedByMe.add(aid.toString().trim());
+								}
+							}
+						}
+						android.content.SharedPreferences annSp = activity.getSharedPreferences("dongflix_dm_notif_prefs", Context.MODE_PRIVATE);
+						String seedKey = "ann_seeded_" + myEmail;
+						String idsKey = "ann_notified_ids_" + myEmail;
+						boolean alreadySeeded = annSp.getBoolean(seedKey, false);
+						Set<String> notifiedIds = new HashSet<>(annSp.getStringSet(idsKey, new HashSet<String>()));
+						boolean changed = false;
+
+						int annUnread = 0;
+						for (java.util.HashMap<String, Object> a : anns) {
+							Object idObj = a.get("id");
+							String id = idObj != null ? idObj.toString().trim() : "";
+							if (id.isEmpty()) continue;
+							if (!viewedByMe.contains(id)) {
+								annUnread++;
+								if (!notifiedIds.contains(id)) {
+									notifiedIds.add(id);
+									changed = true;
+									if (alreadySeeded) {
+										String t = a.get("msg_type") != null ? a.get("msg_type").toString() : "text";
+										String body = a.get("message") != null ? a.get("message").toString().trim() : "";
+										if ("poll".equals(t)) body = "Pol: " + body;
+										else if ("sticker".equals(t) || body.isEmpty()) body = "Pengumuman baru";
+										pushPrivateMessageNotification(activity, "Announcement", body, "__ANNOUNCEMENT__", ("ann_" + id).hashCode());
+									}
+								}
+							}
+						}
+						if (!alreadySeeded || changed) {
+							annSp.edit().putBoolean(seedKey, true).putStringSet(idsKey, notifiedIds).apply();
+						}
+						int totalUnread = dmUnreadCount + annUnread;
+						if (totalUnread > 0) {
+							badgeView.setText(totalUnread >= 10 ? "9+" : String.valueOf(totalUnread));
+							badgeView.setVisibility(View.VISIBLE);
+						} else {
+							badgeView.setVisibility(View.GONE);
+						}
+					}
+					@Override public void onError(String message) {}
+				});
+			}
+			@Override public void onError(String message) {}
 		});
 	}
 

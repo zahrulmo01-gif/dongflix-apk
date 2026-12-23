@@ -63,7 +63,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 	private boolean announcementLoaded = false;
 	private LinearLayout threadInputBar;
 	private TextView tvReadOnlyAnnouncementBar;
-	private TextView tvPollBtn;
+	private ImageView ivPollBtn;
 	private static final String ADMIN_EMAIL = "zahrulms01@gmail.com";
 	private static final int REQ_PICK_STICKER = 9412;
 
@@ -738,25 +738,6 @@ public class PrivateChatActivity extends AppCompatActivity {
 		inputBar.setBackgroundColor(Color.TRANSPARENT);
 		inputBar.setPadding((int) (12 * d), (int) (8 * d), (int) (12 * d), (int) (12 * d));
 
-		tvPollBtn = new TextView(this);
-		tvPollBtn.setText("Pol");
-		tvPollBtn.setTextColor(Color.WHITE);
-		tvPollBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-		tvPollBtn.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
-		tvPollBtn.setGravity(Gravity.CENTER);
-		LinearLayout.LayoutParams polLp = new LinearLayout.LayoutParams((int) (48 * d), (int) (48 * d));
-		polLp.rightMargin = (int) (8 * d);
-		tvPollBtn.setLayoutParams(polLp);
-		GradientDrawable polBg = new GradientDrawable();
-		polBg.setShape(GradientDrawable.OVAL);
-		polBg.setColor(Color.parseColor("#191D28"));
-		tvPollBtn.setBackground(polBg);
-		tvPollBtn.setVisibility(View.GONE);
-		tvPollBtn.setOnClickListener(new View.OnClickListener() {
-			@Override public void onClick(View v) { showCreatePollDialog(); }
-		});
-		inputBar.addView(tvPollBtn);
-
 		LinearLayout pillBox = new LinearLayout(this);
 		pillBox.setOrientation(LinearLayout.HORIZONTAL);
 		pillBox.setGravity(Gravity.CENTER_VERTICAL);
@@ -778,6 +759,19 @@ public class PrivateChatActivity extends AppCompatActivity {
 		etMsgInput.setPadding((int) (18 * d), (int) (12 * d), (int) (8 * d), (int) (12 * d));
 		etMsgInput.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 		pillBox.addView(etMsgInput);
+
+		ivPollBtn = new ImageView(this);
+		LinearLayout.LayoutParams polLp = new LinearLayout.LayoutParams((int) (40 * d), (int) (40 * d));
+		polLp.rightMargin = (int) (2 * d);
+		ivPollBtn.setLayoutParams(polLp);
+		ivPollBtn.setPadding((int) (9 * d), (int) (9 * d), (int) (9 * d), (int) (9 * d));
+		ivPollBtn.setImageResource(R.drawable.ic_poll);
+		ivPollBtn.setColorFilter(Color.parseColor("#94A3B8"), PorterDuff.Mode.SRC_IN);
+		ivPollBtn.setVisibility(View.GONE);
+		ivPollBtn.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { showCreatePollDialog(); }
+		});
+		pillBox.addView(ivPollBtn);
 
 		ivStickerToggle = new ImageView(this);
 		LinearLayout.LayoutParams stkLp = new LinearLayout.LayoutParams((int) (40 * d), (int) (40 * d));
@@ -944,7 +938,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 			boolean isAdm = ADMIN_EMAIL.equalsIgnoreCase(myEmail);
 			if (threadInputBar != null) threadInputBar.setVisibility((isAnn && !isAdm) ? View.GONE : View.VISIBLE);
 			if (tvReadOnlyAnnouncementBar != null) tvReadOnlyAnnouncementBar.setVisibility((isAnn && !isAdm) ? View.VISIBLE : View.GONE);
-			if (tvPollBtn != null) tvPollBtn.setVisibility((isAnn && isAdm) ? View.VISIBLE : View.GONE);
+			if (ivPollBtn != null) ivPollBtn.setVisibility((isAnn && isAdm) ? View.VISIBLE : View.GONE);
 			if (isAnn) {
 				hideTypingBubble();
 				detachPeerTypingListener();
@@ -1397,7 +1391,15 @@ public class PrivateChatActivity extends AppCompatActivity {
 					t2.setTextColor(Color.parseColor("#94A3B8"));
 					t2.setVisibility(View.VISIBLE);
 					if (ivPin != null) ivPin.setVisibility(View.GONE);
-					if (tvUnread != null) tvUnread.setVisibility(View.GONE);
+					int annUnread = countUnreadAnnouncements();
+					if (tvUnread != null) {
+						if (annUnread > 0) {
+							tvUnread.setText(annUnread > 99 ? "99+" : String.valueOf(annUnread));
+							tvUnread.setVisibility(View.VISIBLE);
+						} else {
+							tvUnread.setVisibility(View.GONE);
+						}
+					}
 					TextView tvAnnTime = holder.itemView.findViewWithTag("inbox_time");
 					if (tvAnnTime != null) {
 						String ts = it.length > 4 ? formatInboxTimestamp(it[4]) : "";
@@ -2994,6 +2996,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 					}
 				}
 				if (ANNOUNCEMENT_PEER.equals(peerEmail)) renderThread();
+				else if (peerEmail.isEmpty()) renderInbox();
 			}
 			@Override public void onError(String message) {}
 		});
@@ -3020,6 +3023,19 @@ public class PrivateChatActivity extends AppCompatActivity {
 			}
 			@Override public void onError(String message) {}
 		});
+	}
+
+	private int countUnreadAnnouncements() {
+		int c = 0;
+		for (HashMap<String, Object> m : announcementMessages) {
+			String aid = safeStr(m, "id", "").trim();
+			if (aid.isEmpty()) continue;
+			HashSet<String> viewers = announcementViewsByMsg.get(aid);
+			if ((viewers == null || !viewers.contains(myEmail)) && !announcementRecordedMine.contains(aid)) {
+				c++;
+			}
+		}
+		return c;
 	}
 
 	private void recordViewsForLoadedAnnouncements() {
@@ -3092,25 +3108,27 @@ public class PrivateChatActivity extends AppCompatActivity {
 			final boolean isSelected = (myVote == i);
 			final int pct = totalVotes > 0 ? Math.round((counts[i] * 100f) / totalVotes) : 0;
 
-			FrameLayout optRow = new FrameLayout(this);
+			final FrameLayout optRow = new FrameLayout(this);
 			LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-			olp.topMargin = (int) (7 * d);
+			olp.topMargin = (int) (8 * d);
 			optRow.setLayoutParams(olp);
 			GradientDrawable oBg = new GradientDrawable();
-			oBg.setColor(Color.parseColor("#111521"));
-			oBg.setCornerRadius(10 * d);
-			oBg.setStroke((int) (1 * d), isSelected ? accent : Color.parseColor("#2A3142"));
+			oBg.setColor(Color.parseColor("#121724"));
+			oBg.setCornerRadius(12 * d);
 			optRow.setBackground(oBg);
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) optRow.setClipToOutline(true);
 
 			if (myVote >= 0 && pct > 0) {
 				final View bar = new View(this);
-				bar.setBackgroundColor(Color.argb(isSelected ? 95 : 48, Color.red(accent), Color.green(accent), Color.blue(accent)));
+				GradientDrawable barBg = new GradientDrawable();
+				barBg.setColor(Color.argb(isSelected ? 105 : 44, Color.red(accent), Color.green(accent), Color.blue(accent)));
+				barBg.setCornerRadius(12 * d);
+				bar.setBackground(barBg);
 				optRow.addView(bar, new FrameLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START));
 				optRow.post(new Runnable() {
 					@Override public void run() {
 						ViewGroup.LayoutParams bp = bar.getLayoutParams();
-						bp.width = Math.max(1, (int) (optRow.getWidth() * (pct / 100f)));
+						bp.width = Math.max((int) (10 * d), (int) (optRow.getWidth() * (pct / 100f)));
 						bar.setLayoutParams(bp);
 					}
 				});
@@ -3119,11 +3137,29 @@ public class PrivateChatActivity extends AppCompatActivity {
 			LinearLayout inner = new LinearLayout(this);
 			inner.setOrientation(LinearLayout.HORIZONTAL);
 			inner.setGravity(Gravity.CENTER_VERTICAL);
-			inner.setPadding((int) (11 * d), (int) (9 * d), (int) (11 * d), (int) (9 * d));
+			inner.setPadding((int) (12 * d), (int) (11 * d), (int) (12 * d), (int) (11 * d));
+
+			FrameLayout radioWrap = new FrameLayout(this);
+			LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams((int) (20 * d), (int) (20 * d));
+			rLp.rightMargin = (int) (10 * d);
+			radioWrap.setLayoutParams(rLp);
+			GradientDrawable radioBg = new GradientDrawable();
+			radioBg.setShape(GradientDrawable.OVAL);
+			radioBg.setColor(isSelected ? accent : Color.parseColor("#242B3D"));
+			radioWrap.setBackground(radioBg);
+			if (isSelected) {
+				ImageView ivChk = new ImageView(this);
+				ivChk.setImageResource(R.drawable.ic_check);
+				ivChk.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+				ivChk.setPadding((int) (3 * d), (int) (3 * d), (int) (3 * d), (int) (3 * d));
+				radioWrap.addView(ivChk, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+			}
+			inner.addView(radioWrap);
 
 			TextView tvOpt = new TextView(this);
-			tvOpt.setText((isSelected ? "✓ " : "") + options.get(i));
+			tvOpt.setText(options.get(i));
 			tvOpt.setTextColor(Color.WHITE);
+			tvOpt.setTypeface(isSelected ? FontHelper.getSemiBold(this) : FontHelper.getMedium(this), Typeface.NORMAL);
 			tvOpt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
 			tvOpt.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 			inner.addView(tvOpt);
@@ -3132,8 +3168,11 @@ public class PrivateChatActivity extends AppCompatActivity {
 				TextView tvPct = new TextView(this);
 				tvPct.setText(pct + "%");
 				tvPct.setTextColor(isSelected ? Color.WHITE : Color.parseColor("#94A3B8"));
-				tvPct.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+				tvPct.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
 				tvPct.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+				LinearLayout.LayoutParams pctLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+				pctLp.leftMargin = (int) (8 * d);
+				tvPct.setLayoutParams(pctLp);
 				inner.addView(tvPct);
 			}
 			optRow.addView(inner);
