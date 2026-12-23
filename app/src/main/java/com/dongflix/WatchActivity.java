@@ -4341,6 +4341,7 @@ public class WatchActivity extends AppCompatActivity {
 				rvMentionList.setVisibility(View.GONE);
 				refreshSendVisibility.run();
 
+				final String uKey = sanitizeUserKey(u.getEmail(), u.getUid());
 				if (!uKey.isEmpty() && !userProfileMap.containsKey(uKey)) {
 					userProfileMap.put(uKey, p);
 				}
