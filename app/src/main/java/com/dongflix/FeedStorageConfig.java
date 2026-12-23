@@ -1827,4 +1827,318 @@ public final class FeedStorageConfig {
 			}
 		});
 	}
+
+	// =========================================================================
+	// ANNOUNCEMENTS (pesan admin, view unik per akun, dan polling)
+	// =========================================================================
+
+	private static String supabaseBaseUrl() {
+		return SUPABASE_URL.endsWith("/") ? SUPABASE_URL.substring(0, SUPABASE_URL.length() - 1) : SUPABASE_URL;
+	}
+
+	public static void fetchAnnouncementsFromSupabase(final SupabaseListCallback callback) {
+		if (!isSupabaseConfigured()) {
+			MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onSuccess(new ArrayList<HashMap<String, Object>>()); } });
+			return;
+		}
+		IO_EXEC.execute(new Runnable() {
+			@Override public void run() {
+				try {
+					HttpURLConnection conn = (HttpURLConnection) new URL(supabaseBaseUrl() + "/rest/v1/announcements?select=*&order=created_at.asc&limit=100").openConnection();
+					conn.setRequestMethod("GET");
+					conn.setConnectTimeout(10000);
+					conn.setReadTimeout(10000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					int code = conn.getResponseCode();
+					String raw = (code >= 200 && code < 300) ? readStream(conn.getInputStream()) : "";
+					conn.disconnect();
+					final ArrayList<HashMap<String, Object>> list = new ArrayList<>();
+					if (code >= 200 && code < 300 && !raw.isEmpty()) {
+						JSONArray arr = new JSONArray(raw);
+						for (int i = 0; i < arr.length(); i++) {
+							JSONObject o = arr.optJSONObject(i);
+							if (o == null) continue;
+							HashMap<String, Object> m = new HashMap<>();
+							m.put("id", o.optString("id", ""));
+							m.put("sender_email", o.optString("author_email", ""));
+							m.put("author_email", o.optString("author_email", ""));
+							m.put("message", o.optString("message", ""));
+							m.put("story_ref", o.optString("sticker_url", ""));
+							m.put("msg_type", o.optString("msg_type", "text"));
+							m.put("poll_description", o.optString("poll_description", ""));
+							m.put("poll_options", o.optString("poll_options", "[]"));
+							m.put("created_at", o.optString("created_at", ""));
+							list.add(m);
+						}
+					}
+					MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onSuccess(list); } });
+				} catch (Exception e) {
+					MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onError("Gagal memuat announcement"); } });
+				}
+			}
+		});
+	}
+
+	public static void createAnnouncementInSupabase(
+		final String authorEmail,
+		final String message,
+		final String stickerUrl,
+		final String msgType,
+		final String pollDescription,
+		final String pollOptionsJson,
+		final SupabasePostCallback callback
+	) {
+		if (!isSupabaseConfigured()) {
+			MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onError("Konfigurasi Supabase belum diisi"); } });
+			return;
+		}
+		IO_EXEC.execute(new Runnable() {
+			@Override public void run() {
+				try {
+					SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
+					iso.setTimeZone(TimeZone.getTimeZone("UTC"));
+					JSONObject body = new JSONObject();
+					body.put("author_email", authorEmail != null ? authorEmail.trim().toLowerCase(Locale.US) : "");
+					body.put("message", message != null ? message : "");
+					body.put("sticker_url", stickerUrl != null ? stickerUrl : "");
+					body.put("msg_type", msgType != null && !msgType.isEmpty() ? msgType : "text");
+					body.put("poll_description", pollDescription != null ? pollDescription : "");
+					body.put("poll_options", pollOptionsJson != null && !pollOptionsJson.isEmpty() ? pollOptionsJson : "[]");
+					body.put("created_at", iso.format(new Date()));
+
+					HttpURLConnection conn = (HttpURLConnection) new URL(supabaseBaseUrl() + "/rest/v1/announcements").openConnection();
+					conn.setRequestMethod("POST");
+					conn.setDoOutput(true);
+					conn.setConnectTimeout(10000);
+					conn.setReadTimeout(10000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Content-Type", "application/json");
+					conn.setRequestProperty("Prefer", "return=minimal");
+					OutputStream os = conn.getOutputStream();
+					os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+					os.flush();
+					os.close();
+					int code = conn.getResponseCode();
+					conn.disconnect();
+					if (code >= 200 && code < 300) {
+						MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onSuccess(); } });
+					} else {
+						MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onError("Gagal mengirim announcement"); } });
+					}
+				} catch (Exception e) {
+					MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onError("Gagal mengirim announcement"); } });
+				}
+			}
+		});
+	}
+
+	public static void editAnnouncementInSupabase(final String id, final String newMessage, final SupabasePostCallback callback) {
+		if (!isSupabaseConfigured() || id == null || id.trim().isEmpty()) return;
+		IO_EXEC.execute(new Runnable() {
+			@Override public void run() {
+				try {
+					String urlStr = supabaseBaseUrl() + "/rest/v1/announcements?id=eq." + URLEncoder.encode(id.trim(), "UTF-8");
+					HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+					conn.setRequestMethod("POST");
+					conn.setRequestProperty("X-HTTP-Method-Override", "PATCH");
+					conn.setDoOutput(true);
+					conn.setConnectTimeout(10000);
+					conn.setReadTimeout(10000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Content-Type", "application/json");
+					conn.setRequestProperty("Prefer", "return=minimal");
+					JSONObject body = new JSONObject();
+					body.put("message", newMessage != null ? newMessage : "");
+					OutputStream os = conn.getOutputStream();
+					os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+					os.flush();
+					os.close();
+					int code = conn.getResponseCode();
+					conn.disconnect();
+					if (code >= 200 && code < 300) {
+						MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onSuccess(); } });
+					} else {
+						MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onError("Gagal mengubah announcement"); } });
+					}
+				} catch (Exception e) {
+					MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onError("Gagal mengubah announcement"); } });
+				}
+			}
+		});
+	}
+
+	public static void deleteAnnouncementInSupabase(final String id, final SupabasePostCallback callback) {
+		if (!isSupabaseConfigured() || id == null || id.trim().isEmpty()) return;
+		IO_EXEC.execute(new Runnable() {
+			@Override public void run() {
+				try {
+					String urlStr = supabaseBaseUrl() + "/rest/v1/announcements?id=eq." + URLEncoder.encode(id.trim(), "UTF-8");
+					HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+					conn.setRequestMethod("DELETE");
+					conn.setConnectTimeout(10000);
+					conn.setReadTimeout(10000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					int code = conn.getResponseCode();
+					conn.disconnect();
+					if (code >= 200 && code < 300) {
+						MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onSuccess(); } });
+					} else {
+						MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onError("Gagal menghapus announcement"); } });
+					}
+				} catch (Exception e) {
+					MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onError("Gagal menghapus announcement"); } });
+				}
+			}
+		});
+	}
+
+	public static void fetchAnnouncementViewsFromSupabase(final SupabaseListCallback callback) {
+		if (!isSupabaseConfigured()) {
+			MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onSuccess(new ArrayList<HashMap<String, Object>>()); } });
+			return;
+		}
+		IO_EXEC.execute(new Runnable() {
+			@Override public void run() {
+				try {
+					HttpURLConnection conn = (HttpURLConnection) new URL(supabaseBaseUrl() + "/rest/v1/announcement_views?select=announcement_id,viewer_email").openConnection();
+					conn.setRequestMethod("GET");
+					conn.setConnectTimeout(10000);
+					conn.setReadTimeout(10000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					int code = conn.getResponseCode();
+					String raw = (code >= 200 && code < 300) ? readStream(conn.getInputStream()) : "";
+					conn.disconnect();
+					final ArrayList<HashMap<String, Object>> list = new ArrayList<>();
+					if (code >= 200 && code < 300 && !raw.isEmpty()) {
+						JSONArray arr = new JSONArray(raw);
+						for (int i = 0; i < arr.length(); i++) {
+							JSONObject o = arr.optJSONObject(i);
+							if (o == null) continue;
+							HashMap<String, Object> m = new HashMap<>();
+							m.put("announcement_id", o.optString("announcement_id", ""));
+							m.put("viewer_email", o.optString("viewer_email", ""));
+							list.add(m);
+						}
+					}
+					MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onSuccess(list); } });
+				} catch (Exception e) {
+					MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onSuccess(new ArrayList<HashMap<String, Object>>()); } });
+				}
+			}
+		});
+	}
+
+	public static void recordAnnouncementViewInSupabase(final String announcementId, final String viewerEmail) {
+		if (!isSupabaseConfigured() || announcementId == null || announcementId.trim().isEmpty()
+			|| viewerEmail == null || viewerEmail.trim().isEmpty()) return;
+		IO_EXEC.execute(new Runnable() {
+			@Override public void run() {
+				try {
+					HttpURLConnection conn = (HttpURLConnection) new URL(supabaseBaseUrl() + "/rest/v1/announcement_views?on_conflict=announcement_id,viewer_email").openConnection();
+					conn.setRequestMethod("POST");
+					conn.setDoOutput(true);
+					conn.setConnectTimeout(8000);
+					conn.setReadTimeout(8000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Content-Type", "application/json");
+					conn.setRequestProperty("Prefer", "resolution=ignore-duplicates,return=minimal");
+					JSONObject body = new JSONObject();
+					body.put("announcement_id", announcementId.trim());
+					body.put("viewer_email", viewerEmail.trim().toLowerCase(Locale.US));
+					OutputStream os = conn.getOutputStream();
+					os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+					os.flush();
+					os.close();
+					conn.getResponseCode();
+					conn.disconnect();
+				} catch (Exception ignored) {}
+			}
+		});
+	}
+
+	public static void fetchAnnouncementPollVotesFromSupabase(final SupabaseListCallback callback) {
+		if (!isSupabaseConfigured()) {
+			MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onSuccess(new ArrayList<HashMap<String, Object>>()); } });
+			return;
+		}
+		IO_EXEC.execute(new Runnable() {
+			@Override public void run() {
+				try {
+					HttpURLConnection conn = (HttpURLConnection) new URL(supabaseBaseUrl() + "/rest/v1/announcement_poll_votes?select=announcement_id,voter_email,option_index").openConnection();
+					conn.setRequestMethod("GET");
+					conn.setConnectTimeout(10000);
+					conn.setReadTimeout(10000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					int code = conn.getResponseCode();
+					String raw = (code >= 200 && code < 300) ? readStream(conn.getInputStream()) : "";
+					conn.disconnect();
+					final ArrayList<HashMap<String, Object>> list = new ArrayList<>();
+					if (code >= 200 && code < 300 && !raw.isEmpty()) {
+						JSONArray arr = new JSONArray(raw);
+						for (int i = 0; i < arr.length(); i++) {
+							JSONObject o = arr.optJSONObject(i);
+							if (o == null) continue;
+							HashMap<String, Object> m = new HashMap<>();
+							m.put("announcement_id", o.optString("announcement_id", ""));
+							m.put("voter_email", o.optString("voter_email", ""));
+							m.put("option_index", String.valueOf(o.optInt("option_index", -1)));
+							list.add(m);
+						}
+					}
+					MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onSuccess(list); } });
+				} catch (Exception e) {
+					MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onSuccess(new ArrayList<HashMap<String, Object>>()); } });
+				}
+			}
+		});
+	}
+
+	public static void upsertAnnouncementPollVoteInSupabase(
+		final String announcementId,
+		final String voterEmail,
+		final int optionIndex,
+		final SupabasePostCallback callback
+	) {
+		if (!isSupabaseConfigured() || announcementId == null || announcementId.trim().isEmpty()
+			|| voterEmail == null || voterEmail.trim().isEmpty()) return;
+		IO_EXEC.execute(new Runnable() {
+			@Override public void run() {
+				try {
+					HttpURLConnection conn = (HttpURLConnection) new URL(supabaseBaseUrl() + "/rest/v1/announcement_poll_votes?on_conflict=announcement_id,voter_email").openConnection();
+					conn.setRequestMethod("POST");
+					conn.setDoOutput(true);
+					conn.setConnectTimeout(10000);
+					conn.setReadTimeout(10000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Content-Type", "application/json");
+					conn.setRequestProperty("Prefer", "resolution=merge-duplicates,return=minimal");
+					JSONObject body = new JSONObject();
+					body.put("announcement_id", announcementId.trim());
+					body.put("voter_email", voterEmail.trim().toLowerCase(Locale.US));
+					body.put("option_index", optionIndex);
+					OutputStream os = conn.getOutputStream();
+					os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+					os.flush();
+					os.close();
+					int code = conn.getResponseCode();
+					conn.disconnect();
+					if (code >= 200 && code < 300) {
+						MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onSuccess(); } });
+					} else {
+						MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onError("Gagal menyimpan pilihan"); } });
+					}
+				} catch (Exception e) {
+					MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onError("Gagal menyimpan pilihan"); } });
+				}
+			}
+		});
+	}
 }

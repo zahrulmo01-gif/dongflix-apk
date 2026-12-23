@@ -50,9 +50,20 @@ public class PrivateChatActivity extends AppCompatActivity {
 	private static final String CACHE_PREFS = "dongflix_private_chat_cache";
 	private static final String BROADCAST_PEER = "__ADMIN_BROADCAST__";
 	private static final String LIVE_CHAT_PEER = "__LIVE_CHAT__";
+	private static final String ANNOUNCEMENT_PEER = "__ANNOUNCEMENT__";
 	private String liveChatLastPreview = "Ketuk untuk buka obrolan global";
 	private String liveChatLastIso = "";
 	private boolean liveChatLoaded = false;
+	private final ArrayList<HashMap<String, Object>> announcementMessages = new ArrayList<>();
+	private final HashMap<String, HashSet<String>> announcementViewsByMsg = new HashMap<>();
+	private final HashSet<String> announcementRecordedMine = new HashSet<>();
+	private final HashMap<String, HashMap<String, Integer>> announcementPollVotes = new HashMap<>();
+	private String announcementLastPreview = "Belum ada pengumuman";
+	private String announcementLastIso = "";
+	private boolean announcementLoaded = false;
+	private LinearLayout threadInputBar;
+	private TextView tvReadOnlyAnnouncementBar;
+	private TextView tvPollBtn;
 	private static final String ADMIN_EMAIL = "zahrulms01@gmail.com";
 	private static final int REQ_PICK_STICKER = 9412;
 
@@ -130,7 +141,11 @@ public class PrivateChatActivity extends AppCompatActivity {
 	private final Runnable pollRunnable = new Runnable() {
 		@Override public void run() {
 			if (!isFinishing() && !isDestroyed()) {
-				fetchMessagesFromNetwork(false);
+				if (ANNOUNCEMENT_PEER.equals(peerEmail)) {
+					loadAnnouncementsFromNetwork();
+				} else {
+					fetchMessagesFromNetwork(false);
+				}
 				pollHandler.postDelayed(this, 3500);
 			}
 		}
@@ -161,6 +176,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 		loadChatSettingsFromSupabase();
 		loadActiveStoryAuthors();
 		loadLiveChatPreview();
+		loadAnnouncementsFromNetwork();
 		fetchMessagesFromNetwork(true);
 		pollHandler.postDelayed(pollRunnable, 3500);
 	}
@@ -716,10 +732,30 @@ public class PrivateChatActivity extends AppCompatActivity {
 		threadContainer.addView(replyBar);
 
 		LinearLayout inputBar = new LinearLayout(this);
+		threadInputBar = inputBar;
 		inputBar.setOrientation(LinearLayout.HORIZONTAL);
 		inputBar.setGravity(Gravity.CENTER_VERTICAL);
 		inputBar.setBackgroundColor(Color.TRANSPARENT);
 		inputBar.setPadding((int) (12 * d), (int) (8 * d), (int) (12 * d), (int) (12 * d));
+
+		tvPollBtn = new TextView(this);
+		tvPollBtn.setText("Pol");
+		tvPollBtn.setTextColor(Color.WHITE);
+		tvPollBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tvPollBtn.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+		tvPollBtn.setGravity(Gravity.CENTER);
+		LinearLayout.LayoutParams polLp = new LinearLayout.LayoutParams((int) (48 * d), (int) (48 * d));
+		polLp.rightMargin = (int) (8 * d);
+		tvPollBtn.setLayoutParams(polLp);
+		GradientDrawable polBg = new GradientDrawable();
+		polBg.setShape(GradientDrawable.OVAL);
+		polBg.setColor(Color.parseColor("#191D28"));
+		tvPollBtn.setBackground(polBg);
+		tvPollBtn.setVisibility(View.GONE);
+		tvPollBtn.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { showCreatePollDialog(); }
+		});
+		inputBar.addView(tvPollBtn);
 
 		LinearLayout pillBox = new LinearLayout(this);
 		pillBox.setOrientation(LinearLayout.HORIZONTAL);
@@ -822,6 +858,17 @@ public class PrivateChatActivity extends AppCompatActivity {
 		root.getViewTreeObserver().addOnGlobalLayoutListener(keyboardLayoutListener);
 		threadContainer.addView(inputBar);
 
+		tvReadOnlyAnnouncementBar = new TextView(this);
+		tvReadOnlyAnnouncementBar.setText("Hanya admin yang dapat mengirim pesan");
+		tvReadOnlyAnnouncementBar.setTextColor(Color.parseColor("#94A3B8"));
+		tvReadOnlyAnnouncementBar.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		tvReadOnlyAnnouncementBar.setTypeface(FontHelper.getMedium(this), Typeface.NORMAL);
+		tvReadOnlyAnnouncementBar.setGravity(Gravity.CENTER);
+		tvReadOnlyAnnouncementBar.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (16 * d));
+		tvReadOnlyAnnouncementBar.setBackgroundColor(Color.parseColor("#0E1118"));
+		tvReadOnlyAnnouncementBar.setVisibility(View.GONE);
+		threadContainer.addView(tvReadOnlyAnnouncementBar);
+
 		stickerPanel = new DongflixStickerPanelHelper.StickerPanel(
 			this,
 			new DongflixStickerPanelHelper.OnStickerSelectedListener() {
@@ -893,9 +940,22 @@ public class PrivateChatActivity extends AppCompatActivity {
 				threadWrapper.setVisibility(View.VISIBLE);
 			}
 			updateThreadHeader();
-			renderThread();
-			markConversationReadIfNeeded();
-			attachPeerTypingListener();
+			boolean isAnn = ANNOUNCEMENT_PEER.equals(peerEmail);
+			boolean isAdm = ADMIN_EMAIL.equalsIgnoreCase(myEmail);
+			if (threadInputBar != null) threadInputBar.setVisibility((isAnn && !isAdm) ? View.GONE : View.VISIBLE);
+			if (tvReadOnlyAnnouncementBar != null) tvReadOnlyAnnouncementBar.setVisibility((isAnn && !isAdm) ? View.VISIBLE : View.GONE);
+			if (tvPollBtn != null) tvPollBtn.setVisibility((isAnn && isAdm) ? View.VISIBLE : View.GONE);
+			if (isAnn) {
+				hideTypingBubble();
+				detachPeerTypingListener();
+				loadAnnouncementsFromNetwork();
+				renderThread();
+				recordViewsForLoadedAnnouncements();
+			} else {
+				renderThread();
+				markConversationReadIfNeeded();
+				attachPeerTypingListener();
+			}
 		}
 	}
 
@@ -910,6 +970,22 @@ public class PrivateChatActivity extends AppCompatActivity {
 			if (threadAvatarRing != null) threadAvatarRing.setBackground(null);
 			return;
 		}
+		if (ANNOUNCEMENT_PEER.equals(peerEmail)) {
+			tvThreadName.setText("Announcement");
+			tvThreadName.setCompoundDrawables(null, null, null, null);
+			tvThreadSub.setText("Pengumuman resmi Dongflix");
+			ivThreadAvatar.setImageResource(R.drawable.ic_announcement);
+			ivThreadAvatar.setColorFilter(Color.parseColor("#38BDF8"), PorterDuff.Mode.SRC_IN);
+			ivThreadAvatar.setPadding((int) (8 * d), (int) (8 * d), (int) (8 * d), (int) (8 * d));
+			GradientDrawable abg = new GradientDrawable();
+			abg.setShape(GradientDrawable.OVAL);
+			abg.setColor(Color.parseColor("#1D2E40"));
+			ivThreadAvatar.setBackground(abg);
+			if (threadAvatarRing != null) threadAvatarRing.setBackground(null);
+			return;
+		}
+		ivThreadAvatar.setPadding(0, 0, 0, 0);
+		ivThreadAvatar.setBackground(null);
 		ivThreadAvatar.clearColorFilter();
 		String[] info = getCachedUser(peerEmail);
 		tvThreadName.setText(info[0]);
@@ -949,10 +1025,17 @@ public class PrivateChatActivity extends AppCompatActivity {
 			final String targetEditId = editingMessageId;
 			editingMessageId = "";
 			if (replyBar != null) replyBar.setVisibility(View.GONE);
-			FeedStorageConfig.editPrivateMessageInSupabase(targetEditId, raw, new FeedStorageConfig.SupabasePostCallback() {
-				@Override public void onSuccess() { fetchMessagesFromNetwork(false); }
-				@Override public void onError(String message) { DongflixToast.show(PrivateChatActivity.this, message); }
-			});
+			if (ANNOUNCEMENT_PEER.equals(peerEmail)) {
+				FeedStorageConfig.editAnnouncementInSupabase(targetEditId, raw, new FeedStorageConfig.SupabasePostCallback() {
+					@Override public void onSuccess() { loadAnnouncementsFromNetwork(); }
+					@Override public void onError(String message) { DongflixToast.show(PrivateChatActivity.this, message); }
+				});
+			} else {
+				FeedStorageConfig.editPrivateMessageInSupabase(targetEditId, raw, new FeedStorageConfig.SupabasePostCallback() {
+					@Override public void onSuccess() { fetchMessagesFromNetwork(false); }
+					@Override public void onError(String message) { DongflixToast.show(PrivateChatActivity.this, message); }
+				});
+			}
 			return;
 		}
 
@@ -960,6 +1043,15 @@ public class PrivateChatActivity extends AppCompatActivity {
 		activeReplyQuote = "";
 		if (replyBar != null) replyBar.setVisibility(View.GONE);
 		shouldForceScrollThread = true;
+
+		if (ANNOUNCEMENT_PEER.equals(peerEmail)) {
+			if (!ADMIN_EMAIL.equalsIgnoreCase(myEmail)) return;
+			FeedStorageConfig.createAnnouncementInSupabase(myEmail, txt, "", "text", "", "[]", new FeedStorageConfig.SupabasePostCallback() {
+				@Override public void onSuccess() { loadAnnouncementsFromNetwork(); }
+				@Override public void onError(String message) { DongflixToast.show(PrivateChatActivity.this, message); }
+			});
+			return;
+		}
 
 		if (BROADCAST_PEER.equals(peerEmail)) {
 			sendBroadcastToAllUsers(txt);
@@ -1107,9 +1199,12 @@ public class PrivateChatActivity extends AppCompatActivity {
 				if (lastMsg.isEmpty() && lastRef.startsWith("http")) lastMsg = "Stiker";
 				items.add(new String[]{peer, info[0], lastMsg, info[1], lastAt});
 			}
-			// Include Live Chat (Chat Global) in inbox list sorted chronologically by newest message
+			// Include Live Chat (Chat Global) and Announcement in inbox list sorted chronologically by newest message
 			if (!isInboxSearchOpen && !isViewingArchived && liveChatLoaded) {
 				items.add(new String[]{LIVE_CHAT_PEER, "Chat Global", liveChatLastPreview, "", liveChatLastIso});
+			}
+			if (!isInboxSearchOpen && !isViewingArchived && announcementLoaded) {
+				items.add(new String[]{ANNOUNCEMENT_PEER, "Announcement", announcementLastPreview, "", announcementLastIso});
 			}
 			// Pinned conversation stays at top; remaining conversations sorted newest-first
 			if (!isInboxSearchOpen) {
@@ -1295,6 +1390,39 @@ public class PrivateChatActivity extends AppCompatActivity {
 						t2.setTextColor(Color.parseColor("#94A3B8"));
 					}
 				}
+				if (ANNOUNCEMENT_PEER.equals(it[0])) {
+					t1.setText("Announcement");
+					t1.setCompoundDrawables(null, null, null, null);
+					t2.setText(it[2]);
+					t2.setTextColor(Color.parseColor("#94A3B8"));
+					t2.setVisibility(View.VISIBLE);
+					if (ivPin != null) ivPin.setVisibility(View.GONE);
+					if (tvUnread != null) tvUnread.setVisibility(View.GONE);
+					TextView tvAnnTime = holder.itemView.findViewWithTag("inbox_time");
+					if (tvAnnTime != null) {
+						String ts = it.length > 4 ? formatInboxTimestamp(it[4]) : "";
+						tvAnnTime.setText(ts);
+						tvAnnTime.setVisibility(ts.isEmpty() ? View.GONE : View.VISIBLE);
+					}
+					iv.setImageResource(R.drawable.ic_announcement);
+					iv.setColorFilter(Color.parseColor("#38BDF8"), PorterDuff.Mode.SRC_IN);
+					iv.setPadding((int) (13 * d), (int) (13 * d), (int) (13 * d), (int) (13 * d));
+					GradientDrawable annBg = new GradientDrawable();
+					annBg.setShape(GradientDrawable.OVAL);
+					annBg.setColor(Color.parseColor("#1D2E40"));
+					iv.setBackground(annBg);
+					if (avRing != null) { avRing.setBackground(null); avRing.setOnClickListener(null); }
+					holder.itemView.setBackgroundColor(Color.TRANSPARENT);
+					holder.itemView.setOnClickListener(new View.OnClickListener() {
+						@Override public void onClick(View v) {
+							if (!selectedInboxPeers.isEmpty()) return;
+							peerEmail = ANNOUNCEMENT_PEER;
+							updateModeVisibility();
+						}
+					});
+					holder.itemView.setOnLongClickListener(null);
+					return;
+				}
 				if (LIVE_CHAT_PEER.equals(it[0])) {
 					t1.setText("Chat Global");
 					t1.setCompoundDrawables(null, null, null, null);
@@ -1379,12 +1507,17 @@ public class PrivateChatActivity extends AppCompatActivity {
 		if (rvThread == null) return;
 		final float d = getResources().getDisplayMetrics().density;
 		threadMessages.clear();
-		for (int i = allMessages.size() - 1; i >= 0; i--) {
-			HashMap<String, Object> m = allMessages.get(i);
-			String s = safeStr(m, "sender_email", "").trim().toLowerCase(Locale.US);
-			String r = safeStr(m, "receiver_email", "").trim().toLowerCase(Locale.US);
-			if ((s.equals(myEmail) && r.equals(peerEmail)) || (s.equals(peerEmail) && r.equals(myEmail))) {
-				threadMessages.add(m);
+		final boolean isAnnThread = ANNOUNCEMENT_PEER.equals(peerEmail);
+		if (isAnnThread) {
+			threadMessages.addAll(announcementMessages);
+		} else {
+			for (int i = allMessages.size() - 1; i >= 0; i--) {
+				HashMap<String, Object> m = allMessages.get(i);
+				String s = safeStr(m, "sender_email", "").trim().toLowerCase(Locale.US);
+				String r = safeStr(m, "receiver_email", "").trim().toLowerCase(Locale.US);
+				if ((s.equals(myEmail) && r.equals(peerEmail)) || (s.equals(peerEmail) && r.equals(myEmail))) {
+					threadMessages.add(m);
+				}
 			}
 		}
 
@@ -1396,8 +1529,15 @@ public class PrivateChatActivity extends AppCompatActivity {
 				readOutCount++;
 			}
 		}
+		int totalAnnViews = 0;
+		int totalAnnVotes = 0;
+		if (isAnnThread) {
+			for (HashSet<String> vs : announcementViewsByMsg.values()) totalAnnViews += vs.size();
+			for (HashMap<String, Integer> pv : announcementPollVotes.values()) totalAnnVotes += pv.size();
+		}
 		StringBuilder sigBuilder = new StringBuilder();
-		sigBuilder.append(peerEmail).append('|').append(threadMessages.size()).append('|').append(readOutCount);
+		sigBuilder.append(peerEmail).append('|').append(threadMessages.size()).append('|').append(readOutCount)
+			.append('|').append(totalAnnViews).append('|').append(totalAnnVotes);
 		if (!threadMessages.isEmpty()) {
 			HashMap<String, Object> last = threadMessages.get(threadMessages.size() - 1);
 			sigBuilder.append('|').append(safeStr(last, "id", ""))
@@ -1494,6 +1634,13 @@ public class PrivateChatActivity extends AppCompatActivity {
 					shareCard.setVisibility(View.GONE);
 					bubbleCol.addView(shareCard);
 
+					LinearLayout pollBox = new LinearLayout(parent.getContext());
+					pollBox.setTag("poll_box");
+					pollBox.setOrientation(LinearLayout.VERTICAL);
+					pollBox.setVisibility(View.GONE);
+					pollBox.setLayoutParams(new LinearLayout.LayoutParams((int) (245 * d), ViewGroup.LayoutParams.WRAP_CONTENT));
+					bubbleCol.addView(pollBox);
+
 					TextView tvMsg = new TextView(parent.getContext());
 					tvMsg.setId(android.R.id.text1);
 					tvMsg.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -1509,6 +1656,26 @@ public class PrivateChatActivity extends AppCompatActivity {
 					tLp.topMargin = (int) (4 * d);
 					tLp.gravity = Gravity.END;
 					metaRow.setLayoutParams(tLp);
+
+					ImageView ivEye = new ImageView(parent.getContext());
+					ivEye.setTag("msg_eye");
+					LinearLayout.LayoutParams eyeLp = new LinearLayout.LayoutParams((int) (13 * d), (int) (13 * d));
+					eyeLp.rightMargin = (int) (3 * d);
+					ivEye.setLayoutParams(eyeLp);
+					ivEye.setImageResource(R.drawable.ic_watch_views);
+					ivEye.setColorFilter(Color.parseColor("#B3FFFFFF"), PorterDuff.Mode.SRC_IN);
+					ivEye.setVisibility(View.GONE);
+					metaRow.addView(ivEye);
+
+					TextView tvViewCount = new TextView(parent.getContext());
+					tvViewCount.setTag("msg_view_count");
+					tvViewCount.setTextColor(Color.parseColor("#B3FFFFFF"));
+					tvViewCount.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+					LinearLayout.LayoutParams vcLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+					vcLp.rightMargin = (int) (6 * d);
+					tvViewCount.setLayoutParams(vcLp);
+					tvViewCount.setVisibility(View.GONE);
+					metaRow.addView(tvViewCount);
 
 					TextView tvTime = new TextView(parent.getContext());
 					tvTime.setId(android.R.id.text2);
@@ -1555,23 +1722,42 @@ public class PrivateChatActivity extends AppCompatActivity {
 					ImageView ivSharePlay = row.findViewById(android.R.id.icon2);
 					TextView tvShareBadge = row.findViewById(android.R.id.summary);
 					TextView tvMsg = row.findViewById(android.R.id.text1);
+					LinearLayout pollBox = row.findViewWithTag("poll_box");
+					ImageView ivEye = row.findViewWithTag("msg_eye");
+					TextView tvViewCount = row.findViewWithTag("msg_view_count");
 					TextView tvTime = row.findViewById(android.R.id.text2);
 					ImageView ivTick = row.findViewWithTag("msg_tick");
 
-					if (isMine) {
+					final boolean isAnnMsg = ANNOUNCEMENT_PEER.equals(peerEmail);
+					if (isMine && !isAnnMsg) {
 						ivAv.setVisibility(View.GONE);
+					} else if (isAnnMsg) {
+						ivAv.setVisibility(View.VISIBLE);
+						ivAv.setImageResource(R.drawable.ic_announcement);
+						ivAv.setColorFilter(Color.parseColor("#38BDF8"), PorterDuff.Mode.SRC_IN);
+						ivAv.setPadding((int) (6 * d), (int) (6 * d), (int) (6 * d), (int) (6 * d));
+						GradientDrawable pAvBg = new GradientDrawable();
+						pAvBg.setShape(GradientDrawable.OVAL);
+						pAvBg.setColor(Color.parseColor("#1D2E40"));
+						ivAv.setBackground(pAvBg);
 					} else {
+						ivAv.clearColorFilter();
+						ivAv.setPadding(0, 0, 0, 0);
 						ivAv.setVisibility(View.VISIBLE);
 						String[] peerInfo = getCachedUser(peerEmail);
 						if (!peerInfo[1].isEmpty()) Glide.with(PrivateChatActivity.this).load(peerInfo[1]).circleCrop().into(ivAv);
 						else ivAv.setImageDrawable(createInitialsDrawable(peerInfo[0], d));
 					}
+					if (isAnnMsg) row.setGravity(Gravity.START);
 
 					GradientDrawable bg = new GradientDrawable();
 					bg.setColor(isMine ? accent : Color.parseColor("#1B2030"));
 					float r = 18 * d;
 					float tail = 4 * d;
-					if (isMine) {
+					if (isAnnMsg) {
+						bg.setColor(Color.parseColor("#1B2030"));
+						bg.setCornerRadii(new float[]{r, r, r, r, r, r, tail, tail});
+					} else if (isMine) {
 						bg.setCornerRadii(new float[]{r, r, r, r, tail, tail, r, r});
 						bg.setStroke((int) (1 * d), Color.parseColor("#33FFFFFF"));
 					} else {
@@ -1581,7 +1767,18 @@ public class PrivateChatActivity extends AppCompatActivity {
 
 					String rawMsg = safeStr(m, "message", "");
 					String storyRef = safeStr(m, "story_ref", "").trim();
-					if (rawMsg.isEmpty() && storyRef.startsWith("http")) {
+					String msgType = safeStr(m, "msg_type", "text");
+					if (pollBox != null) {
+						pollBox.removeAllViews();
+						pollBox.setVisibility(View.GONE);
+					}
+					if ("poll".equals(msgType) && pollBox != null) {
+						bubbleCol.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (8 * d));
+						shareCard.setVisibility(View.GONE);
+						tvMsg.setVisibility(View.GONE);
+						pollBox.setVisibility(View.VISIBLE);
+						bindPollIntoBox(pollBox, m, d, accent);
+					} else if (rawMsg.isEmpty() && storyRef.startsWith("http")) {
 						// Sticker message: render image directly without empty text bubble
 						bubbleCol.setBackground(null);
 						bubbleCol.setPadding(0, (int) (2 * d), 0, (int) (2 * d));
@@ -1659,13 +1856,27 @@ public class PrivateChatActivity extends AppCompatActivity {
 					tvMsg.setMaxWidth((int) (260 * d));
 					tvTime.setText(formatShortTime(curDate));
 
-					if (isMine) {
-						ivTick.setVisibility(View.VISIBLE);
-						boolean isSeen = "true".equalsIgnoreCase(safeStr(m, "is_read", ""))
-							|| "true".equalsIgnoreCase(safeStr(m, "seen", ""));
-						ivTick.setColorFilter(Color.parseColor(isSeen ? "#38BDF8" : "#CBD5E1"), PorterDuff.Mode.SRC_IN);
-					} else {
+					if (isAnnMsg) {
 						ivTick.setVisibility(View.GONE);
+						String msgId = safeStr(m, "id", "");
+						HashSet<String> viewers = announcementViewsByMsg.get(msgId);
+						int vc = viewers != null ? viewers.size() : 0;
+						if (ivEye != null) ivEye.setVisibility(View.VISIBLE);
+						if (tvViewCount != null) {
+							tvViewCount.setText(String.valueOf(vc));
+							tvViewCount.setVisibility(View.VISIBLE);
+						}
+					} else {
+						if (ivEye != null) ivEye.setVisibility(View.GONE);
+						if (tvViewCount != null) tvViewCount.setVisibility(View.GONE);
+						if (isMine) {
+							ivTick.setVisibility(View.VISIBLE);
+							boolean isSeen = "true".equalsIgnoreCase(safeStr(m, "is_read", ""))
+								|| "true".equalsIgnoreCase(safeStr(m, "seen", ""));
+							ivTick.setColorFilter(Color.parseColor(isSeen ? "#38BDF8" : "#CBD5E1"), PorterDuff.Mode.SRC_IN);
+						} else {
+							ivTick.setVisibility(View.GONE);
+						}
 					}
 
 					final int posIndex = pos;
@@ -2150,6 +2361,16 @@ public class PrivateChatActivity extends AppCompatActivity {
 		}
 		clearMessageSelection();
 		if (ids.isEmpty()) return;
+		if (ANNOUNCEMENT_PEER.equals(peerEmail)) {
+			if (!ADMIN_EMAIL.equalsIgnoreCase(myEmail)) return;
+			for (String id : ids) {
+				FeedStorageConfig.deleteAnnouncementInSupabase(id, new FeedStorageConfig.SupabasePostCallback() {
+					@Override public void onSuccess() { loadAnnouncementsFromNetwork(); }
+					@Override public void onError(String message) { DongflixToast.show(PrivateChatActivity.this, message); }
+				});
+			}
+			return;
+		}
 		for (String id : ids) {
 			FeedStorageConfig.deletePrivateMessageInSupabase(id, new FeedStorageConfig.SupabasePostCallback() {
 				@Override public void onSuccess() { fetchMessagesFromNetwork(false); }
@@ -2683,6 +2904,14 @@ public class PrivateChatActivity extends AppCompatActivity {
 	private void sendStickerMessage(final String url) {
 		if (peerEmail.isEmpty() || url == null || url.trim().isEmpty()) return;
 		shouldForceScrollThread = true;
+		if (ANNOUNCEMENT_PEER.equals(peerEmail)) {
+			if (!ADMIN_EMAIL.equalsIgnoreCase(myEmail)) return;
+			FeedStorageConfig.createAnnouncementInSupabase(myEmail, "", url, "sticker", "", "[]", new FeedStorageConfig.SupabasePostCallback() {
+				@Override public void onSuccess() { loadAnnouncementsFromNetwork(); }
+				@Override public void onError(String message) { DongflixToast.show(PrivateChatActivity.this, message); }
+			});
+			return;
+		}
 		HashMap<String, Object> optMsg = new HashMap<>();
 		optMsg.put("sender_email", myEmail);
 		optMsg.put("receiver_email", peerEmail);
@@ -2713,5 +2942,435 @@ public class PrivateChatActivity extends AppCompatActivity {
 		if (m == null) return fb;
 		Object v = m.get(key);
 		return v != null ? v.toString() : fb;
+	}
+
+	private void loadAnnouncementsFromNetwork() {
+		FeedStorageConfig.fetchAnnouncementsFromSupabase(new FeedStorageConfig.SupabaseListCallback() {
+			@Override public void onSuccess(ArrayList<HashMap<String, Object>> msgs) {
+				if (isFinishing() || isDestroyed()) return;
+				announcementLoaded = true;
+				announcementMessages.clear();
+				if (msgs != null) announcementMessages.addAll(msgs);
+				if (!announcementMessages.isEmpty()) {
+					HashMap<String, Object> last = announcementMessages.get(announcementMessages.size() - 1);
+					String t = safeStr(last, "msg_type", "text");
+					String body = safeStr(last, "message", "");
+					if ("poll".equals(t)) announcementLastPreview = "Pol: " + body;
+					else if ("sticker".equals(t) || (body.isEmpty() && safeStr(last, "story_ref", "").startsWith("http"))) announcementLastPreview = "Stiker";
+					else announcementLastPreview = body;
+					announcementLastIso = safeStr(last, "created_at", "");
+				} else {
+					announcementLastPreview = "Belum ada pengumuman";
+					announcementLastIso = "";
+				}
+				if (ANNOUNCEMENT_PEER.equals(peerEmail)) {
+					recordViewsForLoadedAnnouncements();
+					renderThread();
+				} else if (peerEmail.isEmpty()) {
+					renderInbox();
+				}
+			}
+			@Override public void onError(String message) {
+				if (isFinishing() || isDestroyed()) return;
+				announcementLoaded = true;
+				if (peerEmail.isEmpty()) renderInbox();
+			}
+		});
+		FeedStorageConfig.fetchAnnouncementViewsFromSupabase(new FeedStorageConfig.SupabaseListCallback() {
+			@Override public void onSuccess(ArrayList<HashMap<String, Object>> rows) {
+				if (isFinishing() || isDestroyed()) return;
+				announcementViewsByMsg.clear();
+				if (rows != null) {
+					for (HashMap<String, Object> r : rows) {
+						String aid = safeStr(r, "announcement_id", "").trim();
+						String ve = safeStr(r, "viewer_email", "").trim().toLowerCase(Locale.US);
+						if (aid.isEmpty() || ve.isEmpty()) continue;
+						HashSet<String> set = announcementViewsByMsg.get(aid);
+						if (set == null) {
+							set = new HashSet<>();
+							announcementViewsByMsg.put(aid, set);
+						}
+						set.add(ve);
+					}
+				}
+				if (ANNOUNCEMENT_PEER.equals(peerEmail)) renderThread();
+			}
+			@Override public void onError(String message) {}
+		});
+		FeedStorageConfig.fetchAnnouncementPollVotesFromSupabase(new FeedStorageConfig.SupabaseListCallback() {
+			@Override public void onSuccess(ArrayList<HashMap<String, Object>> rows) {
+				if (isFinishing() || isDestroyed()) return;
+				announcementPollVotes.clear();
+				if (rows != null) {
+					for (HashMap<String, Object> r : rows) {
+						String aid = safeStr(r, "announcement_id", "").trim();
+						String ve = safeStr(r, "voter_email", "").trim().toLowerCase(Locale.US);
+						int idx = -1;
+						try { idx = Integer.parseInt(safeStr(r, "option_index", "-1")); } catch (Exception ignored) {}
+						if (aid.isEmpty() || ve.isEmpty() || idx < 0) continue;
+						HashMap<String, Integer> map = announcementPollVotes.get(aid);
+						if (map == null) {
+							map = new HashMap<>();
+							announcementPollVotes.put(aid, map);
+						}
+						map.put(ve, idx);
+					}
+				}
+				if (ANNOUNCEMENT_PEER.equals(peerEmail)) renderThread();
+			}
+			@Override public void onError(String message) {}
+		});
+	}
+
+	private void recordViewsForLoadedAnnouncements() {
+		if (myEmail.isEmpty() || announcementMessages.isEmpty()) return;
+		for (HashMap<String, Object> m : announcementMessages) {
+			String aid = safeStr(m, "id", "").trim();
+			if (aid.isEmpty() || announcementRecordedMine.contains(aid)) continue;
+			announcementRecordedMine.add(aid);
+			HashSet<String> viewers = announcementViewsByMsg.get(aid);
+			if (viewers == null) {
+				viewers = new HashSet<>();
+				announcementViewsByMsg.put(aid, viewers);
+			}
+			if (!viewers.contains(myEmail)) {
+				viewers.add(myEmail);
+				FeedStorageConfig.recordAnnouncementViewInSupabase(aid, myEmail);
+			}
+		}
+	}
+
+	private void bindPollIntoBox(LinearLayout pollBox, HashMap<String, Object> m, final float d, final int accent) {
+		final String aid = safeStr(m, "id", "").trim();
+		String question = safeStr(m, "message", "");
+		String desc = safeStr(m, "poll_description", "").trim();
+		String optsRaw = safeStr(m, "poll_options", "[]");
+		ArrayList<String> options = new ArrayList<>();
+		try {
+			JSONArray arr = new JSONArray(optsRaw);
+			for (int i = 0; i < arr.length(); i++) {
+				String s = arr.optString(i, "").trim();
+				if (!s.isEmpty()) options.add(s);
+			}
+		} catch (Exception ignored) {}
+
+		TextView tvQ = new TextView(this);
+		tvQ.setText(question);
+		tvQ.setTextColor(Color.WHITE);
+		tvQ.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+		tvQ.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+		pollBox.addView(tvQ);
+
+		if (!desc.isEmpty()) {
+			TextView tvDesc = new TextView(this);
+			tvDesc.setText(desc);
+			tvDesc.setTextColor(Color.parseColor("#CBD5E1"));
+			tvDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+			LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			dlp.topMargin = (int) (3 * d);
+			tvDesc.setLayoutParams(dlp);
+			pollBox.addView(tvDesc);
+		}
+
+		HashMap<String, Integer> votesMap = announcementPollVotes.get(aid);
+		int[] counts = new int[options.size()];
+		int totalVotes = 0;
+		int myVote = -1;
+		if (votesMap != null) {
+			Integer mine = votesMap.get(myEmail);
+			if (mine != null) myVote = mine;
+			for (Integer v : votesMap.values()) {
+				if (v != null && v >= 0 && v < counts.length) {
+					counts[v]++;
+					totalVotes++;
+				}
+			}
+		}
+
+		for (int i = 0; i < options.size(); i++) {
+			final int optIdx = i;
+			final boolean isSelected = (myVote == i);
+			final int pct = totalVotes > 0 ? Math.round((counts[i] * 100f) / totalVotes) : 0;
+
+			FrameLayout optRow = new FrameLayout(this);
+			LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			olp.topMargin = (int) (7 * d);
+			optRow.setLayoutParams(olp);
+			GradientDrawable oBg = new GradientDrawable();
+			oBg.setColor(Color.parseColor("#111521"));
+			oBg.setCornerRadius(10 * d);
+			oBg.setStroke((int) (1 * d), isSelected ? accent : Color.parseColor("#2A3142"));
+			optRow.setBackground(oBg);
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) optRow.setClipToOutline(true);
+
+			if (myVote >= 0 && pct > 0) {
+				final View bar = new View(this);
+				bar.setBackgroundColor(Color.argb(isSelected ? 95 : 48, Color.red(accent), Color.green(accent), Color.blue(accent)));
+				optRow.addView(bar, new FrameLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START));
+				optRow.post(new Runnable() {
+					@Override public void run() {
+						ViewGroup.LayoutParams bp = bar.getLayoutParams();
+						bp.width = Math.max(1, (int) (optRow.getWidth() * (pct / 100f)));
+						bar.setLayoutParams(bp);
+					}
+				});
+			}
+
+			LinearLayout inner = new LinearLayout(this);
+			inner.setOrientation(LinearLayout.HORIZONTAL);
+			inner.setGravity(Gravity.CENTER_VERTICAL);
+			inner.setPadding((int) (11 * d), (int) (9 * d), (int) (11 * d), (int) (9 * d));
+
+			TextView tvOpt = new TextView(this);
+			tvOpt.setText((isSelected ? "✓ " : "") + options.get(i));
+			tvOpt.setTextColor(Color.WHITE);
+			tvOpt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+			tvOpt.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+			inner.addView(tvOpt);
+
+			if (myVote >= 0) {
+				TextView tvPct = new TextView(this);
+				tvPct.setText(pct + "%");
+				tvPct.setTextColor(isSelected ? Color.WHITE : Color.parseColor("#94A3B8"));
+				tvPct.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+				tvPct.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+				inner.addView(tvPct);
+			}
+			optRow.addView(inner);
+			optRow.setOnClickListener(new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					if (aid.isEmpty() || myEmail.isEmpty()) return;
+					HashMap<String, Integer> localMap = announcementPollVotes.get(aid);
+					if (localMap == null) {
+						localMap = new HashMap<>();
+						announcementPollVotes.put(aid, localMap);
+					}
+					localMap.put(myEmail, optIdx);
+					lastThreadSig = "";
+					renderThread();
+					FeedStorageConfig.upsertAnnouncementPollVoteInSupabase(aid, myEmail, optIdx, new FeedStorageConfig.SupabasePostCallback() {
+						@Override public void onSuccess() {}
+						@Override public void onError(String message) { DongflixToast.show(PrivateChatActivity.this, message); }
+					});
+				}
+			});
+			pollBox.addView(optRow);
+		}
+
+		TextView tvVotes = new TextView(this);
+		tvVotes.setText(totalVotes == 0 ? "Belum ada suara" : (totalVotes + " suara"));
+		tvVotes.setTextColor(Color.parseColor("#94A3B8"));
+		tvVotes.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+		LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		vlp.topMargin = (int) (7 * d);
+		tvVotes.setLayoutParams(vlp);
+		pollBox.addView(tvVotes);
+	}
+
+	private void showCreatePollDialog() {
+		if (!ADMIN_EMAIL.equalsIgnoreCase(myEmail)) return;
+		final float d = getResources().getDisplayMetrics().density;
+		final int accent = ThemeAccentHelper.getPrimaryColor(this);
+		final android.app.Dialog dlg = new android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
+		dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+
+		FrameLayout backdrop = new FrameLayout(this);
+		backdrop.setBackgroundColor(Color.parseColor("#99000000"));
+		backdrop.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); } });
+
+		LinearLayout sheet = new LinearLayout(this);
+		sheet.setOrientation(LinearLayout.VERTICAL);
+		sheet.setClickable(true);
+		GradientDrawable shBg = new GradientDrawable();
+		shBg.setColor(Color.parseColor("#181A20"));
+		shBg.setCornerRadii(new float[]{24 * d, 24 * d, 24 * d, 24 * d, 0, 0, 0, 0});
+		sheet.setBackground(shBg);
+		sheet.setPadding((int) (16 * d), (int) (10 * d), (int) (16 * d), (int) (20 * d));
+		FrameLayout.LayoutParams shLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+		backdrop.addView(sheet, shLp);
+
+		View handle = new View(this);
+		GradientDrawable hBg = new GradientDrawable();
+		hBg.setColor(Color.parseColor("#475569"));
+		hBg.setCornerRadius(999f);
+		handle.setBackground(hBg);
+		LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams((int) (36 * d), (int) (4 * d));
+		hLp.gravity = Gravity.CENTER_HORIZONTAL;
+		hLp.bottomMargin = (int) (12 * d);
+		sheet.addView(handle, hLp);
+
+		LinearLayout topBar = new LinearLayout(this);
+		topBar.setOrientation(LinearLayout.HORIZONTAL);
+		topBar.setGravity(Gravity.CENTER_VERTICAL);
+		TextView btnClose = new TextView(this);
+		btnClose.setText("✕");
+		btnClose.setTextColor(Color.WHITE);
+		btnClose.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+		btnClose.setGravity(Gravity.CENTER);
+		GradientDrawable cbBg = new GradientDrawable();
+		cbBg.setShape(GradientDrawable.OVAL);
+		cbBg.setColor(Color.parseColor("#2A2D36"));
+		btnClose.setBackground(cbBg);
+		btnClose.setLayoutParams(new LinearLayout.LayoutParams((int) (38 * d), (int) (38 * d)));
+		btnClose.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); } });
+		topBar.addView(btnClose);
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText("Pol Baru");
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
+		tvTitle.setTypeface(FontHelper.getBold(this), Typeface.NORMAL);
+		tvTitle.setGravity(Gravity.CENTER);
+		tvTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		topBar.addView(tvTitle);
+
+		TextView btnSend = new TextView(this);
+		btnSend.setText("Kirim");
+		btnSend.setTextColor(Color.WHITE);
+		btnSend.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		btnSend.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+		btnSend.setPadding((int) (16 * d), (int) (8 * d), (int) (16 * d), (int) (8 * d));
+		GradientDrawable sbBg = new GradientDrawable();
+		sbBg.setColor(accent);
+		sbBg.setCornerRadius(999f);
+		btnSend.setBackground(sbBg);
+		topBar.addView(btnSend);
+		sheet.addView(topBar);
+
+		android.widget.ScrollView sc = new android.widget.ScrollView(this);
+		LinearLayout.LayoutParams scLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		scLp.topMargin = (int) (16 * d);
+		LinearLayout form = new LinearLayout(this);
+		form.setOrientation(LinearLayout.VERTICAL);
+
+		TextView lblQ = new TextView(this);
+		lblQ.setText("PERTANYAAN");
+		lblQ.setTextColor(Color.parseColor("#94A3B8"));
+		lblQ.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+		lblQ.setPadding((int) (10 * d), 0, 0, (int) (6 * d));
+		form.addView(lblQ);
+
+		LinearLayout qCard = new LinearLayout(this);
+		qCard.setOrientation(LinearLayout.VERTICAL);
+		GradientDrawable cardBg = new GradientDrawable();
+		cardBg.setColor(Color.parseColor("#22252E"));
+		cardBg.setCornerRadius(16 * d);
+		qCard.setBackground(cardBg);
+
+		final EditText etQ = new EditText(this);
+		etQ.setHint("Buat Pertanyaan");
+		etQ.setHintTextColor(Color.parseColor("#64748B"));
+		etQ.setTextColor(Color.WHITE);
+		etQ.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+		etQ.setBackground(null);
+		etQ.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
+		qCard.addView(etQ);
+
+		View div = new View(this);
+		div.setBackgroundColor(Color.parseColor("#1FFFFFFF"));
+		qCard.addView(div, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) (0.7f * d))));
+
+		final EditText etDesc = new EditText(this);
+		etDesc.setHint("Tambah Deskripsi (opsional)");
+		etDesc.setHintTextColor(Color.parseColor("#64748B"));
+		etDesc.setTextColor(Color.WHITE);
+		etDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		etDesc.setBackground(null);
+		etDesc.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
+		qCard.addView(etDesc);
+		form.addView(qCard);
+
+		TextView lblOpt = new TextView(this);
+		lblOpt.setText("OPSI");
+		lblOpt.setTextColor(Color.parseColor("#94A3B8"));
+		lblOpt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+		lblOpt.setPadding((int) (10 * d), (int) (18 * d), 0, (int) (6 * d));
+		form.addView(lblOpt);
+
+		LinearLayout optCard = new LinearLayout(this);
+		optCard.setOrientation(LinearLayout.VERTICAL);
+		GradientDrawable optCardBg = new GradientDrawable();
+		optCardBg.setColor(Color.parseColor("#22252E"));
+		optCardBg.setCornerRadius(16 * d);
+		optCard.setBackground(optCardBg);
+
+		final LinearLayout optList = new LinearLayout(this);
+		optList.setOrientation(LinearLayout.VERTICAL);
+		optCard.addView(optList);
+
+		final ArrayList<EditText> optInputs = new ArrayList<>();
+		final TextView tvHint = new TextView(this);
+		tvHint.setTextColor(Color.parseColor("#94A3B8"));
+		tvHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		tvHint.setPadding((int) (10 * d), (int) (8 * d), 0, 0);
+
+		final Runnable addOptRow = new Runnable() {
+			@Override public void run() {
+				if (optInputs.size() >= 12) return;
+				if (!optInputs.isEmpty()) {
+					View dLine = new View(PrivateChatActivity.this);
+					dLine.setBackgroundColor(Color.parseColor("#1FFFFFFF"));
+					optList.addView(dLine, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) (0.7f * d))));
+				}
+				EditText et = new EditText(PrivateChatActivity.this);
+				et.setHint("Pilihan");
+				et.setHintTextColor(Color.parseColor("#64748B"));
+				et.setTextColor(Color.WHITE);
+				et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+				et.setBackground(null);
+				et.setSingleLine(true);
+				et.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
+				optInputs.add(et);
+				optList.addView(et);
+				int left = Math.max(0, 12 - optInputs.size());
+				tvHint.setText("Anda dapat tambah " + left + " opsi lagi.");
+			}
+		};
+		addOptRow.run();
+		addOptRow.run();
+
+		View addDiv = new View(this);
+		addDiv.setBackgroundColor(Color.parseColor("#1FFFFFFF"));
+		optCard.addView(addDiv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) (0.7f * d))));
+
+		TextView btnAddOpt = new TextView(this);
+		btnAddOpt.setText("+  Tambah Jawaban");
+		btnAddOpt.setTextColor(Color.parseColor("#94A3B8"));
+		btnAddOpt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+		btnAddOpt.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
+		btnAddOpt.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { addOptRow.run(); }
+		});
+		optCard.addView(btnAddOpt);
+		form.addView(optCard);
+		form.addView(tvHint);
+
+		sc.addView(form);
+		sheet.addView(sc, scLp);
+
+		btnSend.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				String q = etQ.getText() != null ? etQ.getText().toString().trim() : "";
+				String desc = etDesc.getText() != null ? etDesc.getText().toString().trim() : "";
+				JSONArray arr = new JSONArray();
+				for (EditText et : optInputs) {
+					String val = et.getText() != null ? et.getText().toString().trim() : "";
+					if (!val.isEmpty()) arr.put(val);
+				}
+				if (q.isEmpty()) { DongflixToast.show(PrivateChatActivity.this, "Isi pertanyaan dulu"); return; }
+				if (arr.length() < 2) { DongflixToast.show(PrivateChatActivity.this, "Minimal 2 pilihan jawaban"); return; }
+				dlg.dismiss();
+				shouldForceScrollThread = true;
+				FeedStorageConfig.createAnnouncementInSupabase(myEmail, q, "", "poll", desc, arr.toString(), new FeedStorageConfig.SupabasePostCallback() {
+					@Override public void onSuccess() { loadAnnouncementsFromNetwork(); }
+					@Override public void onError(String message) { DongflixToast.show(PrivateChatActivity.this, message); }
+				});
+			}
+		});
+
+		dlg.setContentView(backdrop);
+		dlg.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+		dlg.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+		dlg.show();
 	}
 }
