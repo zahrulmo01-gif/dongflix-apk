@@ -877,6 +877,26 @@ public class WatchActivity extends AppCompatActivity {
 			.getReference("views_total")
 			.child(currentSlug);
 
+		Calendar cal = Calendar.getInstance();
+		String todayStr = String.format(Locale.US, "%04d-%02d-%02d",
+			cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH));
+		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("views_daily")
+			.child(todayStr)
+			.child(currentSlug)
+			.runTransaction(new Transaction.Handler() {
+				@NonNull
+				@Override
+				public Transaction.Result doTransaction(@NonNull MutableData currentData) {
+					long curDaily = parseLongSafe(currentData.getValue(), 0L);
+					currentData.setValue(curDaily + 1L);
+					return Transaction.success(currentData);
+				}
+
+				@Override
+				public void onComplete(DatabaseError error, boolean committed, DataSnapshot currentData) {}
+			});
+
 		targetRef.runTransaction(new Transaction.Handler() {
 			@NonNull
 			@Override
