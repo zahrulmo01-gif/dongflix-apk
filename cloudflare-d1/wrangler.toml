@@ -1,0 +1,13 @@
+name = "dongflix-d1-api"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "donghu-91808"
+ADMIN_EMAILS = "zahrulms01@gmail.com"
+
+# Setelah buat D1 database di Cloudflare, ganti database_id di bawah ini
+[[d1_databases]]
+binding = "DB"
+database_name = "dongflix-db"
+database_id = "ee4e27ca-8f7b-4d5a-8c31-35c57745aa74"

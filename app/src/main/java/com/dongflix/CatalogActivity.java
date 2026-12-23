@@ -325,17 +325,18 @@ public class CatalogActivity extends AppCompatActivity {
 
 	private void attachFirebaseViewsListener() {
 		detachFirebaseViewsListener();
-		viewsTotalRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("views_total");
-		viewsTotalListener = new ValueEventListener() {
+		D1ApiClient.get("/stats/top?by=views&limit=200", false, new D1ApiClient.JsonCallback() {
 			@Override
-			public void onDataChange(@NonNull DataSnapshot snap) {
+			public void onSuccess(org.json.JSONObject res) {
 				if (isFinishing() || isDestroyed()) return;
 				viewsTotalMap.clear();
-				if (snap.exists()) {
-					for (DataSnapshot child : snap.getChildren()) {
-						if (child.getKey() != null) {
-							viewsTotalMap.put(child.getKey(), parseLongSafe(child.getValue()));
-						}
+				org.json.JSONArray items = res.optJSONArray("items");
+				if (items != null) {
+					for (int i = 0; i < items.length(); i++) {
+						org.json.JSONObject o = items.optJSONObject(i);
+						if (o == null) continue;
+						String slug = o.optString("slug", "").trim();
+						if (!slug.isEmpty()) viewsTotalMap.put(slug, o.optLong("viewsTotal", 0L));
 					}
 				}
 				if (!isCatalogLoading && !allDataList.isEmpty() && activeSortMode == SORT_POPULAR) {
@@ -344,9 +345,8 @@ public class CatalogActivity extends AppCompatActivity {
 			}
 
 			@Override
-			public void onCancelled(@NonNull DatabaseError error) {}
-		};
-		viewsTotalRef.addListenerForSingleValueEvent(viewsTotalListener);
+			public void onError(String message) {}
+		});
 	}
 
 	private void detachFirebaseViewsListener() {

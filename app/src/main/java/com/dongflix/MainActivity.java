@@ -5002,93 +5002,90 @@ public class MainActivity extends AppCompatActivity {
 			win.setLayout(Math.min((int) (360 * d), screenW - (int) (28 * d)), ViewGroup.LayoutParams.WRAP_CONTENT);
 		}
 		dialog.show();
-		String myKey = !currentUserKey.isEmpty() ? currentUserKey : currentUserEmail.trim().toLowerCase(Locale.US).replace(".", ",");
-		FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("user_comments").child(myKey)
-			.addListenerForSingleValueEvent(new ValueEventListener() {
-				@Override
-				public void onDataChange(@NonNull DataSnapshot snap) {
-					if (isFinishing() || isDestroyed()) return;
-					ArrayList<HashMap<String, String>> mine = new ArrayList<>();
-					if (snap.exists()) {
-						for (DataSnapshot itemSnap : snap.getChildren()) {
-							Object v = itemSnap.getValue();
-							if (v instanceof Map) {
-								Map<?, ?> m = (Map<?, ?>) v;
-								HashMap<String, String> entry = new HashMap<>();
-								entry.put("slug", m.get("slug") != null ? m.get("slug").toString().trim() : "");
-								entry.put("text", m.get("text") != null ? m.get("text").toString().trim() : "");
-								entry.put("stickerUrl", m.get("stickerUrl") != null ? m.get("stickerUrl").toString().trim() : "");
-								entry.put("ts", String.valueOf(parseLongSafe(m.get("timestamp"))));
-								mine.add(entry);
-							}
-						}
+		D1ApiClient.get("/user-comments", true, new D1ApiClient.JsonCallback() {
+			@Override
+			public void onSuccess(JSONObject res) {
+				if (isFinishing() || isDestroyed()) return;
+				ArrayList<HashMap<String, String>> mine = new ArrayList<>();
+				JSONArray items = res.optJSONArray("items");
+				if (items != null) {
+					for (int i = 0; i < items.length(); i++) {
+						JSONObject o = items.optJSONObject(i);
+						if (o == null) continue;
+						HashMap<String, String> entry = new HashMap<>();
+						entry.put("slug", o.optString("slug", "").trim());
+						entry.put("text", o.optString("text", "").trim());
+						entry.put("stickerUrl", o.optString("stickerUrl", "").trim());
+						entry.put("ts", String.valueOf(o.optLong("timestamp", 0L)));
+						mine.add(entry);
 					}
-					Collections.sort(mine, new Comparator<HashMap<String, String>>() {
+				}
+				Collections.sort(mine, new Comparator<HashMap<String, String>>() {
+					@Override
+					public int compare(HashMap<String, String> a, HashMap<String, String> b) {
+						return Long.compare(parseLongSafe(b.get("ts")), parseLongSafe(a.get("ts")));
+					}
+				});
+				tvStatus.setText(mine.isEmpty()
+					? "Kamu belum menulis komentar apa pun."
+					: "Total " + mine.size() + " komentar");
+				float density = getResources().getDisplayMetrics().density;
+				listBox.removeAllViews();
+				for (final HashMap<String, String> item : mine) {
+					LinearLayout row = new LinearLayout(MainActivity.this);
+					row.setOrientation(LinearLayout.VERTICAL);
+					row.setPadding((int) (12 * density), (int) (10 * density), (int) (12 * density), (int) (10 * density));
+					LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+						ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+					);
+					rLp.bottomMargin = (int) (8 * density);
+					row.setLayoutParams(rLp);
+					GradientDrawable rBg = new GradientDrawable();
+					rBg.setColor(Color.parseColor("#12151C"));
+					rBg.setCornerRadius(12 * density);
+					row.setBackground(rBg);
+					TextView tvSlug = new TextView(MainActivity.this);
+					tvSlug.setText(item.get("slug").replace("_", "-"));
+					tvSlug.setTextColor(Color.parseColor("#38BDF8"));
+					tvSlug.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+					tvSlug.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+					String bodyStr = item.get("text");
+					if (bodyStr == null || bodyStr.isEmpty()) {
+						bodyStr = !(item.get("stickerUrl") == null || item.get("stickerUrl").isEmpty())
+							? "[Stiker]" : "";
+					}
+					TextView tvBody = new TextView(MainActivity.this);
+					tvBody.setText(bodyStr);
+					tvBody.setTextColor(Color.WHITE);
+					tvBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+					tvBody.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+					LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
+						ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+					);
+					bLp.topMargin = (int) (3 * density);
+					tvBody.setLayoutParams(bLp);
+					row.addView(tvSlug);
+					row.addView(tvBody);
+					row.setOnClickListener(new View.OnClickListener() {
 						@Override
-						public int compare(HashMap<String, String> a, HashMap<String, String> b) {
-							return Long.compare(parseLongSafe(b.get("ts")), parseLongSafe(a.get("ts")));
+						public void onClick(View v) {
+							String target = item.get("slug");
+							if (target != null && !target.isEmpty()) {
+								dialog.dismiss();
+								openWatchBySlug(target);
+							}
 						}
 					});
-					tvStatus.setText(mine.isEmpty()
-						? "Kamu belum menulis komentar apa pun."
-						: "Total " + mine.size() + " komentar");
-					float density = getResources().getDisplayMetrics().density;
-					listBox.removeAllViews();
-					for (final HashMap<String, String> item : mine) {
-						LinearLayout row = new LinearLayout(MainActivity.this);
-						row.setOrientation(LinearLayout.VERTICAL);
-						row.setPadding((int) (12 * density), (int) (10 * density), (int) (12 * density), (int) (10 * density));
-						LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
-							ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-						);
-						rLp.bottomMargin = (int) (8 * density);
-						row.setLayoutParams(rLp);
-						GradientDrawable rBg = new GradientDrawable();
-						rBg.setColor(Color.parseColor("#12151C"));
-						rBg.setCornerRadius(12 * density);
-						row.setBackground(rBg);
-						TextView tvSlug = new TextView(MainActivity.this);
-						tvSlug.setText(item.get("slug").replace("_", "-"));
-						tvSlug.setTextColor(Color.parseColor("#38BDF8"));
-						tvSlug.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-						tvSlug.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-						String bodyStr = item.get("text");
-						if (bodyStr == null || bodyStr.isEmpty()) {
-							bodyStr = !(item.get("stickerUrl") == null || item.get("stickerUrl").isEmpty())
-								? "[Stiker]" : "";
-						}
-						TextView tvBody = new TextView(MainActivity.this);
-						tvBody.setText(bodyStr);
-						tvBody.setTextColor(Color.WHITE);
-						tvBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-						tvBody.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-						LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
-							ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-						);
-						bLp.topMargin = (int) (3 * density);
-						tvBody.setLayoutParams(bLp);
-						row.addView(tvSlug);
-						row.addView(tvBody);
-						row.setOnClickListener(new View.OnClickListener() {
-							@Override
-							public void onClick(View v) {
-								String target = item.get("slug");
-								if (target != null && !target.isEmpty()) {
-									dialog.dismiss();
-									openWatchBySlug(target);
-								}
-							}
-						});
-						listBox.addView(row);
-					}
+					listBox.addView(row);
 				}
-				@Override
-				public void onCancelled(@NonNull DatabaseError error) {
-					if (!isFinishing() && !isDestroyed()) {
-						tvStatus.setText("Gagal memuat komentar.");
-					}
+			}
+			@Override
+			public void onError(String message) {
+				if (!isFinishing() && !isDestroyed()) {
+					tvStatus.setText("Gagal memuat komentar.");
 				}
-			});
+			}
+		});
 	}
 
 	private View buildStatDivider(float d) {
@@ -6308,20 +6305,18 @@ public class MainActivity extends AppCompatActivity {
 		}
 
 		detachFirebasePopularityListeners();
-		DatabaseReference rootDb = FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference();
-		viewsTotalRef = rootDb.child("views_total");
-		viewsDailyTodayRef = rootDb.child("views_daily").child(todayStr);
-		mediaStatsRef = rootDb.child("likes_total");
-		viewsTotalListener = new ValueEventListener() {
+		D1ApiClient.get("/stats/top?by=views&limit=100", false, new D1ApiClient.JsonCallback() {
 			@Override
-			public void onDataChange(@NonNull DataSnapshot snap) {
+			public void onSuccess(JSONObject res) {
 				if (isFinishing() || isDestroyed()) return;
 				viewsTotalMap.clear();
-				if (snap.exists()) {
-					for (DataSnapshot child : snap.getChildren()) {
-						if (child.getKey() != null) {
-							viewsTotalMap.put(child.getKey(), parseLongSafe(child.getValue()));
-						}
+				JSONArray items = res.optJSONArray("items");
+				if (items != null) {
+					for (int i = 0; i < items.length(); i++) {
+						JSONObject o = items.optJSONObject(i);
+						if (o == null) continue;
+						String slug = o.optString("slug", "").trim();
+						if (!slug.isEmpty()) viewsTotalMap.put(slug, o.optLong("viewsTotal", 0L));
 					}
 				}
 				sCachedViewsTotal.clear();
@@ -6330,18 +6325,20 @@ public class MainActivity extends AppCompatActivity {
 				sPopularityCacheDate = todayStr;
 				sortAndRenderPopularSections();
 			}
-			@Override public void onCancelled(@NonNull DatabaseError error) {}
-		};
-		viewsDailyListener = new ValueEventListener() {
+			@Override public void onError(String message) {}
+		});
+		D1ApiClient.get("/views-daily?day=" + D1ApiClient.encode(todayStr), false, new D1ApiClient.JsonCallback() {
 			@Override
-			public void onDataChange(@NonNull DataSnapshot snap) {
+			public void onSuccess(JSONObject res) {
 				if (isFinishing() || isDestroyed()) return;
 				viewsDailyMap.clear();
-				if (snap.exists()) {
-					for (DataSnapshot child : snap.getChildren()) {
-						if (child.getKey() != null) {
-							viewsDailyMap.put(child.getKey(), parseLongSafe(child.getValue()));
-						}
+				JSONArray items = res.optJSONArray("items");
+				if (items != null) {
+					for (int i = 0; i < items.length(); i++) {
+						JSONObject o = items.optJSONObject(i);
+						if (o == null) continue;
+						String slug = o.optString("slug", "").trim();
+						if (!slug.isEmpty()) viewsDailyMap.put(slug, o.optLong("count", 0L));
 					}
 				}
 				sCachedViewsDaily.clear();
@@ -6350,19 +6347,21 @@ public class MainActivity extends AppCompatActivity {
 				sPopularityCacheDate = todayStr;
 				sortAndRenderPopularSections();
 			}
-			@Override public void onCancelled(@NonNull DatabaseError error) {}
-		};
-		mediaStatsListener = new ValueEventListener() {
+			@Override public void onError(String message) {}
+		});
+		D1ApiClient.get("/stats/top?by=likes&limit=100", false, new D1ApiClient.JsonCallback() {
 			@Override
-			public void onDataChange(@NonNull DataSnapshot snap) {
+			public void onSuccess(JSONObject res) {
 				if (isFinishing() || isDestroyed()) return;
 				likesTotalMap.clear();
-				if (snap.exists()) {
-					for (DataSnapshot child : snap.getChildren()) {
-						if (child.getKey() != null) {
-							long lc = parseLongSafe(child.getValue());
-							if (lc > 0L) likesTotalMap.put(child.getKey(), lc);
-						}
+				JSONArray items = res.optJSONArray("items");
+				if (items != null) {
+					for (int i = 0; i < items.length(); i++) {
+						JSONObject o = items.optJSONObject(i);
+						if (o == null) continue;
+						String slug = o.optString("slug", "").trim();
+						long lc = o.optLong("likes", 0L);
+						if (!slug.isEmpty() && lc > 0L) likesTotalMap.put(slug, lc);
 					}
 				}
 				sCachedLikes.clear();
@@ -6371,11 +6370,8 @@ public class MainActivity extends AppCompatActivity {
 				sPopularityCacheDate = todayStr;
 				sortAndRenderPopularSections();
 			}
-			@Override public void onCancelled(@NonNull DatabaseError error) {}
-		};
-		viewsTotalRef.addListenerForSingleValueEvent(viewsTotalListener);
-		viewsDailyTodayRef.addListenerForSingleValueEvent(viewsDailyListener);
-		mediaStatsRef.addListenerForSingleValueEvent(mediaStatsListener);
+			@Override public void onError(String message) {}
+		});
 	}
 
 	private void detachFirebasePopularityListeners() {
@@ -11492,28 +11488,22 @@ public class MainActivity extends AppCompatActivity {
 		sdlg.setContentView(root);
 		sdlg.show();
 
-		FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("stickers")
-			.limitToFirst(80)
-			.addListenerForSingleValueEvent(new ValueEventListener() {
-				@Override public void onDataChange(@NonNull DataSnapshot snapshot) {
-					stickerUrls.clear();
-					for (DataSnapshot ch : snapshot.getChildren()) {
-						String url = "";
-						if (ch.getValue() instanceof String) {
-							url = ch.getValue().toString().trim();
-						} else if (ch.child("url").getValue() != null) {
-							url = ch.child("url").getValue().toString().trim();
-						} else if (ch.child("imageUrl").getValue() != null) {
-							url = ch.child("imageUrl").getValue().toString().trim();
-						} else if (ch.child("stickerUrl").getValue() != null) {
-							url = ch.child("stickerUrl").getValue().toString().trim();
-						}
+		D1ApiClient.get("/stickers?limit=80", false, new D1ApiClient.JsonCallback() {
+			@Override public void onSuccess(org.json.JSONObject res) {
+				if (isFinishing() || isDestroyed()) return;
+				stickerUrls.clear();
+				org.json.JSONArray items = res.optJSONArray("items");
+				if (items != null) {
+					for (int i = 0; i < items.length(); i++) {
+						org.json.JSONObject o = items.optJSONObject(i);
+						String url = o != null ? o.optString("url", "").trim() : "";
 						if (!url.isEmpty()) stickerUrls.add(url);
 					}
-					if (rv.getAdapter() != null) rv.getAdapter().notifyDataSetChanged();
 				}
-				@Override public void onCancelled(@NonNull DatabaseError error) {}
-			});
+				if (rv.getAdapter() != null) rv.getAdapter().notifyDataSetChanged();
+			}
+			@Override public void onError(String message) {}
+		});
 	}
 
 	private String encodeOverlaysTag(FrameLayout overlayStage) {

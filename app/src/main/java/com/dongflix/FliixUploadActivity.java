@@ -1503,22 +1503,22 @@ public class FliixUploadActivity extends AppCompatActivity {
 		sdlg.setContentView(root);
 		sdlg.show();
 
-		FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("stickers").limitToFirst(80)
-			.addListenerForSingleValueEvent(new ValueEventListener() {
-				@Override public void onDataChange(@NonNull DataSnapshot snapshot) {
-					stickerUrls.clear();
-					for (DataSnapshot ch : snapshot.getChildren()) {
-						String url = "";
-						if (ch.getValue() instanceof String) url = ch.getValue().toString().trim();
-						else if (ch.child("url").getValue() != null) url = ch.child("url").getValue().toString().trim();
-						else if (ch.child("imageUrl").getValue() != null) url = ch.child("imageUrl").getValue().toString().trim();
-						else if (ch.child("stickerUrl").getValue() != null) url = ch.child("stickerUrl").getValue().toString().trim();
+		D1ApiClient.get("/stickers?limit=80", false, new D1ApiClient.JsonCallback() {
+			@Override public void onSuccess(org.json.JSONObject res) {
+				if (isFinishing() || isDestroyed()) return;
+				stickerUrls.clear();
+				org.json.JSONArray items = res.optJSONArray("items");
+				if (items != null) {
+					for (int i = 0; i < items.length(); i++) {
+						org.json.JSONObject o = items.optJSONObject(i);
+						String url = o != null ? o.optString("url", "").trim() : "";
 						if (!url.isEmpty()) stickerUrls.add(url);
 					}
-					if (rv.getAdapter() != null) rv.getAdapter().notifyDataSetChanged();
 				}
-				@Override public void onCancelled(@NonNull DatabaseError error) {}
-			});
+				if (rv.getAdapter() != null) rv.getAdapter().notifyDataSetChanged();
+			}
+			@Override public void onError(String message) {}
+		});
 	}
 
 	private void makeOverlayDraggable(final View v, final Runnable onTap) {

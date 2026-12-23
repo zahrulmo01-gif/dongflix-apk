@@ -867,37 +867,36 @@ public class DongflixStickerPanelHelper {
 				HashMap<String, Object> data = new HashMap<>();
 				final String uploader = getCurrentUserEmail();
 				final long nowTs = System.currentTimeMillis();
-				data.put("url", publicUrl);
-				data.put("name", name);
-				data.put("nameLower", name.toLowerCase(Locale.US));
-				data.put("tag", tag);
-				data.put("tagLower", tag.toLowerCase(Locale.US));
-				data.put("createdBy", uploader);
-				data.put("createdAt", nowTs);
-				com.google.firebase.database.DatabaseReference newRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-					.getReference("stickers")
-					.push();
-				final String newKey = newRef.getKey() != null ? newRef.getKey() : "";
-				newRef.setValue(data)
-					.addOnSuccessListener(new OnSuccessListener<Void>() {
-						@Override public void onSuccess(Void unused) {
+				try {
+					JSONObject body = new JSONObject();
+					body.put("url", publicUrl);
+					body.put("name", name);
+					body.put("tag", tag);
+					D1ApiClient.post("/stickers", body, true, new D1ApiClient.JsonCallback() {
+						@Override public void onSuccess(JSONObject res) {
+							String newKey = res.optString("id", String.valueOf(nowTs));
+							long createdAt = res.optLong("createdAt", nowTs);
 							dlg.dismiss();
 							DongflixToast.show(activity, "Stiker berhasil dibuat");
 							if (activePendingPanel != null) {
-								activePendingPanel.addCreatedSticker(new StickerItem(newKey, publicUrl, name, tag, uploader, nowTs));
+								activePendingPanel.addCreatedSticker(new StickerItem(newKey, publicUrl, name, tag, uploader, createdAt));
 							} else if (onCreated != null) {
 								onCreated.onCreated(publicUrl, name, tag);
 							}
 						}
-					})
-					.addOnFailureListener(new OnFailureListener() {
-						@Override public void onFailure(@NonNull Exception e) {
+						@Override public void onError(String message) {
 							uploading[0] = false;
 							btnCreate.setText("Buat stiker");
 							btnCreate.setAlpha(1f);
-							DongflixToast.show(activity, "Gagal menyimpan ke Firebase");
+							DongflixToast.show(activity, "Gagal menyimpan stiker");
 						}
 					});
+				} catch (Exception e) {
+					uploading[0] = false;
+					btnCreate.setText("Buat stiker");
+					btnCreate.setAlpha(1f);
+					DongflixToast.show(activity, "Gagal menyimpan stiker");
+				}
 			}
 			@Override public void onError(String message) {
 				uploading[0] = false;
@@ -1170,47 +1169,44 @@ public class DongflixStickerPanelHelper {
 		}
 
 		public void loadFromFirebase() {
-			FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("stickers")
-				.addListenerForSingleValueEvent(new ValueEventListener() {
-					@Override
-					public void onDataChange(@NonNull DataSnapshot snap) {
-						if (activity.isFinishing() || activity.isDestroyed()) return;
-						loadedItems.clear();
-						LinkedHashSet<String> tagSet = new LinkedHashSet<>();
-						tagSet.add("Semua");
-						tagSet.addAll(Arrays.asList(DEFAULT_TAGS));
-						for (DataSnapshot ch : snap.getChildren()) {
-							String key = ch.getKey() != null ? ch.getKey() : "";
-							String url = ch.child("url").getValue() != null ? ch.child("url").getValue().toString().trim()
-								: (ch.getValue() != null ? ch.getValue().toString().trim() : "");
-							String name = ch.child("name").getValue() != null ? ch.child("name").getValue().toString().trim() : "";
-							String tag = ch.child("tag").getValue() != null ? ch.child("tag").getValue().toString().trim() : "";
-							String createdBy = ch.child("createdBy").getValue() != null ? ch.child("createdBy").getValue().toString().trim() : "";
-							long createdAt = 0L;
-							Object tsObj = ch.child("createdAt").getValue();
-							if (tsObj instanceof Number) createdAt = ((Number) tsObj).longValue();
-							else if (tsObj != null) {
-								try { createdAt = Long.parseLong(tsObj.toString()); } catch (Exception ignored) {}
-							}
+			D1ApiClient.get("/stickers?limit=250", false, new D1ApiClient.JsonCallback() {
+				@Override
+				public void onSuccess(JSONObject res) {
+					if (activity.isFinishing() || activity.isDestroyed()) return;
+					loadedItems.clear();
+					LinkedHashSet<String> tagSet = new LinkedHashSet<>();
+					tagSet.add("Semua");
+					tagSet.addAll(Arrays.asList(DEFAULT_TAGS));
+					JSONArray items = res.optJSONArray("items");
+					if (items != null) {
+						for (int i = 0; i < items.length(); i++) {
+							JSONObject o = items.optJSONObject(i);
+							if (o == null) continue;
+							String key = o.optString("id", "").trim();
+							String url = o.optString("url", "").trim();
+							String name = o.optString("name", "").trim();
+							String tag = o.optString("tag", "").trim();
+							String createdBy = o.optString("createdBy", "").trim();
+							long createdAt = o.optLong("createdAt", 0L);
 							if (url.startsWith("http")) {
-								loadedItems.add(0, new StickerItem(key, url, name, tag, createdBy, createdAt));
+								loadedItems.add(new StickerItem(key, url, name, tag, createdBy, createdAt));
 								if (!tag.isEmpty()) tagSet.add(tag);
 							}
 						}
-						// Newest stickers always first
-						java.util.Collections.sort(loadedItems, new java.util.Comparator<StickerItem>() {
-							@Override public int compare(StickerItem a, StickerItem b) {
-								return Long.compare(b.createdAt, a.createdAt);
-							}
-						});
-						availableTags.clear();
-						availableTags.addAll(tagSet);
-						renderTagBar();
-						renderRecents();
-						renderSaved();
 					}
-					@Override public void onCancelled(@NonNull DatabaseError error) {}
-				});
+					java.util.Collections.sort(loadedItems, new java.util.Comparator<StickerItem>() {
+						@Override public int compare(StickerItem a, StickerItem b) {
+							return Long.compare(b.createdAt, a.createdAt);
+						}
+					});
+					availableTags.clear();
+					availableTags.addAll(tagSet);
+					renderTagBar();
+					renderRecents();
+					renderSaved();
+				}
+				@Override public void onError(String message) {}
+			});
 		}
 
 		private void renderTagBar() {
@@ -1370,29 +1366,23 @@ public class DongflixStickerPanelHelper {
 		private void deleteStickerFromFirebase(final StickerItem item) {
 			if (item == null || item.key.isEmpty()) return;
 			pendingDeleteKey = "";
-			FirebaseDatabase.getInstance(FIREBASE_DB_URL)
-				.getReference("stickers")
-				.child(item.key)
-				.removeValue()
-				.addOnSuccessListener(new OnSuccessListener<Void>() {
-					@Override public void onSuccess(Void unused) {
-						loadedItems.remove(item);
-						ArrayList<String> rec = loadRecentStickers(activity);
-						if (rec.remove(item.url)) {
-							JSONArray arr = new JSONArray();
-							for (String u : rec) arr.put(u);
-							activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_RECENTS, arr.toString()).apply();
-						}
-						renderRecents();
-						renderSaved();
-						DongflixToast.show(activity, "Stiker dihapus");
+			D1ApiClient.delete("/stickers/" + D1ApiClient.encode(item.key), true, new D1ApiClient.JsonCallback() {
+				@Override public void onSuccess(JSONObject res) {
+					loadedItems.remove(item);
+					ArrayList<String> rec = loadRecentStickers(activity);
+					if (rec.remove(item.url)) {
+						JSONArray arr = new JSONArray();
+						for (String u : rec) arr.put(u);
+						activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_RECENTS, arr.toString()).apply();
 					}
-				})
-				.addOnFailureListener(new OnFailureListener() {
-					@Override public void onFailure(@NonNull Exception e) {
-						DongflixToast.show(activity, "Gagal menghapus stiker");
-					}
-				});
+					renderRecents();
+					renderSaved();
+					DongflixToast.show(activity, "Stiker dihapus");
+				}
+				@Override public void onError(String message) {
+					DongflixToast.show(activity, "Gagal menghapus stiker");
+				}
+			});
 		}
 	}
 }
