@@ -624,7 +624,8 @@ public class MainActivity extends AppCompatActivity {
 		chkTextCol.addView(dStatus);
 
 		TextView dReward = new TextView(this);
-		dReward.setText("+100 EXP");
+		int displayDay = Math.min(7, weekStreakCount + 1);
+		dReward.setText("+" + getCheckinRewardForDay(displayDay) + " EXP");
 		dReward.setTextColor(Color.parseColor("#E2E8F0"));
 		dReward.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 		dReward.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
@@ -639,20 +640,19 @@ public class MainActivity extends AppCompatActivity {
 		dBtnClaim.setGravity(Gravity.CENTER_VERTICAL);
 		dBtnClaim.setPadding((int) (12 * d), (int) (8 * d), (int) (13 * d), (int) (8 * d));
 		GradientDrawable btnBg = new GradientDrawable();
-		btnBg.setColor(primary);
-		btnBg.setCornerRadius(999f);
+		btnBg.setColor(Color.parseColor("#F8FAFC"));
+		btnBg.setCornerRadius(10 * d);
 		dBtnClaim.setBackground(btnBg);
 
 		final ImageView dClaimIcon = new ImageView(this);
 		LinearLayout.LayoutParams ciLp = new LinearLayout.LayoutParams((int) (14 * d), (int) (14 * d));
 		ciLp.rightMargin = (int) (5 * d);
 		dClaimIcon.setLayoutParams(ciLp);
-		dClaimIcon.setImageResource(R.drawable.ic_gift);
-		dClaimIcon.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+		dClaimIcon.setImageDrawable(createCheckIconDrawable(Color.parseColor("#0B0C10")));
 
 		final TextView dClaimLabel = new TextView(this);
-		dClaimLabel.setText("KLAIM");
-		dClaimLabel.setTextColor(Color.WHITE);
+		dClaimLabel.setText("Klaim");
+		dClaimLabel.setTextColor(Color.parseColor("#0B0C10"));
 		dClaimLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
 		dClaimLabel.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		dBtnClaim.addView(dClaimIcon);
@@ -707,16 +707,25 @@ public class MainActivity extends AppCompatActivity {
 			icon.setLayoutParams(new FrameLayout.LayoutParams(icPx, icPx, Gravity.CENTER));
 			if (isClaimed) {
 				cBg.setColor(Color.parseColor("#38BDF8"));
-				icon.setImageResource(R.drawable.ic_check);
-				icon.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+				icon.setVisibility(View.VISIBLE);
+				icon.setImageDrawable(createCheckIconDrawable(Color.parseColor("#0B0C10")));
 			} else if (isToday) {
-				cBg.setColor(Color.parseColor("#1D2638"));
-				cBg.setStroke((int) (1.5f * d), Color.parseColor("#38BDF8"));
-				icon.setImageResource(R.drawable.ic_gift);
-				icon.setColorFilter(Color.parseColor("#38BDF8"), PorterDuff.Mode.SRC_IN);
+				cBg.setColor(Color.parseColor("#1E2430"));
+				cBg.setStroke(Math.max(2, (int) (1.5f * d)), Color.parseColor("#F8FAFC"));
+				icon.setVisibility(View.GONE);
+			} else if (i < todayIdx) {
+				cBg.setColor(Color.parseColor("#1A1F2A"));
+				icon.setVisibility(View.VISIBLE);
+				icon.setImageDrawable(createCrossIconDrawable(Color.parseColor("#64748B")));
+			} else if (i == 6) {
+				cBg.setColor(Color.parseColor("#1A1F2A"));
+				cBg.setStroke(1, Color.parseColor("#2A3242"));
+				icon.setVisibility(View.VISIBLE);
+				icon.setImageDrawable(createGiftIconDrawable(Color.parseColor("#94A3B8")));
 			} else {
-				cBg.setColor(Color.parseColor("#1A1F2B"));
-				cBg.setStroke(Math.max(1, (int) d), Color.parseColor("#24FFFFFF"));
+				cBg.setColor(Color.parseColor("#1A1F2A"));
+				cBg.setStroke(1, Color.parseColor("#222836"));
+				icon.setVisibility(View.GONE);
 			}
 			circle.setBackground(cBg);
 			circle.addView(icon);
@@ -782,14 +791,15 @@ public class MainActivity extends AppCompatActivity {
 				dBtnClaim.setScaleX(1f);
 				dBtnClaim.setScaleY(1f);
 				claimDailyCheckin();
-				dClaimLabel.setText("DIKLAIM");
-				dClaimIcon.setImageResource(R.drawable.ic_check);
+				dClaimLabel.setText("Diklaim");
+				dClaimLabel.setTextColor(Color.parseColor("#94A3B8"));
+				dClaimIcon.setImageDrawable(createCheckIconDrawable(Color.parseColor("#94A3B8")));
 				GradientDrawable doneBg = new GradientDrawable();
-				doneBg.setColor(Color.parseColor("#1F2937"));
-				doneBg.setCornerRadius(999f);
+				doneBg.setColor(Color.parseColor("#14FFFFFF"));
+				doneBg.setCornerRadius(10 * d);
 				dBtnClaim.setBackground(doneBg);
 				dBtnClaim.setEnabled(false);
-				dStatus.setText("Sudah cek-in hari ini");
+				dStatus.setText("Cek-in hari ini sudah diklaim");
 				int nextCount = Math.min(7, finalWeekStreakCount + 1);
 				dStreak.setText(nextCount + "/7");
 				dRing.setProgress(nextCount / 7f);
@@ -798,8 +808,8 @@ public class MainActivity extends AppCompatActivity {
 					claimedC.setShape(GradientDrawable.OVAL);
 					claimedC.setColor(Color.parseColor("#38BDF8"));
 					dCircles[finalTodayIdx].setBackground(claimedC);
-					dIcons[finalTodayIdx].setImageResource(R.drawable.ic_check);
-					dIcons[finalTodayIdx].setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+					dIcons[finalTodayIdx].setVisibility(View.VISIBLE);
+					dIcons[finalTodayIdx].setImageDrawable(createCheckIconDrawable(Color.parseColor("#0B0C10")));
 					dCircles[finalTodayIdx].animate().scaleX(1.3f).scaleY(1.3f).setDuration(180L)
 						.withEndAction(new Runnable() {
 							@Override public void run() {
