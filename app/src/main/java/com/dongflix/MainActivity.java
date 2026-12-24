@@ -1421,7 +1421,7 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void syncNavbarTabIcons(int activeIdx) {
-		int inactiveColor = Color.parseColor("#94A3B8");
+		int inactiveColor = Color.WHITE;
 
 		if (imgHome != null) {
 			boolean sel = (activeIdx == 0);
@@ -7387,8 +7387,8 @@ public class MainActivity extends AppCompatActivity {
 		View searchBlur = findViewById(R.id.search_blur_bg);
 
 		setupMatchingBlurView(topActionPillBlurBg, rootMain, 16f);
-		setupMatchingBlurView(navBlur, rootMain, 16f);
-		setupMatchingBlurView(searchBlur, rootMain, 16f);
+		setupMatchingBlurView(navBlur, rootMain, 24f);
+		setupMatchingBlurView(searchBlur, rootMain, 24f);
 		if (searchBlur instanceof BlurView) {
 			((BlurView) searchBlur).setBlurAutoUpdate(false);
 		}

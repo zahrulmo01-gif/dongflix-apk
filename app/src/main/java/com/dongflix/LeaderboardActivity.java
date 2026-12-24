@@ -819,6 +819,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 
 	private View buildRankRow(final LeaderboardEntry entry, int rank, float d, boolean isSelfFloating) {
 		final boolean showRowBanner = !isSelfFloating
+			&& !ThemeAccentHelper.isLiteModeEnabled(this)
 			&& entry.bannerUrl != null
 			&& !entry.bannerUrl.trim().isEmpty();
 

@@ -691,7 +691,7 @@ public class DongflixPlayerManager {
 				Drawable winBg = activity.getWindow().getDecorView().getBackground();
 				boolean useRenderEffect = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
 				BlurAlgorithm algo = useRenderEffect ? new RenderEffectBlur() : new RenderScriptBlur(activity);
-				float maxRadius = useRenderEffect ? 16f : 12f;
+				float maxRadius = useRenderEffect ? 25f : 20f;
 				blurView.setupWith(root, algo)
 					.setFrameClearDrawable(winBg)
 					.setBlurRadius(Math.max(4f, Math.min(maxRadius, radius)))
@@ -725,7 +725,7 @@ public class DongflixPlayerManager {
 		miniBlur.setLayoutParams(new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));
-		configureGlassBlur(activity, miniBlur, 18f);
+		configureGlassBlur(activity, miniBlur, 24f);
 		glassRoot.addView(miniBlur);
 
 		LinearLayout row = new LinearLayout(activity);

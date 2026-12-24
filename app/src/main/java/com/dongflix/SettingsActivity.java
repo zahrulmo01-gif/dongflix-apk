@@ -434,7 +434,7 @@ public class SettingsActivity extends AppCompatActivity {
 
 		int icBannerHide = R.drawable.ic_set_banner_hide;
 		boolean hideBanner = getPrefs().getBoolean(ThemeAccentHelper.KEY_HIDE_CHAT_BANNER, false);
-		appPrefsCard.addView(buildSwitchRowItem(
+		final LinearLayout bannerRow = buildSwitchRowItem(
 			icBannerHide,
 			"Sembunyikan Banner di Chat",
 			"Tampilkan pesan chat lebih ringkas tanpa banner",
@@ -447,7 +447,17 @@ public class SettingsActivity extends AppCompatActivity {
 					DongflixToast.show(SettingsActivity.this, isChecked ? "Banner di chat disembunyikan" : "Banner di chat ditampilkan");
 				}
 			}
-		));
+		);
+		final View bannerSwitch = bannerRow.getChildCount() > 0 ? bannerRow.getChildAt(bannerRow.getChildCount() - 1) : null;
+		boolean liteModeInit = ThemeAccentHelper.isLiteModeEnabled(this);
+		bannerRow.setAlpha(liteModeInit ? 0.4f : 1f);
+		bannerRow.setEnabled(!liteModeInit);
+		bannerRow.setClickable(!liteModeInit);
+		if (bannerSwitch != null) {
+			bannerSwitch.setEnabled(!liteModeInit);
+			bannerSwitch.setClickable(!liteModeInit);
+		}
+		appPrefsCard.addView(bannerRow);
 
 		appPrefsCard.addView(buildRowDivider(d));
 
@@ -481,6 +491,13 @@ public class SettingsActivity extends AppCompatActivity {
 				@Override
 				public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
 					getPrefs().edit().putBoolean(ThemeAccentHelper.KEY_LITE_MODE, isChecked).apply();
+					bannerRow.setAlpha(isChecked ? 0.4f : 1f);
+					bannerRow.setEnabled(!isChecked);
+					bannerRow.setClickable(!isChecked);
+					if (bannerSwitch != null) {
+						bannerSwitch.setEnabled(!isChecked);
+						bannerSwitch.setClickable(!isChecked);
+					}
 					DongflixToast.show(SettingsActivity.this, isChecked
 						? "Mode Lite aktif — buka ulang aplikasi untuk menerapkan"
 						: "Mode Lite nonaktif — buka ulang aplikasi untuk menerapkan");

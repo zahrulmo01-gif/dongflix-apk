@@ -2228,7 +2228,7 @@ public class ChatActivity extends AppCompatActivity {
 			boolean isEdited = Boolean.TRUE.equals(item.get("edited"));
 
 			String bannerUrl = "";
-			if (!ThemeAccentHelper.isHideChatBannerEnabled(this)) {
+			if (!ThemeAccentHelper.isHideChatBannerEnabled(this) && !ThemeAccentHelper.isLiteModeEnabled(this)) {
 				bannerUrl = isMine ? extractBannerUrl(myProf) : extractBannerUrl(liveProf);
 				if (bannerUrl.isEmpty()) {
 					bannerUrl = extractBannerUrl(liveProf != null ? liveProf : myProf);
