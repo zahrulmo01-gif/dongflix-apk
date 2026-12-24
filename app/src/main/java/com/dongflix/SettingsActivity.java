@@ -470,6 +470,26 @@ public class SettingsActivity extends AppCompatActivity {
 
 		appPrefsCard.addView(buildRowDivider(d));
 
+		boolean liteMode = ThemeAccentHelper.isLiteModeEnabled(this);
+		appPrefsCard.addView(buildSwitchRowItem(
+			R.drawable.ic_set_data_saver,
+			"Mode Lite",
+			"Matikan animasi & efek blur agar lebih ringan",
+			liteMode,
+			d,
+			new CompoundButton.OnCheckedChangeListener() {
+				@Override
+				public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+					getPrefs().edit().putBoolean(ThemeAccentHelper.KEY_LITE_MODE, isChecked).apply();
+					DongflixToast.show(SettingsActivity.this, isChecked
+						? "Mode Lite aktif — buka ulang aplikasi untuk menerapkan"
+						: "Mode Lite nonaktif — buka ulang aplikasi untuk menerapkan");
+				}
+			}
+		));
+
+		appPrefsCard.addView(buildRowDivider(d));
+
 		int icMiniPlayer = R.drawable.ic_set_mini_player;
 		boolean miniPlayerEnabled = getPrefs().getBoolean("mini_player_enabled", true);
 		appPrefsCard.addView(buildSwitchRowItem(

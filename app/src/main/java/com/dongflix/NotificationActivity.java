@@ -125,13 +125,18 @@ public class NotificationActivity extends AppCompatActivity {
 		});
 		blurView.setClipToOutline(true);
 
-		Drawable winBg = getWindow().getDecorView().getBackground();
-		boolean useRenderEffect = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
-		BlurAlgorithm algo = useRenderEffect ? new RenderEffectBlur() : new RenderScriptBlur(this);
-		blurView.setupWith(rootContainer, algo)
-			.setFrameClearDrawable(winBg)
-			.setBlurRadius(Math.min(useRenderEffect ? 16f : 12f, radius));
-		blurView.setOverlayColor(overlayColor);
+		if (ThemeAccentHelper.isLiteModeEnabled(this)) {
+			blurView.setBlurEnabled(false);
+			blurView.setBackgroundColor(overlayColor == 0 ? Color.parseColor("#E610131A") : overlayColor);
+		} else {
+			Drawable winBg = getWindow().getDecorView().getBackground();
+			boolean useRenderEffect = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
+			BlurAlgorithm algo = useRenderEffect ? new RenderEffectBlur() : new RenderScriptBlur(this);
+			blurView.setupWith(rootContainer, algo)
+				.setFrameClearDrawable(winBg)
+				.setBlurRadius(Math.min(useRenderEffect ? 16f : 12f, radius));
+			blurView.setOverlayColor(overlayColor);
+		}
 
 		if (strokeColor != Color.TRANSPARENT) {
 			GradientDrawable border = new GradientDrawable();

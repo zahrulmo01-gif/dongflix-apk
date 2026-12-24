@@ -53,7 +53,7 @@ public class ShimmerIconView extends AppCompatImageView {
 	}
 
 	private void updateShimmerState() {
-		if (isAttachedToWindow() && getVisibility() == VISIBLE) {
+		if (!ThemeAccentHelper.isLiteModeEnabled(getContext()) && isAttachedToWindow() && getVisibility() == VISIBLE) {
 			startShimmer();
 		} else {
 			stopShimmer();
@@ -90,7 +90,7 @@ public class ShimmerIconView extends AppCompatImageView {
 	protected void onDraw(Canvas canvas) {
 		int w = getWidth();
 		int h = getHeight();
-		if (w <= 0 || h <= 0 || getDrawable() == null) {
+		if (w <= 0 || h <= 0 || getDrawable() == null || ThemeAccentHelper.isLiteModeEnabled(getContext())) {
 			super.onDraw(canvas);
 			return;
 		}

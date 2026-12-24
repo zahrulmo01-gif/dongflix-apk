@@ -29,14 +29,16 @@ public class ChatGlobalBannerDrawable extends Drawable {
 	private final Path clip = new Path();
 	private final float d;
 	private final WeakReference<View> hostRef;
-	private float t = 0f;
+	private float t = 0.25f;
 	private long lastFrameMs = 0L;
 	private ValueAnimator anim;
 
 	public ChatGlobalBannerDrawable(View host, float density) {
 		this.hostRef = new WeakReference<>(host);
 		this.d = density;
-		startLoop();
+		if (host == null || !ThemeAccentHelper.isLiteModeEnabled(host.getContext())) {
+			startLoop();
+		}
 	}
 
 	private void startLoop() {

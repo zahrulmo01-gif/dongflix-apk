@@ -677,6 +677,11 @@ public class DongflixPlayerManager {
 	public static void configureGlassBlur(Activity activity, BlurView blurView, float radius) {
 		if (activity == null || blurView == null) return;
 		blurView.setVisibility(View.VISIBLE);
+		if (ThemeAccentHelper.isLiteModeEnabled(activity)) {
+			blurView.setBlurEnabled(false);
+			blurView.setBackgroundColor(Color.parseColor("#E610131A"));
+			return;
+		}
 		try {
 			ViewGroup root = activity.findViewById(R.id.root_main_container);
 			if (root == null && activity.getWindow().getDecorView() instanceof ViewGroup) {

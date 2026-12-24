@@ -1192,7 +1192,7 @@ public class MainActivity extends AppCompatActivity {
 			float d = getResources().getDisplayMetrics().density;
 			int trackW = navbarExpanded.getWidth();
 			float minTx = 0f;
-			float maxTx = Math.max(0f, trackW - liquidDragPill.getWidth() - (10 * d));
+			float maxTx = Math.max(0f, trackW - liquidDragPill.getWidth() - (12 * d));
 			switch (ev.getActionMasked()) {
 				case MotionEvent.ACTION_DOWN:
 					if (insideNav) {
@@ -6567,11 +6567,13 @@ public class MainActivity extends AppCompatActivity {
 			dotBg.setColor(Color.parseColor("#22C55E"));
 			dotBg.setStroke(Math.max(1, (int) (1.5f * d)), Color.parseColor("#111318"));
 			viewChatOnlineDot.setBackground(dotBg);
-			ObjectAnimator dotBlink = ObjectAnimator.ofFloat(viewChatOnlineDot, "alpha", 1f, 0.2f);
-			dotBlink.setDuration(750L);
-			dotBlink.setRepeatMode(ValueAnimator.REVERSE);
-			dotBlink.setRepeatCount(ValueAnimator.INFINITE);
-			dotBlink.start();
+			if (!ThemeAccentHelper.isLiteModeEnabled(this)) {
+				ObjectAnimator dotBlink = ObjectAnimator.ofFloat(viewChatOnlineDot, "alpha", 1f, 0.2f);
+				dotBlink.setDuration(750L);
+				dotBlink.setRepeatMode(ValueAnimator.REVERSE);
+				dotBlink.setRepeatCount(ValueAnimator.INFINITE);
+				dotBlink.start();
+			}
 		}
 		if (chatTickerAvatarWrap != null) {
 			if (imgChatTickerAvatar != null) imgChatTickerAvatar.setVisibility(View.GONE);
@@ -7129,10 +7131,10 @@ public class MainActivity extends AppCompatActivity {
 		if (liquidDragPill == null) {
 			liquidDragPill = new View(this);
 			GradientDrawable pillBg = new GradientDrawable();
-			pillBg.setColor(Color.parseColor("#40000000"));
+			pillBg.setColor(Color.parseColor("#66000000"));
 			pillBg.setCornerRadius(1000f);
 			liquidDragPill.setBackground(pillBg);
-			FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams((int) (54 * d), (int) (60 * d), Gravity.CENTER_VERTICAL | Gravity.START);
+			FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams((int) (66 * d), (int) (60 * d), Gravity.CENTER_VERTICAL | Gravity.START);
 			lp.leftMargin = (int) (6 * d);
 			liquidDragPill.setLayoutParams(lp);
 			navbarExpanded.addView(liquidDragPill, 1);
@@ -7163,16 +7165,24 @@ public class MainActivity extends AppCompatActivity {
 		float d = getResources().getDisplayMetrics().density;
 		int targetW = target.getWidth();
 		if (targetW <= 0 && navbarExpanded != null && navbarExpanded.getWidth() > 0) {
-			targetW = (navbarExpanded.getWidth() - (int) (12 * d)) / 5;
+			targetW = (navbarExpanded.getWidth() - (int) (24 * d)) / 5;
 		}
 		if (targetW <= 0) return;
-		int pillW = Math.max(targetW, (int) (54 * d));
+		int extraW = (int) (12 * d);
+		int innerW = (navbarExpanded != null && navbarExpanded.getWidth() > 0)
+			? Math.max(targetW, navbarExpanded.getWidth() - (int) (12 * d))
+			: (targetW + extraW);
+		int pillW = Math.min(innerW, Math.max(targetW, (int) (54 * d)) + extraW);
 		ViewGroup.LayoutParams lp = liquidDragPill.getLayoutParams();
 		if (lp.width != pillW) {
 			lp.width = pillW;
 			liquidDragPill.setLayoutParams(lp);
 		}
-		float tx = target.getLeft() > 0 ? Math.max(0f, target.getLeft() - (6 * d)) : (mapNavTabToSlot(idx) * targetW);
+		float rawTx = target.getLeft() > 0
+			? (target.getLeft() - (6 * d) - (extraW / 2f))
+			: (mapNavTabToSlot(idx) * targetW + (6 * d) - (extraW / 2f));
+		float maxTx = Math.max(0f, innerW - pillW);
+		float tx = Math.max(0f, Math.min(maxTx, rawTx));
 		liquidDragPill.animate().cancel();
 		if (animate) {
 			liquidDragPill.animate().translationX(tx).setInterpolator(new DecelerateInterpolator()).setDuration(180).start();

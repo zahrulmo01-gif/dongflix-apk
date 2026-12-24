@@ -1076,7 +1076,10 @@
 				android:id="@+id/navbar_tabs_row"
 				android:layout_width="match_parent"
 				android:layout_height="match_parent"
-				android:padding="6dp"
+				android:paddingLeft="12dp"
+				android:paddingRight="12dp"
+				android:paddingTop="6dp"
+				android:paddingBottom="6dp"
 				android:gravity="center_vertical"
 				android:orientation="horizontal">
 

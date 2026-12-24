@@ -153,6 +153,10 @@ public class RekapBannerView extends View {
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        if (ThemeAccentHelper.isLiteModeEnabled(getContext())) {
+            t = 0.25f;
+            return;
+        }
         anim = ValueAnimator.ofFloat(0f, 1f);
         anim.setDuration(3600);
         anim.setRepeatCount(ValueAnimator.INFINITE);

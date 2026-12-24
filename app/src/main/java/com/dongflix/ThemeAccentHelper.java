@@ -13,6 +13,7 @@ public final class ThemeAccentHelper {
     public static final String KEY_THEME = "app_theme";
     public static final String KEY_DEFAULT_QUALITY = "default_quality";
     public static final String KEY_HIDE_CHAT_BANNER = "hide_chat_banner";
+    public static final String KEY_LITE_MODE = "lite_mode";
 
     private ThemeAccentHelper() {
     }
@@ -51,5 +52,11 @@ public final class ThemeAccentHelper {
         if (ctx == null) return false;
         return ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(KEY_HIDE_CHAT_BANNER, false);
+    }
+
+    public static boolean isLiteModeEnabled(Context ctx) {
+        if (ctx == null) return false;
+        return ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_LITE_MODE, false);
     }
 }
