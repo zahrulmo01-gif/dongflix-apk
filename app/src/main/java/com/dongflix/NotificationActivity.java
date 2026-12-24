@@ -45,7 +45,9 @@ import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
+import eightbitlab.com.blurview.BlurAlgorithm;
 import eightbitlab.com.blurview.BlurView;
+import eightbitlab.com.blurview.RenderEffectBlur;
 import eightbitlab.com.blurview.RenderScriptBlur;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -124,9 +126,11 @@ public class NotificationActivity extends AppCompatActivity {
 		blurView.setClipToOutline(true);
 
 		Drawable winBg = getWindow().getDecorView().getBackground();
-		blurView.setupWith(rootContainer, new RenderScriptBlur(this))
+		boolean useRenderEffect = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
+		BlurAlgorithm algo = useRenderEffect ? new RenderEffectBlur() : new RenderScriptBlur(this);
+		blurView.setupWith(rootContainer, algo)
 			.setFrameClearDrawable(winBg)
-			.setBlurRadius(radius);
+			.setBlurRadius(Math.min(useRenderEffect ? 16f : 12f, radius));
 		blurView.setOverlayColor(overlayColor);
 
 		if (strokeColor != Color.TRANSPARENT) {

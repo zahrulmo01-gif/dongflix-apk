@@ -6567,11 +6567,6 @@ public class MainActivity extends AppCompatActivity {
 			dotBg.setColor(Color.parseColor("#22C55E"));
 			dotBg.setStroke(Math.max(1, (int) (1.5f * d)), Color.parseColor("#111318"));
 			viewChatOnlineDot.setBackground(dotBg);
-			ObjectAnimator dotBlink = ObjectAnimator.ofFloat(viewChatOnlineDot, "alpha", 1f, 0.2f);
-			dotBlink.setDuration(750L);
-			dotBlink.setRepeatMode(ValueAnimator.REVERSE);
-			dotBlink.setRepeatCount(ValueAnimator.INFINITE);
-			dotBlink.start();
 		}
 		if (chatTickerAvatarWrap != null) {
 			if (imgChatTickerAvatar != null) imgChatTickerAvatar.setVisibility(View.GONE);
@@ -7376,10 +7371,12 @@ public class MainActivity extends AppCompatActivity {
 		View compactBlur = findViewById(R.id.compact_home_blur_bg);
 		View searchBlur = findViewById(R.id.search_blur_bg);
 
-		setupMatchingBlurView(topActionPillBlurBg, rootMain, 18f);
-		setupMatchingBlurView(navBlur, rootMain, 18f);
-		setupMatchingBlurView(compactBlur, rootMain, 18f);
-		setupMatchingBlurView(searchBlur, rootMain, 18f);
+		setupMatchingBlurView(topActionPillBlurBg, rootMain, 16f);
+		setupMatchingBlurView(navBlur, rootMain, 16f);
+		setupMatchingBlurView(searchBlur, rootMain, 16f);
+		if (searchBlur instanceof BlurView) {
+			((BlurView) searchBlur).setBlurAutoUpdate(false);
+		}
 		applyGoogleSansRegularRecursive(rootMain);
 
 		applyGlassCapsuleStyle(topActionPill, 1000f);
@@ -7429,7 +7426,11 @@ public class MainActivity extends AppCompatActivity {
 			btnCompactHome.setVisibility(View.GONE);
 		}
 
+		View navBlurV = findViewById(R.id.navbar_blur_bg);
+		View searchBlurV = findViewById(R.id.search_blur_bg);
 		if (compact) {
+			if (navBlurV instanceof BlurView) ((BlurView) navBlurV).setBlurAutoUpdate(false);
+			if (searchBlurV instanceof BlurView) ((BlurView) searchBlurV).setBlurAutoUpdate(true);
 			if (navbarExpanded != null) {
 				navbarExpanded.animate().cancel();
 				navbarExpanded.setVisibility(View.GONE);
@@ -7450,6 +7451,8 @@ public class MainActivity extends AppCompatActivity {
 				btnCircleSearch.setVisibility(View.VISIBLE);
 			}
 		} else {
+			if (searchBlurV instanceof BlurView) ((BlurView) searchBlurV).setBlurAutoUpdate(false);
+			if (navBlurV instanceof BlurView) ((BlurView) navBlurV).setBlurAutoUpdate(true);
 			if (btnCircleSearch != null) {
 				btnCircleSearch.setVisibility(View.GONE);
 			}

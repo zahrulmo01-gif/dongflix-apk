@@ -34,7 +34,9 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
 import com.google.firebase.auth.FirebaseAuth;
+import eightbitlab.com.blurview.BlurAlgorithm;
 import eightbitlab.com.blurview.BlurView;
+import eightbitlab.com.blurview.RenderEffectBlur;
 import eightbitlab.com.blurview.RenderScriptBlur;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -682,9 +684,12 @@ public class DongflixPlayerManager {
 			}
 			if (root != null) {
 				Drawable winBg = activity.getWindow().getDecorView().getBackground();
-				blurView.setupWith(root, new RenderScriptBlur(activity))
+				boolean useRenderEffect = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
+				BlurAlgorithm algo = useRenderEffect ? new RenderEffectBlur() : new RenderScriptBlur(activity);
+				float maxRadius = useRenderEffect ? 16f : 12f;
+				blurView.setupWith(root, algo)
 					.setFrameClearDrawable(winBg)
-					.setBlurRadius(Math.max(4f, Math.min(25f, radius)))
+					.setBlurRadius(Math.max(4f, Math.min(maxRadius, radius)))
 					.setBlurEnabled(true);
 				blurView.setOverlayColor(Color.parseColor("#D910131A"));
 				return;
