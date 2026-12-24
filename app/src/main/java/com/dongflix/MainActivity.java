@@ -1421,7 +1421,6 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void syncNavbarTabIcons(int activeIdx) {
-		int activeColor = Color.WHITE;
 		int inactiveColor = Color.parseColor("#94A3B8");
 
 		if (imgHome != null) {
@@ -1430,7 +1429,8 @@ public class MainActivity extends AppCompatActivity {
 			imgHome.setAlpha(1f);
 			imgHome.setImageAlpha(255);
 			imgHome.setImageResource(sel ? R.drawable.ic_home_bold : R.drawable.ic_home);
-			imgHome.setColorFilter(sel ? activeColor : inactiveColor, PorterDuff.Mode.SRC_IN);
+			if (sel) imgHome.clearColorFilter();
+			else imgHome.setColorFilter(inactiveColor, PorterDuff.Mode.SRC_IN);
 		}
 		if (imgJelajahi != null) {
 			boolean sel = (activeIdx == 1);
@@ -1438,7 +1438,8 @@ public class MainActivity extends AppCompatActivity {
 			imgJelajahi.setAlpha(1f);
 			imgJelajahi.setImageAlpha(255);
 			imgJelajahi.setImageResource(sel ? R.drawable.ic_jelajahi_bold : R.drawable.ic_jelajahi);
-			imgJelajahi.setColorFilter(sel ? activeColor : inactiveColor, PorterDuff.Mode.SRC_IN);
+			if (sel) imgJelajahi.clearColorFilter();
+			else imgJelajahi.setColorFilter(inactiveColor, PorterDuff.Mode.SRC_IN);
 		}
 		if (imgFavorite != null) {
 			boolean sel = (activeIdx == 2);
@@ -1446,7 +1447,8 @@ public class MainActivity extends AppCompatActivity {
 			imgFavorite.setAlpha(1f);
 			imgFavorite.setImageAlpha(255);
 			imgFavorite.setImageResource(sel ? R.drawable.ic_pustaka_bold : R.drawable.ic_pustaka);
-			imgFavorite.setColorFilter(sel ? activeColor : inactiveColor, PorterDuff.Mode.SRC_IN);
+			if (sel) imgFavorite.clearColorFilter();
+			else imgFavorite.setColorFilter(inactiveColor, PorterDuff.Mode.SRC_IN);
 		}
 		if (imgSearch != null) {
 			boolean sel = (activeIdx == 4);
@@ -1454,7 +1456,8 @@ public class MainActivity extends AppCompatActivity {
 			imgSearch.setAlpha(1f);
 			imgSearch.setImageAlpha(255);
 			imgSearch.setImageResource(sel ? R.drawable.ic_feed_filled : R.drawable.ic_feed);
-			imgSearch.setColorFilter(sel ? activeColor : inactiveColor, PorterDuff.Mode.SRC_IN);
+			if (sel) imgSearch.clearColorFilter();
+			else imgSearch.setColorFilter(inactiveColor, PorterDuff.Mode.SRC_IN);
 		}
 		syncNavbarProfileIcon();
 	}
@@ -7118,8 +7121,8 @@ public class MainActivity extends AppCompatActivity {
 		if (liquidDragPill == null) {
 			liquidDragPill = new View(this);
 			GradientDrawable pillBg = new GradientDrawable();
-			pillBg.setColor(Color.parseColor("#26FFFFFF"));
-			pillBg.setCornerRadius(100f);
+			pillBg.setColor(Color.parseColor("#B3000000"));
+			pillBg.setCornerRadius(1000f);
 			liquidDragPill.setBackground(pillBg);
 			FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams((int) (54 * d), (int) (60 * d), Gravity.CENTER_VERTICAL | Gravity.START);
 			lp.leftMargin = (int) (6 * d);

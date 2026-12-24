@@ -6,8 +6,21 @@
   <group
       android:pivotX="12"
       android:pivotY="12"
-      android:scaleX="1.08"
-      android:scaleY="1.08">
+      android:scaleX="0.95"
+      android:scaleY="0.95"
+      android:translateX="1.2"
+      android:translateY="1.2">
+    <path
+        android:fillColor="#3B82F6"
+        android:pathData="M12,22C17.5228,22 22,17.5228 22,12C22,6.47715 17.5228,2 12,2C6.47715,2 2,6.47715 2,12C2,17.5228 6.47715,22 12,22Z" />
+  </group>
+  <group
+      android:pivotX="12"
+      android:pivotY="12"
+      android:scaleX="0.95"
+      android:scaleY="0.95"
+      android:translateX="-1.2"
+      android:translateY="-1.2">
     <path
         android:fillColor="#FFFFFF"
         android:fillType="evenOdd"

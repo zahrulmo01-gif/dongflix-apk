@@ -1008,7 +1008,7 @@ public class ProfileActivity extends AppCompatActivity {
 			ivTabKoleksi = iv;
 			tvTabKoleksi = tv;
 		} else if (tabIndex == 1) {
-			iv.setImageResource(R.drawable.ic_feed_filled);
+			iv.setImageResource(R.drawable.ic_tab_fliix);
 			iv.setColorFilter(Color.parseColor("#64748B"), android.graphics.PorterDuff.Mode.SRC_IN);
 			tv.setText("Fliix");
 			tv.setVisibility(View.GONE);
