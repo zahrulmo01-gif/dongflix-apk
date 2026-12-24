@@ -1429,6 +1429,8 @@ public class MainActivity extends AppCompatActivity {
 			imgHome.setAlpha(1f);
 			imgHome.setImageAlpha(255);
 			imgHome.setImageResource(sel ? R.drawable.ic_home_bold : R.drawable.ic_home);
+			imgHome.setScaleX(sel ? 1.22f : 1f);
+			imgHome.setScaleY(sel ? 1.22f : 1f);
 			if (sel) imgHome.clearColorFilter();
 			else imgHome.setColorFilter(inactiveColor, PorterDuff.Mode.SRC_IN);
 		}
@@ -1438,6 +1440,8 @@ public class MainActivity extends AppCompatActivity {
 			imgJelajahi.setAlpha(1f);
 			imgJelajahi.setImageAlpha(255);
 			imgJelajahi.setImageResource(sel ? R.drawable.ic_jelajahi_bold : R.drawable.ic_jelajahi);
+			imgJelajahi.setScaleX(sel ? 1.22f : 1f);
+			imgJelajahi.setScaleY(sel ? 1.22f : 1f);
 			if (sel) imgJelajahi.clearColorFilter();
 			else imgJelajahi.setColorFilter(inactiveColor, PorterDuff.Mode.SRC_IN);
 		}
@@ -1447,6 +1451,8 @@ public class MainActivity extends AppCompatActivity {
 			imgFavorite.setAlpha(1f);
 			imgFavorite.setImageAlpha(255);
 			imgFavorite.setImageResource(sel ? R.drawable.ic_pustaka_bold : R.drawable.ic_pustaka);
+			imgFavorite.setScaleX(sel ? 1.22f : 1f);
+			imgFavorite.setScaleY(sel ? 1.22f : 1f);
 			if (sel) imgFavorite.clearColorFilter();
 			else imgFavorite.setColorFilter(inactiveColor, PorterDuff.Mode.SRC_IN);
 		}
@@ -1456,6 +1462,8 @@ public class MainActivity extends AppCompatActivity {
 			imgSearch.setAlpha(1f);
 			imgSearch.setImageAlpha(255);
 			imgSearch.setImageResource(sel ? R.drawable.ic_feed_filled : R.drawable.ic_feed);
+			imgSearch.setScaleX(sel ? 1.22f : 1f);
+			imgSearch.setScaleY(sel ? 1.22f : 1f);
 			if (sel) imgSearch.clearColorFilter();
 			else imgSearch.setColorFilter(inactiveColor, PorterDuff.Mode.SRC_IN);
 		}
@@ -7121,7 +7129,7 @@ public class MainActivity extends AppCompatActivity {
 		if (liquidDragPill == null) {
 			liquidDragPill = new View(this);
 			GradientDrawable pillBg = new GradientDrawable();
-			pillBg.setColor(Color.parseColor("#B3000000"));
+			pillBg.setColor(Color.parseColor("#73000000"));
 			pillBg.setCornerRadius(1000f);
 			liquidDragPill.setBackground(pillBg);
 			FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams((int) (54 * d), (int) (60 * d), Gravity.CENTER_VERTICAL | Gravity.START);
