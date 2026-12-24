@@ -6567,6 +6567,11 @@ public class MainActivity extends AppCompatActivity {
 			dotBg.setColor(Color.parseColor("#22C55E"));
 			dotBg.setStroke(Math.max(1, (int) (1.5f * d)), Color.parseColor("#111318"));
 			viewChatOnlineDot.setBackground(dotBg);
+			ObjectAnimator dotBlink = ObjectAnimator.ofFloat(viewChatOnlineDot, "alpha", 1f, 0.2f);
+			dotBlink.setDuration(750L);
+			dotBlink.setRepeatMode(ValueAnimator.REVERSE);
+			dotBlink.setRepeatCount(ValueAnimator.INFINITE);
+			dotBlink.start();
 		}
 		if (chatTickerAvatarWrap != null) {
 			if (imgChatTickerAvatar != null) imgChatTickerAvatar.setVisibility(View.GONE);
@@ -7124,7 +7129,7 @@ public class MainActivity extends AppCompatActivity {
 		if (liquidDragPill == null) {
 			liquidDragPill = new View(this);
 			GradientDrawable pillBg = new GradientDrawable();
-			pillBg.setColor(Color.parseColor("#73000000"));
+			pillBg.setColor(Color.parseColor("#40000000"));
 			pillBg.setCornerRadius(1000f);
 			liquidDragPill.setBackground(pillBg);
 			FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams((int) (54 * d), (int) (60 * d), Gravity.CENTER_VERTICAL | Gravity.START);
