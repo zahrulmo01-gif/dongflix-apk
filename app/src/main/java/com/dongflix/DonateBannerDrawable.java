@@ -31,6 +31,7 @@ public class DonateBannerDrawable extends Drawable {
 	private final float d;
 	private final WeakReference<View> hostRef;
 	private float t = 0f;
+	private long lastFrameMs = 0L;
 	private ValueAnimator anim;
 
 	public DonateBannerDrawable(View host, float density) {
@@ -46,6 +47,9 @@ public class DonateBannerDrawable extends Drawable {
 		anim.setInterpolator(new LinearInterpolator());
 		anim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
 			@Override public void onAnimationUpdate(ValueAnimator v) {
+				long now = android.os.SystemClock.uptimeMillis();
+				if (now - lastFrameMs < 33L) return;
+				lastFrameMs = now;
 				t = (float) v.getAnimatedValue();
 				View host = hostRef.get();
 				if (host == null) {

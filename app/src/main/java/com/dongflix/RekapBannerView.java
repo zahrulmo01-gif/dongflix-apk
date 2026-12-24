@@ -16,6 +16,7 @@ public class RekapBannerView extends View {
     private Typeface font = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     private ValueAnimator anim;
     private float t = 0f;
+    private long lastFrameMs = 0L;
 
     public RekapBannerView(Context c) { this(c, null); }
     public RekapBannerView(Context c, AttributeSet a) {
@@ -157,6 +158,9 @@ public class RekapBannerView extends View {
         anim.setRepeatCount(ValueAnimator.INFINITE);
         anim.setInterpolator(new LinearInterpolator());
         anim.addUpdateListener(v -> {
+            long now = android.os.SystemClock.uptimeMillis();
+            if (now - lastFrameMs < 33L) return;
+            lastFrameMs = now;
             t = (float) v.getAnimatedValue();
             if (isShown()) invalidate();
         });

@@ -25,6 +25,7 @@ public class ShimmerIconView extends AppCompatImageView {
 	private int lastWidth = -1;
 	private int lastHeight = -1;
 	private float shimmerPhase = 0f;
+	private long lastFrameMs = 0L;
 	private ValueAnimator shimmerAnimator;
 
 	public ShimmerIconView(Context context) {
@@ -68,6 +69,9 @@ public class ShimmerIconView extends AppCompatImageView {
 		shimmerAnimator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
 			@Override
 			public void onAnimationUpdate(ValueAnimator animation) {
+				long now = android.os.SystemClock.uptimeMillis();
+				if (now - lastFrameMs < 33L) return;
+				lastFrameMs = now;
 				shimmerPhase = (float) animation.getAnimatedValue();
 				invalidate();
 			}
