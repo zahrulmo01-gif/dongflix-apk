@@ -1440,8 +1440,8 @@ public class MainActivity extends AppCompatActivity {
 			imgJelajahi.setAlpha(1f);
 			imgJelajahi.setImageAlpha(255);
 			imgJelajahi.setImageResource(sel ? R.drawable.ic_jelajahi_bold : R.drawable.ic_jelajahi);
-			imgJelajahi.setScaleX(sel ? 1.22f : 1f);
-			imgJelajahi.setScaleY(sel ? 1.22f : 1f);
+			imgJelajahi.setScaleX(sel ? 1.28f : 1.06f);
+			imgJelajahi.setScaleY(sel ? 1.28f : 1.06f);
 			if (sel) imgJelajahi.clearColorFilter();
 			else imgJelajahi.setColorFilter(inactiveColor, PorterDuff.Mode.SRC_IN);
 		}
