@@ -75,6 +75,7 @@ public class UserBadgeView extends LinearLayout {
 	private final ImageView ivLevelIcon;
 	private final ShimmerTextView tvLevelBadge;
 	private final ShimmerIconView ivAdminCrown;
+	private final ShimmerIconView ivModerator;
 	private final ShimmerIconView ivVerifiedBlue;
 	private int currentLevel = 1;
 
@@ -103,6 +104,7 @@ public class UserBadgeView extends LinearLayout {
 		tvLevelBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
 		tvLevelBadge.setTypeface(null, Typeface.BOLD);
 		tvLevelBadge.setMaxLines(1);
+		tvLevelBadge.setIncludeFontPadding(false);
 		tvLevelBadge.setShimmerEnabled(false);
 
 		levelPill.addView(ivLevelIcon);
@@ -116,6 +118,14 @@ public class UserBadgeView extends LinearLayout {
 		ivAdminCrown.setImageResource(R.drawable.ic_crown_admin);
 		ivAdminCrown.setVisibility(GONE);
 
+		ivModerator = new ShimmerIconView(context);
+		int modPx = (int) (15.5f * d);
+		LayoutParams modLp = new LayoutParams(modPx, modPx);
+		modLp.leftMargin = (int) (4 * d);
+		ivModerator.setLayoutParams(modLp);
+		ivModerator.setImageResource(R.drawable.ic_moderator_badge);
+		ivModerator.setVisibility(GONE);
+
 		ivVerifiedBlue = new ShimmerIconView(context);
 		int verPx = (int) (15 * d);
 		LayoutParams verLp = new LayoutParams(verPx, verPx);
@@ -126,7 +136,49 @@ public class UserBadgeView extends LinearLayout {
 
 		addView(levelPill, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
 		addView(ivAdminCrown);
+		addView(ivModerator);
 		addView(ivVerifiedBlue);
+	}
+
+	public void setProfileBadgeStyle() {
+		float d = getContext().getResources().getDisplayMetrics().density;
+		levelPill.setPadding((int) (7.5f * d), (int) (2.6f * d), (int) (8.5f * d), (int) (2.6f * d));
+		int icPx = (int) (12.5f * d);
+		LayoutParams icLp = (LayoutParams) ivLevelIcon.getLayoutParams();
+		icLp.width = icPx;
+		icLp.height = icPx;
+		icLp.rightMargin = (int) (4 * d);
+		ivLevelIcon.setLayoutParams(icLp);
+		tvLevelBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+
+		int crownPx = (int) (19.5f * d);
+		LayoutParams crownLp = (LayoutParams) ivAdminCrown.getLayoutParams();
+		crownLp.width = crownPx;
+		crownLp.height = crownPx;
+		crownLp.leftMargin = (int) (6 * d);
+		ivAdminCrown.setLayoutParams(crownLp);
+
+		int modPx = (int) (19f * d);
+		LayoutParams modLp = (LayoutParams) ivModerator.getLayoutParams();
+		modLp.width = modPx;
+		modLp.height = modPx;
+		modLp.leftMargin = (int) (5 * d);
+		ivModerator.setLayoutParams(modLp);
+
+		int verPx = (int) (18.5f * d);
+		LayoutParams verLp = (LayoutParams) ivVerifiedBlue.getLayoutParams();
+		verLp.width = verPx;
+		verLp.height = verPx;
+		verLp.leftMargin = (int) (5 * d);
+		ivVerifiedBlue.setLayoutParams(verLp);
+	}
+
+	public void setBadgeClickListeners(OnClickListener levelClick, OnClickListener adminClick,
+									   OnClickListener moderatorClick, OnClickListener donaturClick) {
+		levelPill.setOnClickListener(levelClick);
+		ivAdminCrown.setOnClickListener(adminClick);
+		ivModerator.setOnClickListener(moderatorClick);
+		ivVerifiedBlue.setOnClickListener(donaturClick);
 	}
 
 	public static int computeLevelFromExp(long exp) {
@@ -147,7 +199,7 @@ public class UserBadgeView extends LinearLayout {
 	}
 
 	public void bindUserBadges(long exp, boolean isAdmin) {
-		bindUserBadges(exp, isAdmin, false);
+		bindUserBadges(exp, isAdmin, false, false);
 	}
 
 	public static int blendColor(int bg, int accent, float ratio) {
@@ -243,6 +295,10 @@ public class UserBadgeView extends LinearLayout {
 	}
 
 	public void bindUserBadges(long exp, boolean isAdmin, boolean isVerifiedDonatur) {
+		bindUserBadges(exp, isAdmin, isVerifiedDonatur, false);
+	}
+
+	public void bindUserBadges(long exp, boolean isAdmin, boolean isVerifiedDonatur, boolean isModerator) {
 		float d = getContext().getResources().getDisplayMetrics().density;
 		currentLevel = computeLevelFromExp(exp);
 		LevelTier tier = isAdmin ? LEVEL_TIERS[LEVEL_TIERS.length - 1] : getTierForLevel(currentLevel);
@@ -254,6 +310,7 @@ public class UserBadgeView extends LinearLayout {
 		levelPill.setBackground(createTierPillBackground(getContext(), tier, d, tier.shimmer));
 
 		ivAdminCrown.setVisibility(isAdmin ? VISIBLE : GONE);
+		ivModerator.setVisibility(isModerator ? VISIBLE : GONE);
 		ivVerifiedBlue.setVisibility(isVerifiedDonatur ? VISIBLE : GONE);
 	}
 

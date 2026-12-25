@@ -410,6 +410,7 @@ public class ProfileActivity extends AppCompatActivity {
 		tvName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18.5f);
 		tvName.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
 		tvName.setSingleLine(true);
+		tvName.setIncludeFontPadding(false);
 		tvName.setEllipsize(null);
 		tvName.setHorizontalFadingEdgeEnabled(true);
 		tvName.setFadingEdgeLength((int) (28 * d));
@@ -418,16 +419,38 @@ public class ProfileActivity extends AppCompatActivity {
 		nameRow.addView(tvName);
 
 		userBadgeView = new UserBadgeView(this);
+		userBadgeView.setProfileBadgeStyle();
 		LinearLayout.LayoutParams bvLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 		bvLp.leftMargin = (int) (8 * d);
+		bvLp.gravity = Gravity.CENTER_VERTICAL;
 		userBadgeView.setLayoutParams(bvLp);
 		userBadgeView.bindUserBadges(0L, false);
-		userBadgeView.setOnClickListener(new View.OnClickListener() {
-			@Override
-			public void onClick(View v) {
-				UserBadgeView.showLevelTiersDialog(ProfileActivity.this, userBadgeView.getCurrentLevel());
+		userBadgeView.setBadgeClickListeners(
+			new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					UserBadgeView.showLevelTiersDialog(ProfileActivity.this, userBadgeView.getCurrentLevel());
+				}
+			},
+			new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					DongflixToast.show(ProfileActivity.this, "Badge Admin");
+				}
+			},
+			new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					DongflixToast.show(ProfileActivity.this, "Badge Moderator");
+				}
+			},
+			new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					DongflixToast.show(ProfileActivity.this, "Badge Donatur");
+				}
 			}
-		});
+		);
 		nameRow.addView(userBadgeView);
 		nameRow.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
 			@Override
@@ -1840,11 +1863,12 @@ public class ProfileActivity extends AppCompatActivity {
 				targetShowDisukai = snapshot.child("showDisukai").getValue() == null
 					|| Boolean.TRUE.equals(snapshot.child("showDisukai").getValue(Boolean.class));
 				targetShowRiwayat = Boolean.TRUE.equals(snapshot.child("showRiwayat").getValue(Boolean.class));
+				boolean isModerator = "moderator".equalsIgnoreCase(status);
 				if (tvName != null) {
 					tvName.applyCustomNameColor(nameColor, isAdmin || isDonatur);
 				}
 				if (userBadgeView != null) {
-					userBadgeView.bindUserBadges(exp, isAdmin, isDonatur);
+					userBadgeView.bindUserBadges(exp, isAdmin, isDonatur, isModerator);
 				}
 
 				long fCount = parseLongVal(snapshot.child("followersCount").getValue());
