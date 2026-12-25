@@ -2380,6 +2380,7 @@ public class ChatActivity extends AppCompatActivity {
 				tvSender.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 				tvSender.setMaxLines(1);
 				styleText(tvSender);
+				tvSender.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
 
 				UserBadgeView badgeView = new UserBadgeView(this);
 				badgeView.bindUserBadges(exp, isMsgAdmin, isDonatur);

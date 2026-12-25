@@ -966,18 +966,12 @@ public class LeaderboardActivity extends AppCompatActivity {
 			metaRow.addView(tvRole);
 		}
 
-		UserBadgeView.LevelTier lvTier = isAdminRole
-			? UserBadgeView.LEVEL_TIERS[UserBadgeView.LEVEL_TIERS.length - 1]
-			: UserBadgeView.getTierForLevel(entry.level);
+		UserBadgeView.LevelTier lvTier = UserBadgeView.getTierForLevel(entry.level);
 		LinearLayout lvPill = new LinearLayout(this);
 		lvPill.setOrientation(LinearLayout.HORIZONTAL);
 		lvPill.setGravity(Gravity.CENTER_VERTICAL);
 		lvPill.setPadding((int) (6.5f * d), (int) (2 * d), (int) (8 * d), (int) (2 * d));
-		GradientDrawable lvBg = new GradientDrawable();
-		lvBg.setColor(lvTier.bgColor);
-		lvBg.setCornerRadius(999f);
-		lvBg.setStroke(Math.max(1, (int) (0.9f * d)), lvTier.strokeColor);
-		lvPill.setBackground(lvBg);
+		lvPill.setBackground(UserBadgeView.createTierPillBackground(this, lvTier, d, lvTier.shimmer));
 
 		ImageView ivLvIc = new ImageView(this);
 		int lvIcSz = (int) (11 * d);
@@ -988,11 +982,11 @@ public class LeaderboardActivity extends AppCompatActivity {
 		lvPill.addView(ivLvIc);
 
 		ShimmerTextView tvLv = new ShimmerTextView(this);
-		tvLv.setText(isAdminRole ? "Lv999+" : ("Lv. " + entry.level));
+		tvLv.setText("Lv. " + entry.level);
 		tvLv.setTextColor(lvTier.accentColor);
 		tvLv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
 		tvLv.setTypeface(getOutfitTypeface(), Typeface.BOLD);
-		tvLv.setShimmerEnabled(!ThemeAccentHelper.isLiteModeEnabled(this) && lvTier.shimmer);
+		tvLv.setShimmerEnabled(false);
 		lvPill.addView(tvLv);
 
 		LinearLayout.LayoutParams lvLp = new LinearLayout.LayoutParams(

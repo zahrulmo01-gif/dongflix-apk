@@ -150,37 +150,121 @@ public class UserBadgeView extends LinearLayout {
 		bindUserBadges(exp, isAdmin, false);
 	}
 
+	public static int blendColor(int bg, int accent, float ratio) {
+		float inv = 1f - ratio;
+		int r = Math.round(Color.red(bg) * inv + Color.red(accent) * ratio);
+		int g = Math.round(Color.green(bg) * inv + Color.green(accent) * ratio);
+		int b = Math.round(Color.blue(bg) * inv + Color.blue(accent) * ratio);
+		return Color.argb(255, Math.min(255, r), Math.min(255, g), Math.min(255, b));
+	}
+
+	public static Drawable createTierPillBackground(Context ctx, final LevelTier tier, final float d, boolean withShimmer) {
+		final int startColor = blendColor(tier.bgColor, tier.accentColor, 0.24f);
+		final int endColor = tier.bgColor;
+		final boolean animate = withShimmer && tier.shimmer && !ThemeAccentHelper.isLiteModeEnabled(ctx);
+		if (!animate) {
+			GradientDrawable bg = new GradientDrawable(
+				GradientDrawable.Orientation.LEFT_RIGHT,
+				new int[]{startColor, endColor}
+			);
+			bg.setCornerRadius(999f);
+			bg.setStroke(Math.max(1, (int) (0.9f * d)), tier.strokeColor);
+			return bg;
+		}
+		return new Drawable() {
+			private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+			private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+			private final Paint sheen = new Paint(Paint.ANTI_ALIAS_FLAG);
+			private final RectF box = new RectF();
+			private final Path clip = new Path();
+			private float lastW = -1f, lastH = -1f;
+			private android.graphics.LinearGradient bgGrad;
+			private float phase = 0f;
+			private long lastMs = 0L;
+			private final Runnable tick = new Runnable() {
+				@Override public void run() {
+					long now = android.os.SystemClock.uptimeMillis();
+					if (now - lastMs >= 33L) {
+						lastMs = now;
+						phase = (phase + 0.022f) % 1f;
+						invalidateSelf();
+					}
+					if (getCallback() instanceof View) {
+						View v = (View) getCallback();
+						if (v.isAttachedToWindow()) {
+							v.postDelayed(this, 33L);
+						}
+					}
+				}
+			};
+			private boolean started = false;
+
+			{
+				stroke.setStyle(Paint.Style.STROKE);
+				stroke.setStrokeWidth(Math.max(1f, 0.9f * d));
+				stroke.setColor(tier.strokeColor);
+			}
+
+			@Override
+			public void draw(@NonNull Canvas c) {
+				Rect b = getBounds();
+				float w = b.width();
+				float h = b.height();
+				if (w <= 0 || h <= 0) return;
+				if (!started && getCallback() instanceof View) {
+					started = true;
+					((View) getCallback()).postDelayed(tick, 33L);
+				}
+				float half = stroke.getStrokeWidth() / 2f;
+				box.set(b.left + half, b.top + half, b.right - half, b.bottom - half);
+				float r = box.height() / 2f;
+				if (w != lastW || h != lastH) {
+					lastW = w;
+					lastH = h;
+					bgGrad = new android.graphics.LinearGradient(
+						box.left, box.top, box.right, box.bottom,
+						new int[]{startColor, endColor}, null, android.graphics.Shader.TileMode.CLAMP
+					);
+				}
+				clip.reset();
+				clip.addRoundRect(box, r, r, Path.Direction.CW);
+				c.save();
+				c.clipPath(clip);
+				fill.setShader(bgGrad);
+				c.drawRect(box, fill);
+
+				// Subtle diagonal shimmer sweeping across the pill background itself
+				float sx = box.left - w * 0.6f + (w * 2.2f) * phase;
+				sheen.setShader(new android.graphics.LinearGradient(
+					sx, box.top, sx + w * 0.48f, box.bottom,
+					new int[]{0x00FFFFFF, 0x38FFFFFF, 0x00FFFFFF},
+					new float[]{0f, 0.5f, 1f},
+					android.graphics.Shader.TileMode.CLAMP
+				));
+				c.drawRect(box, sheen);
+				c.restore();
+
+				c.drawRoundRect(box, r, r, stroke);
+			}
+
+			@Override public void setAlpha(int alpha) { fill.setAlpha(alpha); stroke.setAlpha(alpha); }
+			@Override public void setColorFilter(ColorFilter cf) { fill.setColorFilter(cf); stroke.setColorFilter(cf); }
+			@Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+		};
+	}
+
 	public void bindUserBadges(long exp, boolean isAdmin, boolean isVerifiedDonatur) {
 		float d = getContext().getResources().getDisplayMetrics().density;
-		boolean lite = ThemeAccentHelper.isLiteModeEnabled(getContext());
+		currentLevel = computeLevelFromExp(exp);
+		LevelTier tier = getTierForLevel(currentLevel);
 
-		if (isAdmin) {
-			currentLevel = 999;
-			LevelTier abs = LEVEL_TIERS[LEVEL_TIERS.length - 1];
-			ivLevelIcon.setImageDrawable(createTierIconDrawable(abs.index, abs.accentColor));
-			tvLevelBadge.setText("Lv999+");
-			tvLevelBadge.setTextColor(abs.accentColor);
-			GradientDrawable lvBg = new GradientDrawable();
-			lvBg.setColor(abs.bgColor);
-			lvBg.setCornerRadius(100f);
-			lvBg.setStroke(Math.max(1, (int) (0.9f * d)), abs.strokeColor);
-			levelPill.setBackground(lvBg);
-			tvLevelBadge.setShimmerEnabled(!lite);
-			ivAdminCrown.setVisibility(VISIBLE);
-		} else {
-			currentLevel = computeLevelFromExp(exp);
-			LevelTier tier = getTierForLevel(currentLevel);
-			ivLevelIcon.setImageDrawable(createTierIconDrawable(tier.index, tier.accentColor));
-			tvLevelBadge.setText("Lv." + currentLevel);
-			tvLevelBadge.setTextColor(tier.accentColor);
-			GradientDrawable lvBg = new GradientDrawable();
-			lvBg.setColor(tier.bgColor);
-			lvBg.setCornerRadius(100f);
-			lvBg.setStroke(Math.max(1, (int) (0.9f * d)), tier.strokeColor);
-			levelPill.setBackground(lvBg);
-			tvLevelBadge.setShimmerEnabled(!lite && tier.shimmer);
-			ivAdminCrown.setVisibility(GONE);
-		}
+		ivLevelIcon.setImageDrawable(createTierIconDrawable(tier.index, tier.accentColor));
+		tvLevelBadge.setText("Lv." + currentLevel);
+		tvLevelBadge.setTextColor(tier.accentColor);
+		tvLevelBadge.setShimmerEnabled(false);
+		levelPill.setBackground(createTierPillBackground(getContext(), tier, d, tier.shimmer));
+
+		ivAdminCrown.setVisibility(isAdmin ? VISIBLE : GONE);
 		ivVerifiedBlue.setVisibility(isVerifiedDonatur ? VISIBLE : GONE);
 	}
 
