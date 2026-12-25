@@ -1054,7 +1054,7 @@
 		android:layout_alignParentBottom="true"
 		android:paddingLeft="26dp"
 		android:paddingRight="26dp"
-		android:paddingBottom="8dp"
+		android:paddingBottom="16dp"
 		android:gravity="center_vertical"
 		android:orientation="horizontal"
 		android:clipChildren="false"

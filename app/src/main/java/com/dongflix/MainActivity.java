@@ -7405,17 +7405,24 @@ public class MainActivity extends AppCompatActivity {
 		syncNavbarTabIcons(activeNavTabIndex);
 	}
 
+	private boolean isNavbarShrunk = false;
+
 	private void setupScrollResponsiveNavbar() {
 		NestedScrollView mainScroll = findViewById(R.id.main_scroll_view);
 		if (mainScroll != null) {
 			mainScroll.setOnScrollChangeListener(new NestedScrollView.OnScrollChangeListener() {
 				@Override
 				public void onScrollChange(NestedScrollView v, int scrollX, int scrollY, int oldX, int oldY) {
+					int dy = scrollY - oldY;
 					if (!DongflixPlayerManager.getInstance().isMiniPlayerActive) {
-						resetNavbarToExpanded();
+						if (scrollY <= 20 || dy < -12) {
+							setNavbarShrunkState(false);
+						} else if (dy > 14 && scrollY > 80) {
+							setNavbarShrunkState(true);
+						}
 						return;
 					}
-					int dy = scrollY - oldY;
+					setNavbarShrunkState(false);
 					if (scrollY <= 20 || dy < -12) {
 						setNavbarCompactState(false);
 					} else if (dy > 14 && scrollY > 80) {
@@ -7426,7 +7433,21 @@ public class MainActivity extends AppCompatActivity {
 		}
 	}
 
+	private void setNavbarShrunkState(boolean shrunk) {
+		if (isNavbarShrunk == shrunk || navbarExpanded == null) return;
+		isNavbarShrunk = shrunk;
+		navbarExpanded.animate().cancel();
+		navbarExpanded.animate()
+			.scaleX(shrunk ? 0.92f : 1f)
+			.scaleY(shrunk ? 0.92f : 1f)
+			.alpha(shrunk ? 0.95f : 1f)
+			.setInterpolator(new DecelerateInterpolator())
+			.setDuration(180)
+			.start();
+	}
+
 	public void resetNavbarToExpanded() {
+		setNavbarShrunkState(false);
 		setNavbarCompactState(false);
 	}
 

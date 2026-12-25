@@ -708,11 +708,12 @@ public class DongflixPlayerManager {
 
 		final FrameLayout glassRoot = new FrameLayout(activity);
 		glassRoot.setTag("DONGFLIX_MINI_PLAYER");
-		GradientDrawable pillBg = new GradientDrawable();
-		pillBg.setColor(Color.TRANSPARENT);
-		pillBg.setCornerRadius(1000f);
-		pillBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1EFFFFFF"));
-		glassRoot.setBackground(pillBg);
+		GradientDrawable pillStroke = new GradientDrawable();
+		pillStroke.setColor(Color.TRANSPARENT);
+		pillStroke.setCornerRadius(1000f);
+		pillStroke.setStroke(1, Color.parseColor("#12FFFFFF"));
+		glassRoot.setBackground(null);
+		glassRoot.setForeground(pillStroke);
 		glassRoot.setOutlineProvider(new ViewOutlineProvider() {
 			@Override
 			public void getOutline(View view, Outline outline) {
