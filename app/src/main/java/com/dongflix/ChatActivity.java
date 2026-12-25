@@ -155,6 +155,7 @@ public class ChatActivity extends AppCompatActivity {
 	private LinearLayout chatBottomBar;
 	private ScrollView chatScrollView;
 	private LinearLayout messagesContainer;
+	private LinearLayout loadingPlaceholderOverlay;
 	private FrameLayout sendBtn;
 
 	private LinearLayout replyBanner;
@@ -438,9 +439,9 @@ public class ChatActivity extends AppCompatActivity {
 		chatShimmerAnimator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
 			@Override
 			public void onAnimationUpdate(ValueAnimator animation) {
-				if (!isChatLoading || messagesContainer == null) return;
+				if (!isChatLoading || loadingPlaceholderOverlay == null) return;
 				chatShimmerPhase = (float) animation.getAnimatedValue();
-				invalidateShimmerRecursive(messagesContainer);
+				invalidateShimmerRecursive(loadingPlaceholderOverlay);
 			}
 		});
 		chatShimmerAnimator.start();
@@ -466,8 +467,9 @@ public class ChatActivity extends AppCompatActivity {
 	}
 
 	private void showLoadingPlaceholders() {
-		if (messagesContainer == null) return;
-		messagesContainer.removeAllViews();
+		if (loadingPlaceholderOverlay == null) return;
+		loadingPlaceholderOverlay.removeAllViews();
+		loadingPlaceholderOverlay.setVisibility(View.VISIBLE);
 		isChatLoading = true;
 
 		float d = getResources().getDisplayMetrics().density;
@@ -522,7 +524,7 @@ public class ChatActivity extends AppCompatActivity {
 				row.addView(avatarPh);
 				row.addView(bubblePh);
 			}
-			messagesContainer.addView(row);
+			loadingPlaceholderOverlay.addView(row);
 		}
 		startChatShimmer();
 	}
@@ -582,6 +584,14 @@ public class ChatActivity extends AppCompatActivity {
 						topPad,
 						chatScrollView.getPaddingRight(),
 						chatScrollView.getPaddingBottom()
+					);
+				}
+				if (loadingPlaceholderOverlay != null && loadingPlaceholderOverlay.getPaddingTop() != topPad) {
+					loadingPlaceholderOverlay.setPadding(
+						loadingPlaceholderOverlay.getPaddingLeft(),
+						topPad,
+						loadingPlaceholderOverlay.getPaddingRight(),
+						loadingPlaceholderOverlay.getPaddingBottom()
 					);
 				}
 			}
@@ -696,7 +706,22 @@ public class ChatActivity extends AppCompatActivity {
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 		chatScrollView.addView(messagesContainer);
+		chatScrollView.setAlpha(0f);
 		chatRoot.addView(chatScrollView);
+
+		loadingPlaceholderOverlay = new LinearLayout(this);
+		loadingPlaceholderOverlay.setOrientation(LinearLayout.VERTICAL);
+		loadingPlaceholderOverlay.setBackgroundColor(Color.parseColor("#050608"));
+		loadingPlaceholderOverlay.setPadding(
+			(int) (14 * d),
+			statusBarHeight + (int) (118 * d),
+			(int) (14 * d),
+			(int) (96 * d)
+		);
+		loadingPlaceholderOverlay.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+		));
+		chatRoot.addView(loadingPlaceholderOverlay);
 
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
 			getWindow().setStatusBarColor(Color.parseColor("#0E1118"));
@@ -2093,8 +2118,6 @@ public class ChatActivity extends AppCompatActivity {
 			public void onDataChange(@NonNull DataSnapshot snapshot) {
 				if (isFinishing() || isDestroyed()) return;
 				clearFastLoadTimeout();
-				isChatLoading = false;
-				stopChatShimmer();
 				renderSnapshotMessages(snapshot);
 			}
 
@@ -2626,28 +2649,54 @@ public class ChatActivity extends AppCompatActivity {
 		restoreExactScrollY = false;
 		if (!initialBottomScrollDone && !byExactY) {
 			chatScrollView.setAlpha(0f);
-		}
-		chatScrollView.post(new Runnable() {
-			@Override
-			public void run() {
-				if (byExactY) {
-					chatScrollView.scrollTo(0, prevY);
-					chatScrollView.setAlpha(1f);
-				} else {
-					jumpScrollToBottomInstant();
-					if (!initialBottomScrollDone) {
-						chatScrollView.post(new Runnable() {
-							@Override
-							public void run() {
-								jumpScrollToBottomInstant();
-								chatScrollView.setAlpha(1f);
-								initialBottomScrollDone = true;
-							}
-						});
-					}
-				}
+			if (loadingPlaceholderOverlay != null && loadingPlaceholderOverlay.getVisibility() != View.VISIBLE) {
+				loadingPlaceholderOverlay.setVisibility(View.VISIBLE);
 			}
-		});
+			final Runnable settleAndReveal = new Runnable() {
+				@Override
+				public void run() {
+					if (isFinishing() || isDestroyed()) return;
+					jumpScrollToBottomInstant();
+					if (messagesContainer != null && messagesContainer.getChildCount() > 0 && messagesContainer.getHeight() == 0) {
+						chatScrollView.postDelayed(this, 32L);
+						return;
+					}
+					chatScrollView.post(new Runnable() {
+						@Override
+						public void run() {
+							if (isFinishing() || isDestroyed()) return;
+							jumpScrollToBottomInstant();
+							revealChatAtBottom();
+						}
+					});
+				}
+			};
+			chatScrollView.post(settleAndReveal);
+		} else {
+			chatScrollView.post(new Runnable() {
+				@Override
+				public void run() {
+					if (byExactY) {
+						chatScrollView.scrollTo(0, prevY);
+					} else {
+						jumpScrollToBottomInstant();
+					}
+					revealChatAtBottom();
+				}
+			});
+		}
+	}
+
+	private void revealChatAtBottom() {
+		isChatLoading = false;
+		stopChatShimmer();
+		if (loadingPlaceholderOverlay != null) {
+			loadingPlaceholderOverlay.setVisibility(View.GONE);
+		}
+		if (chatScrollView != null) {
+			chatScrollView.setAlpha(1f);
+		}
+		initialBottomScrollDone = true;
 	}
 
 	private void jumpScrollToBottomInstant() {
