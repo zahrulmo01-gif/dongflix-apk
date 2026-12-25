@@ -2450,20 +2450,26 @@ public class ChatActivity extends AppCompatActivity {
 
 			LinearLayout bubble = new LinearLayout(this);
 			bubble.setOrientation(LinearLayout.VERTICAL);
-			float rCorner = 22 * d;
-			bubble.setPadding((int) (16 * d), (int) (11 * d), (int) (16 * d), (int) (11 * d));
-
-			GradientDrawable bubbleBg = new GradientDrawable();
-			if (isMine) {
-				bubbleBg.setColors(new int[]{Color.parseColor("#16325C"), Color.parseColor("#0D1C36")});
-				bubbleBg.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
-				bubbleBg.setCornerRadius(rCorner);
+			boolean isStickerOnly = isGifOrStickerOnlyMessage(text, stickerUrl);
+			if (isStickerOnly) {
+				bubble.setPadding(0, (int) (2 * d), 0, (int) (2 * d));
+				bubble.setBackground(null);
 			} else {
-				bubbleBg.setColors(new int[]{Color.parseColor("#22252F"), Color.parseColor("#171921")});
-				bubbleBg.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
-				bubbleBg.setCornerRadius(rCorner);
+				float rCorner = 22 * d;
+				bubble.setPadding((int) (16 * d), (int) (11 * d), (int) (16 * d), (int) (11 * d));
+
+				GradientDrawable bubbleBg = new GradientDrawable();
+				if (isMine) {
+					bubbleBg.setColors(new int[]{Color.parseColor("#16325C"), Color.parseColor("#0D1C36")});
+					bubbleBg.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
+					bubbleBg.setCornerRadius(rCorner);
+				} else {
+					bubbleBg.setColors(new int[]{Color.parseColor("#22252F"), Color.parseColor("#171921")});
+					bubbleBg.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
+					bubbleBg.setCornerRadius(rCorner);
+				}
+				bubble.setBackground(bubbleBg);
 			}
-			bubble.setBackground(bubbleBg);
 			LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
 				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 			);

@@ -966,28 +966,41 @@ public class LeaderboardActivity extends AppCompatActivity {
 			metaRow.addView(tvRole);
 		}
 
-		ShimmerTextView tvLv = new ShimmerTextView(this);
-		tvLv.setText("Lv. " + entry.level);
-		tvLv.setTextColor(isAdminRole ? Color.parseColor("#451A03") : Color.WHITE);
-		tvLv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
-		tvLv.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		tvLv.setPadding((int) (8 * d), (int) (2 * d), (int) (8 * d), (int) (2 * d));
-		GradientDrawable lvBg = new GradientDrawable(
-			GradientDrawable.Orientation.LEFT_RIGHT,
-			isAdminRole
-				? new int[]{Color.parseColor("#FDE047"), Color.parseColor("#F59E0B")}
-				: new int[]{Color.parseColor("#0284C7"), Color.parseColor("#6366F1")}
-		);
+		UserBadgeView.LevelTier lvTier = isAdminRole
+			? UserBadgeView.LEVEL_TIERS[UserBadgeView.LEVEL_TIERS.length - 1]
+			: UserBadgeView.getTierForLevel(entry.level);
+		LinearLayout lvPill = new LinearLayout(this);
+		lvPill.setOrientation(LinearLayout.HORIZONTAL);
+		lvPill.setGravity(Gravity.CENTER_VERTICAL);
+		lvPill.setPadding((int) (6.5f * d), (int) (2 * d), (int) (8 * d), (int) (2 * d));
+		GradientDrawable lvBg = new GradientDrawable();
+		lvBg.setColor(lvTier.bgColor);
 		lvBg.setCornerRadius(999f);
-		lvBg.setStroke(Math.max(1, (int) (0.8f * d)), Color.parseColor(isAdminRole ? "#88FEF08A" : "#6638BDF8"));
-		tvLv.setBackground(lvBg);
-		tvLv.setShimmerEnabled(true);
+		lvBg.setStroke(Math.max(1, (int) (0.9f * d)), lvTier.strokeColor);
+		lvPill.setBackground(lvBg);
+
+		ImageView ivLvIc = new ImageView(this);
+		int lvIcSz = (int) (11 * d);
+		LinearLayout.LayoutParams lviLp = new LinearLayout.LayoutParams(lvIcSz, lvIcSz);
+		lviLp.rightMargin = (int) (3.5f * d);
+		ivLvIc.setLayoutParams(lviLp);
+		ivLvIc.setImageDrawable(UserBadgeView.createTierIconDrawable(lvTier.index, lvTier.accentColor));
+		lvPill.addView(ivLvIc);
+
+		ShimmerTextView tvLv = new ShimmerTextView(this);
+		tvLv.setText(isAdminRole ? "Lv999+" : ("Lv. " + entry.level));
+		tvLv.setTextColor(lvTier.accentColor);
+		tvLv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+		tvLv.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		tvLv.setShimmerEnabled(!ThemeAccentHelper.isLiteModeEnabled(this) && lvTier.shimmer);
+		lvPill.addView(tvLv);
+
 		LinearLayout.LayoutParams lvLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
 		lvLp.leftMargin = (int) (8 * d);
-		tvLv.setLayoutParams(lvLp);
-		metaRow.addView(tvLv);
+		lvPill.setLayoutParams(lvLp);
+		metaRow.addView(lvPill);
 
 		mid.addView(metaRow);
 		row.addView(mid);

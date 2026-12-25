@@ -422,6 +422,12 @@ public class ProfileActivity extends AppCompatActivity {
 		bvLp.leftMargin = (int) (8 * d);
 		userBadgeView.setLayoutParams(bvLp);
 		userBadgeView.bindUserBadges(0L, false);
+		userBadgeView.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				UserBadgeView.showLevelTiersDialog(ProfileActivity.this, userBadgeView.getCurrentLevel());
+			}
+		});
 		nameRow.addView(userBadgeView);
 		nameRow.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
 			@Override
