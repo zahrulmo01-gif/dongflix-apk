@@ -42,11 +42,18 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import com.google.android.gms.auth.api.signin.GoogleSignIn;
+import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
+import com.google.android.gms.auth.api.signin.GoogleSignInClient;
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
+import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.tasks.OnCompleteListener;
 import com.google.android.gms.tasks.Task;
+import com.google.firebase.auth.AuthCredential;
 import com.google.firebase.auth.AuthResult;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.auth.GoogleAuthProvider;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
@@ -59,6 +66,7 @@ import java.util.Queue;
 public class LoginActivity extends AppCompatActivity {
 
 	private static final String DB_URL = "https://donghu-91808-default-rtdb.asia-southeast1.firebasedatabase.app";
+	private static final int REQ_GOOGLE_SIGN_IN = 9001;
 
 	private static final int ICON_ARROW_RIGHT = 1;
 	private static final int ICON_WARNING = 2;
@@ -68,6 +76,7 @@ public class LoginActivity extends AppCompatActivity {
 	private static final int ICON_CROSS = 6;
 
 	private FirebaseAuth mAuth;
+	private GoogleSignInClient googleSignInClient;
 	private DatabaseReference usersRef;
 
 	private HorizontalScrollView pageScrollView;
@@ -82,7 +91,7 @@ public class LoginActivity extends AppCompatActivity {
 
 	// Page 3 (Auth & Register)
 	private LinearLayout registerOnlyBlock;
-	private TextView textPageTitle, textPageDesc, textActionPrimary, textSwitchMode, textUsernameCheck, textLegalNote, textForgotPassword;
+	private TextView textPageTitle, textPageDesc, textActionPrimary, textSwitchMode, textUsernameCheck, textLegalNote, textForgotPassword, textGoogleBtn;
 	private ImageView iconUsernameStatus;
 	private EditText inputName, inputUsername, inputAccount, inputPassword;
 	private ImageView btnEyeToggle;
@@ -103,8 +112,16 @@ public class LoginActivity extends AppCompatActivity {
 
 		mAuth = FirebaseAuth.getInstance();
 		usersRef = FirebaseDatabase.getInstance(DB_URL).getReference("users");
+		try {
+			GoogleSignInOptions gso = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+				.requestIdToken(getString(R.string.default_web_client_id))
+				.requestEmail()
+				.build();
+			googleSignInClient = GoogleSignIn.getClient(this, gso);
+		} catch (Exception ignored) {}
 
-		if (mAuth.getCurrentUser() != null) {
+		FirebaseUser current = mAuth.getCurrentUser();
+		if (current != null && current.isEmailVerified()) {
 			goToMainActivity();
 			return;
 		}
@@ -798,6 +815,71 @@ public class LoginActivity extends AppCompatActivity {
 		});
 		col.addView(primaryBtn);
 
+		LinearLayout orRow = new LinearLayout(this);
+		orRow.setOrientation(LinearLayout.HORIZONTAL);
+		orRow.setGravity(Gravity.CENTER_VERTICAL);
+		LinearLayout.LayoutParams orLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		orLp.topMargin = (int) (14 * d);
+		orLp.bottomMargin = (int) (14 * d);
+		orRow.setLayoutParams(orLp);
+
+		View leftLine = new View(this);
+		leftLine.setLayoutParams(new LinearLayout.LayoutParams(0, Math.max(1, (int) d), 1f));
+		leftLine.setBackgroundColor(Color.parseColor("#27272A"));
+
+		TextView tvOr = new TextView(this);
+		tvOr.setText("atau");
+		tvOr.setTextColor(Color.parseColor("#71717A"));
+		tvOr.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		tvOr.setPadding((int) (12 * d), 0, (int) (12 * d), 0);
+
+		View rightLine = new View(this);
+		rightLine.setLayoutParams(new LinearLayout.LayoutParams(0, Math.max(1, (int) d), 1f));
+		rightLine.setBackgroundColor(Color.parseColor("#27272A"));
+
+		orRow.addView(leftLine);
+		orRow.addView(tvOr);
+		orRow.addView(rightLine);
+		col.addView(orRow);
+
+		LinearLayout googleBtn = new LinearLayout(this);
+		googleBtn.setOrientation(LinearLayout.HORIZONTAL);
+		googleBtn.setGravity(Gravity.CENTER);
+		googleBtn.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (50 * d)
+		));
+		GradientDrawable gBg = new GradientDrawable();
+		gBg.setColor(Color.parseColor("#111318"));
+		gBg.setCornerRadius(100f);
+		gBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#27272A"));
+		googleBtn.setBackground(gBg);
+
+		ImageView ivGoogle = new ImageView(this);
+		int gIcPx = (int) (19 * d);
+		LinearLayout.LayoutParams giLp = new LinearLayout.LayoutParams(gIcPx, gIcPx);
+		giLp.rightMargin = (int) (10 * d);
+		ivGoogle.setLayoutParams(giLp);
+		ivGoogle.setImageResource(R.drawable.ic_google);
+		ivGoogle.setScaleType(ImageView.ScaleType.FIT_CENTER);
+
+		textGoogleBtn = new TextView(this);
+		textGoogleBtn.setText("Masuk dengan Google");
+		textGoogleBtn.setTextColor(Color.WHITE);
+		textGoogleBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		textGoogleBtn.setTypeface(null, Typeface.NORMAL);
+
+		googleBtn.addView(ivGoogle);
+		googleBtn.addView(textGoogleBtn);
+		googleBtn.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				if (!isBusy) startGoogleSignIn();
+			}
+		});
+		col.addView(googleBtn);
+
 		textSwitchMode = new TextView(this);
 		textSwitchMode.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
 		textSwitchMode.setGravity(Gravity.CENTER);
@@ -912,6 +994,7 @@ public class LoginActivity extends AppCompatActivity {
 			if (textPageTitle != null) textPageTitle.setText("Buat akun tontonan\nyang cocok buatmu.");
 			if (textPageDesc != null) textPageDesc.setText("Simpan daftar tontonan, lanjutkan progres, dan ikut diskusi di Dongflix.");
 			if (textActionPrimary != null) textActionPrimary.setText("Daftar");
+			if (textGoogleBtn != null) textGoogleBtn.setText("Daftar dengan Google");
 
 			SpannableString sw = new SpannableString("Sudah punya akun? Masuk");
 			int idx = sw.toString().indexOf("Masuk");
@@ -1147,8 +1230,13 @@ public class LoginActivity extends AppCompatActivity {
 						return;
 					}
 
-					FirebaseUser user = mAuth.getCurrentUser();
-					String activeEmail = (user != null && user.getEmail() != null) ? user.getEmail() : email;
+					final FirebaseUser user = mAuth.getCurrentUser();
+					final String activeEmail = (user != null && user.getEmail() != null) ? user.getEmail() : email;
+					if (user != null && !user.isEmailVerified()) {
+						setBusy(false);
+						showEmailVerificationDialog(user, activeEmail, true);
+						return;
+					}
 					String key = emailToKey(activeEmail);
 
 					usersRef.child(key).addListenerForSingleValueEvent(new ValueEventListener() {
@@ -1173,6 +1261,46 @@ public class LoginActivity extends AppCompatActivity {
 			});
 	}
 
+	private void saveNewUserProfile(final String nameVal, final String unameVal, final String emailVal, final String photoUrl, final Runnable onDone) {
+		final String key = emailToKey(emailVal);
+		HashMap<String, Object> data = new HashMap<>();
+		data.put("email", emailVal);
+		data.put("name", nameVal);
+		data.put("username", unameVal);
+		data.put("bio", "");
+		data.put("exp", 100);
+		data.put("expToday", 100);
+		data.put("expTodayDate", DailyEventHelper.getTodayDate());
+		final String autoFollowKey = emailToKey("zahrulms01@gmail.com");
+		final boolean shouldAutoFollow = !key.equalsIgnoreCase(autoFollowKey);
+		data.put("followersCount", 0);
+		data.put("followingCount", shouldAutoFollow ? 1 : 0);
+		data.put("photoURL", photoUrl != null ? photoUrl : "");
+		data.put("updatedAt", System.currentTimeMillis());
+
+		usersRef.child(key).setValue(data)
+			.addOnCompleteListener(new OnCompleteListener<Void>() {
+				@Override
+				public void onComplete(@NonNull Task<Void> dbTask) {
+					if (shouldAutoFollow) {
+						usersRef.child(key).child("following").child(autoFollowKey).setValue(true);
+						usersRef.child(autoFollowKey).child("followers").child(key).setValue(true);
+						usersRef.child(autoFollowKey).child("followersCount").runTransaction(new com.google.firebase.database.Transaction.Handler() {
+							@NonNull @Override
+							public com.google.firebase.database.Transaction.Result doTransaction(@NonNull com.google.firebase.database.MutableData cur) {
+								long c = 0L;
+								if (cur.getValue() instanceof Number) c = ((Number) cur.getValue()).longValue();
+								cur.setValue(c + 1L);
+								return com.google.firebase.database.Transaction.success(cur);
+							}
+							@Override public void onComplete(DatabaseError e, boolean b, DataSnapshot s) {}
+						});
+					}
+					if (onDone != null) onDone.run();
+				}
+			});
+	}
+
 	private void performRegister(final String nameVal, final String unameVal, final String emailVal, final String password) {
 		mAuth.createUserWithEmailAndPassword(emailVal, password)
 			.addOnCompleteListener(this, new OnCompleteListener<AuthResult>() {
@@ -1185,47 +1313,246 @@ public class LoginActivity extends AppCompatActivity {
 						return;
 					}
 
-					String key = emailToKey(emailVal);
-					HashMap<String, Object> data = new HashMap<>();
-					data.put("email", emailVal);
-					data.put("name", nameVal);
-					data.put("username", unameVal);
-					data.put("bio", "");
-					data.put("exp", 100);
-					data.put("expToday", 100);
-					data.put("expTodayDate", DailyEventHelper.getTodayDate());
-					final String autoFollowKey = emailToKey("zahrulms01@gmail.com");
-					final boolean shouldAutoFollow = !key.equalsIgnoreCase(autoFollowKey);
-					data.put("followersCount", 0);
-					data.put("followingCount", shouldAutoFollow ? 1 : 0);
-					data.put("photoURL", "");
-					data.put("updatedAt", System.currentTimeMillis());
-
-					usersRef.child(key).setValue(data)
-						.addOnCompleteListener(new OnCompleteListener<Void>() {
-							@Override
-							public void onComplete(@NonNull Task<Void> dbTask) {
-								if (shouldAutoFollow) {
-									usersRef.child(key).child("following").child(autoFollowKey).setValue(true);
-									usersRef.child(autoFollowKey).child("followers").child(key).setValue(true);
-									usersRef.child(autoFollowKey).child("followersCount").runTransaction(new com.google.firebase.database.Transaction.Handler() {
-										@NonNull @Override
-										public com.google.firebase.database.Transaction.Result doTransaction(@NonNull com.google.firebase.database.MutableData cur) {
-											long c = 0L;
-											if (cur.getValue() instanceof Number) c = ((Number) cur.getValue()).longValue();
-											cur.setValue(c + 1L);
-											return com.google.firebase.database.Transaction.success(cur);
-										}
-										@Override public void onComplete(DatabaseError e, boolean b, DataSnapshot s) {}
-									});
-								}
+					final FirebaseUser newUser = mAuth.getCurrentUser();
+					saveNewUserProfile(nameVal, unameVal, emailVal, "", new Runnable() {
+						@Override
+						public void run() {
+							if (newUser != null) {
+								newUser.sendEmailVerification().addOnCompleteListener(new OnCompleteListener<Void>() {
+									@Override
+									public void onComplete(@NonNull Task<Void> vTask) {
+										mAuth.signOut();
+										if (isFinishing() || isDestroyed()) return;
+										setBusy(false);
+										isRegisterMode = false;
+										refreshAuthTexts();
+										if (inputPassword != null) inputPassword.setText("");
+										showEmailVerificationDialog(null, emailVal, false);
+									}
+								});
+							} else {
+								mAuth.signOut();
 								setBusy(false);
-								DongflixToast.show(LoginActivity.this, "Akun berhasil dibuat, selamat datang " + nameVal);
-								goToMainActivity();
+								isRegisterMode = false;
+								refreshAuthTexts();
+								showEmailVerificationDialog(null, emailVal, false);
 							}
-						});
+						}
+					});
 				}
 			});
+	}
+
+	private void startGoogleSignIn() {
+		if (googleSignInClient == null) {
+			DongflixToast.show(this, "Login Google belum tersedia");
+			return;
+		}
+		setBusy(true);
+		googleSignInClient.signOut().addOnCompleteListener(this, new OnCompleteListener<Void>() {
+			@Override
+			public void onComplete(@NonNull Task<Void> task) {
+				if (isFinishing() || isDestroyed()) return;
+				startActivityForResult(googleSignInClient.getSignInIntent(), REQ_GOOGLE_SIGN_IN);
+			}
+		});
+	}
+
+	@Override
+	protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+		super.onActivityResult(requestCode, resultCode, data);
+		if (requestCode == REQ_GOOGLE_SIGN_IN) {
+			try {
+				GoogleSignInAccount account = GoogleSignIn.getSignedInAccountFromIntent(data).getResult(ApiException.class);
+				String idToken = account != null ? account.getIdToken() : null;
+				if (idToken == null || idToken.trim().isEmpty()) {
+					setBusy(false);
+					DongflixToast.show(this, "Token Google tidak ditemukan");
+					return;
+				}
+				firebaseAuthWithGoogle(idToken);
+			} catch (ApiException e) {
+				setBusy(false);
+				if (e.getStatusCode() != 12501) {
+					DongflixToast.show(this, "Login Google gagal (" + e.getStatusCode() + ")");
+				}
+			}
+		}
+	}
+
+	private void firebaseAuthWithGoogle(String idToken) {
+		AuthCredential credential = GoogleAuthProvider.getCredential(idToken, null);
+		mAuth.signInWithCredential(credential)
+			.addOnCompleteListener(this, new OnCompleteListener<AuthResult>() {
+				@Override
+				public void onComplete(@NonNull Task<AuthResult> task) {
+					if (!task.isSuccessful()) {
+						setBusy(false);
+						String msg = task.getException() != null ? task.getException().getMessage() : "Gagal masuk dengan Google";
+						DongflixToast.show(LoginActivity.this, msg);
+						return;
+					}
+					final FirebaseUser user = mAuth.getCurrentUser();
+					if (user == null || user.getEmail() == null) {
+						setBusy(false);
+						goToMainActivity();
+						return;
+					}
+					final String gEmail = user.getEmail().trim().toLowerCase();
+					final String key = emailToKey(gEmail);
+					final String gName = (user.getDisplayName() != null && !user.getDisplayName().trim().isEmpty())
+						? user.getDisplayName().trim() : gEmail.split("@")[0];
+					final String gPhoto = user.getPhotoUrl() != null ? user.getPhotoUrl().toString() : "";
+
+					usersRef.child(key).addListenerForSingleValueEvent(new ValueEventListener() {
+						@Override
+						public void onDataChange(@NonNull DataSnapshot snapshot) {
+							if (isFinishing() || isDestroyed()) return;
+							if (snapshot.exists()) {
+								String showName = snapshot.child("name").getValue() != null
+									? snapshot.child("name").getValue().toString() : gName;
+								setBusy(false);
+								DongflixToast.show(LoginActivity.this, "Halo, " + showName);
+								goToMainActivity();
+							} else {
+								String base = normalizeUsername(gEmail.split("@")[0]);
+								if (base.length() < 3) base = "user";
+								if (base.length() > 8) base = base.substring(0, 8);
+								final String uniqueUname = base + (System.currentTimeMillis() % 10000L);
+								saveNewUserProfile(gName, uniqueUname, gEmail, gPhoto, new Runnable() {
+									@Override
+									public void run() {
+										if (isFinishing() || isDestroyed()) return;
+										setBusy(false);
+										DongflixToast.show(LoginActivity.this, "Halo, " + gName);
+										goToMainActivity();
+									}
+								});
+							}
+						}
+
+						@Override
+						public void onCancelled(@NonNull DatabaseError error) {
+							if (isFinishing() || isDestroyed()) return;
+							setBusy(false);
+							goToMainActivity();
+						}
+					});
+				}
+			});
+	}
+
+	private void showEmailVerificationDialog(final FirebaseUser userToResend, final String email, final boolean allowResend) {
+		float d = getResources().getDisplayMetrics().density;
+		final android.app.Dialog dialog = new android.app.Dialog(this);
+		dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+		LinearLayout card = new LinearLayout(this);
+		card.setOrientation(LinearLayout.VERTICAL);
+		card.setPadding((int) (22 * d), (int) (22 * d), (int) (22 * d), (int) (18 * d));
+		GradientDrawable cardBg = new GradientDrawable();
+		cardBg.setColor(Color.parseColor("#14161D"));
+		cardBg.setCornerRadius(22 * d);
+		cardBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#27272A"));
+		card.setBackground(cardBg);
+
+		Typeface fontBold = FontHelper.getBold(this);
+		Typeface fontReg = FontHelper.getRegular(this);
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText(allowResend ? "Email Belum Diverifikasi" : "Verifikasi Email");
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f);
+		tvTitle.setTypeface(fontBold);
+		card.addView(tvTitle);
+
+		TextView tvDesc = new TextView(this);
+		tvDesc.setText(allowResend
+			? "Akun " + email + " belum diverifikasi. Silakan buka tautan verifikasi di kotak masuk atau spam emailmu sebelum masuk."
+			: "Kami telah mengirim tautan verifikasi ke " + email + ". Buka email (cek kotak masuk atau spam), klik tautannya, lalu masuk kembali.");
+		tvDesc.setTextColor(Color.parseColor("#A1A1AA"));
+		tvDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		tvDesc.setLineSpacing(2 * d, 1.08f);
+		tvDesc.setTypeface(fontReg);
+		LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		dLp.topMargin = (int) (8 * d);
+		dLp.bottomMargin = (int) (16 * d);
+		tvDesc.setLayoutParams(dLp);
+		card.addView(tvDesc);
+
+		TextView btnPrimary = new TextView(this);
+		btnPrimary.setText(allowResend ? "Kirim Ulang Verifikasi" : "Mengerti");
+		btnPrimary.setTextColor(Color.BLACK);
+		btnPrimary.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		btnPrimary.setTypeface(fontBold);
+		btnPrimary.setGravity(Gravity.CENTER);
+		btnPrimary.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (48 * d)
+		));
+		GradientDrawable bpBg = new GradientDrawable();
+		bpBg.setColor(Color.WHITE);
+		bpBg.setCornerRadius(100f);
+		btnPrimary.setBackground(bpBg);
+		btnPrimary.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				if (allowResend && userToResend != null) {
+					userToResend.sendEmailVerification().addOnCompleteListener(new OnCompleteListener<Void>() {
+						@Override
+						public void onComplete(@NonNull Task<Void> task) {
+							mAuth.signOut();
+							if (!isFinishing() && !isDestroyed()) {
+								DongflixToast.show(LoginActivity.this, task.isSuccessful()
+									? "Email verifikasi dikirim ulang ke " + email
+									: "Gagal mengirim ulang email verifikasi");
+							}
+						}
+					});
+				} else if (allowResend) {
+					mAuth.signOut();
+				}
+				dialog.dismiss();
+			}
+		});
+		card.addView(btnPrimary);
+
+		if (allowResend) {
+			TextView btnClose = new TextView(this);
+			btnClose.setText("Tutup");
+			btnClose.setTextColor(Color.parseColor("#A1A1AA"));
+			btnClose.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+			btnClose.setGravity(Gravity.CENTER);
+			btnClose.setTypeface(fontReg);
+			LinearLayout.LayoutParams bcLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, (int) (42 * d)
+			);
+			bcLp.topMargin = (int) (6 * d);
+			btnClose.setLayoutParams(bcLp);
+			btnClose.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					mAuth.signOut();
+					dialog.dismiss();
+				}
+			});
+			card.addView(btnClose);
+			dialog.setOnCancelListener(new android.content.DialogInterface.OnCancelListener() {
+				@Override
+				public void onCancel(android.content.DialogInterface dIf) {
+					mAuth.signOut();
+				}
+			});
+		}
+
+		dialog.setContentView(card);
+		Window dw = dialog.getWindow();
+		if (dw != null) {
+			dw.setBackgroundDrawableResource(android.R.color.transparent);
+			dw.setLayout((int) (screenWidthPx * 0.88f), ViewGroup.LayoutParams.WRAP_CONTENT);
+		}
+		dialog.show();
 	}
 
 	private void showForgotPasswordDialog() {
