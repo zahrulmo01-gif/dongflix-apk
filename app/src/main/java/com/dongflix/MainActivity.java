@@ -802,12 +802,18 @@ public class MainActivity extends AppCompatActivity {
 	protected void onPause() {
 		super.onPause();
 		pauseAllFeedReelsVideos();
+		heroSliderHandler.removeCallbacksAndMessages(null);
+		heroLbAutoHandler.removeCallbacksAndMessages(null);
+		chatTickerHandler.removeCallbacksAndMessages(null);
 	}
 
 	@Override
 	protected void onStop() {
 		super.onStop();
 		pauseAllFeedReelsVideos();
+		heroSliderHandler.removeCallbacksAndMessages(null);
+		heroLbAutoHandler.removeCallbacksAndMessages(null);
+		chatTickerHandler.removeCallbacksAndMessages(null);
 		if (activePreviewReleaseCallback != null) {
 			try { activePreviewReleaseCallback.run(); } catch (Exception ignored) {}
 		}
@@ -829,6 +835,20 @@ public class MainActivity extends AppCompatActivity {
 	protected void onResume() {
 		super.onResume();
 		updateGreetingText();
+		if (!isOfflineMode && activeNavTabIndex == 0) {
+			if (heroSliderRunnable != null) {
+				heroSliderHandler.removeCallbacks(heroSliderRunnable);
+				heroSliderHandler.postDelayed(heroSliderRunnable, 4000);
+			}
+			if (heroLbAutoRunnable != null) {
+				heroLbAutoHandler.removeCallbacks(heroLbAutoRunnable);
+				heroLbAutoHandler.postDelayed(heroLbAutoRunnable, 4000L);
+			}
+			if (chatTickerRunnable != null) {
+				chatTickerHandler.removeCallbacks(chatTickerRunnable);
+				chatTickerHandler.postDelayed(chatTickerRunnable, 3500L);
+			}
+		}
 		registerDownloadReceiverSafely();
 		loadLocalDownloads();
 		refreshAccountUi();

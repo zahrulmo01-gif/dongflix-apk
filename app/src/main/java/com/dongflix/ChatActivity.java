@@ -722,14 +722,25 @@ public class ChatActivity extends AppCompatActivity {
 		headerStack.setClipChildren(false);
 		headerStack.setClipToPadding(false);
 
+		final GradientDrawable thGrad = new GradientDrawable(
+			GradientDrawable.Orientation.TOP_BOTTOM,
+			new int[]{
+				Color.parseColor("#FF0E1118"),
+				Color.parseColor("#FF0E1118"),
+				Color.parseColor("#CC0E1118"),
+				Color.parseColor("#550E1118"),
+				Color.parseColor("#000E1118")
+			}
+		);
+
 		chatHeader = new LinearLayout(this);
 		chatHeader.setOrientation(LinearLayout.HORIZONTAL);
 		chatHeader.setGravity(Gravity.CENTER_VERTICAL);
-		chatHeader.setBackgroundColor(Color.parseColor("#FF0E1118"));
+		chatHeader.setBackground(thGrad);
 		chatHeader.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
-		chatHeader.setPadding((int) (12 * d), statusBarHeight + (int) (12 * d), (int) (12 * d), (int) (12 * d));
+		chatHeader.setPadding((int) (12 * d), statusBarHeight + (int) (12 * d), (int) (16 * d), (int) (50 * d));
 
 		ImageView backArrow = new ImageView(this);
 		backArrow.setImageResource(R.drawable.ic_back_arrow);
@@ -819,7 +830,7 @@ public class ChatActivity extends AppCompatActivity {
 		ImageView ivPinInfo = new ImageView(this);
 		ivPinInfo.setImageResource(R.drawable.ic_info_circle);
 		ivPinInfo.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
-		ivPinInfo.setPadding((int) (6 * d), (int) (6 * d), (int) (6 * d), (int) (6 * d));
+		ivPinInfo.setPadding((int) (7 * d), (int) (7 * d), (int) (7 * d), (int) (7 * d));
 		ivPinInfo.setContentDescription("Pesan Tersemat");
 		ivPinInfo.setOnClickListener(new View.OnClickListener() {
 			@Override
@@ -829,28 +840,13 @@ public class ChatActivity extends AppCompatActivity {
 				pinnedMessageCard.setVisibility(show ? View.VISIBLE : View.GONE);
 			}
 		});
-		chatHeader.addView(ivPinInfo, new LinearLayout.LayoutParams((int) (36 * d), (int) (36 * d)));
+		chatHeader.addView(ivPinInfo, new LinearLayout.LayoutParams((int) (32 * d), (int) (32 * d)));
 		headerStack.addView(chatHeader);
-
-		View headerFadeStrip = new View(this);
-		GradientDrawable fadeBottom = new GradientDrawable(
-			GradientDrawable.Orientation.TOP_BOTTOM,
-			new int[]{
-				Color.parseColor("#FF0E1118"),
-				Color.parseColor("#CC0E1118"),
-				Color.parseColor("#550E1118"),
-				Color.parseColor("#000E1118")
-			}
-		);
-		headerFadeStrip.setBackground(fadeBottom);
-		headerStack.addView(headerFadeStrip, new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, (int) (42 * d)
-		));
 
 		pinnedMessageCard = buildPinnedMessageBanner(d);
 		pinnedMessageCard.setVisibility(View.GONE);
 		if (pinnedMessageCard.getLayoutParams() instanceof LinearLayout.LayoutParams) {
-			((LinearLayout.LayoutParams) pinnedMessageCard.getLayoutParams()).topMargin = (int) (-34 * d);
+			((LinearLayout.LayoutParams) pinnedMessageCard.getLayoutParams()).topMargin = (int) (-36 * d);
 		}
 		headerStack.addView(pinnedMessageCard);
 
