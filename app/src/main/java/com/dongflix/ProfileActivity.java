@@ -807,8 +807,14 @@ public class ProfileActivity extends AppCompatActivity {
 		ivBannerBg.setVisibility(View.VISIBLE);
 		if (bannerFallbackGlow != null) bannerFallbackGlow.setVisibility(View.VISIBLE);
 		if (bannerGradientOverlay != null) bannerGradientOverlay.setVisibility(View.VISIBLE);
+		String cleanBanner = bannerUrl.trim();
+		String lowBanner = cleanBanner.toLowerCase(Locale.US);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && (lowBanner.contains(".webp") || lowBanner.contains(".gif"))) {
+			DongflixStickerPanelHelper.loadAnimatedSticker(this, cleanBanner, ivBannerBg);
+			return;
+		}
 		Glide.with(this)
-			.load(Uri.parse(bannerUrl.trim()))
+			.load(Uri.parse(cleanBanner))
 			.centerCrop()
 			.into(ivBannerBg);
 	}

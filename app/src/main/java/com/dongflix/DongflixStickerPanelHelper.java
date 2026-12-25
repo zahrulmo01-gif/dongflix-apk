@@ -926,29 +926,36 @@ public class DongflixStickerPanelHelper {
 		return col;
 	}
 
-	private static String detectAnimatedMime(Activity act, Uri uri) {
+	public static String detectAnimatedMime(byte[] h, int read) {
+		if (h == null || read <= 0) return null;
+		if (read >= 6 && h[0] == 'G' && h[1] == 'I' && h[2] == 'F' && h[3] == '8' && (h[4] == '7' || h[4] == '9') && h[5] == 'a') {
+			return "image/gif";
+		}
+		if (read >= 12 && h[0] == 'R' && h[1] == 'I' && h[2] == 'F' && h[3] == 'F'
+			&& h[8] == 'W' && h[9] == 'E' && h[10] == 'B' && h[11] == 'P') {
+			// VP8X animation flag (bit 1 of byte 20) covers TikTok/browser/WhatsApp animated WebP
+			if (read >= 21 && h[12] == 'V' && h[13] == 'P' && h[14] == '8' && h[15] == 'X' && (h[20] & 0x02) != 0) {
+				return "image/webp";
+			}
+			int scanLimit = Math.min(read, 256);
+			for (int i = 12; i + 4 <= scanLimit; i++) {
+				if ((h[i] == 'A' && h[i + 1] == 'N' && h[i + 2] == 'I' && h[i + 3] == 'M')
+					|| (h[i] == 'A' && h[i + 1] == 'N' && h[i + 2] == 'M' && h[i + 3] == 'F')) {
+					return "image/webp";
+				}
+			}
+		}
+		return null;
+	}
+
+	public static String detectAnimatedMime(Activity act, Uri uri) {
 		InputStream is = null;
 		try {
 			is = act.getContentResolver().openInputStream(uri);
 			if (is == null) return null;
 			byte[] h = new byte[256];
 			int read = is.read(h);
-			if (read >= 6 && h[0] == 'G' && h[1] == 'I' && h[2] == 'F' && h[3] == '8' && (h[4] == '7' || h[4] == '9') && h[5] == 'a') {
-				return "image/gif";
-			}
-			if (read >= 12 && h[0] == 'R' && h[1] == 'I' && h[2] == 'F' && h[3] == 'F'
-				&& h[8] == 'W' && h[9] == 'E' && h[10] == 'B' && h[11] == 'P') {
-				// VP8X animation flag (bit 1 of byte 20) covers TikTok/browser/WhatsApp animated WebP
-				if (read >= 21 && h[12] == 'V' && h[13] == 'P' && h[14] == '8' && h[15] == 'X' && (h[20] & 0x02) != 0) {
-					return "image/webp";
-				}
-				for (int i = 12; i + 4 <= read; i++) {
-					if ((h[i] == 'A' && h[i + 1] == 'N' && h[i + 2] == 'I' && h[i + 3] == 'M')
-						|| (h[i] == 'A' && h[i + 1] == 'N' && h[i + 2] == 'M' && h[i + 3] == 'F')) {
-						return "image/webp";
-					}
-				}
-			}
+			return detectAnimatedMime(h, read);
 		} catch (Exception ignored) {
 		} finally {
 			if (is != null) {

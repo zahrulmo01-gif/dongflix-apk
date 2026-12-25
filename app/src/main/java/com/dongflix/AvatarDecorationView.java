@@ -114,12 +114,25 @@ public class AvatarDecorationView extends FrameLayout {
 					}
 				} catch (Exception ignored) {}
 			} else {
-				Glide.with(getContext().getApplicationContext())
-					.load(Uri.parse(clean))
-					.circleCrop()
-					.placeholder(R.drawable.ic_profile)
-					.error(R.drawable.ic_profile)
-					.into(ivAvatar);
+				String low = clean.toLowerCase(java.util.Locale.US);
+				if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P && (low.contains(".webp") || low.contains(".gif"))) {
+					ivAvatar.setOutlineProvider(new android.view.ViewOutlineProvider() {
+						@Override
+						public void getOutline(View view, android.graphics.Outline outline) {
+							outline.setOval(0, 0, view.getWidth(), view.getHeight());
+						}
+					});
+					ivAvatar.setClipToOutline(true);
+					DongflixStickerPanelHelper.loadAnimatedSticker(getContext(), clean, ivAvatar);
+				} else {
+					ivAvatar.setClipToOutline(false);
+					Glide.with(getContext().getApplicationContext())
+						.load(Uri.parse(clean))
+						.circleCrop()
+						.placeholder(R.drawable.ic_profile)
+						.error(R.drawable.ic_profile)
+						.into(ivAvatar);
+				}
 			}
 		} else {
 			ivAvatar.setVisibility(View.GONE);

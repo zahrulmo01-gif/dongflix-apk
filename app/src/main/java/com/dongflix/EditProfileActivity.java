@@ -1692,20 +1692,23 @@ public class EditProfileActivity extends AppCompatActivity {
 
 		Uri uri = data.getData();
 		if (requestCode == REQ_PICK_IMAGE) {
-			if (isGifUri(uri)) {
-				byte[] gifBytes = readBytesFromUri(uri, MAX_GIF_BYTES);
-				if (gifBytes == null || gifBytes.length == 0) {
-					DongflixToast.show(this, "Gagal memuat GIF (terlalu besar atau tidak dapat dibaca)");
+			String animMime = DongflixStickerPanelHelper.detectAnimatedMime(this, uri);
+			if (animMime == null && isGifUri(uri)) animMime = "image/gif";
+			if (animMime != null) {
+				byte[] animBytes = readBytesFromUri(uri, MAX_GIF_BYTES);
+				if (animBytes == null || animBytes.length == 0) {
+					DongflixToast.show(this, "Gagal memuat foto bergerak (terlalu besar atau tidak dapat dibaca)");
 					return;
 				}
 				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-					Drawable gifDrawable = decodeAnimatedGifDrawable(gifBytes);
-					if (gifDrawable != null) {
-						openInteractiveGifCropDialog(gifDrawable, gifBytes);
+					Drawable animDrawable = decodeAnimatedGifDrawable(animBytes);
+					if (animDrawable != null) {
+						openInteractiveGifCropDialog(animDrawable, animBytes, animMime);
 						return;
 					}
 				}
-				uploadRawBytesToCloudinary(gifBytes, "avatar.gif", "image/gif", null, "photoURL", false);
+				String ext = "image/webp".equals(animMime) ? "webp" : "gif";
+				uploadRawBytesToCloudinary(animBytes, "avatar." + ext, animMime, null, "photoURL", false);
 				return;
 			}
 
@@ -1716,13 +1719,16 @@ public class EditProfileActivity extends AppCompatActivity {
 			}
 			openInteractiveBitmapCropDialog(loaded);
 		} else if (requestCode == REQ_PICK_BANNER) {
-			if (isGifUri(uri)) {
-				byte[] gifBytes = readBytesFromUri(uri, MAX_GIF_BYTES);
-				if (gifBytes == null || gifBytes.length == 0) {
-					DongflixToast.show(this, "Gagal memuat GIF banner (terlalu besar atau tidak dapat dibaca)");
+			String animMime = DongflixStickerPanelHelper.detectAnimatedMime(this, uri);
+			if (animMime == null && isGifUri(uri)) animMime = "image/gif";
+			if (animMime != null) {
+				byte[] animBytes = readBytesFromUri(uri, MAX_GIF_BYTES);
+				if (animBytes == null || animBytes.length == 0) {
+					DongflixToast.show(this, "Gagal memuat banner bergerak (terlalu besar atau tidak dapat dibaca)");
 					return;
 				}
-				uploadRawBytesToCloudinary(gifBytes, "banner.gif", "image/gif", null, "bannerUrl", true);
+				String ext = "image/webp".equals(animMime) ? "webp" : "gif";
+				uploadRawBytesToCloudinary(animBytes, "banner." + ext, animMime, null, "bannerUrl", true);
 				return;
 			}
 
@@ -1999,7 +2005,7 @@ public class EditProfileActivity extends AppCompatActivity {
 		cropDialog.show();
 	}
 
-	private void openInteractiveGifCropDialog(final Drawable gifDrawable, final byte[] gifBytes) {
+	private void openInteractiveGifCropDialog(final Drawable gifDrawable, final byte[] gifBytes, final String mimeType) {
 		final float d = getResources().getDisplayMetrics().density;
 		final Dialog cropDialog = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
 		cropDialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -2027,7 +2033,7 @@ public class EditProfileActivity extends AppCompatActivity {
 		styleText(btnCancelCrop);
 
 		TextView tvCropTitle = new TextView(this);
-		tvCropTitle.setText("Potong GIF Profil");
+		tvCropTitle.setText("Potong Foto Bergerak");
 		tvCropTitle.setTextColor(Color.WHITE);
 		tvCropTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
 		tvCropTitle.setLayoutParams(new FrameLayout.LayoutParams(
@@ -2077,7 +2083,7 @@ public class EditProfileActivity extends AppCompatActivity {
 		});
 
 		TextView tvHint = new TextView(this);
-		tvHint.setText("Geser atau cubit GIF untuk menyesuaikan posisi (animasi tetap terjaga)");
+		tvHint.setText("Geser atau cubit gambar untuk menyesuaikan posisi (animasi tetap terjaga)");
 		tvHint.setTextColor(Color.parseColor("#94A3B8"));
 		tvHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 		tvHint.setGravity(Gravity.CENTER);
@@ -2091,7 +2097,8 @@ public class EditProfileActivity extends AppCompatActivity {
 				Rect cropRect = cropView.extractGifCropRect();
 				cropView.stopGifAnimation();
 				cropDialog.dismiss();
-				uploadRawBytesToCloudinary(gifBytes, "avatar.gif", "image/gif", cropRect, "photoURL", false);
+				String ext = "image/webp".equals(mimeType) ? "webp" : "gif";
+				uploadRawBytesToCloudinary(gifBytes, "avatar." + ext, mimeType, cropRect, "photoURL", false);
 			}
 		});
 
@@ -2118,17 +2125,18 @@ public class EditProfileActivity extends AppCompatActivity {
 		final String targetFieldKey,
 		final boolean isBanner
 	) {
+		boolean isAnim = "image/gif".equals(mimeType) || "image/webp".equals(mimeType);
 		if (isBanner) {
 			isUploadingBanner = true;
 			if (bannerUploadSpinner != null) bannerUploadSpinner.setVisibility(View.VISIBLE);
 			if (tvChangeBannerLabel != null) {
-				tvChangeBannerLabel.setText("image/gif".equals(mimeType) ? "Mengunggah GIF banner..." : "Mengunggah banner...");
+				tvChangeBannerLabel.setText(isAnim ? "Mengunggah banner bergerak..." : "Mengunggah banner...");
 			}
 		} else {
 			isUploadingPhoto = true;
 			if (avatarUploadSpinner != null) avatarUploadSpinner.setVisibility(View.VISIBLE);
 			if (tvChangePhotoLabel != null) {
-				tvChangePhotoLabel.setText("image/gif".equals(mimeType) ? "Mengunggah GIF..." : "Mengunggah foto...");
+				tvChangePhotoLabel.setText(isAnim ? "Mengunggah foto bergerak..." : "Mengunggah foto...");
 			}
 		}
 
@@ -2194,7 +2202,7 @@ public class EditProfileActivity extends AppCompatActivity {
 					String normalizedUrl = secureUrl.startsWith("http://")
 						? secureUrl.replace("http://", "https://") : secureUrl;
 
-					if ("image/gif".equals(mimeType) && gifCropRect != null && gifCropRect.width() > 0 && gifCropRect.height() > 0) {
+					if (("image/gif".equals(mimeType) || "image/webp".equals(mimeType)) && gifCropRect != null && gifCropRect.width() > 0 && gifCropRect.height() > 0) {
 						int cloudW = extractJsonInt(resp, "width");
 						int cloudH = extractJsonInt(resp, "height");
 						normalizedUrl = applyCloudinaryGifCrop(normalizedUrl, gifCropRect, cloudW, cloudH, 512);
@@ -2244,7 +2252,7 @@ public class EditProfileActivity extends AppCompatActivity {
 	private int[] readGifDimensions(byte[] gifBytes) {
 		int w = 0;
 		int h = 0;
-		if (gifBytes != null && gifBytes.length >= 10) {
+		if (gifBytes != null && gifBytes.length >= 10 && gifBytes[0] == 'G' && gifBytes[1] == 'I' && gifBytes[2] == 'F' && gifBytes[3] == '8') {
 			w = (gifBytes[6] & 0xFF) | ((gifBytes[7] & 0xFF) << 8);
 			h = (gifBytes[8] & 0xFF) | ((gifBytes[9] & 0xFF) << 8);
 		}
@@ -2402,8 +2410,7 @@ public class EditProfileActivity extends AppCompatActivity {
 
 		private boolean isGifBytes(byte[] bytes) {
 			if (bytes == null || bytes.length < 6) return false;
-			String sig = new String(bytes, 0, 6, StandardCharsets.US_ASCII);
-			return "GIF87a".equals(sig) || "GIF89a".equals(sig);
+			return DongflixStickerPanelHelper.detectAnimatedMime(bytes, bytes.length) != null;
 		}
 
 		private void configureAnimatedDrawable(Drawable d) {
