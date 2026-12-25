@@ -2299,7 +2299,7 @@ public class ChatActivity extends AppCompatActivity {
 				ImageView ivBanner = new ImageView(this) {
 					@Override
 					protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-						if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.AT_MOST) {
+						if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.EXACTLY) {
 							setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), 0);
 						} else {
 							super.onMeasure(widthMeasureSpec, heightMeasureSpec);

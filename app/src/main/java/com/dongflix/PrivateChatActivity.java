@@ -64,8 +64,10 @@ public class PrivateChatActivity extends AppCompatActivity {
 	private LinearLayout threadInputBar;
 	private TextView tvReadOnlyAnnouncementBar;
 	private ImageView ivPollBtn;
+	private ImageView ivAnnImageBtn;
 	private static final String ADMIN_EMAIL = "zahrulms01@gmail.com";
 	private static final int REQ_PICK_STICKER = 9412;
+	private static final int REQ_PICK_ANN_IMAGE = 9415;
 
 	private String myEmail = "";
 	private String peerEmail = "";
@@ -773,6 +775,19 @@ public class PrivateChatActivity extends AppCompatActivity {
 		});
 		pillBox.addView(ivPollBtn);
 
+		ivAnnImageBtn = new ImageView(this);
+		LinearLayout.LayoutParams imgLp = new LinearLayout.LayoutParams((int) (40 * d), (int) (40 * d));
+		imgLp.rightMargin = (int) (2 * d);
+		ivAnnImageBtn.setLayoutParams(imgLp);
+		ivAnnImageBtn.setPadding((int) (9 * d), (int) (9 * d), (int) (9 * d), (int) (9 * d));
+		ivAnnImageBtn.setImageResource(R.drawable.ic_image);
+		ivAnnImageBtn.setColorFilter(Color.parseColor("#94A3B8"), PorterDuff.Mode.SRC_IN);
+		ivAnnImageBtn.setVisibility(View.GONE);
+		ivAnnImageBtn.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { openAnnouncementImagePicker(); }
+		});
+		pillBox.addView(ivAnnImageBtn);
+
 		ivStickerToggle = new ImageView(this);
 		LinearLayout.LayoutParams stkLp = new LinearLayout.LayoutParams((int) (40 * d), (int) (40 * d));
 		stkLp.rightMargin = (int) (6 * d);
@@ -939,6 +954,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 			if (threadInputBar != null) threadInputBar.setVisibility((isAnn && !isAdm) ? View.GONE : View.VISIBLE);
 			if (tvReadOnlyAnnouncementBar != null) tvReadOnlyAnnouncementBar.setVisibility((isAnn && !isAdm) ? View.VISIBLE : View.GONE);
 			if (ivPollBtn != null) ivPollBtn.setVisibility((isAnn && isAdm) ? View.VISIBLE : View.GONE);
+			if (ivAnnImageBtn != null) ivAnnImageBtn.setVisibility((isAnn && isAdm) ? View.VISIBLE : View.GONE);
 			if (isAnn) {
 				hideTypingBubble();
 				detachPeerTypingListener();
@@ -2929,11 +2945,72 @@ public class PrivateChatActivity extends AppCompatActivity {
 		});
 	}
 
+	private void openAnnouncementImagePicker() {
+		try {
+			Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+			intent.setType("image/*");
+			intent.addCategory(Intent.CATEGORY_OPENABLE);
+			if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.KITKAT) {
+				intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/jpeg", "image/png", "image/webp", "image/gif"});
+			}
+			startActivityForResult(Intent.createChooser(intent, "Pilih gambar pengumuman"), REQ_PICK_ANN_IMAGE);
+		} catch (Exception e) {
+			DongflixToast.show(this, "Tidak dapat membuka galeri");
+		}
+	}
+
 	@Override
 	protected void onActivityResult(int requestCode, int resultCode, Intent data) {
 		super.onActivityResult(requestCode, resultCode, data);
 		if (DongflixStickerPanelHelper.handlePendingActivityResult(this, requestCode, resultCode, data)) {
 			return;
+		}
+		if (requestCode == REQ_PICK_ANN_IMAGE && resultCode == RESULT_OK && data != null && data.getData() != null) {
+			if (!ANNOUNCEMENT_PEER.equals(peerEmail) || !ADMIN_EMAIL.equalsIgnoreCase(myEmail)) return;
+			final Uri uri = data.getData();
+			String animMime = DongflixStickerPanelHelper.detectAnimatedMime(this, uri);
+			String rawMime = getContentResolver().getType(uri);
+			final String uploadMime;
+			final String uploadExt;
+			if ("image/gif".equals(animMime)) {
+				uploadMime = "image/gif";
+				uploadExt = "gif";
+			} else if ("image/webp".equals(animMime)) {
+				uploadMime = "image/webp";
+				uploadExt = "webp";
+			} else if (rawMime != null && rawMime.toLowerCase(Locale.US).contains("png")) {
+				uploadMime = "image/png";
+				uploadExt = "png";
+			} else {
+				uploadMime = "image/jpeg";
+				uploadExt = "jpg";
+			}
+			DongflixToast.show(this, "Mengunggah gambar...");
+			FeedStorageConfig.uploadMediaToR2(this, uri, "announcements", uploadMime, uploadExt, new FeedStorageConfig.R2UploadCallback() {
+				@Override
+				public void onSuccess(final String publicUrl) {
+					runOnUiThread(new Runnable() {
+						@Override
+						public void run() {
+							if (isFinishing() || isDestroyed()) return;
+							FeedStorageConfig.createAnnouncementInSupabase(myEmail, "", publicUrl, "sticker", "", "[]", new FeedStorageConfig.SupabasePostCallback() {
+								@Override public void onSuccess() { loadAnnouncementsFromNetwork(); }
+								@Override public void onError(String message) { DongflixToast.show(PrivateChatActivity.this, message); }
+							});
+						}
+					});
+				}
+				@Override
+				public void onError(final String message) {
+					runOnUiThread(new Runnable() {
+						@Override public void run() {
+							if (!isFinishing() && !isDestroyed()) {
+								DongflixToast.show(PrivateChatActivity.this, "Gagal unggah: " + message);
+							}
+						}
+					});
+				}
+			});
 		}
 	}
 
