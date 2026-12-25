@@ -2260,9 +2260,16 @@ public class ChatActivity extends AppCompatActivity {
 				: (isUserAdmin(liveProf, email) || Boolean.TRUE.equals(item.get("isAdmin")));
 			boolean isDonatur = (liveProf != null && Boolean.TRUE.equals(liveProf.get("isDonatur")))
 				|| Boolean.TRUE.equals(item.get("isDonatur"));
+			String liveStatus = liveProf != null && liveProf.get("status") != null
+				? liveProf.get("status").toString().trim()
+				: (item.get("status") != null ? item.get("status").toString().trim() : "");
+			boolean isModerator = "moderator".equalsIgnoreCase(liveStatus);
 			String nameColor = liveProf != null && liveProf.get("nameColor") != null
 				? liveProf.get("nameColor").toString().trim()
 				: (item.get("nameColor") != null ? item.get("nameColor").toString().trim() : "");
+			String nameFont = liveProf != null && liveProf.get("nameFont") != null
+				? liveProf.get("nameFont").toString().trim()
+				: (item.get("nameFont") != null ? item.get("nameFont").toString().trim() : "");
 			final boolean isMine = isTestMsg
 				? Boolean.TRUE.equals(item.get("isMineTest"))
 				: ((!myEmail.isEmpty() && myEmail.equalsIgnoreCase(email))
@@ -2380,10 +2387,10 @@ public class ChatActivity extends AppCompatActivity {
 				tvSender.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 				tvSender.setMaxLines(1);
 				styleText(tvSender);
-				tvSender.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+				tvSender.applyCustomNameFont(nameFont, isMsgAdmin || isDonatur, FontHelper.getBold(this));
 
 				UserBadgeView badgeView = new UserBadgeView(this);
-				badgeView.bindUserBadges(exp, isMsgAdmin, isDonatur);
+				badgeView.bindUserBadges(exp, isMsgAdmin, isDonatur, isModerator);
 				LinearLayout.LayoutParams bvLp = new LinearLayout.LayoutParams(
 					ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 				);

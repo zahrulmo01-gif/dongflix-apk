@@ -651,7 +651,7 @@ public class DonationActivity extends AppCompatActivity {
 		perk2.addView(buildPerkDot(accentColor, d));
 
 		tvPerkNameColor = new ShimmerTextView(this);
-		tvPerkNameColor.setText("Warna nama eksklusif berkilau (ganti warna otomatis)");
+		tvPerkNameColor.setText("Warna nama berkilau & mode otomatis (0,5 detik)");
 		tvPerkNameColor.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
 		tvPerkNameColor.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
 		tvPerkNameColor.setShimmerEnabled(true);
@@ -659,10 +659,16 @@ public class DonationActivity extends AppCompatActivity {
 		perk2.addView(tvPerkNameColor);
 		perksCard.addView(perk2);
 
-		// 3. Buka akses lebih banyak pilihan ikon aplikasi
+		// 3. Ganti font nama eksklusif
+		perksCard.addView(buildSimplePerkRow("Ganti font nama eksklusif (5 pilihan font keren)", d, true));
+
+		// 4. Foto profil & banner bergerak (GIF / WebP)
+		perksCard.addView(buildSimplePerkRow("Foto profil & banner bergerak (GIF & WebP)", d, true));
+
+		// 5. Buka akses lebih banyak pilihan ikon aplikasi
 		perksCard.addView(buildSimplePerkRow("Buka akses lebih banyak pilihan ikon aplikasi", d, true));
 
-		// 4. Bantu Dongflix tetap bertahan dan gratis selamanya
+		// 6. Bantu Dongflix tetap bertahan dan gratis selamanya
 		perksCard.addView(buildSimplePerkRow("Bantu Dongflix tetap bertahan dan gratis selamanya", d, false));
 
 		col.addView(perksCard);

@@ -1864,6 +1864,7 @@ public class ProfileActivity extends AppCompatActivity {
 				long exp = parseLongVal(snapshot.child("exp").getValue());
 				boolean isDonatur = Boolean.TRUE.equals(snapshot.child("isDonatur").getValue(Boolean.class));
 				String nameColor = strVal(snapshot, "nameColor");
+				String nameFont = strVal(snapshot, "nameFont");
 				targetShowKoleksi = snapshot.child("showKoleksi").getValue() == null
 					|| Boolean.TRUE.equals(snapshot.child("showKoleksi").getValue(Boolean.class));
 				targetShowDisukai = snapshot.child("showDisukai").getValue() == null
@@ -1872,6 +1873,7 @@ public class ProfileActivity extends AppCompatActivity {
 				boolean isModerator = "moderator".equalsIgnoreCase(status);
 				if (tvName != null) {
 					tvName.applyCustomNameColor(nameColor, isAdmin || isDonatur);
+					tvName.applyCustomNameFont(nameFont, isAdmin || isDonatur, FontHelper.getBold(ProfileActivity.this));
 				}
 				if (userBadgeView != null) {
 					userBadgeView.bindUserBadges(exp, isAdmin, isDonatur, isModerator);

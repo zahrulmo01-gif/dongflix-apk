@@ -121,7 +121,7 @@ public class LoginActivity extends AppCompatActivity {
 		} catch (Exception ignored) {}
 
 		FirebaseUser current = mAuth.getCurrentUser();
-		if (current != null && current.isEmailVerified()) {
+		if (current != null && isEmailVerifiedOrLegacy(current)) {
 			goToMainActivity();
 			return;
 		}
@@ -1232,7 +1232,7 @@ public class LoginActivity extends AppCompatActivity {
 
 					final FirebaseUser user = mAuth.getCurrentUser();
 					final String activeEmail = (user != null && user.getEmail() != null) ? user.getEmail() : email;
-					if (user != null && !user.isEmailVerified()) {
+					if (user != null && !isEmailVerifiedOrLegacy(user)) {
 						setBusy(false);
 						showEmailVerificationDialog(user, activeEmail, true);
 						return;
@@ -1677,6 +1677,21 @@ public class LoginActivity extends AppCompatActivity {
 			dw.setLayout((int) (screenWidthPx * 0.88f), ViewGroup.LayoutParams.WRAP_CONTENT);
 		}
 		dialog.show();
+	}
+
+	// Timestamp of commit 5a1b412 when email verification was introduced (2026-12-25 02:43:35 UTC)
+	private static final long VERIFICATION_CUTOFF_MS = 1798166615000L;
+
+	private boolean isEmailVerifiedOrLegacy(FirebaseUser user) {
+		if (user == null) return false;
+		if (user.isEmailVerified()) return true;
+		if (user.getMetadata() != null) {
+			long createdAt = user.getMetadata().getCreationTimestamp();
+			if (createdAt > 0L && createdAt < VERIFICATION_CUTOFF_MS) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private void showEmailVerificationDialog(final FirebaseUser userToResend, final String email, final boolean allowResend) {

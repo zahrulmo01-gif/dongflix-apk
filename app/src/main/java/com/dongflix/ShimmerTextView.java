@@ -99,6 +99,18 @@ public class ShimmerTextView extends AppCompatTextView {
 		setShimmerEnabled(false);
 	}
 
+	public void applyCustomNameFont(String fontKey, boolean canUseCustomFont, android.graphics.Typeface fallback) {
+		if (canUseCustomFont && fontKey != null && !fontKey.trim().isEmpty()) {
+			android.graphics.Typeface custom = FontHelper.getNameFont(getContext(), fontKey);
+			if (custom != null) {
+				setTypeface(custom, android.graphics.Typeface.NORMAL);
+				return;
+			}
+		}
+		android.graphics.Typeface base = fallback != null ? fallback : FontHelper.getBold(getContext());
+		setTypeface(base, android.graphics.Typeface.BOLD);
+	}
+
 	@Override
 	protected void onAttachedToWindow() {
 		super.onAttachedToWindow();

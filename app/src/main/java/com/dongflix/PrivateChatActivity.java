@@ -2101,6 +2101,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 		if (tv == null) return;
 		int iconRes = 0;
 		if ("admin".equalsIgnoreCase(role)) iconRes = R.drawable.ic_crown_admin;
+		else if ("moderator".equalsIgnoreCase(role)) iconRes = R.drawable.ic_moderator_badge;
 		else if ("donatur".equalsIgnoreCase(role)) iconRes = R.drawable.ic_verified_blue;
 		if (iconRes != 0) {
 			android.graphics.drawable.Drawable dr = androidx.core.content.ContextCompat.getDrawable(this, iconRes);

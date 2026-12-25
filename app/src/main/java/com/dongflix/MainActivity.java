@@ -52,6 +52,8 @@ public class MainActivity extends AppCompatActivity {
 	private String currentUserRole = "Member";
 	private boolean currentUserIsDonatur = false;
 	private String currentUserNameColor = "";
+	private String currentUserNameFont = "";
+	private boolean currentUserIsModerator = false;
 	private long currentUserExp = 0L;
 	private long currentTodayExp = 0L;
 	private String currentTodayExpDate = "";
@@ -250,7 +252,7 @@ public class MainActivity extends AppCompatActivity {
 	private TextView tvStatWatchTime, tvStatSavedCount, tvStatExpCount;
 	private TextView tvAccountLevelTitle, tvAccountExpProgressLabel, tvAccountExpPercent;
 	private TextView tvAccountLevelNum, tvAccountRoleBadge, tvCheckinStreak, tvCheckinStatus, tvCheckinClaimLabel;
-	private ShimmerIconView ivAccountVerified, ivAccountCrown, ivAccountLevelCrown;
+	private ShimmerIconView ivAccountVerified, ivAccountModerator, ivAccountCrown, ivAccountLevelCrown;
 	private LinearLayout btnCheckinClaim;
 	private ImageView ivCheckinClaimIcon;
 	private CircularRingView levelRingView, checkinRingView;
@@ -1553,7 +1555,9 @@ public class MainActivity extends AppCompatActivity {
 				}
 				currentUserExp = parseLongSafe(snap.child("exp").getValue());
 				currentUserIsDonatur = Boolean.TRUE.equals(snap.child("isDonatur").getValue(Boolean.class));
+				currentUserIsModerator = "moderator".equalsIgnoreCase(statusStr);
 				currentUserNameColor = snap.child("nameColor").getValue() != null ? snap.child("nameColor").getValue().toString().trim() : "";
+				currentUserNameFont = snap.child("nameFont").getValue() != null ? snap.child("nameFont").getValue().toString().trim() : "";
 				Object expDateObj = snap.child("expTodayDate").getValue();
 				currentTodayExpDate = expDateObj != null ? expDateObj.toString().trim() : "";
 				currentTodayExp = parseLongSafe(snap.child("expToday").getValue());
@@ -4511,6 +4515,14 @@ public class MainActivity extends AppCompatActivity {
 		ivAccountCrown.setVisibility("Admin".equalsIgnoreCase(currentUserRole) ? View.VISIBLE : View.GONE);
 		accountNameRow.addView(ivAccountCrown);
 
+		ivAccountModerator = new ShimmerIconView(this);
+		LinearLayout.LayoutParams accModLp = new LinearLayout.LayoutParams((int) (16.5f * d), (int) (16.5f * d));
+		accModLp.leftMargin = (int) (5 * d);
+		ivAccountModerator.setLayoutParams(accModLp);
+		ivAccountModerator.setImageResource(R.drawable.ic_moderator_badge);
+		ivAccountModerator.setVisibility(currentUserIsModerator ? View.VISIBLE : View.GONE);
+		accountNameRow.addView(ivAccountModerator);
+
 		ivAccountVerified = new ShimmerIconView(this);
 		LinearLayout.LayoutParams accVerLp = new LinearLayout.LayoutParams((int) (16 * d), (int) (16 * d));
 		accVerLp.leftMargin = (int) (5 * d);
@@ -5597,6 +5609,7 @@ public class MainActivity extends AppCompatActivity {
 		boolean isAdminRole = "Admin".equalsIgnoreCase(currentUserRole);
 		if (tvAccountName != null) {
 			tvAccountName.applyCustomNameColor(currentUserNameColor, isAdminRole || currentUserIsDonatur);
+			tvAccountName.applyCustomNameFont(currentUserNameFont, isAdminRole || currentUserIsDonatur, FontHelper.getBold(this));
 		}
 		if (tvAccountRoleBadge != null) {
 			tvAccountRoleBadge.setText(currentUserRole);
@@ -5607,6 +5620,9 @@ public class MainActivity extends AppCompatActivity {
 		}
 		if (ivAccountCrown != null) {
 			ivAccountCrown.setVisibility(isAdminRole ? View.VISIBLE : View.GONE);
+		}
+		if (ivAccountModerator != null) {
+			ivAccountModerator.setVisibility(currentUserIsModerator ? View.VISIBLE : View.GONE);
 		}
 		if (ivAccountVerified != null) {
 			ivAccountVerified.setVisibility(currentUserIsDonatur ? View.VISIBLE : View.GONE);

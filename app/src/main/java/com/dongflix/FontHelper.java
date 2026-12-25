@@ -52,4 +52,55 @@ public final class FontHelper {
 		}
 		return extrabold != null ? extrabold : getBold(ctx);
 	}
+
+	public static final String[] NAME_FONT_KEYS = new String[]{
+		"",
+		"jersey_15",
+		"metal_mania",
+		"pacifico",
+		"playwrite_fr_trad_guides",
+		"righteous"
+	};
+
+	public static final String[] NAME_FONT_LABELS = new String[]{
+		"Default (Plus Jakarta Sans)",
+		"Jersey 15",
+		"Metal Mania",
+		"Pacifico",
+		"Playwrite FR Trad Guides",
+		"Righteous"
+	};
+
+	private static final java.util.HashMap<String, Typeface> nameFontCache = new java.util.HashMap<>();
+
+	public static Typeface getNameFont(Context ctx, String key) {
+		if (ctx == null || key == null) return null;
+		String clean = key.trim().toLowerCase(java.util.Locale.US);
+		if (clean.isEmpty()) return null;
+		if (nameFontCache.containsKey(clean)) return nameFontCache.get(clean);
+		int resId = 0;
+		switch (clean) {
+			case "jersey_15": resId = R.font.jersey_15; break;
+			case "metal_mania": resId = R.font.metal_mania; break;
+			case "pacifico": resId = R.font.pacifico; break;
+			case "playwrite_fr_trad_guides": resId = R.font.playwrite_fr_trad_guides; break;
+			case "righteous": resId = R.font.righteous; break;
+			default: return null;
+		}
+		try {
+			Typeface tf = ResourcesCompat.getFont(ctx, resId);
+			if (tf != null) nameFontCache.put(clean, tf);
+			return tf;
+		} catch (Exception ignored) {
+			return null;
+		}
+	}
+
+	public static String getNameFontLabel(String key) {
+		String clean = key != null ? key.trim().toLowerCase(java.util.Locale.US) : "";
+		for (int i = 0; i < NAME_FONT_KEYS.length; i++) {
+			if (NAME_FONT_KEYS[i].equals(clean)) return NAME_FONT_LABELS[i];
+		}
+		return NAME_FONT_LABELS[0];
+	}
 }

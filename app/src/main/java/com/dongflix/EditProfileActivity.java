@@ -99,6 +99,7 @@ public class EditProfileActivity extends AppCompatActivity {
 	private String currentFrameUrl = "";
 	private String currentFrameName = "Tanpa bingkai";
 	private String currentNameColor = "";
+	private String currentNameFont = "";
 	private boolean isAdminUser = false;
 	private boolean isDonaturUser = false;
 	private boolean showKoleksiOnProfile = true;
@@ -109,8 +110,10 @@ public class EditProfileActivity extends AppCompatActivity {
 	private boolean isUploadingBanner = false;
 
 	private LinearLayout nameColorCard;
+	private LinearLayout nameFontCard;
 	private View nameColorDot;
 	private TextView tvNameColorValue;
+	private TextView tvNameFontValue;
 	private androidx.appcompat.widget.SwitchCompat swShowKoleksi;
 	private androidx.appcompat.widget.SwitchCompat swShowDisukai;
 	private androidx.appcompat.widget.SwitchCompat swShowRiwayat;
@@ -121,7 +124,7 @@ public class EditProfileActivity extends AppCompatActivity {
 	private ProgressBar bannerUploadSpinner;
 	private TextView tvChangePhotoLabel;
 	private TextView tvChangeBannerLabel;
-	private TextView tvProfileDisplayName;
+	private ShimmerTextView tvProfileDisplayName;
 	private TextView tvProfileHandle;
 	private TextView tvFrameValue;
 	private TextView tvNameValue;
@@ -331,17 +334,18 @@ public class EditProfileActivity extends AppCompatActivity {
 			0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
 		));
 
-		tvProfileDisplayName = new TextView(this);
+		tvProfileDisplayName = new ShimmerTextView(this);
+		tvProfileDisplayName.setDefaultTextColor(Color.WHITE);
 		tvProfileDisplayName.setTextColor(Color.WHITE);
 		tvProfileDisplayName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
 		tvProfileDisplayName.setMaxLines(1);
 		tvProfileDisplayName.setEllipsize(TextUtils.TruncateAt.END);
-		styleText(tvProfileDisplayName);
+		tvProfileDisplayName.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
 		rightCol.addView(tvProfileDisplayName);
 
 		tvProfileHandle = new TextView(this);
 		tvProfileHandle.setTextColor(Color.parseColor("#94A3B8"));
-		tvProfileHandle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		tvProfileHandle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
 		tvProfileHandle.setMaxLines(1);
 		tvProfileHandle.setEllipsize(TextUtils.TruncateAt.END);
 		LinearLayout.LayoutParams hdLp = new LinearLayout.LayoutParams(
@@ -358,31 +362,16 @@ public class EditProfileActivity extends AppCompatActivity {
 		LinearLayout.LayoutParams alLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
-		alLp.topMargin = (int) (8 * d);
+		alLp.topMargin = (int) (10 * d);
 		actionLinksRow.setLayoutParams(alLp);
 
-		tvChangePhotoLabel = new TextView(this);
-		tvChangePhotoLabel.setText("Ubah foto");
-		tvChangePhotoLabel.setTextColor(Color.parseColor("#38BDF8"));
-		tvChangePhotoLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-		styleText(tvChangePhotoLabel);
-		tvChangePhotoLabel.setOnClickListener(pickPhotoClick);
-
-		TextView tvDotSep = new TextView(this);
-		tvDotSep.setText("  •  ");
-		tvDotSep.setTextColor(Color.parseColor("#475569"));
-		tvDotSep.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-		styleText(tvDotSep);
-
-		tvChangeBannerLabel = new TextView(this);
-		tvChangeBannerLabel.setText("Ubah banner");
-		tvChangeBannerLabel.setTextColor(Color.parseColor("#38BDF8"));
-		tvChangeBannerLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-		styleText(tvChangeBannerLabel);
-		tvChangeBannerLabel.setOnClickListener(pickBannerClick);
+		tvChangePhotoLabel = buildActionPill("Ubah Foto", d, pickPhotoClick);
+		tvChangeBannerLabel = buildActionPill("Ubah Banner", d, pickBannerClick);
+		LinearLayout.LayoutParams blp = (LinearLayout.LayoutParams) tvChangeBannerLabel.getLayoutParams();
+		blp.leftMargin = (int) (8 * d);
+		tvChangeBannerLabel.setLayoutParams(blp);
 
 		actionLinksRow.addView(tvChangePhotoLabel);
-		actionLinksRow.addView(tvDotSep);
 		actionLinksRow.addView(tvChangeBannerLabel);
 		rightCol.addView(actionLinksRow);
 
@@ -390,6 +379,8 @@ public class EditProfileActivity extends AppCompatActivity {
 		avatarSection.addView(identityRow);
 		content.addView(avatarSection);
 
+		// Section 1: Identitas
+		content.addView(buildSectionLabel("Identitas", false, d));
 		LinearLayout identityCard = createSectionCard(d);
 
 		tvNameValue = new TextView(this);
@@ -411,7 +402,6 @@ public class EditProfileActivity extends AppCompatActivity {
 				}
 			}
 		));
-
 		identityCard.addView(buildRowDivider(d));
 
 		tvUsernameValue = new TextView(this);
@@ -428,64 +418,10 @@ public class EditProfileActivity extends AppCompatActivity {
 				}
 			}
 		));
-
 		identityCard.addView(buildRowDivider(d));
 
-		tvFrameValue = new TextView(this);
-		identityCard.addView(buildProfileFieldRow(
-			"Bingkai",
-			tvFrameValue,
-			true,
-			false,
-			d,
-			new View.OnClickListener() {
-				@Override
-				public void onClick(View v) {
-					openFramePickerDialog();
-				}
-			}
-		));
-
-		identityCard.addView(buildRowDivider(d));
-
-		tvEmailValue = new TextView(this);
-		identityCard.addView(buildProfileFieldRow(
-			"Email",
-			tvEmailValue,
-			false,
-			true,
-			d,
-			new View.OnClickListener() {
-				@Override
-				public void onClick(View v) {
-					ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-					if (cm != null && !currentEmail.isEmpty()) {
-						cm.setPrimaryClip(ClipData.newPlainText("Email Akun", currentEmail));
-						DongflixToast.show(EditProfileActivity.this, "Email disalin (hanya dapat dilihat)");
-					}
-				}
-			}
-		));
-
-		content.addView(identityCard);
-
-		TextView tvBasicHeader = new TextView(this);
-		tvBasicHeader.setText("Info dasar");
-		tvBasicHeader.setTextColor(Color.parseColor("#94A3B8"));
-		tvBasicHeader.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-		LinearLayout.LayoutParams bhLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-		);
-		bhLp.topMargin = (int) (18 * d);
-		bhLp.bottomMargin = (int) (8 * d);
-		bhLp.leftMargin = (int) (4 * d);
-		tvBasicHeader.setLayoutParams(bhLp);
-		styleText(tvBasicHeader);
-		content.addView(tvBasicHeader);
-
-		LinearLayout bioCard = createSectionCard(d);
 		tvBioValue = new TextView(this);
-		bioCard.addView(buildProfileFieldRow(
+		identityCard.addView(buildProfileFieldRow(
 			"Bio",
 			tvBioValue,
 			true,
@@ -510,33 +446,48 @@ public class EditProfileActivity extends AppCompatActivity {
 				}
 			}
 		));
-		content.addView(bioCard);
+		identityCard.addView(buildRowDivider(d));
 
-		// Warna Nama (khusus Admin & Donatur)
+		tvEmailValue = new TextView(this);
+		identityCard.addView(buildProfileFieldRow(
+			"Email",
+			tvEmailValue,
+			false,
+			true,
+			d,
+			new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+					if (cm != null && !currentEmail.isEmpty()) {
+						cm.setPrimaryClip(ClipData.newPlainText("Email Akun", currentEmail));
+						DongflixToast.show(EditProfileActivity.this, "Email disalin (hanya dapat dilihat)");
+					}
+				}
+			}
+		));
+		content.addView(identityCard);
+
+		// Section 2: Kustomisasi (Warna Nama, Font Nama, Bingkai)
+		content.addView(buildSectionLabel("Kustomisasi Profil", true, d));
+		LinearLayout customCard = createSectionCard(d);
+
 		nameColorCard = new LinearLayout(this);
 		nameColorCard.setOrientation(LinearLayout.HORIZONTAL);
 		nameColorCard.setGravity(Gravity.CENTER_VERTICAL);
 		nameColorCard.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (14 * d));
-		LinearLayout.LayoutParams ncLp = new LinearLayout.LayoutParams(
+		nameColorCard.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-		);
-		ncLp.topMargin = (int) (10 * d);
-		nameColorCard.setLayoutParams(ncLp);
-		GradientDrawable ncBg = new GradientDrawable();
-		ncBg.setColor(Color.parseColor("#12151C"));
-		ncBg.setCornerRadius(16 * d);
-		ncBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#16FFFFFF"));
-		nameColorCard.setBackground(ncBg);
-		nameColorCard.setVisibility(View.VISIBLE);
+		));
 
 		LinearLayout ncCol = new LinearLayout(this);
 		ncCol.setOrientation(LinearLayout.VERTICAL);
 		ncCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 		TextView tvNcTitle = new TextView(this);
-		tvNcTitle.setText("Warna Nama (Shimmer)");
+		tvNcTitle.setText("Warna Nama");
 		tvNcTitle.setTextColor(Color.WHITE);
 		tvNcTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-		styleText(tvNcTitle);
+		tvNcTitle.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
 		ncCol.addView(tvNcTitle);
 		tvNameColorValue = new TextView(this);
 		tvNameColorValue.setText("Default");
@@ -547,9 +498,9 @@ public class EditProfileActivity extends AppCompatActivity {
 		nameColorCard.addView(ncCol);
 
 		nameColorDot = new View(this);
-		int dotPx = (int) (22 * d);
+		int dotPx = (int) (20 * d);
 		LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(dotPx, dotPx);
-		dotLp.rightMargin = (int) (8 * d);
+		dotLp.rightMargin = (int) (10 * d);
 		nameColorDot.setLayoutParams(dotLp);
 		nameColorCard.addView(nameColorDot);
 
@@ -565,27 +516,74 @@ public class EditProfileActivity extends AppCompatActivity {
 				openNameColorPickerDialog();
 			}
 		});
-		content.addView(nameColorCard);
+		customCard.addView(nameColorCard);
+		customCard.addView(buildRowDivider(d));
 
-		// Privasi Profil (Tampilkan Koleksi & Riwayat Tontonan ke Profil)
-		LinearLayout privacyCard = new LinearLayout(this);
-		privacyCard.setOrientation(LinearLayout.VERTICAL);
-		privacyCard.setPadding((int) (16 * d), (int) (12 * d), (int) (16 * d), (int) (12 * d));
-		LinearLayout.LayoutParams prLp = new LinearLayout.LayoutParams(
+		nameFontCard = new LinearLayout(this);
+		nameFontCard.setOrientation(LinearLayout.HORIZONTAL);
+		nameFontCard.setGravity(Gravity.CENTER_VERTICAL);
+		nameFontCard.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), (int) (14 * d));
+		nameFontCard.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-		);
-		prLp.topMargin = (int) (10 * d);
-		privacyCard.setLayoutParams(prLp);
-		GradientDrawable prBg = new GradientDrawable();
-		prBg.setColor(Color.parseColor("#12151C"));
-		prBg.setCornerRadius(16 * d);
-		prBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#16FFFFFF"));
-		privacyCard.setBackground(prBg);
+		));
+
+		LinearLayout nfCol = new LinearLayout(this);
+		nfCol.setOrientation(LinearLayout.VERTICAL);
+		nfCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		TextView tvNfTitle = new TextView(this);
+		tvNfTitle.setText("Font Nama");
+		tvNfTitle.setTextColor(Color.WHITE);
+		tvNfTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		tvNfTitle.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+		nfCol.addView(tvNfTitle);
+		tvNameFontValue = new TextView(this);
+		tvNameFontValue.setText("Default (Plus Jakarta Sans)");
+		tvNameFontValue.setTextColor(Color.parseColor("#94A3B8"));
+		tvNameFontValue.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		styleText(tvNameFontValue);
+		nfCol.addView(tvNameFontValue);
+		nameFontCard.addView(nfCol);
+
+		TextView nfChev = new TextView(this);
+		nfChev.setText("›");
+		nfChev.setTextColor(Color.parseColor("#64748B"));
+		nfChev.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+		nameFontCard.addView(nfChev);
+
+		nameFontCard.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				openNameFontPickerDialog();
+			}
+		});
+		customCard.addView(nameFontCard);
+		customCard.addView(buildRowDivider(d));
+
+		tvFrameValue = new TextView(this);
+		customCard.addView(buildProfileFieldRow(
+			"Bingkai",
+			tvFrameValue,
+			true,
+			false,
+			d,
+			new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					openFramePickerDialog();
+				}
+			}
+		));
+		content.addView(customCard);
+
+		// Section 3: Privasi
+		content.addView(buildSectionLabel("Privasi", true, d));
+		LinearLayout privacyCard = createSectionCard(d);
+		privacyCard.setPadding((int) (16 * d), (int) (12 * d), (int) (16 * d), (int) (12 * d));
 
 		swShowKoleksi = buildPrivacySwitchRow(
 			privacyCard,
-			"Tampilkan Koleksi ke Profil",
-			"Pengunjung profil dapat melihat daftar koleksi favoritmu",
+			"Tampilkan Koleksi",
+			"Pengunjung profil dapat melihat koleksi favoritmu",
 			showKoleksiOnProfile,
 			d,
 			new CompoundButton.OnCheckedChangeListener() {
@@ -612,7 +610,7 @@ public class EditProfileActivity extends AppCompatActivity {
 
 		swShowDisukai = buildPrivacySwitchRow(
 			privacyCard,
-			"Tampilkan Disukai ke Profil",
+			"Tampilkan Disukai",
 			"Pengunjung profil dapat melihat donghua yang kamu sukai",
 			showDisukaiOnProfile,
 			d,
@@ -640,7 +638,7 @@ public class EditProfileActivity extends AppCompatActivity {
 
 		swShowRiwayat = buildPrivacySwitchRow(
 			privacyCard,
-			"Tampilkan Riwayat Tontonan ke Profil",
+			"Tampilkan Riwayat Tontonan",
 			"Pengunjung profil dapat melihat riwayat tontonanmu",
 			showRiwayatOnProfile,
 			d,
@@ -708,6 +706,41 @@ public class EditProfileActivity extends AppCompatActivity {
 		setContentView(root);
 	}
 
+	private TextView buildActionPill(String label, float d, View.OnClickListener listener) {
+		TextView pill = new TextView(this);
+		pill.setText(label);
+		pill.setTextColor(Color.WHITE);
+		pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		pill.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+		pill.setPadding((int) (13 * d), (int) (7 * d), (int) (13 * d), (int) (7 * d));
+		pill.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+		GradientDrawable bg = new GradientDrawable();
+		bg.setColor(Color.parseColor("#1D2433"));
+		bg.setCornerRadius(999f);
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#26FFFFFF"));
+		pill.setBackground(bg);
+		pill.setOnClickListener(listener);
+		return pill;
+	}
+
+	private TextView buildSectionLabel(String text, boolean withTopMargin, float d) {
+		TextView tv = new TextView(this);
+		tv.setText(text);
+		tv.setTextColor(Color.parseColor("#94A3B8"));
+		tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tv.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		lp.topMargin = withTopMargin ? (int) (18 * d) : (int) (2 * d);
+		lp.bottomMargin = (int) (8 * d);
+		lp.leftMargin = (int) (4 * d);
+		tv.setLayoutParams(lp);
+		return tv;
+	}
+
 	private LinearLayout createSectionCard(float d) {
 		LinearLayout card = new LinearLayout(this);
 		card.setOrientation(LinearLayout.VERTICAL);
@@ -715,9 +748,9 @@ public class EditProfileActivity extends AppCompatActivity {
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 		GradientDrawable bg = new GradientDrawable();
-		bg.setColor(Color.parseColor("#12141A"));
-		bg.setCornerRadius(16 * d);
-		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#12FFFFFF"));
+		bg.setColor(Color.parseColor("#12151C"));
+		bg.setCornerRadius(18 * d);
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#14FFFFFF"));
 		card.setBackground(bg);
 		return card;
 	}
@@ -824,6 +857,23 @@ public class EditProfileActivity extends AppCompatActivity {
 			nameColorCard.setVisibility(View.VISIBLE);
 		}
 		boolean canChangeNameColor = isAdminUser || isDonaturUser;
+		if (tvProfileDisplayName != null) {
+			tvProfileDisplayName.setText(displayName);
+			tvProfileDisplayName.applyCustomNameColor(currentNameColor, canChangeNameColor);
+			tvProfileDisplayName.applyCustomNameFont(currentNameFont, canChangeNameColor, FontHelper.getBold(this));
+		}
+		if (tvNameFontValue != null) {
+			if (!canChangeNameColor) {
+				tvNameFontValue.setText("Terkunci • Khusus Donatur");
+				tvNameFontValue.setTextColor(Color.parseColor("#FBBF24"));
+				tvNameFontValue.setTypeface(getOutfitFont(), Typeface.NORMAL);
+			} else {
+				tvNameFontValue.setText(FontHelper.getNameFontLabel(currentNameFont));
+				tvNameFontValue.setTextColor(Color.parseColor("#94A3B8"));
+				Typeface previewTf = FontHelper.getNameFont(this, currentNameFont);
+				tvNameFontValue.setTypeface(previewTf != null ? previewTf : getOutfitFont(), Typeface.NORMAL);
+			}
+		}
 		boolean isAutoNameColor = ShimmerTextView.AUTO_COLOR_VALUE.equalsIgnoreCase(currentNameColor);
 		if (tvNameColorValue != null) {
 			if (!canChangeNameColor) {
@@ -1049,6 +1099,118 @@ public class EditProfileActivity extends AppCompatActivity {
 		dialog.show();
 	}
 
+	private void openNameFontPickerDialog() {
+		float d = getResources().getDisplayMetrics().density;
+		final Dialog dialog = new Dialog(this);
+		dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+		LinearLayout root = new LinearLayout(this);
+		root.setOrientation(LinearLayout.VERTICAL);
+		root.setPadding((int) (18 * d), (int) (18 * d), (int) (18 * d), (int) (18 * d));
+		GradientDrawable bg = new GradientDrawable();
+		bg.setColor(Color.parseColor("#121620"));
+		bg.setCornerRadius(18 * d);
+		bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#18FFFFFF"));
+		root.setBackground(bg);
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText("Pilih Font Nama");
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+		tvTitle.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		root.addView(tvTitle);
+
+		final boolean canChangeFont = isAdminUser || isDonaturUser;
+		TextView tvSub = new TextView(this);
+		tvSub.setText(canChangeFont
+			? "Pilih gaya font untuk namamu di profil, chat, komentar & leaderboard."
+			: "Khusus Donatur. Kamu tetap bisa melihat semua pilihan font di bawah ini.");
+		tvSub.setTextColor(Color.parseColor("#94A3B8"));
+		tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		styleText(tvSub);
+		LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		sLp.topMargin = (int) (4 * d);
+		sLp.bottomMargin = (int) (14 * d);
+		tvSub.setLayoutParams(sLp);
+		root.addView(tvSub);
+
+		String sampleName = currentName.isEmpty() ? "Dongflix" : currentName;
+		for (int i = 0; i < FontHelper.NAME_FONT_KEYS.length; i++) {
+			final String key = FontHelper.NAME_FONT_KEYS[i];
+			final String label = FontHelper.NAME_FONT_LABELS[i];
+			LinearLayout item = new LinearLayout(this);
+			item.setOrientation(LinearLayout.HORIZONTAL);
+			item.setGravity(Gravity.CENTER_VERTICAL);
+			item.setPadding((int) (14 * d), (int) (11 * d), (int) (14 * d), (int) (11 * d));
+			LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			iLp.bottomMargin = (int) (7 * d);
+			item.setLayoutParams(iLp);
+			boolean selected = canChangeFont && key.equalsIgnoreCase(currentNameFont);
+			GradientDrawable iBg = new GradientDrawable();
+			iBg.setColor(Color.parseColor(selected ? "#1C2434" : "#0E1118"));
+			iBg.setCornerRadius(12 * d);
+			iBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor(selected ? "#38BDF8" : "#18FFFFFF"));
+			item.setBackground(iBg);
+
+			LinearLayout col = new LinearLayout(this);
+			col.setOrientation(LinearLayout.VERTICAL);
+			col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+			TextView tvPreview = new TextView(this);
+			tvPreview.setText(sampleName);
+			tvPreview.setTextColor(Color.WHITE);
+			tvPreview.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+			tvPreview.setMaxLines(1);
+			tvPreview.setEllipsize(TextUtils.TruncateAt.END);
+			Typeface customTf = FontHelper.getNameFont(this, key);
+			tvPreview.setTypeface(customTf != null ? customTf : FontHelper.getBold(this), customTf != null ? Typeface.NORMAL : Typeface.BOLD);
+			col.addView(tvPreview);
+
+			TextView tvMeta = new TextView(this);
+			tvMeta.setText(label);
+			tvMeta.setTextColor(selected ? Color.parseColor("#38BDF8") : Color.parseColor("#94A3B8"));
+			tvMeta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+			styleText(tvMeta);
+			col.addView(tvMeta);
+
+			item.addView(col);
+
+			if (!canChangeFont) {
+				ImageView ivLock = new ImageView(this);
+				ivLock.setImageResource(android.R.drawable.ic_lock_lock);
+				ivLock.setColorFilter(Color.parseColor("#94A3B8"));
+				ivLock.setLayoutParams(new LinearLayout.LayoutParams((int) (16 * d), (int) (16 * d)));
+				item.addView(ivLock);
+			}
+
+			item.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					if (!canChangeFont) {
+						DongflixToast.show(EditProfileActivity.this, "Fitur ubah font nama khusus Donatur");
+						return;
+					}
+					currentNameFont = key;
+					if (userNodeRef != null) {
+						userNodeRef.child("nameFont").setValue(key);
+						setResult(RESULT_OK);
+					}
+					bindAllProfileFields();
+					DongflixToast.show(EditProfileActivity.this, key.isEmpty() ? "Font nama dikembalikan ke default" : "Font nama diubah ke " + label);
+					dialog.dismiss();
+				}
+			});
+			root.addView(item);
+		}
+
+		dialog.setContentView(root);
+		if (dialog.getWindow() != null) {
+			dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+			dialog.getWindow().setLayout((int) (320 * d), ViewGroup.LayoutParams.WRAP_CONTENT);
+		}
+		dialog.show();
+	}
+
 	private void syncSelectedFrameLabel() {
 		if (currentFrameUrl == null || currentFrameUrl.trim().isEmpty()) {
 			currentFrameName = "Tanpa bingkai";
@@ -1109,6 +1271,7 @@ public class EditProfileActivity extends AppCompatActivity {
 				isAdminUser = "admin".equalsIgnoreCase(statusStr);
 				isDonaturUser = Boolean.TRUE.equals(snap.child("isDonatur").getValue(Boolean.class));
 				currentNameColor = snap.child("nameColor").getValue() != null ? snap.child("nameColor").getValue().toString().trim() : "";
+				currentNameFont = snap.child("nameFont").getValue() != null ? snap.child("nameFont").getValue().toString().trim() : "";
 				showKoleksiOnProfile = snap.child("showKoleksi").getValue() == null
 					|| Boolean.TRUE.equals(snap.child("showKoleksi").getValue(Boolean.class));
 				showDisukaiOnProfile = snap.child("showDisukai").getValue() == null

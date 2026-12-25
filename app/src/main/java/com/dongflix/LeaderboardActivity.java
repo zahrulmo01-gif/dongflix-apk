@@ -58,6 +58,8 @@ public class LeaderboardActivity extends AppCompatActivity {
 		long donaturNominal;
 		long donaturTodayNominal;
 		String nameColor;
+		String nameFont;
+		boolean isModerator;
 	}
 
 	private final ArrayList<LeaderboardEntry> allEntries = new ArrayList<>();
@@ -481,6 +483,8 @@ public class LeaderboardActivity extends AppCompatActivity {
 					entry.role = role;
 					entry.isDonatur = Boolean.TRUE.equals(userSnap.child("isDonatur").getValue(Boolean.class));
 					entry.nameColor = safeSnapStr(userSnap.child("nameColor").getValue());
+					entry.nameFont = safeSnapStr(userSnap.child("nameFont").getValue());
+					entry.isModerator = "moderator".equalsIgnoreCase(safeSnapStr(userSnap.child("status").getValue()));
 					long donTotal = 0L;
 					long donToday = 0L;
 					for (DataSnapshot dSnap : userSnap.child("donations").getChildren()) {
@@ -691,9 +695,10 @@ public class LeaderboardActivity extends AppCompatActivity {
 		ShimmerTextView tvWinnerName = new ShimmerTextView(this);
 		tvWinnerName.setText(first.name);
 		tvWinnerName.setDefaultTextColor(Color.WHITE);
-		tvWinnerName.applyCustomNameColor(first.nameColor, "Admin".equalsIgnoreCase(first.role) || first.isDonatur);
+		boolean winnerCanStyle = "Admin".equalsIgnoreCase(first.role) || first.isDonatur;
+		tvWinnerName.applyCustomNameColor(first.nameColor, winnerCanStyle);
 		tvWinnerName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-		tvWinnerName.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvWinnerName.applyCustomNameFont(first.nameFont, winnerCanStyle, getOutfitTypeface());
 		tvWinnerName.setMaxLines(1);
 		tvWinnerName.setEllipsize(TextUtils.TruncateAt.END);
 		winnerLine.addView(tvWinnerName);
@@ -705,6 +710,14 @@ public class LeaderboardActivity extends AppCompatActivity {
 			ivWinnerCrown.setLayoutParams(wcLp);
 			ivWinnerCrown.setImageResource(R.drawable.ic_crown_admin);
 			winnerLine.addView(ivWinnerCrown);
+		}
+		if (first.isModerator) {
+			ShimmerIconView ivWinnerMod = new ShimmerIconView(this);
+			LinearLayout.LayoutParams wmLp = new LinearLayout.LayoutParams((int) (15.5f * d), (int) (15.5f * d));
+			wmLp.leftMargin = (int) (4 * d);
+			ivWinnerMod.setLayoutParams(wmLp);
+			ivWinnerMod.setImageResource(R.drawable.ic_moderator_badge);
+			winnerLine.addView(ivWinnerMod);
 		}
 		if (first.isDonatur) {
 			ShimmerIconView ivWinnerVer = new ShimmerIconView(this);
@@ -920,12 +933,20 @@ public class LeaderboardActivity extends AppCompatActivity {
 		tvName.setDefaultTextColor(Color.WHITE);
 		tvName.applyCustomNameColor(entry.nameColor, isAdminRole || entry.isDonatur);
 		tvName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-		tvName.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tvName.applyCustomNameFont(entry.nameFont, isAdminRole || entry.isDonatur, getOutfitTypeface());
 		tvName.setMaxLines(1);
 		tvName.setSingleLine(true);
 		tvName.setEllipsize(TextUtils.TruncateAt.END);
 		nameRow.addView(tvName);
 
+		if (entry.isModerator) {
+			ShimmerIconView ivMod = new ShimmerIconView(this);
+			LinearLayout.LayoutParams modLp = new LinearLayout.LayoutParams((int) (14.5f * d), (int) (14.5f * d));
+			modLp.leftMargin = (int) (5 * d);
+			ivMod.setLayoutParams(modLp);
+			ivMod.setImageResource(R.drawable.ic_moderator_badge);
+			nameRow.addView(ivMod);
+		}
 		if (entry.isDonatur) {
 			ShimmerIconView ivVer = new ShimmerIconView(this);
 			LinearLayout.LayoutParams verLp = new LinearLayout.LayoutParams((int) (14 * d), (int) (14 * d));
