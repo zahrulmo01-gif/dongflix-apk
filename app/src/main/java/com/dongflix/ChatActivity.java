@@ -722,6 +722,14 @@ public class ChatActivity extends AppCompatActivity {
 		headerStack.setClipChildren(false);
 		headerStack.setClipToPadding(false);
 
+		if (statusBarHeight > 0) {
+			View statusBarSpacer = new View(this);
+			statusBarSpacer.setBackgroundColor(Color.parseColor("#FF0E1118"));
+			headerStack.addView(statusBarSpacer, new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, statusBarHeight
+			));
+		}
+
 		final GradientDrawable thGrad = new GradientDrawable(
 			GradientDrawable.Orientation.TOP_BOTTOM,
 			new int[]{
@@ -740,7 +748,7 @@ public class ChatActivity extends AppCompatActivity {
 		chatHeader.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
-		chatHeader.setPadding((int) (12 * d), statusBarHeight + (int) (12 * d), (int) (16 * d), (int) (50 * d));
+		chatHeader.setPadding((int) (12 * d), (int) (12 * d), (int) (16 * d), (int) (50 * d));
 
 		ImageView backArrow = new ImageView(this);
 		backArrow.setImageResource(R.drawable.ic_back_arrow);
