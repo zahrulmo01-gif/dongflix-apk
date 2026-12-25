@@ -631,7 +631,7 @@ public class ChatActivity extends AppCompatActivity {
 						chatScrollView.postDelayed(new Runnable() {
 							@Override
 							public void run() {
-								chatScrollView.fullScroll(View.FOCUS_DOWN);
+								jumpScrollToBottomInstant();
 							}
 						}, 70);
 					}
@@ -648,7 +648,7 @@ public class ChatActivity extends AppCompatActivity {
 						chatScrollView.postDelayed(new Runnable() {
 							@Override
 							public void run() {
-								chatScrollView.fullScroll(View.FOCUS_DOWN);
+								jumpScrollToBottomInstant();
 							}
 						}, 140);
 					}
@@ -1220,7 +1220,7 @@ public class ChatActivity extends AppCompatActivity {
 					if (grew && messagesContainer != null) {
 						chatScrollView.post(new Runnable() {
 							@Override public void run() {
-								chatScrollView.fullScroll(View.FOCUS_DOWN);
+								jumpScrollToBottomInstant();
 							}
 						});
 					}
@@ -2630,11 +2630,18 @@ public class ChatActivity extends AppCompatActivity {
 				if (byExactY) {
 					chatScrollView.scrollTo(0, prevY);
 				} else {
-					chatScrollView.fullScroll(View.FOCUS_DOWN);
+					jumpScrollToBottomInstant();
 					initialBottomScrollDone = true;
 				}
 			}
 		});
+	}
+
+	private void jumpScrollToBottomInstant() {
+		if (chatScrollView == null || messagesContainer == null) return;
+		int bottom = messagesContainer.getHeight() + chatScrollView.getPaddingTop() + chatScrollView.getPaddingBottom();
+		int targetY = Math.max(0, bottom - chatScrollView.getHeight());
+		chatScrollView.scrollTo(0, targetY);
 	}
 
 	private View buildDateDivider(String label, float d) {

@@ -1797,13 +1797,34 @@ public class PrivateChatActivity extends AppCompatActivity {
 						pollBox.setVisibility(View.VISIBLE);
 						bindPollIntoBox(pollBox, m, d, accent);
 					} else if (rawMsg.isEmpty() && storyRef.startsWith("http")) {
-						// Sticker message: render image directly without empty text bubble
+						// Sticker or Announcement photo: render without empty text bubble
+						boolean isAnnPhoto = "image".equals(msgType)
+							|| storyRef.toLowerCase(Locale.US).contains("/announcements/");
 						bubbleCol.setBackground(null);
 						bubbleCol.setPadding(0, (int) (2 * d), 0, (int) (2 * d));
 						LinearLayout.LayoutParams scLp = (LinearLayout.LayoutParams) shareCard.getLayoutParams();
-						scLp.width = (int) (140 * d);
-						scLp.height = (int) (140 * d);
-						scLp.bottomMargin = (int) (2 * d);
+						if (isAnnPhoto) {
+							int maxPhotoW = Math.min((int) (300 * d), Math.round(getResources().getDisplayMetrics().widthPixels * 0.72f));
+							scLp.width = maxPhotoW;
+							scLp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+							scLp.bottomMargin = (int) (4 * d);
+							ivShareThumb.setLayoutParams(new FrameLayout.LayoutParams(
+								ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+							));
+							ivShareThumb.setAdjustViewBounds(true);
+							ivShareThumb.setMaxHeight((int) (380 * d));
+							ivShareThumb.setScaleType(ImageView.ScaleType.FIT_CENTER);
+						} else {
+							scLp.width = (int) (140 * d);
+							scLp.height = (int) (140 * d);
+							scLp.bottomMargin = (int) (2 * d);
+							ivShareThumb.setLayoutParams(new FrameLayout.LayoutParams(
+								ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+							));
+							ivShareThumb.setAdjustViewBounds(false);
+							ivShareThumb.setMaxHeight(Integer.MAX_VALUE);
+							ivShareThumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+						}
 						shareCard.setLayoutParams(scLp);
 						GradientDrawable stRoundBg = new GradientDrawable();
 						stRoundBg.setColor(Color.TRANSPARENT);
@@ -1829,6 +1850,12 @@ public class PrivateChatActivity extends AppCompatActivity {
 						tvMsg.setVisibility(View.GONE);
 					} else if (rawMsg.startsWith("[FLIIX_SHARE:") && rawMsg.contains("]")) {
 						bubbleCol.setPadding((int) (14 * d), (int) (10 * d), (int) (14 * d), (int) (8 * d));
+						ivShareThumb.setLayoutParams(new FrameLayout.LayoutParams(
+							ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+						));
+						ivShareThumb.setAdjustViewBounds(false);
+						ivShareThumb.setMaxHeight(Integer.MAX_VALUE);
+						ivShareThumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
 						LinearLayout.LayoutParams scLp = (LinearLayout.LayoutParams) shareCard.getLayoutParams();
 						scLp.width = (int) (185 * d);
 						scLp.height = (int) (235 * d);
@@ -2993,7 +3020,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 						@Override
 						public void run() {
 							if (isFinishing() || isDestroyed()) return;
-							FeedStorageConfig.createAnnouncementInSupabase(myEmail, "", publicUrl, "sticker", "", "[]", new FeedStorageConfig.SupabasePostCallback() {
+							FeedStorageConfig.createAnnouncementInSupabase(myEmail, "", publicUrl, "image", "", "[]", new FeedStorageConfig.SupabasePostCallback() {
 								@Override public void onSuccess() { loadAnnouncementsFromNetwork(); }
 								@Override public void onError(String message) { DongflixToast.show(PrivateChatActivity.this, message); }
 							});
@@ -3036,6 +3063,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 					String t = safeStr(last, "msg_type", "text");
 					String body = safeStr(last, "message", "");
 					if ("poll".equals(t)) announcementLastPreview = "Pol: " + body;
+					else if ("image".equals(t) || safeStr(last, "story_ref", "").toLowerCase(Locale.US).contains("/announcements/")) announcementLastPreview = "Foto";
 					else if ("sticker".equals(t) || (body.isEmpty() && safeStr(last, "story_ref", "").startsWith("http"))) announcementLastPreview = "Stiker";
 					else announcementLastPreview = body;
 					announcementLastIso = safeStr(last, "created_at", "");
