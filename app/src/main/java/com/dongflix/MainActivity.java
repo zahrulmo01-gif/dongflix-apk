@@ -835,6 +835,7 @@ public class MainActivity extends AppCompatActivity {
 		if (!isOfflineMode && !MaintenanceGuard.isMaintenance()) {
 			DongflixNotificationHelper.refreshPrivateChatUnreadBadge(this, btnTopChat);
 		}
+		setNavbarShrunkState(false);
 		if (DongflixPlayerManager.getInstance().isMiniPlayerActive && DongflixPlayerManager.getInstance().sharedMediaPlayer != null) {
 			if (activeNavTabIndex == 4) {
 				resetNavbarToExpanded();
@@ -852,7 +853,13 @@ public class MainActivity extends AppCompatActivity {
 				} else {
 					if (btnCircleSearch != null) btnCircleSearch.setVisibility(View.GONE);
 					if (miniPlayerInlineSlot != null) miniPlayerInlineSlot.setVisibility(View.GONE);
-					if (navbarExpanded != null) navbarExpanded.setVisibility(View.VISIBLE);
+					if (navbarExpanded != null) {
+						navbarExpanded.animate().cancel();
+						navbarExpanded.setScaleX(1f);
+						navbarExpanded.setScaleY(1f);
+						navbarExpanded.setAlpha(1f);
+						navbarExpanded.setVisibility(View.VISIBLE);
+					}
 				}
 				DongflixPlayerManager.getInstance().setCompactScrollMode(this, isNavbarCompact);
 			}
