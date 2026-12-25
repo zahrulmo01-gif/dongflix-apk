@@ -107,10 +107,10 @@
 					<FrameLayout
 						android:id="@+id/top_action_pill"
 						android:layout_width="wrap_content"
-						android:layout_height="42dp"
+						android:layout_height="48dp"
 						android:layout_alignParentRight="true"
 						android:layout_alignParentTop="true"
-						android:layout_marginTop="3dp"
+						android:layout_marginTop="0dp"
 						android:clipToOutline="true">
 
 						<eightbitlab.com.blurview.BlurView
@@ -124,18 +124,18 @@
 							android:layout_height="match_parent"
 							android:gravity="center_vertical"
 							android:orientation="horizontal"
-							android:paddingLeft="4dp"
-							android:paddingRight="4dp">
+							android:paddingLeft="6dp"
+							android:paddingRight="6dp">
 
 							<FrameLayout
 								android:id="@+id/btn_top_search"
-								android:layout_width="38dp"
-								android:layout_height="38dp">
+								android:layout_width="42dp"
+								android:layout_height="42dp">
 
 								<ImageView
 									android:id="@+id/img_top_search"
-									android:layout_width="20dp"
-									android:layout_height="20dp"
+									android:layout_width="22dp"
+									android:layout_height="22dp"
 									android:layout_gravity="center"
 									android:contentDescription="Notifikasi"
 									android:src="@drawable/ic_notifications"
@@ -153,13 +153,13 @@
 
 							<FrameLayout
 								android:id="@+id/btn_top_chat"
-								android:layout_width="38dp"
-								android:layout_height="38dp">
+								android:layout_width="42dp"
+								android:layout_height="42dp">
 
 								<ImageView
 									android:id="@+id/img_top_chat"
-									android:layout_width="20dp"
-									android:layout_height="20dp"
+									android:layout_width="22dp"
+									android:layout_height="22dp"
 									android:layout_gravity="center"
 									android:contentDescription="Pesan"
 									android:src="@drawable/ic_home_dm"
@@ -177,13 +177,13 @@
 
 							<FrameLayout
 								android:id="@+id/btn_header_search"
-								android:layout_width="38dp"
-								android:layout_height="38dp">
+								android:layout_width="42dp"
+								android:layout_height="42dp">
 
 								<ImageView
 									android:id="@+id/img_header_search"
-									android:layout_width="20dp"
-									android:layout_height="20dp"
+									android:layout_width="22dp"
+									android:layout_height="22dp"
 									android:layout_gravity="center"
 									android:contentDescription="Cari"
 									android:src="@drawable/ic_search"

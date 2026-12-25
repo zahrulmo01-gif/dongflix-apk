@@ -7386,9 +7386,12 @@ public class MainActivity extends AppCompatActivity {
 		View compactBlur = findViewById(R.id.compact_home_blur_bg);
 		View searchBlur = findViewById(R.id.search_blur_bg);
 
-		setupMatchingBlurView(topActionPillBlurBg, rootMain, 16f);
-		setupMatchingBlurView(navBlur, rootMain, 24f);
-		setupMatchingBlurView(searchBlur, rootMain, 24f);
+		setupMatchingBlurView(topActionPillBlurBg, rootMain, 20f);
+		if (topActionPillBlurBg instanceof BlurView && !ThemeAccentHelper.isLiteModeEnabled(this)) {
+			((BlurView) topActionPillBlurBg).setOverlayColor(Color.parseColor("#2610131A"));
+		}
+		setupMatchingBlurView(navBlur, rootMain, 25f);
+		setupMatchingBlurView(searchBlur, rootMain, 25f);
 		if (searchBlur instanceof BlurView) {
 			((BlurView) searchBlur).setBlurAutoUpdate(false);
 		}

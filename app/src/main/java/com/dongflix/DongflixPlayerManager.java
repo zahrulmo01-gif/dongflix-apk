@@ -696,7 +696,7 @@ public class DongflixPlayerManager {
 					.setFrameClearDrawable(winBg)
 					.setBlurRadius(Math.max(4f, Math.min(maxRadius, radius)))
 					.setBlurEnabled(true);
-				blurView.setOverlayColor(Color.parseColor("#D910131A"));
+				blurView.setOverlayColor(Color.parseColor("#4D10131A"));
 				return;
 			}
 		} catch (Throwable ignored) {}
