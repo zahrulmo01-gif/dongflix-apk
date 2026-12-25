@@ -82,7 +82,7 @@ public class LoginActivity extends AppCompatActivity {
 
 	// Page 3 (Auth & Register)
 	private LinearLayout registerOnlyBlock;
-	private TextView textPageTitle, textPageDesc, textActionPrimary, textSwitchMode, textUsernameCheck, textLegalNote;
+	private TextView textPageTitle, textPageDesc, textActionPrimary, textSwitchMode, textUsernameCheck, textLegalNote, textForgotPassword;
 	private ImageView iconUsernameStatus;
 	private EditText inputName, inputUsername, inputAccount, inputPassword;
 	private ImageView btnEyeToggle;
@@ -741,6 +741,25 @@ public class LoginActivity extends AppCompatActivity {
 
 		col.addView(passWrap);
 
+		textForgotPassword = new TextView(this);
+		textForgotPassword.setText("Lupa kata sandi?");
+		textForgotPassword.setTextColor(Color.parseColor("#A1A1AA"));
+		textForgotPassword.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		LinearLayout.LayoutParams fpLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		fpLp.topMargin = (int) (10 * d);
+		fpLp.rightMargin = (int) (4 * d);
+		fpLp.gravity = Gravity.END;
+		textForgotPassword.setLayoutParams(fpLp);
+		textForgotPassword.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				if (!isBusy) showForgotPasswordDialog();
+			}
+		});
+		col.addView(textForgotPassword);
+
 		FrameLayout primaryBtn = new FrameLayout(this);
 		LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, (int) (50 * d)
@@ -888,6 +907,7 @@ public class LoginActivity extends AppCompatActivity {
 	private void refreshAuthTexts() {
 		if (isRegisterMode) {
 			if (registerOnlyBlock != null) registerOnlyBlock.setVisibility(View.VISIBLE);
+			if (textForgotPassword != null) textForgotPassword.setVisibility(View.GONE);
 			if (inputAccount != null) inputAccount.setHint("Email");
 			if (textPageTitle != null) textPageTitle.setText("Buat akun tontonan\nyang cocok buatmu.");
 			if (textPageDesc != null) textPageDesc.setText("Simpan daftar tontonan, lanjutkan progres, dan ikut diskusi di Dongflix.");
@@ -904,6 +924,7 @@ public class LoginActivity extends AppCompatActivity {
 			}
 		} else {
 			if (registerOnlyBlock != null) registerOnlyBlock.setVisibility(View.GONE);
+			if (textForgotPassword != null) textForgotPassword.setVisibility(View.VISIBLE);
 			if (inputAccount != null) inputAccount.setHint("Username atau Email");
 			if (textPageTitle != null) textPageTitle.setText("Masuk ke dunia\ntontonanmu.");
 			if (textPageDesc != null) textPageDesc.setText("Lanjutkan donghua dan anime favoritmu dengan pengalaman yang lebih personal.");
@@ -1203,6 +1224,207 @@ public class LoginActivity extends AppCompatActivity {
 								goToMainActivity();
 							}
 						});
+				}
+			});
+	}
+
+	private void showForgotPasswordDialog() {
+		float d = getResources().getDisplayMetrics().density;
+		final android.app.Dialog dialog = new android.app.Dialog(this);
+		dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+		LinearLayout card = new LinearLayout(this);
+		card.setOrientation(LinearLayout.VERTICAL);
+		card.setPadding((int) (22 * d), (int) (22 * d), (int) (22 * d), (int) (18 * d));
+		GradientDrawable cardBg = new GradientDrawable();
+		cardBg.setColor(Color.parseColor("#14161D"));
+		cardBg.setCornerRadius(22 * d);
+		cardBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#27272A"));
+		card.setBackground(cardBg);
+
+		Typeface fontBold = FontHelper.getBold(this);
+		Typeface fontReg = FontHelper.getRegular(this);
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText("Lupa Kata Sandi?");
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f);
+		tvTitle.setTypeface(fontBold);
+		card.addView(tvTitle);
+
+		TextView tvDesc = new TextView(this);
+		tvDesc.setText("Masukkan email atau username akunmu. Kami akan mengirimkan tautan resmi untuk mengatur ulang kata sandi.");
+		tvDesc.setTextColor(Color.parseColor("#A1A1AA"));
+		tvDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		tvDesc.setLineSpacing(2 * d, 1.08f);
+		tvDesc.setTypeface(fontReg);
+		LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		dLp.topMargin = (int) (8 * d);
+		dLp.bottomMargin = (int) (16 * d);
+		tvDesc.setLayoutParams(dLp);
+		card.addView(tvDesc);
+
+		final EditText etTarget = createMonoField(d, "Username atau Email", false);
+		etTarget.setTypeface(fontReg);
+		if (inputAccount != null) {
+			etTarget.setText(inputAccount.getText().toString().trim());
+			etTarget.setSelection(etTarget.getText().length());
+		}
+		card.addView(etTarget);
+
+		FrameLayout btnSend = new FrameLayout(this);
+		LinearLayout.LayoutParams bsLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (48 * d)
+		);
+		bsLp.topMargin = (int) (16 * d);
+		btnSend.setLayoutParams(bsLp);
+		GradientDrawable bsBg = new GradientDrawable();
+		bsBg.setColor(Color.WHITE);
+		bsBg.setCornerRadius(100f);
+		btnSend.setBackground(bsBg);
+
+		final TextView tvSend = new TextView(this);
+		tvSend.setText("Kirim Tautan Reset");
+		tvSend.setTextColor(Color.BLACK);
+		tvSend.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		tvSend.setTypeface(fontBold);
+		tvSend.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER
+		));
+
+		final ProgressBar pbSend = new ProgressBar(this);
+		int spPx = (int) (20 * d);
+		pbSend.setLayoutParams(new FrameLayout.LayoutParams(spPx, spPx, Gravity.CENTER));
+		pbSend.setIndeterminate(true);
+		pbSend.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.BLACK));
+		pbSend.setVisibility(View.GONE);
+
+		btnSend.addView(tvSend);
+		btnSend.addView(pbSend);
+		card.addView(btnSend);
+
+		TextView btnCancel = new TextView(this);
+		btnCancel.setText("Batal");
+		btnCancel.setTextColor(Color.parseColor("#A1A1AA"));
+		btnCancel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		btnCancel.setGravity(Gravity.CENTER);
+		btnCancel.setTypeface(fontReg);
+		LinearLayout.LayoutParams bcLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (42 * d)
+		);
+		bcLp.topMargin = (int) (6 * d);
+		btnCancel.setLayoutParams(bcLp);
+		btnCancel.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				dialog.dismiss();
+			}
+		});
+		card.addView(btnCancel);
+
+		final boolean[] sending = {false};
+		btnSend.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				if (sending[0]) return;
+				final String raw = etTarget.getText().toString().trim().toLowerCase();
+				if (raw.isEmpty()) {
+					DongflixToast.show(LoginActivity.this, "Masukkan username atau email");
+					return;
+				}
+				sending[0] = true;
+				tvSend.setVisibility(View.INVISIBLE);
+				pbSend.setVisibility(View.VISIBLE);
+
+				if (raw.contains("@")) {
+					if (!Patterns.EMAIL_ADDRESS.matcher(raw).matches()) {
+						sending[0] = false;
+						tvSend.setVisibility(View.VISIBLE);
+						pbSend.setVisibility(View.GONE);
+						DongflixToast.show(LoginActivity.this, "Alamat email tidak valid");
+						return;
+					}
+					sendFirebaseResetEmail(raw, dialog, sending, tvSend, pbSend);
+				} else {
+					final String targetUname = normalizeUsername(raw);
+					if (targetUname.isEmpty()) {
+						sending[0] = false;
+						tvSend.setVisibility(View.VISIBLE);
+						pbSend.setVisibility(View.GONE);
+						DongflixToast.show(LoginActivity.this, "Username tidak valid");
+						return;
+					}
+					usersRef.orderByChild("username").equalTo(targetUname)
+						.addListenerForSingleValueEvent(new ValueEventListener() {
+							@Override
+							public void onDataChange(@NonNull DataSnapshot snapshot) {
+								if (isFinishing() || isDestroyed()) return;
+								String resolvedEmail = "";
+								if (snapshot.exists()) {
+									for (DataSnapshot child : snapshot.getChildren()) {
+										Object em = child.child("email").getValue();
+										if (em != null && !em.toString().trim().isEmpty()) {
+											resolvedEmail = em.toString().trim().toLowerCase();
+											break;
+										}
+									}
+								}
+								if (resolvedEmail.isEmpty()) {
+									sending[0] = false;
+									tvSend.setVisibility(View.VISIBLE);
+									pbSend.setVisibility(View.GONE);
+									DongflixToast.show(LoginActivity.this, "Username @" + targetUname + " tidak ditemukan");
+									return;
+								}
+								sendFirebaseResetEmail(resolvedEmail, dialog, sending, tvSend, pbSend);
+							}
+
+							@Override
+							public void onCancelled(@NonNull DatabaseError error) {
+								if (isFinishing() || isDestroyed()) return;
+								sending[0] = false;
+								tvSend.setVisibility(View.VISIBLE);
+								pbSend.setVisibility(View.GONE);
+								DongflixToast.show(LoginActivity.this, "Gagal memeriksa username");
+							}
+						});
+				}
+			}
+		});
+
+		dialog.setContentView(card);
+		Window dw = dialog.getWindow();
+		if (dw != null) {
+			dw.setBackgroundDrawableResource(android.R.color.transparent);
+			dw.setLayout((int) (screenWidthPx * 0.88f), ViewGroup.LayoutParams.WRAP_CONTENT);
+		}
+		dialog.show();
+	}
+
+	private void sendFirebaseResetEmail(
+		final String email,
+		final android.app.Dialog dialog,
+		final boolean[] sending,
+		final TextView tvSend,
+		final ProgressBar pbSend
+	) {
+		mAuth.sendPasswordResetEmail(email)
+			.addOnCompleteListener(this, new OnCompleteListener<Void>() {
+				@Override
+				public void onComplete(@NonNull Task<Void> task) {
+					if (isFinishing() || isDestroyed()) return;
+					sending[0] = false;
+					tvSend.setVisibility(View.VISIBLE);
+					pbSend.setVisibility(View.GONE);
+					if (task.isSuccessful()) {
+						if (dialog.isShowing()) dialog.dismiss();
+						DongflixToast.show(LoginActivity.this, "Tautan reset dikirim ke " + email + ". Cek kotak masuk atau spam.");
+					} else {
+						String msg = task.getException() != null ? task.getException().getMessage() : "Gagal mengirim tautan reset";
+						DongflixToast.show(LoginActivity.this, msg);
+					}
 				}
 			});
 	}
