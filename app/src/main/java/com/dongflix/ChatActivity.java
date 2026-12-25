@@ -123,7 +123,8 @@ public class ChatActivity extends AppCompatActivity {
 	private static final long FAST_TIMEOUT_MS = 2500L;
 	private boolean initialBottomScrollDone = false;
 	private boolean restoreExactScrollY = false;
-	private int scrollPrevY = 0;
+	private int scrollPrevPos = -1;
+	private int scrollPrevOffset = 0;
 	private final java.util.HashSet<String> pendingUserProfileKeys = new java.util.HashSet<>();
 	private final java.util.HashSet<String> missingUserProfileKeys = new java.util.HashSet<>();
 
@@ -153,8 +154,11 @@ public class ChatActivity extends AppCompatActivity {
 	private ImageView headerProfileAvatar;
 	private FrameLayout pinnedMessageCard;
 	private LinearLayout chatBottomBar;
-	private ScrollView chatScrollView;
-	private LinearLayout messagesContainer;
+	private androidx.recyclerview.widget.RecyclerView chatRecyclerView;
+	private androidx.recyclerview.widget.LinearLayoutManager chatLayoutManager;
+	private ChatRowAdapter chatAdapter;
+	private final ArrayList<View> chatRowViews = new ArrayList<>();
+	private final HashMap<String, Integer> messagePosMap = new HashMap<>();
 	private LinearLayout loadingPlaceholderOverlay;
 	private FrameLayout sendBtn;
 
@@ -568,7 +572,7 @@ public class ChatActivity extends AppCompatActivity {
 	}
 
 	private void syncScrollPaddingWithHeader() {
-		if (headerOverlayWrapper == null || chatScrollView == null) return;
+		if (headerOverlayWrapper == null || chatRecyclerView == null) return;
 		final float d = getResources().getDisplayMetrics().density;
 
 		headerOverlayWrapper.post(new Runnable() {
@@ -578,12 +582,12 @@ public class ChatActivity extends AppCompatActivity {
 				if (headerHeight <= 0) return;
 
 				int topPad = Math.max(0, headerHeight - (int) (38 * d));
-				if (chatScrollView.getPaddingTop() != topPad) {
-					chatScrollView.setPadding(
-						chatScrollView.getPaddingLeft(),
+				if (chatRecyclerView.getPaddingTop() != topPad) {
+					chatRecyclerView.setPadding(
+						chatRecyclerView.getPaddingLeft(),
 						topPad,
-						chatScrollView.getPaddingRight(),
-						chatScrollView.getPaddingBottom()
+						chatRecyclerView.getPaddingRight(),
+						chatRecyclerView.getPaddingBottom()
 					);
 				}
 				if (loadingPlaceholderOverlay != null && loadingPlaceholderOverlay.getPaddingTop() != topPad) {
@@ -628,17 +632,17 @@ public class ChatActivity extends AppCompatActivity {
 					bottomPadding
 				);
 
-				if (chatScrollView != null) {
+				if (chatRecyclerView != null) {
 					int extraScrollPad = (int) (84 * d) + bottomPadding;
-					chatScrollView.setPadding(
-						chatScrollView.getPaddingLeft(),
-						chatScrollView.getPaddingTop(),
-						chatScrollView.getPaddingRight(),
+					chatRecyclerView.setPadding(
+						chatRecyclerView.getPaddingLeft(),
+						chatRecyclerView.getPaddingTop(),
+						chatRecyclerView.getPaddingRight(),
 						extraScrollPad
 					);
 					syncScrollPaddingWithHeader();
 					if (ime.bottom > 0) {
-						chatScrollView.postDelayed(new Runnable() {
+						chatRecyclerView.postDelayed(new Runnable() {
 							@Override
 							public void run() {
 								jumpScrollToBottomInstant();
@@ -654,8 +658,8 @@ public class ChatActivity extends AppCompatActivity {
 			chatInput.setOnFocusChangeListener(new View.OnFocusChangeListener() {
 				@Override
 				public void onFocusChange(View v, boolean hasFocus) {
-					if (hasFocus && chatScrollView != null) {
-						chatScrollView.postDelayed(new Runnable() {
+					if (hasFocus && chatRecyclerView != null) {
+						chatRecyclerView.postDelayed(new Runnable() {
 							@Override
 							public void run() {
 								jumpScrollToBottomInstant();
@@ -687,27 +691,26 @@ public class ChatActivity extends AppCompatActivity {
 		));
 		chatRoot.setBackgroundColor(Color.parseColor("#050608"));
 
-		chatScrollView = new ScrollView(this);
-		chatScrollView.setLayoutParams(new FrameLayout.LayoutParams(
+		chatRecyclerView = new androidx.recyclerview.widget.RecyclerView(this);
+		chatRecyclerView.setLayoutParams(new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));
-		chatScrollView.setPadding(
+		chatRecyclerView.setPadding(
 			(int) (14 * d),
 			statusBarHeight + (int) (118 * d),
 			(int) (14 * d),
 			(int) (96 * d)
 		);
-		chatScrollView.setClipToPadding(false);
-		chatScrollView.setVerticalScrollBarEnabled(false);
-
-		messagesContainer = new LinearLayout(this);
-		messagesContainer.setOrientation(LinearLayout.VERTICAL);
-		messagesContainer.setLayoutParams(new ViewGroup.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-		));
-		chatScrollView.addView(messagesContainer);
-		chatScrollView.setAlpha(0f);
-		chatRoot.addView(chatScrollView);
+		chatRecyclerView.setClipToPadding(false);
+		chatRecyclerView.setVerticalScrollBarEnabled(false);
+		chatRecyclerView.setItemAnimator(null);
+		chatLayoutManager = new androidx.recyclerview.widget.LinearLayoutManager(this);
+		chatLayoutManager.setStackFromEnd(true);
+		chatRecyclerView.setLayoutManager(chatLayoutManager);
+		chatAdapter = new ChatRowAdapter(chatRowViews);
+		chatRecyclerView.setAdapter(chatAdapter);
+		chatRecyclerView.setAlpha(0f);
+		chatRoot.addView(chatRecyclerView);
 
 		loadingPlaceholderOverlay = new LinearLayout(this);
 		loadingPlaceholderOverlay.setOrientation(LinearLayout.VERTICAL);
@@ -1234,16 +1237,16 @@ public class ChatActivity extends AppCompatActivity {
 		bottomDock.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
 			@Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or2, int ob) {
 				int newH = b - t;
-				if (chatScrollView != null && newH > 0 && chatScrollView.getPaddingBottom() != newH) {
-					boolean grew = newH > chatScrollView.getPaddingBottom();
-					chatScrollView.setPadding(
-						chatScrollView.getPaddingLeft(),
-						chatScrollView.getPaddingTop(),
-						chatScrollView.getPaddingRight(),
+				if (chatRecyclerView != null && newH > 0 && chatRecyclerView.getPaddingBottom() != newH) {
+					boolean grew = newH > chatRecyclerView.getPaddingBottom();
+					chatRecyclerView.setPadding(
+						chatRecyclerView.getPaddingLeft(),
+						chatRecyclerView.getPaddingTop(),
+						chatRecyclerView.getPaddingRight(),
 						newH
 					);
-					if (grew && messagesContainer != null) {
-						chatScrollView.post(new Runnable() {
+					if (grew) {
+						chatRecyclerView.post(new Runnable() {
 							@Override public void run() {
 								jumpScrollToBottomInstant();
 							}
@@ -1418,9 +1421,11 @@ public class ChatActivity extends AppCompatActivity {
 				allUsersList.add(uMap);
 				bindHeaderProfileAvatar();
 				if (!latestMessages.isEmpty()) {
-					if (initialBottomScrollDone && chatScrollView != null) {
+					if (initialBottomScrollDone && chatRecyclerView != null && chatLayoutManager != null) {
 						restoreExactScrollY = true;
-						scrollPrevY = chatScrollView.getScrollY();
+						scrollPrevPos = chatLayoutManager.findFirstVisibleItemPosition();
+						View firstView = scrollPrevPos >= 0 ? chatLayoutManager.findViewByPosition(scrollPrevPos) : null;
+						scrollPrevOffset = firstView != null ? (firstView.getTop() - chatRecyclerView.getPaddingTop()) : 0;
 					}
 					renderMessages(latestMessages);
 				}
@@ -2194,9 +2199,10 @@ public class ChatActivity extends AppCompatActivity {
 	}
 
 	private void renderMessages(List<HashMap<String, Object>> msgList) {
-		if (messagesContainer == null) return;
-		messagesContainer.removeAllViews();
+		if (chatRecyclerView == null || chatAdapter == null) return;
+		chatRowViews.clear();
 		messageRowMap.clear();
+		messagePosMap.clear();
 
 		float d = getResources().getDisplayMetrics().density;
 		String myEmail = currentUser != null && currentUser.getEmail() != null ? currentUser.getEmail().toLowerCase(Locale.US) : "";
@@ -2215,7 +2221,7 @@ public class ChatActivity extends AppCompatActivity {
 			String dateKey = getDateKey(ts);
 			if (!dateKey.equals(lastDateKey)) {
 				lastDateKey = dateKey;
-				messagesContainer.addView(buildDateDivider(getDateDividerLabel(ts), d));
+				chatRowViews.add(buildDateDivider(getDateDividerLabel(ts), d));
 			}
 
 			String currentSenderId = getSenderIdentity(item);
@@ -2478,9 +2484,9 @@ public class ChatActivity extends AppCompatActivity {
 				outsideReplyRow.setOnClickListener(new View.OnClickListener() {
 					@Override
 					public void onClick(View v) {
-						View targetRow = messageRowMap.get(targetId);
-						if (targetRow != null && chatScrollView != null) {
-							chatScrollView.smoothScrollTo(0, targetRow.getTop());
+						Integer targetPos = messagePosMap.get(targetId);
+						if (targetPos != null && chatRecyclerView != null) {
+							chatRecyclerView.smoothScrollToPosition(targetPos);
 						}
 					}
 				});
@@ -2640,50 +2646,38 @@ public class ChatActivity extends AppCompatActivity {
 
 			if (!msgId.isEmpty()) {
 				messageRowMap.put(msgId, itemOuterFrame);
+				messagePosMap.put(msgId, chatRowViews.size());
 			}
-			messagesContainer.addView(itemOuterFrame);
+			chatRowViews.add(itemOuterFrame);
 		}
 
 		final boolean byExactY = restoreExactScrollY;
-		final int prevY = scrollPrevY;
+		final int prevPos = scrollPrevPos;
+		final int prevOffset = scrollPrevOffset;
 		restoreExactScrollY = false;
+		chatAdapter.notifyDataSetChanged();
+
 		if (!initialBottomScrollDone && !byExactY) {
-			chatScrollView.setAlpha(0f);
+			chatRecyclerView.setAlpha(0f);
 			if (loadingPlaceholderOverlay != null && loadingPlaceholderOverlay.getVisibility() != View.VISIBLE) {
 				loadingPlaceholderOverlay.setVisibility(View.VISIBLE);
 			}
-			final Runnable settleAndReveal = new Runnable() {
+			jumpScrollToBottomInstant();
+			chatRecyclerView.post(new Runnable() {
 				@Override
 				public void run() {
 					if (isFinishing() || isDestroyed()) return;
 					jumpScrollToBottomInstant();
-					if (messagesContainer != null && messagesContainer.getChildCount() > 0 && messagesContainer.getHeight() == 0) {
-						chatScrollView.postDelayed(this, 32L);
-						return;
-					}
-					chatScrollView.post(new Runnable() {
-						@Override
-						public void run() {
-							if (isFinishing() || isDestroyed()) return;
-							jumpScrollToBottomInstant();
-							revealChatAtBottom();
-						}
-					});
-				}
-			};
-			chatScrollView.post(settleAndReveal);
-		} else {
-			chatScrollView.post(new Runnable() {
-				@Override
-				public void run() {
-					if (byExactY) {
-						chatScrollView.scrollTo(0, prevY);
-					} else {
-						jumpScrollToBottomInstant();
-					}
 					revealChatAtBottom();
 				}
 			});
+		} else {
+			if (byExactY && prevPos >= 0 && prevPos < chatRowViews.size() && chatLayoutManager != null) {
+				chatLayoutManager.scrollToPositionWithOffset(prevPos, prevOffset);
+			} else {
+				jumpScrollToBottomInstant();
+			}
+			revealChatAtBottom();
 		}
 	}
 
@@ -2693,17 +2687,64 @@ public class ChatActivity extends AppCompatActivity {
 		if (loadingPlaceholderOverlay != null) {
 			loadingPlaceholderOverlay.setVisibility(View.GONE);
 		}
-		if (chatScrollView != null) {
-			chatScrollView.setAlpha(1f);
+		if (chatRecyclerView != null) {
+			chatRecyclerView.setAlpha(1f);
 		}
 		initialBottomScrollDone = true;
 	}
 
 	private void jumpScrollToBottomInstant() {
-		if (chatScrollView == null || messagesContainer == null) return;
-		int bottom = messagesContainer.getHeight() + chatScrollView.getPaddingTop() + chatScrollView.getPaddingBottom();
-		int targetY = Math.max(0, bottom - chatScrollView.getHeight());
-		chatScrollView.scrollTo(0, targetY);
+		if (chatRecyclerView == null || chatLayoutManager == null || chatRowViews.isEmpty()) return;
+		chatLayoutManager.scrollToPositionWithOffset(chatRowViews.size() - 1, 0);
+	}
+
+	private static class ChatRowAdapter extends androidx.recyclerview.widget.RecyclerView.Adapter<ChatRowAdapter.RowVH> {
+		private final ArrayList<View> rows;
+
+		ChatRowAdapter(ArrayList<View> rows) {
+			this.rows = rows;
+		}
+
+		@Override
+		public int getItemViewType(int position) {
+			return position;
+		}
+
+		@NonNull
+		@Override
+		public RowVH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+			FrameLayout holder = new FrameLayout(parent.getContext());
+			holder.setLayoutParams(new androidx.recyclerview.widget.RecyclerView.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			));
+			holder.setClipChildren(false);
+			holder.setClipToPadding(false);
+			return new RowVH(holder);
+		}
+
+		@Override
+		public void onBindViewHolder(@NonNull RowVH holder, int position) {
+			FrameLayout container = (FrameLayout) holder.itemView;
+			container.removeAllViews();
+			if (position >= 0 && position < rows.size()) {
+				View child = rows.get(position);
+				if (child.getParent() instanceof ViewGroup) {
+					((ViewGroup) child.getParent()).removeView(child);
+				}
+				container.addView(child);
+			}
+		}
+
+		@Override
+		public int getItemCount() {
+			return rows.size();
+		}
+
+		static class RowVH extends androidx.recyclerview.widget.RecyclerView.ViewHolder {
+			RowVH(@NonNull View itemView) {
+				super(itemView);
+			}
+		}
 	}
 
 	private View buildDateDivider(String label, float d) {

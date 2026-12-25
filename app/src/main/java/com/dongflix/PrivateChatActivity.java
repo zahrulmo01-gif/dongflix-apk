@@ -1811,16 +1811,17 @@ public class PrivateChatActivity extends AppCompatActivity {
 								bubbleCol.setGravity(Gravity.START);
 								scLp.gravity = Gravity.START;
 							}
-							int maxPhotoW = Math.min((int) (310 * d), getResources().getDisplayMetrics().widthPixels - (int) (72 * d));
-							scLp.width = Math.max((int) (220 * d), maxPhotoW);
+							int maxPhotoW = Math.min((int) (290 * d), getResources().getDisplayMetrics().widthPixels - (int) (78 * d));
+							scLp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
 							scLp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
 							scLp.bottomMargin = (int) (4 * d);
 							ivShareThumb.setLayoutParams(new FrameLayout.LayoutParams(
-								ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+								ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START | Gravity.TOP
 							));
 							ivShareThumb.setAdjustViewBounds(true);
-							ivShareThumb.setMaxHeight((int) (420 * d));
-							ivShareThumb.setScaleType(ImageView.ScaleType.FIT_CENTER);
+							ivShareThumb.setMaxWidth(Math.max((int) (180 * d), maxPhotoW));
+							ivShareThumb.setMaxHeight((int) (380 * d));
+							ivShareThumb.setScaleType(ImageView.ScaleType.FIT_START);
 						} else {
 							scLp.gravity = Gravity.NO_GRAVITY;
 							scLp.width = (int) (140 * d);
@@ -1830,6 +1831,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 								ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 							));
 							ivShareThumb.setAdjustViewBounds(false);
+							ivShareThumb.setMaxWidth(Integer.MAX_VALUE);
 							ivShareThumb.setMaxHeight(Integer.MAX_VALUE);
 							ivShareThumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
 						}
