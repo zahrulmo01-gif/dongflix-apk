@@ -2624,14 +2624,27 @@ public class ChatActivity extends AppCompatActivity {
 		final boolean byExactY = restoreExactScrollY;
 		final int prevY = scrollPrevY;
 		restoreExactScrollY = false;
+		if (!initialBottomScrollDone && !byExactY) {
+			chatScrollView.setAlpha(0f);
+		}
 		chatScrollView.post(new Runnable() {
 			@Override
 			public void run() {
 				if (byExactY) {
 					chatScrollView.scrollTo(0, prevY);
+					chatScrollView.setAlpha(1f);
 				} else {
 					jumpScrollToBottomInstant();
-					initialBottomScrollDone = true;
+					if (!initialBottomScrollDone) {
+						chatScrollView.post(new Runnable() {
+							@Override
+							public void run() {
+								jumpScrollToBottomInstant();
+								chatScrollView.setAlpha(1f);
+								initialBottomScrollDone = true;
+							}
+						});
+					}
 				}
 			}
 		});

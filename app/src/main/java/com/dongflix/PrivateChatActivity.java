@@ -1798,23 +1798,31 @@ public class PrivateChatActivity extends AppCompatActivity {
 						bindPollIntoBox(pollBox, m, d, accent);
 					} else if (rawMsg.isEmpty() && storyRef.startsWith("http")) {
 						// Sticker or Announcement photo: render without empty text bubble
-						boolean isAnnPhoto = "image".equals(msgType)
+						final boolean isAnnPhoto = "image".equals(msgType)
 							|| storyRef.toLowerCase(Locale.US).contains("/announcements/");
 						bubbleCol.setBackground(null);
 						bubbleCol.setPadding(0, (int) (2 * d), 0, (int) (2 * d));
 						LinearLayout.LayoutParams scLp = (LinearLayout.LayoutParams) shareCard.getLayoutParams();
 						if (isAnnPhoto) {
-							int maxPhotoW = Math.min((int) (300 * d), Math.round(getResources().getDisplayMetrics().widthPixels * 0.72f));
-							scLp.width = maxPhotoW;
+							if (ANNOUNCEMENT_PEER.equals(peerEmail)) {
+								if (bubbleCol.getParent() instanceof LinearLayout) {
+									((LinearLayout) bubbleCol.getParent()).setGravity(Gravity.START);
+								}
+								bubbleCol.setGravity(Gravity.START);
+								scLp.gravity = Gravity.START;
+							}
+							int maxPhotoW = Math.min((int) (310 * d), getResources().getDisplayMetrics().widthPixels - (int) (72 * d));
+							scLp.width = Math.max((int) (220 * d), maxPhotoW);
 							scLp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
 							scLp.bottomMargin = (int) (4 * d);
 							ivShareThumb.setLayoutParams(new FrameLayout.LayoutParams(
 								ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 							));
 							ivShareThumb.setAdjustViewBounds(true);
-							ivShareThumb.setMaxHeight((int) (380 * d));
+							ivShareThumb.setMaxHeight((int) (420 * d));
 							ivShareThumb.setScaleType(ImageView.ScaleType.FIT_CENTER);
 						} else {
+							scLp.gravity = Gravity.NO_GRAVITY;
 							scLp.width = (int) (140 * d);
 							scLp.height = (int) (140 * d);
 							scLp.bottomMargin = (int) (2 * d);
@@ -1828,7 +1836,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 						shareCard.setLayoutParams(scLp);
 						GradientDrawable stRoundBg = new GradientDrawable();
 						stRoundBg.setColor(Color.TRANSPARENT);
-						stRoundBg.setCornerRadius(14 * d);
+						stRoundBg.setCornerRadius((isAnnPhoto ? 16 : 14) * d);
 						shareCard.setBackground(stRoundBg);
 						if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) shareCard.setClipToOutline(true);
 						shareCard.setVisibility(View.VISIBLE);
@@ -1836,9 +1844,14 @@ public class PrivateChatActivity extends AppCompatActivity {
 						tvShareBadge.setVisibility(View.GONE);
 						DongflixStickerPanelHelper.loadAnimatedSticker(PrivateChatActivity.this, storyRef, ivShareThumb);
 						final int stPos = pos;
+						final String photoUrl = storyRef;
 						shareCard.setOnClickListener(new View.OnClickListener() {
 							@Override public void onClick(View v) {
-								if (!selectedMsgPositions.isEmpty()) toggleMessageSelection(stPos);
+								if (!selectedMsgPositions.isEmpty()) {
+									toggleMessageSelection(stPos);
+								} else if (isAnnPhoto) {
+									showAnnouncementImageViewerDialog(photoUrl);
+								}
 							}
 						});
 						shareCard.setOnLongClickListener(new View.OnLongClickListener() {
@@ -2970,6 +2983,55 @@ public class PrivateChatActivity extends AppCompatActivity {
 			@Override public void onSuccess() { fetchMessagesFromNetwork(false); }
 			@Override public void onError(String message) { DongflixToast.show(PrivateChatActivity.this, message); }
 		});
+	}
+
+	private void showAnnouncementImageViewerDialog(final String url) {
+		if (url == null || url.trim().isEmpty() || isFinishing() || isDestroyed()) return;
+		float d = getResources().getDisplayMetrics().density;
+		final android.app.Dialog dlg = new android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+		dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+
+		FrameLayout root = new FrameLayout(this);
+		root.setBackgroundColor(Color.parseColor("#F0000000"));
+		root.setLayoutParams(new ViewGroup.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+		));
+		root.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { dlg.dismiss(); }
+		});
+
+		ImageView ivFull = new ImageView(this);
+		ivFull.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER
+		));
+		ivFull.setScaleType(ImageView.ScaleType.FIT_CENTER);
+		ivFull.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { dlg.dismiss(); }
+		});
+		DongflixStickerPanelHelper.loadAnimatedSticker(this, url, ivFull);
+		root.addView(ivFull);
+
+		TextView btnClose = new TextView(this);
+		btnClose.setText("✕");
+		btnClose.setTextColor(Color.WHITE);
+		btnClose.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+		btnClose.setGravity(Gravity.CENTER);
+		int closeSz = (int) (38 * d);
+		FrameLayout.LayoutParams cLp = new FrameLayout.LayoutParams(closeSz, closeSz, Gravity.TOP | Gravity.END);
+		cLp.topMargin = (int) (38 * d);
+		cLp.rightMargin = (int) (18 * d);
+		btnClose.setLayoutParams(cLp);
+		GradientDrawable cBg = new GradientDrawable();
+		cBg.setShape(GradientDrawable.OVAL);
+		cBg.setColor(Color.parseColor("#88000000"));
+		btnClose.setBackground(cBg);
+		btnClose.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { dlg.dismiss(); }
+		});
+		root.addView(btnClose);
+
+		dlg.setContentView(root);
+		dlg.show();
 	}
 
 	private void openAnnouncementImagePicker() {
