@@ -40,6 +40,10 @@ jobs:
         run: |
           keytool -genkey -v -keystore app/dongflix.jks -storepass dongflix123 -alias dongflix -keypass dongflix123 -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Dongflix, OU=Dev, O=Rulsz, L=ID, S=ID, C=ID"
 
+      - name: Print Keystore Fingerprints
+        run: |
+          keytool -list -v -keystore app/dongflix.jks -alias dongflix -storepass dongflix123 -keypass dongflix123 | grep -E "SHA1:|SHA256:"
+
       - name: Build Debug APK
         run: gradle assembleDebug
 
