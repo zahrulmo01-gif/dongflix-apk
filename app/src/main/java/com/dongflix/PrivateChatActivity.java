@@ -2967,7 +2967,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 		}
 		if (requestCode == REQ_PICK_ANN_IMAGE && resultCode == RESULT_OK && data != null && data.getData() != null) {
 			if (!ANNOUNCEMENT_PEER.equals(peerEmail) || !ADMIN_EMAIL.equalsIgnoreCase(myEmail)) return;
-			final Uri uri = data.getData();
+			final android.net.Uri uri = data.getData();
 			String animMime = DongflixStickerPanelHelper.detectAnimatedMime(this, uri);
 			String rawMime = getContentResolver().getType(uri);
 			final String uploadMime;
