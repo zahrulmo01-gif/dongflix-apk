@@ -824,23 +824,34 @@ public class EditProfileActivity extends AppCompatActivity {
 			nameColorCard.setVisibility(View.VISIBLE);
 		}
 		boolean canChangeNameColor = isAdminUser || isDonaturUser;
+		boolean isAutoNameColor = ShimmerTextView.AUTO_COLOR_VALUE.equalsIgnoreCase(currentNameColor);
 		if (tvNameColorValue != null) {
 			if (!canChangeNameColor) {
 				tvNameColorValue.setText("Terkunci • Khusus Donatur");
 				tvNameColorValue.setTextColor(Color.parseColor("#FBBF24"));
+			} else if (isAutoNameColor) {
+				tvNameColorValue.setText("Otomatis (0,5 dtk)");
+				tvNameColorValue.setTextColor(Color.parseColor("#38BDF8"));
 			} else {
 				tvNameColorValue.setText(currentNameColor.isEmpty() ? "Default" : currentNameColor.toUpperCase(Locale.US));
 				tvNameColorValue.setTextColor(Color.parseColor("#94A3B8"));
 			}
 		}
 		if (nameColorDot != null) {
-			GradientDrawable dotBg = new GradientDrawable();
-			dotBg.setShape(GradientDrawable.OVAL);
-			int c = Color.WHITE;
-			if (!currentNameColor.isEmpty()) {
-				try { c = Color.parseColor(currentNameColor); } catch (Exception ignored) {}
+			GradientDrawable dotBg;
+			if (isAutoNameColor) {
+				dotBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{
+					0xFF38BDF8, 0xFFF472B6, 0xFFFBBF24, 0xFF34D399
+				});
+			} else {
+				dotBg = new GradientDrawable();
+				int c = Color.WHITE;
+				if (!currentNameColor.isEmpty()) {
+					try { c = Color.parseColor(currentNameColor); } catch (Exception ignored) {}
+				}
+				dotBg.setColor(c);
 			}
-			dotBg.setColor(c);
+			dotBg.setShape(GradientDrawable.OVAL);
 			dotBg.setStroke(2, Color.parseColor("#44FFFFFF"));
 			nameColorDot.setBackground(dotBg);
 		}
@@ -947,6 +958,7 @@ public class EditProfileActivity extends AppCompatActivity {
 
 		final String[][] palette = new String[][]{
 			{"Default (Putih)", ""},
+			{"Otomatis (0,5 dtk)", ShimmerTextView.AUTO_COLOR_VALUE},
 			{"Biru Langit", "#38BDF8"},
 			{"Emas", "#FBBF24"},
 			{"Merah Muda", "#F472B6"},
@@ -959,6 +971,7 @@ public class EditProfileActivity extends AppCompatActivity {
 		for (int i = 0; i < palette.length; i++) {
 			final String label = palette[i][0];
 			final String hex = palette[i][1];
+			final boolean isAuto = ShimmerTextView.AUTO_COLOR_VALUE.equalsIgnoreCase(hex);
 			LinearLayout item = new LinearLayout(this);
 			item.setOrientation(LinearLayout.HORIZONTAL);
 			item.setGravity(Gravity.CENTER_VERTICAL);
@@ -977,15 +990,22 @@ public class EditProfileActivity extends AppCompatActivity {
 			LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams((int) (18 * d), (int) (18 * d));
 			dLp.rightMargin = (int) (10 * d);
 			dot.setLayoutParams(dLp);
-			GradientDrawable dBg = new GradientDrawable();
+			GradientDrawable dBg;
+			if (isAuto) {
+				dBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{
+					0xFF38BDF8, 0xFFF472B6, 0xFFFBBF24, 0xFF34D399
+				});
+			} else {
+				dBg = new GradientDrawable();
+				dBg.setColor(hex.isEmpty() ? Color.WHITE : Color.parseColor(hex));
+			}
 			dBg.setShape(GradientDrawable.OVAL);
-			dBg.setColor(hex.isEmpty() ? Color.WHITE : Color.parseColor(hex));
 			dot.setBackground(dBg);
 			item.addView(dot);
 
 			TextView tvL = new TextView(this);
 			tvL.setText(label);
-			tvL.setTextColor(hex.isEmpty() ? Color.WHITE : Color.parseColor(hex));
+			tvL.setTextColor(hex.isEmpty() ? Color.WHITE : (isAuto ? Color.parseColor("#38BDF8") : Color.parseColor(hex)));
 			tvL.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
 			tvL.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 			styleText(tvL);
@@ -1012,7 +1032,9 @@ public class EditProfileActivity extends AppCompatActivity {
 						setResult(RESULT_OK);
 					}
 					bindAllProfileFields();
-					DongflixToast.show(EditProfileActivity.this, hex.isEmpty() ? "Warna nama dikembalikan ke default" : "Warna nama diperbarui");
+					String msg = hex.isEmpty() ? "Warna nama dikembalikan ke default"
+						: (isAuto ? "Warna nama otomatis aktif (0,5 dtk)" : "Warna nama diperbarui");
+					DongflixToast.show(EditProfileActivity.this, msg);
 					dialog.dismiss();
 				}
 			});

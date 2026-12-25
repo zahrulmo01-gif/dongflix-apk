@@ -966,7 +966,9 @@ public class LeaderboardActivity extends AppCompatActivity {
 			metaRow.addView(tvRole);
 		}
 
-		UserBadgeView.LevelTier lvTier = UserBadgeView.getTierForLevel(entry.level);
+		UserBadgeView.LevelTier lvTier = isAdminRole
+			? UserBadgeView.LEVEL_TIERS[UserBadgeView.LEVEL_TIERS.length - 1]
+			: UserBadgeView.getTierForLevel(entry.level);
 		LinearLayout lvPill = new LinearLayout(this);
 		lvPill.setOrientation(LinearLayout.HORIZONTAL);
 		lvPill.setGravity(Gravity.CENTER_VERTICAL);

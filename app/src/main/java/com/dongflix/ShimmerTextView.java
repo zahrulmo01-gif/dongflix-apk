@@ -29,6 +29,27 @@ public class ShimmerTextView extends AppCompatTextView {
 	private boolean shimmerEnabled = false;
 	private int defaultTextColor = Color.WHITE;
 
+	public static final String AUTO_COLOR_VALUE = "AUTO";
+	private static final long AUTO_COLOR_INTERVAL_MS = 500L;
+	private static final int[] AUTO_COLORS = new int[]{
+		0xFF38BDF8, 0xFFFBBF24, 0xFFF472B6, 0xFF34D399, 0xFFA78BFA, 0xFFFB7185, 0xFF22D3EE
+	};
+	private boolean autoColorEnabled = false;
+	private int autoColorIndex = 0;
+	private boolean autoColorRunning = false;
+	private final Runnable autoColorTick = new Runnable() {
+		@Override
+		public void run() {
+			if (!autoColorEnabled || !isAttachedToWindow() || getVisibility() != VISIBLE) {
+				autoColorRunning = false;
+				return;
+			}
+			autoColorIndex = (autoColorIndex + 1) % AUTO_COLORS.length;
+			setTextColor(AUTO_COLORS[autoColorIndex]);
+			postDelayed(this, AUTO_COLOR_INTERVAL_MS);
+		}
+	};
+
 	public ShimmerTextView(Context context) {
 		super(context);
 		shimmerPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
@@ -36,7 +57,7 @@ public class ShimmerTextView extends AppCompatTextView {
 
 	public void setDefaultTextColor(int color) {
 		this.defaultTextColor = color;
-		if (!shimmerEnabled) {
+		if (!shimmerEnabled && !autoColorEnabled) {
 			setTextColor(color);
 		}
 	}
@@ -49,13 +70,31 @@ public class ShimmerTextView extends AppCompatTextView {
 
 	public void applyCustomNameColor(String colorHex, boolean canUseCustomColor) {
 		if (canUseCustomColor && colorHex != null && !colorHex.trim().isEmpty()) {
+			String trimmed = colorHex.trim();
+			if (AUTO_COLOR_VALUE.equalsIgnoreCase(trimmed)) {
+				if (ThemeAccentHelper.isLiteModeEnabled(getContext())) {
+					autoColorEnabled = false;
+					stopAutoColor();
+					setTextColor(AUTO_COLORS[1]);
+					setShimmerEnabled(false);
+					return;
+				}
+				autoColorEnabled = true;
+				setTextColor(AUTO_COLORS[autoColorIndex % AUTO_COLORS.length]);
+				setShimmerEnabled(true);
+				return;
+			}
+			autoColorEnabled = false;
+			stopAutoColor();
 			try {
-				int parsed = Color.parseColor(colorHex.trim());
+				int parsed = Color.parseColor(trimmed);
 				setTextColor(parsed);
 				setShimmerEnabled(true);
 				return;
 			} catch (Exception ignored) {}
 		}
+		autoColorEnabled = false;
+		stopAutoColor();
 		setTextColor(defaultTextColor);
 		setShimmerEnabled(false);
 	}
@@ -69,6 +108,7 @@ public class ShimmerTextView extends AppCompatTextView {
 	@Override
 	protected void onDetachedFromWindow() {
 		stopShimmer();
+		stopAutoColor();
 		super.onDetachedFromWindow();
 	}
 
@@ -79,11 +119,28 @@ public class ShimmerTextView extends AppCompatTextView {
 	}
 
 	private void updateShimmerState() {
-		if (shimmerEnabled && isAttachedToWindow() && getVisibility() == VISIBLE) {
+		boolean active = isAttachedToWindow() && getVisibility() == VISIBLE;
+		if (shimmerEnabled && active) {
 			startShimmer();
 		} else {
 			stopShimmer();
 		}
+		if (autoColorEnabled && active) {
+			startAutoColor();
+		} else {
+			stopAutoColor();
+		}
+	}
+
+	private void startAutoColor() {
+		if (autoColorRunning) return;
+		autoColorRunning = true;
+		postDelayed(autoColorTick, AUTO_COLOR_INTERVAL_MS);
+	}
+
+	private void stopAutoColor() {
+		autoColorRunning = false;
+		removeCallbacks(autoColorTick);
 	}
 
 	private void startShimmer() {

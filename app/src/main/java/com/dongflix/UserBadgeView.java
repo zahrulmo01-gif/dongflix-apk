@@ -168,12 +168,10 @@ public class UserBadgeView extends LinearLayout {
 				new int[]{startColor, endColor}
 			);
 			bg.setCornerRadius(999f);
-			bg.setStroke(Math.max(1, (int) (0.9f * d)), tier.strokeColor);
 			return bg;
 		}
 		return new Drawable() {
 			private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-			private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
 			private final Paint sheen = new Paint(Paint.ANTI_ALIAS_FLAG);
 			private final RectF box = new RectF();
 			private final Path clip = new Path();
@@ -199,12 +197,6 @@ public class UserBadgeView extends LinearLayout {
 			};
 			private boolean started = false;
 
-			{
-				stroke.setStyle(Paint.Style.STROKE);
-				stroke.setStrokeWidth(Math.max(1f, 0.9f * d));
-				stroke.setColor(tier.strokeColor);
-			}
-
 			@Override
 			public void draw(@NonNull Canvas c) {
 				Rect b = getBounds();
@@ -215,8 +207,7 @@ public class UserBadgeView extends LinearLayout {
 					started = true;
 					((View) getCallback()).postDelayed(tick, 33L);
 				}
-				float half = stroke.getStrokeWidth() / 2f;
-				box.set(b.left + half, b.top + half, b.right - half, b.bottom - half);
+				box.set(b.left, b.top, b.right, b.bottom);
 				float r = box.height() / 2f;
 				if (w != lastW || h != lastH) {
 					lastW = w;
@@ -243,12 +234,10 @@ public class UserBadgeView extends LinearLayout {
 				));
 				c.drawRect(box, sheen);
 				c.restore();
-
-				c.drawRoundRect(box, r, r, stroke);
 			}
 
-			@Override public void setAlpha(int alpha) { fill.setAlpha(alpha); stroke.setAlpha(alpha); }
-			@Override public void setColorFilter(ColorFilter cf) { fill.setColorFilter(cf); stroke.setColorFilter(cf); }
+			@Override public void setAlpha(int alpha) { fill.setAlpha(alpha); }
+			@Override public void setColorFilter(ColorFilter cf) { fill.setColorFilter(cf); }
 			@Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
 		};
 	}
@@ -256,7 +245,7 @@ public class UserBadgeView extends LinearLayout {
 	public void bindUserBadges(long exp, boolean isAdmin, boolean isVerifiedDonatur) {
 		float d = getContext().getResources().getDisplayMetrics().density;
 		currentLevel = computeLevelFromExp(exp);
-		LevelTier tier = getTierForLevel(currentLevel);
+		LevelTier tier = isAdmin ? LEVEL_TIERS[LEVEL_TIERS.length - 1] : getTierForLevel(currentLevel);
 
 		ivLevelIcon.setImageDrawable(createTierIconDrawable(tier.index, tier.accentColor));
 		tvLevelBadge.setText("Lv." + currentLevel);
