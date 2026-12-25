@@ -1373,7 +1373,9 @@ public class LoginActivity extends AppCompatActivity {
 				firebaseAuthWithGoogle(idToken);
 			} catch (ApiException e) {
 				setBusy(false);
-				if (e.getStatusCode() != 12501) {
+				if (e.getStatusCode() == 10) {
+					DongflixToast.show(this, "Login Google gagal (10): pastikan SHA-1 keystore terdaftar di Firebase");
+				} else if (e.getStatusCode() != 12501) {
 					DongflixToast.show(this, "Login Google gagal (" + e.getStatusCode() + ")");
 				}
 			}
@@ -1408,26 +1410,18 @@ public class LoginActivity extends AppCompatActivity {
 						@Override
 						public void onDataChange(@NonNull DataSnapshot snapshot) {
 							if (isFinishing() || isDestroyed()) return;
-							if (snapshot.exists()) {
-								String showName = snapshot.child("name").getValue() != null
-									? snapshot.child("name").getValue().toString() : gName;
+							String existingName = snapshot.child("name").getValue() != null
+								? snapshot.child("name").getValue().toString().trim() : "";
+							String existingUname = snapshot.child("username").getValue() != null
+								? snapshot.child("username").getValue().toString().trim() : "";
+							if (snapshot.exists() && !existingName.isEmpty() && !existingUname.isEmpty()) {
 								setBusy(false);
-								DongflixToast.show(LoginActivity.this, "Halo, " + showName);
+								DongflixToast.show(LoginActivity.this, "Halo, " + existingName);
 								goToMainActivity();
 							} else {
-								String base = normalizeUsername(gEmail.split("@")[0]);
-								if (base.length() < 3) base = "user";
-								if (base.length() > 8) base = base.substring(0, 8);
-								final String uniqueUname = base + (System.currentTimeMillis() % 10000L);
-								saveNewUserProfile(gName, uniqueUname, gEmail, gPhoto, new Runnable() {
-									@Override
-									public void run() {
-										if (isFinishing() || isDestroyed()) return;
-										setBusy(false);
-										DongflixToast.show(LoginActivity.this, "Halo, " + gName);
-										goToMainActivity();
-									}
-								});
+								setBusy(false);
+								String prefillName = !existingName.isEmpty() ? existingName : gName;
+								showCompleteGoogleProfileDialog(gEmail, prefillName, gPhoto, snapshot.exists());
 							}
 						}
 
@@ -1440,6 +1434,249 @@ public class LoginActivity extends AppCompatActivity {
 					});
 				}
 			});
+	}
+
+	private void showCompleteGoogleProfileDialog(
+		final String gEmail,
+		final String prefillName,
+		final String gPhoto,
+		final boolean profileExists
+	) {
+		float d = getResources().getDisplayMetrics().density;
+		final android.app.Dialog dialog = new android.app.Dialog(this);
+		dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+		dialog.setCancelable(false);
+
+		LinearLayout card = new LinearLayout(this);
+		card.setOrientation(LinearLayout.VERTICAL);
+		card.setPadding((int) (22 * d), (int) (22 * d), (int) (22 * d), (int) (18 * d));
+		GradientDrawable cardBg = new GradientDrawable();
+		cardBg.setColor(Color.parseColor("#14161D"));
+		cardBg.setCornerRadius(22 * d);
+		cardBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#27272A"));
+		card.setBackground(cardBg);
+
+		Typeface fontBold = FontHelper.getBold(this);
+		Typeface fontReg = FontHelper.getRegular(this);
+
+		ImageView ivAvatar = new ImageView(this);
+		int avSize = (int) (64 * d);
+		LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(avSize, avSize);
+		avLp.gravity = Gravity.CENTER_HORIZONTAL;
+		avLp.bottomMargin = (int) (12 * d);
+		ivAvatar.setLayoutParams(avLp);
+		ivAvatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+		GradientDrawable avBg = new GradientDrawable();
+		avBg.setShape(GradientDrawable.OVAL);
+		avBg.setColor(Color.parseColor("#1F2330"));
+		ivAvatar.setBackground(avBg);
+		if (gPhoto != null && !gPhoto.isEmpty()) {
+			com.bumptech.glide.Glide.with(this)
+				.load(gPhoto)
+				.circleCrop()
+				.placeholder(R.drawable.ic_profile)
+				.error(R.drawable.ic_profile)
+				.into(ivAvatar);
+		} else {
+			ivAvatar.setImageResource(R.drawable.ic_profile);
+		}
+		card.addView(ivAvatar);
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText("Lengkapi Profil");
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f);
+		tvTitle.setGravity(Gravity.CENTER);
+		tvTitle.setTypeface(fontBold);
+		card.addView(tvTitle);
+
+		TextView tvDesc = new TextView(this);
+		tvDesc.setText("Masukkan nama dan username untuk akun " + gEmail);
+		tvDesc.setTextColor(Color.parseColor("#A1A1AA"));
+		tvDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tvDesc.setGravity(Gravity.CENTER);
+		tvDesc.setTypeface(fontReg);
+		LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		dLp.topMargin = (int) (6 * d);
+		dLp.bottomMargin = (int) (16 * d);
+		tvDesc.setLayoutParams(dLp);
+		card.addView(tvDesc);
+
+		final EditText etName = createMonoField(d, "Nama", false);
+		etName.setTypeface(fontReg);
+		etName.setText(prefillName);
+		etName.setSelection(etName.getText().length());
+		card.addView(etName);
+
+		final EditText etUname = createMonoField(d, "Username (maks 12 karakter)", true);
+		etUname.setTypeface(fontReg);
+		etUname.setFilters(new android.text.InputFilter[]{
+			new android.text.InputFilter.LengthFilter(12),
+			new android.text.InputFilter() {
+				@Override
+				public CharSequence filter(CharSequence src, int start, int end, Spanned dst, int dstart, int dend) {
+					for (int i = start; i < end; i++) {
+						char ch = src.charAt(i);
+						boolean ok = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')
+							|| (ch >= '0' && ch <= '9') || ch == '.' || ch == '_';
+						if (!ok) return "";
+					}
+					return null;
+				}
+			}
+		});
+		LinearLayout.LayoutParams uLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (50 * d)
+		);
+		uLp.topMargin = (int) (10 * d);
+		etUname.setLayoutParams(uLp);
+		card.addView(etUname);
+
+		FrameLayout btnSave = new FrameLayout(this);
+		LinearLayout.LayoutParams bsLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (48 * d)
+		);
+		bsLp.topMargin = (int) (16 * d);
+		btnSave.setLayoutParams(bsLp);
+		GradientDrawable bsBg = new GradientDrawable();
+		bsBg.setColor(Color.WHITE);
+		bsBg.setCornerRadius(100f);
+		btnSave.setBackground(bsBg);
+
+		final TextView tvSave = new TextView(this);
+		tvSave.setText("Simpan & Masuk");
+		tvSave.setTextColor(Color.BLACK);
+		tvSave.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		tvSave.setTypeface(fontBold);
+		tvSave.setLayoutParams(new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER
+		));
+
+		final ProgressBar pbSave = new ProgressBar(this);
+		int spPx = (int) (20 * d);
+		pbSave.setLayoutParams(new FrameLayout.LayoutParams(spPx, spPx, Gravity.CENTER));
+		pbSave.setIndeterminate(true);
+		pbSave.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.BLACK));
+		pbSave.setVisibility(View.GONE);
+
+		btnSave.addView(tvSave);
+		btnSave.addView(pbSave);
+		card.addView(btnSave);
+
+		TextView btnCancel = new TextView(this);
+		btnCancel.setText("Batal");
+		btnCancel.setTextColor(Color.parseColor("#A1A1AA"));
+		btnCancel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		btnCancel.setGravity(Gravity.CENTER);
+		btnCancel.setTypeface(fontReg);
+		LinearLayout.LayoutParams bcLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (42 * d)
+		);
+		bcLp.topMargin = (int) (6 * d);
+		btnCancel.setLayoutParams(bcLp);
+		btnCancel.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				mAuth.signOut();
+				if (googleSignInClient != null) googleSignInClient.signOut();
+				dialog.dismiss();
+			}
+		});
+		card.addView(btnCancel);
+
+		final boolean[] saving = {false};
+		btnSave.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				if (saving[0]) return;
+				final String nameVal = etName.getText().toString().trim();
+				final String unameVal = normalizeUsername(etUname.getText().toString());
+				if (nameVal.isEmpty()) {
+					DongflixToast.show(LoginActivity.this, "Nama tidak boleh kosong");
+					return;
+				}
+				if (unameVal.length() < 3 || unameVal.length() > 12 || !unameVal.matches("^[a-zA-Z0-9._]+$")) {
+					DongflixToast.show(LoginActivity.this, "Username 3–12 karakter (hanya huruf, angka, . dan _)");
+					return;
+				}
+				saving[0] = true;
+				tvSave.setVisibility(View.INVISIBLE);
+				pbSave.setVisibility(View.VISIBLE);
+
+				final String myKey = emailToKey(gEmail);
+				usersRef.orderByChild("username").equalTo(unameVal)
+					.addListenerForSingleValueEvent(new ValueEventListener() {
+						@Override
+						public void onDataChange(@NonNull DataSnapshot snapshot) {
+							if (isFinishing() || isDestroyed()) return;
+							boolean takenByOther = false;
+							if (snapshot.exists()) {
+								for (DataSnapshot child : snapshot.getChildren()) {
+									if (child.getKey() != null && !child.getKey().equals(myKey)) {
+										takenByOther = true;
+										break;
+									}
+								}
+							}
+							if (takenByOther) {
+								saving[0] = false;
+								tvSave.setVisibility(View.VISIBLE);
+								pbSave.setVisibility(View.GONE);
+								DongflixToast.show(LoginActivity.this, "Username @" + unameVal + " sudah digunakan");
+								return;
+							}
+							if (profileExists) {
+								HashMap<String, Object> patch = new HashMap<>();
+								patch.put("name", nameVal);
+								patch.put("username", unameVal);
+								if (gPhoto != null && !gPhoto.isEmpty()) patch.put("photoURL", gPhoto);
+								patch.put("updatedAt", System.currentTimeMillis());
+								usersRef.child(myKey).updateChildren(patch)
+									.addOnCompleteListener(new OnCompleteListener<Void>() {
+										@Override
+										public void onComplete(@NonNull Task<Void> t) {
+											if (isFinishing() || isDestroyed()) return;
+											saving[0] = false;
+											if (dialog.isShowing()) dialog.dismiss();
+											DongflixToast.show(LoginActivity.this, "Halo, " + nameVal);
+											goToMainActivity();
+										}
+									});
+							} else {
+								saveNewUserProfile(nameVal, unameVal, gEmail, gPhoto, new Runnable() {
+									@Override
+									public void run() {
+										if (isFinishing() || isDestroyed()) return;
+										saving[0] = false;
+										if (dialog.isShowing()) dialog.dismiss();
+										DongflixToast.show(LoginActivity.this, "Halo, " + nameVal);
+										goToMainActivity();
+									}
+								});
+							}
+						}
+
+						@Override
+						public void onCancelled(@NonNull DatabaseError error) {
+							if (isFinishing() || isDestroyed()) return;
+							saving[0] = false;
+							tvSave.setVisibility(View.VISIBLE);
+							pbSave.setVisibility(View.GONE);
+							DongflixToast.show(LoginActivity.this, "Gagal memeriksa username");
+						}
+					});
+			}
+		});
+
+		dialog.setContentView(card);
+		Window dw = dialog.getWindow();
+		if (dw != null) {
+			dw.setBackgroundDrawableResource(android.R.color.transparent);
+			dw.setLayout((int) (screenWidthPx * 0.88f), ViewGroup.LayoutParams.WRAP_CONTENT);
+		}
+		dialog.show();
 	}
 
 	private void showEmailVerificationDialog(final FirebaseUser userToResend, final String email, final boolean allowResend) {
