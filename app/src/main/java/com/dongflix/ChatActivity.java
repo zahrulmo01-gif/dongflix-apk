@@ -2296,7 +2296,16 @@ public class ChatActivity extends AppCompatActivity {
 				itemOuterFrame.setBackground(createSolidSurface(cardRadius, Color.parseColor("#11131C"), Color.parseColor("#1AFFFFFF")));
 				itemOuterFrame.setClipToOutline(true);
 
-				ImageView ivBanner = new ImageView(this);
+				ImageView ivBanner = new ImageView(this) {
+					@Override
+					protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+						if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.AT_MOST) {
+							setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), 0);
+						} else {
+							super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+						}
+					}
+				};
 				ivBanner.setLayoutParams(new FrameLayout.LayoutParams(
 					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 				));
@@ -2646,7 +2655,6 @@ public class ChatActivity extends AppCompatActivity {
 		GradientDrawable bg = new GradientDrawable();
 		bg.setColor(Color.parseColor("#181E2B"));
 		bg.setCornerRadius(100f);
-		bg.setStroke((int) (1 * d), Color.parseColor("#24FFFFFF"));
 		badge.setBackground(bg);
 
 		FrameLayout.LayoutParams bLp = new FrameLayout.LayoutParams(
