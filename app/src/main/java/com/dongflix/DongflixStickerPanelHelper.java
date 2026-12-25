@@ -390,49 +390,131 @@ public class DongflixStickerPanelHelper {
 
 	// Shared animated sticker loader: uses Glide cache + ImageDecoder on API 28+ so both GIF and animated WebP play
 	public static void loadAnimatedSticker(final Context ctx, final String url, final ImageView iv) {
+		loadAnimatedInternal(ctx, url, iv, 0, false);
+	}
+
+	// Shared animated banner loader for Chat/Leaderboard/Profile banners
+	public static void loadAnimatedBanner(final Context ctx, final String url, final ImageView iv) {
+		loadAnimatedInternal(ctx, url, iv, 0, false);
+	}
+
+	// Shared circular avatar loader: plays animated GIF/WebP on API 28+ with oval clip, falls back safely to Glide circleCrop
+	public static void loadCircularAvatar(final Context ctx, final String url, final ImageView iv, final int placeholderRes) {
+		if (ctx == null || iv == null || url == null || url.trim().isEmpty()) return;
+		final String clean = url.trim();
+		final String lower = clean.toLowerCase(Locale.US);
+		final boolean isAnim = lower.contains(".webp") || lower.contains(".gif") || lower.contains("c_crop");
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && isAnim) {
+			iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+			iv.setOutlineProvider(new android.view.ViewOutlineProvider() {
+				@Override
+				public void getOutline(View view, android.graphics.Outline outline) {
+					outline.setOval(0, 0, view.getWidth(), view.getHeight());
+				}
+			});
+			iv.setClipToOutline(true);
+			iv.invalidateOutline();
+			loadAnimatedInternal(ctx, clean, iv, placeholderRes, true);
+			return;
+		}
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			iv.setClipToOutline(false);
+		}
+		if (ctx instanceof Activity) {
+			Activity a = (Activity) ctx;
+			if (a.isFinishing() || a.isDestroyed()) return;
+		}
+		try {
+			com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable> req =
+				Glide.with(ctx.getApplicationContext())
+					.load(Uri.parse(clean))
+					.circleCrop();
+			if (placeholderRes != 0) req = req.placeholder(placeholderRes).error(placeholderRes);
+			req.into(iv);
+		} catch (Throwable ignored) {}
+	}
+
+	private static void loadAnimatedInternal(
+		final Context ctx,
+		final String url,
+		final ImageView iv,
+		final int placeholderRes,
+		final boolean circleFallback
+	) {
 		if (ctx == null || iv == null || url == null || url.trim().isEmpty()) return;
 		if (ctx instanceof Activity) {
 			Activity a = (Activity) ctx;
 			if (a.isFinishing() || a.isDestroyed()) return;
 		}
-		final String lower = url.toLowerCase(Locale.US);
-		final boolean maybeAnim = lower.contains(".webp") || lower.contains(".gif") || lower.contains("stickers/");
+		final String clean = url.trim();
+		final String lower = clean.toLowerCase(Locale.US);
+		final boolean maybeAnim = lower.contains(".webp") || lower.contains(".gif") || lower.contains("stickers/") || lower.contains("c_crop");
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && maybeAnim) {
-			iv.setTag(url);
+			iv.setTag(clean);
+			// Set placeholder immediately while animated bytes download so avatars are never blank
+			if (placeholderRes != 0 && iv.getDrawable() == null) {
+				iv.setImageResource(placeholderRes);
+			}
 			Glide.with(ctx.getApplicationContext())
 				.asFile()
-				.load(url)
+				.load(clean)
 				.diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.DATA)
 				.into(new com.bumptech.glide.request.target.CustomTarget<File>() {
 					@Override
 					public void onResourceReady(@NonNull final File file, com.bumptech.glide.request.transition.Transition<? super File> transition) {
-						if (!url.equals(iv.getTag())) return;
+						if (!clean.equals(iv.getTag())) return;
 						try {
 							android.graphics.ImageDecoder.Source src = android.graphics.ImageDecoder.createSource(file);
-							android.graphics.drawable.Drawable dr = android.graphics.ImageDecoder.decodeDrawable(src);
+							final android.graphics.drawable.Drawable dr = android.graphics.ImageDecoder.decodeDrawable(src);
 							iv.setImageDrawable(dr);
+							if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && dr instanceof android.graphics.drawable.AnimatedImageDrawable) {
+								((android.graphics.drawable.AnimatedImageDrawable) dr).setRepeatCount(android.graphics.drawable.AnimatedImageDrawable.REPEAT_INFINITE);
+							}
 							if (dr instanceof android.graphics.drawable.Animatable) {
-								((android.graphics.drawable.Animatable) dr).start();
+								iv.post(new Runnable() {
+									@Override public void run() {
+										if (clean.equals(iv.getTag())) {
+											try { ((android.graphics.drawable.Animatable) dr).start(); } catch (Throwable ignored) {}
+										}
+									}
+								});
 							}
 						} catch (Throwable t) {
-							try {
-								Glide.with(ctx.getApplicationContext())
-									.load(file)
-									.diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.DATA)
-									.dontTransform()
-									.into(iv);
-							} catch (Throwable ignored) {}
+							loadFallback(ctx, file, clean, iv, placeholderRes, circleFallback);
 						}
 					}
+
+					@Override
+					public void onLoadFailed(android.graphics.drawable.Drawable errorDrawable) {
+						if (!clean.equals(iv.getTag())) return;
+						loadFallback(ctx, clean, clean, iv, placeholderRes, circleFallback);
+					}
+
 					@Override public void onLoadCleared(android.graphics.drawable.Drawable placeholder) {}
 				});
 			return;
 		}
-		Glide.with(ctx.getApplicationContext())
-			.load(url)
-			.diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.DATA)
-			.dontTransform()
-			.into(iv);
+		loadFallback(ctx, clean, clean, iv, placeholderRes, circleFallback);
+	}
+
+	private static void loadFallback(Context ctx, Object model, String expectedTag, ImageView iv, int placeholderRes, boolean circleFallback) {
+		try {
+			if (expectedTag != null && iv.getTag() != null && !expectedTag.equals(iv.getTag())) {
+				return;
+			}
+			com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable> req =
+				Glide.with(ctx.getApplicationContext())
+					.load(model)
+					.diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.DATA);
+			if (circleFallback) {
+				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) iv.setClipToOutline(false);
+				req = req.circleCrop();
+			} else {
+				req = req.dontTransform();
+			}
+			if (placeholderRes != 0) req = req.placeholder(placeholderRes).error(placeholderRes);
+			req.into(iv);
+		} catch (Throwable ignored) {}
 	}
 
 	private static View createStaticTile(Context ctx, String url, int cellSz, float d, View.OnClickListener onClick) {

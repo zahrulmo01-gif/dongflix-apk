@@ -435,14 +435,14 @@ public class StoryViewerActivity extends AppCompatActivity {
 		String[] uInfo = getCachedUser(aEmail, safeStr(story, "author_name", "Pengguna"));
 		tvName.setText(isOwn ? "Story kamu" : uInfo[0]);
 		tvTime.setText(formatShortTime(createdAt));
-		if (!uInfo[1].isEmpty()) Glide.with(this).load(uInfo[1]).circleCrop().into(ivAv);
+		if (!uInfo[1].isEmpty()) DongflixStickerPanelHelper.loadCircularAvatar(this, uInfo[1], ivAv, R.drawable.ic_profile);
 		else ivAv.setImageResource(R.drawable.ic_profile);
 		resolveProfile(aEmail, new Runnable() {
 			@Override public void run() {
 				if (isFinishing() || isDestroyed()) return;
 				String[] live = getCachedUser(aEmail, safeStr(story, "author_name", "Pengguna"));
 				if (!isOwn) tvName.setText(live[0]);
-				if (!live[1].isEmpty()) Glide.with(StoryViewerActivity.this).load(live[1]).circleCrop().into(ivAv);
+				if (!live[1].isEmpty()) DongflixStickerPanelHelper.loadCircularAvatar(StoryViewerActivity.this, live[1], ivAv, R.drawable.ic_profile);
 			}
 		});
 
@@ -641,13 +641,13 @@ public class StoryViewerActivity extends AppCompatActivity {
 				tn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
 				String[] info = getCachedUser(vEmail, vEmail);
 				tn.setText(info[0]);
-				if (!info[1].isEmpty()) Glide.with(this).load(info[1]).circleCrop().into(iv);
+				if (!info[1].isEmpty()) DongflixStickerPanelHelper.loadCircularAvatar(this, info[1], iv, R.drawable.ic_profile);
 				else iv.setImageResource(R.drawable.ic_profile);
 				resolveProfile(vEmail, new Runnable() {
 					@Override public void run() {
 						String[] live = getCachedUser(vEmail, vEmail);
 						tn.setText(live[0]);
-						if (!live[1].isEmpty()) Glide.with(StoryViewerActivity.this).load(live[1]).circleCrop().into(iv);
+						if (!live[1].isEmpty()) DongflixStickerPanelHelper.loadCircularAvatar(StoryViewerActivity.this, live[1], iv, R.drawable.ic_profile);
 					}
 				});
 				row.addView(iv);

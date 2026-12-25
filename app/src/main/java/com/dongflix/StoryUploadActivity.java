@@ -445,7 +445,7 @@ public class StoryUploadActivity extends AppCompatActivity {
 						ImageView iv = h.itemView.findViewById(android.R.id.icon);
 						TextView tv = h.itemView.findViewById(android.R.id.text1);
 						tv.setText("♪  " + s[1]);
-						if (!s[2].isEmpty()) Glide.with(StoryUploadActivity.this).load(s[2]).circleCrop().into(iv);
+						if (!s[2].isEmpty()) DongflixStickerPanelHelper.loadCircularAvatar(StoryUploadActivity.this, s[2], iv, R.drawable.ic_profile);
 						else iv.setImageResource(R.drawable.ic_profile);
 						h.itemView.setOnClickListener(new View.OnClickListener() {
 							@Override public void onClick(View v) {

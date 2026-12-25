@@ -1235,7 +1235,7 @@ public class FliixUploadActivity extends AppCompatActivity {
 				TextView btnPrev = h.itemView.findViewById(android.R.id.button1);
 				tv.setText(item[1]);
 				btnPrev.setText(playingIdx[0] == pos ? "⏸" : "▶");
-				if (!item[2].isEmpty()) Glide.with(FliixUploadActivity.this).load(item[2]).circleCrop().into(iv);
+				if (!item[2].isEmpty()) DongflixStickerPanelHelper.loadCircularAvatar(FliixUploadActivity.this, item[2], iv, R.drawable.ic_profile);
 				else iv.setImageResource(R.drawable.ic_play);
 				btnPrev.setOnClickListener(new View.OnClickListener() {
 					@Override public void onClick(View v) {

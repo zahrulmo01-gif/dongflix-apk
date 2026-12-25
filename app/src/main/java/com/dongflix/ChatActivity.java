@@ -1439,10 +1439,7 @@ public class ChatActivity extends AppCompatActivity {
 					}
 				} catch (Throwable ignored) {}
 			} else {
-				Glide.with(getApplicationContext())
-					.load(Uri.parse(photoSrc))
-					.circleCrop()
-					.into(headerProfileAvatar);
+				DongflixStickerPanelHelper.loadCircularAvatar(this, photoSrc, headerProfileAvatar, R.drawable.ic_profile);
 				return;
 			}
 		}
@@ -2305,10 +2302,7 @@ public class ChatActivity extends AppCompatActivity {
 				));
 				ivBanner.setScaleType(ImageView.ScaleType.CENTER_CROP);
 				if (!isFinishing() && !isDestroyed()) {
-					Glide.with(getApplicationContext())
-						.load(Uri.parse(bannerUrl))
-						.centerCrop()
-						.into(ivBanner);
+					DongflixStickerPanelHelper.loadAnimatedBanner(this, bannerUrl, ivBanner);
 				}
 				itemOuterFrame.addView(ivBanner);
 
@@ -2386,6 +2380,11 @@ public class ChatActivity extends AppCompatActivity {
 				tvSender.applyCustomNameColor(nameColor, isMsgAdmin || isDonatur);
 				tvSender.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 				tvSender.setMaxLines(1);
+				tvSender.setSingleLine(true);
+				tvSender.setEllipsize(TextUtils.TruncateAt.END);
+				tvSender.setLayoutParams(new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+				));
 				styleText(tvSender);
 				tvSender.applyCustomNameFont(nameFont, isMsgAdmin || isDonatur, FontHelper.getBold(this));
 

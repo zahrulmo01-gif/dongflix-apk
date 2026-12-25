@@ -985,7 +985,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 		tvThreadName.setText(info[0]);
 		applyUserRoleBadge(tvThreadName, info.length > 3 ? info[3] : "", d);
 		tvThreadSub.setText(!info[2].isEmpty() ? ("@" + info[2]) : peerEmail);
-		if (!info[1].isEmpty()) Glide.with(this).load(info[1]).circleCrop().into(ivThreadAvatar);
+		if (!info[1].isEmpty()) DongflixStickerPanelHelper.loadCircularAvatar(this, info[1], ivThreadAvatar, R.drawable.ic_profile);
 		else ivThreadAvatar.setImageDrawable(createInitialsDrawable(info[0], d));
 		if (threadAvatarRing != null) {
 			if (storyAuthorEmails.contains(peerEmail)) {
@@ -1004,7 +1004,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 				tvThreadName.setText(live[0]);
 				applyUserRoleBadge(tvThreadName, live.length > 3 ? live[3] : "", d);
 				tvThreadSub.setText(!live[2].isEmpty() ? ("@" + live[2]) : peerEmail);
-				if (!live[1].isEmpty()) Glide.with(PrivateChatActivity.this).load(live[1]).circleCrop().into(ivThreadAvatar);
+				if (!live[1].isEmpty()) DongflixStickerPanelHelper.loadCircularAvatar(PrivateChatActivity.this, live[1], ivThreadAvatar, R.drawable.ic_profile);
 			}
 		});
 	}
@@ -1461,7 +1461,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 				iv.setPadding(0, 0, 0, 0);
 				iv.setBackground(null);
 				String av = !live[1].isEmpty() ? live[1] : it[3];
-				if (!av.isEmpty()) Glide.with(PrivateChatActivity.this).load(av).circleCrop().into(iv);
+				if (!av.isEmpty()) DongflixStickerPanelHelper.loadCircularAvatar(PrivateChatActivity.this, av, iv, R.drawable.ic_profile);
 				else iv.setImageDrawable(createInitialsDrawable(live[0], d));
 				boolean isInbSel = selectedInboxPeers.contains(it[0]);
 				holder.itemView.setBackgroundColor(isInbSel ? Color.parseColor("#2438BDF8") : Color.TRANSPARENT);
@@ -1747,7 +1747,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 						ivAv.setPadding(0, 0, 0, 0);
 						ivAv.setVisibility(View.VISIBLE);
 						String[] peerInfo = getCachedUser(peerEmail);
-						if (!peerInfo[1].isEmpty()) Glide.with(PrivateChatActivity.this).load(peerInfo[1]).circleCrop().into(ivAv);
+						if (!peerInfo[1].isEmpty()) DongflixStickerPanelHelper.loadCircularAvatar(PrivateChatActivity.this, peerInfo[1], ivAv, R.drawable.ic_profile);
 						else ivAv.setImageDrawable(createInitialsDrawable(peerInfo[0], d));
 					}
 					if (isAnnMsg) row.setGravity(Gravity.START);
@@ -2590,7 +2590,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 		if (ivTypingAvatar != null) {
 			String[] peerInfo = getCachedUser(peerEmail);
 			final float d = getResources().getDisplayMetrics().density;
-			if (!peerInfo[1].isEmpty()) Glide.with(this).load(peerInfo[1]).circleCrop().into(ivTypingAvatar);
+			if (!peerInfo[1].isEmpty()) DongflixStickerPanelHelper.loadCircularAvatar(this, peerInfo[1], ivTypingAvatar, R.drawable.ic_profile);
 			else ivTypingAvatar.setImageDrawable(createInitialsDrawable(peerInfo[0], d));
 		}
 		typingBubbleRow.setVisibility(View.VISIBLE);

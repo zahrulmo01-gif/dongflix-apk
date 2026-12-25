@@ -114,25 +114,7 @@ public class AvatarDecorationView extends FrameLayout {
 					}
 				} catch (Exception ignored) {}
 			} else {
-				String low = clean.toLowerCase(java.util.Locale.US);
-				if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P && (low.contains(".webp") || low.contains(".gif"))) {
-					ivAvatar.setOutlineProvider(new android.view.ViewOutlineProvider() {
-						@Override
-						public void getOutline(View view, android.graphics.Outline outline) {
-							outline.setOval(0, 0, view.getWidth(), view.getHeight());
-						}
-					});
-					ivAvatar.setClipToOutline(true);
-					DongflixStickerPanelHelper.loadAnimatedSticker(getContext(), clean, ivAvatar);
-				} else {
-					ivAvatar.setClipToOutline(false);
-					Glide.with(getContext().getApplicationContext())
-						.load(Uri.parse(clean))
-						.circleCrop()
-						.placeholder(R.drawable.ic_profile)
-						.error(R.drawable.ic_profile)
-						.into(ivAvatar);
-				}
+				DongflixStickerPanelHelper.loadCircularAvatar(getContext(), clean, ivAvatar, R.drawable.ic_profile);
 			}
 		} else {
 			ivAvatar.setVisibility(View.GONE);
@@ -159,6 +141,9 @@ public class AvatarDecorationView extends FrameLayout {
 				avLp.width = targetAvSize;
 				avLp.height = targetAvSize;
 				ivAvatar.setLayoutParams(avLp);
+				if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
+					ivAvatar.invalidateOutline();
+				}
 			}
 		}
 		if (tvInitial.getLayoutParams() instanceof FrameLayout.LayoutParams) {

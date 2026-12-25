@@ -948,7 +948,7 @@ public class RecapActivity extends AppCompatActivity {
 			ring.setBackground(rBg);
 			ring.setPadding((int) (5 * d), (int) (5 * d), (int) (5 * d), (int) (5 * d));
 			ImageView iv = new ImageView(this);
-			Glide.with(this).load(Uri.parse(userPhoto)).circleCrop().into(iv);
+			DongflixStickerPanelHelper.loadCircularAvatar(this, userPhoto, iv, R.drawable.ic_profile);
 			ring.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 			LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(sz, sz);
 			rlp.bottomMargin = (int) (20 * d);
@@ -1312,7 +1312,7 @@ public class RecapActivity extends AppCompatActivity {
 			ImageView av = new ImageView(this);
 			LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams((int) (46 * d), (int) (46 * d));
 			alp.rightMargin = (int) (12 * d); av.setLayoutParams(alp);
-			Glide.with(this).load(Uri.parse(userPhoto)).circleCrop().into(av);
+			DongflixStickerPanelHelper.loadCircularAvatar(this, userPhoto, av, R.drawable.ic_profile);
 			topRow.addView(av);
 		}
 		LinearLayout u = new LinearLayout(this);

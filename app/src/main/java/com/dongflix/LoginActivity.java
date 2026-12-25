@@ -1224,9 +1224,8 @@ public class LoginActivity extends AppCompatActivity {
 				@Override
 				public void onComplete(@NonNull Task<AuthResult> task) {
 					if (!task.isSuccessful()) {
-						setBusy(false);
 						String msg = task.getException() != null ? task.getException().getMessage() : "Gagal masuk";
-						DongflixToast.show(LoginActivity.this, msg);
+						checkGoogleLinkedThenShowError(email, msg);
 						return;
 					}
 
@@ -1415,10 +1414,14 @@ public class LoginActivity extends AppCompatActivity {
 							String existingUname = snapshot.child("username").getValue() != null
 								? snapshot.child("username").getValue().toString().trim() : "";
 							if (snapshot.exists() && !existingName.isEmpty() && !existingUname.isEmpty()) {
+								usersRef.child(key).child("authProvider").setValue("google");
 								setBusy(false);
 								DongflixToast.show(LoginActivity.this, "Halo, " + existingName);
 								goToMainActivity();
 							} else {
+								if (snapshot.exists()) {
+									usersRef.child(key).child("authProvider").setValue("google");
+								}
 								setBusy(false);
 								String prefillName = !existingName.isEmpty() ? existingName : gName;
 								showCompleteGoogleProfileDialog(gEmail, prefillName, gPhoto, snapshot.exists());
@@ -1669,6 +1672,139 @@ public class LoginActivity extends AppCompatActivity {
 					});
 			}
 		});
+
+		dialog.setContentView(card);
+		Window dw = dialog.getWindow();
+		if (dw != null) {
+			dw.setBackgroundDrawableResource(android.R.color.transparent);
+			dw.setLayout((int) (screenWidthPx * 0.88f), ViewGroup.LayoutParams.WRAP_CONTENT);
+		}
+		dialog.show();
+	}
+
+	private void checkGoogleLinkedThenShowError(final String email, final String fallbackMsg) {
+		mAuth.fetchSignInMethodsForEmail(email).addOnCompleteListener(this, new OnCompleteListener<com.google.firebase.auth.SignInMethodQueryResult>() {
+			@Override
+			public void onComplete(@NonNull Task<com.google.firebase.auth.SignInMethodQueryResult> task) {
+				if (isFinishing() || isDestroyed()) return;
+				if (task.isSuccessful() && task.getResult() != null && task.getResult().getSignInMethods() != null) {
+					java.util.List<String> methods = task.getResult().getSignInMethods();
+					if (methods.contains("google.com") && !methods.contains("password")) {
+						setBusy(false);
+						showGoogleLinkedAccountDialog(email);
+						return;
+					}
+				}
+				// Fallback for Firebase Email Enumeration Protection: check saved authProvider in DB
+				usersRef.child(emailToKey(email)).child("authProvider").addListenerForSingleValueEvent(new ValueEventListener() {
+					@Override
+					public void onDataChange(@NonNull DataSnapshot snapshot) {
+						if (isFinishing() || isDestroyed()) return;
+						setBusy(false);
+						String provider = snapshot.getValue() != null ? snapshot.getValue().toString().trim() : "";
+						if ("google".equalsIgnoreCase(provider)) {
+							showGoogleLinkedAccountDialog(email);
+						} else {
+							DongflixToast.show(LoginActivity.this, fallbackMsg);
+						}
+					}
+					@Override
+					public void onCancelled(@NonNull DatabaseError error) {
+						if (isFinishing() || isDestroyed()) return;
+						setBusy(false);
+						DongflixToast.show(LoginActivity.this, fallbackMsg);
+					}
+				});
+			}
+		});
+	}
+
+	private void showGoogleLinkedAccountDialog(final String email) {
+		float d = getResources().getDisplayMetrics().density;
+		final android.app.Dialog dialog = new android.app.Dialog(this);
+		dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+		LinearLayout card = new LinearLayout(this);
+		card.setOrientation(LinearLayout.VERTICAL);
+		card.setPadding((int) (22 * d), (int) (22 * d), (int) (22 * d), (int) (18 * d));
+		GradientDrawable cardBg = new GradientDrawable();
+		cardBg.setColor(Color.parseColor("#14161D"));
+		cardBg.setCornerRadius(22 * d);
+		cardBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#27272A"));
+		card.setBackground(cardBg);
+
+		Typeface fontBold = FontHelper.getBold(this);
+		Typeface fontReg = FontHelper.getRegular(this);
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText("Akun Terhubung dengan Google");
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+		tvTitle.setTypeface(fontBold, Typeface.BOLD);
+		card.addView(tvTitle);
+
+		TextView tvMsg = new TextView(this);
+		tvMsg.setText("Email " + email + " saat ini masuk lewat Google. Silakan masuk dengan Google atau atur ulang kata sandi agar bisa masuk dengan email lagi.");
+		tvMsg.setTextColor(Color.parseColor("#A1A1AA"));
+		tvMsg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		tvMsg.setTypeface(fontReg);
+		LinearLayout.LayoutParams mLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		mLp.topMargin = (int) (10 * d);
+		mLp.bottomMargin = (int) (18 * d);
+		tvMsg.setLayoutParams(mLp);
+		card.addView(tvMsg);
+
+		TextView btnGoogle = new TextView(this);
+		btnGoogle.setText("Masuk dengan Google");
+		btnGoogle.setTextColor(Color.parseColor("#0B0C10"));
+		btnGoogle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		btnGoogle.setTypeface(fontBold, Typeface.BOLD);
+		btnGoogle.setGravity(Gravity.CENTER);
+		btnGoogle.setPadding(0, (int) (13 * d), 0, (int) (13 * d));
+		GradientDrawable gBg = new GradientDrawable();
+		gBg.setColor(Color.WHITE);
+		gBg.setCornerRadius(14 * d);
+		btnGoogle.setBackground(gBg);
+		btnGoogle.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				dialog.dismiss();
+				startGoogleSignIn();
+			}
+		});
+		card.addView(btnGoogle);
+
+		TextView btnReset = new TextView(this);
+		btnReset.setText("Ganti Password");
+		btnReset.setTextColor(Color.WHITE);
+		btnReset.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		btnReset.setTypeface(fontBold, Typeface.BOLD);
+		btnReset.setGravity(Gravity.CENTER);
+		btnReset.setPadding(0, (int) (12 * d), 0, (int) (12 * d));
+		GradientDrawable rBg = new GradientDrawable();
+		rBg.setColor(Color.parseColor("#1E222D"));
+		rBg.setCornerRadius(14 * d);
+		rBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#33FFFFFF"));
+		btnReset.setBackground(rBg);
+		LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		rLp.topMargin = (int) (10 * d);
+		btnReset.setLayoutParams(rLp);
+		btnReset.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				dialog.dismiss();
+				mAuth.sendPasswordResetEmail(email).addOnCompleteListener(new OnCompleteListener<Void>() {
+					@Override
+					public void onComplete(@NonNull Task<Void> t) {
+						DongflixToast.show(LoginActivity.this,
+							t.isSuccessful()
+								? "Tautan ganti password dikirim ke " + email
+								: "Gagal mengirim tautan ganti password");
+					}
+				});
+			}
+		});
+		card.addView(btnReset);
 
 		dialog.setContentView(card);
 		Window dw = dialog.getWindow();

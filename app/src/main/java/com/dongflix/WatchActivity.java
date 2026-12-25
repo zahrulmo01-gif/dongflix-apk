@@ -2904,8 +2904,7 @@ public class WatchActivity extends AppCompatActivity {
 				avatarView.clearColorFilter();
 				avatarView.setPadding(0, 0, 0, 0);
 				if (!isFinishing() && !isDestroyed()) {
-					Glide.with(WatchActivity.this).load(Uri.parse(photoUrl.trim())).circleCrop()
-						.placeholder(R.drawable.ic_profile).error(R.drawable.ic_profile).into(avatarView);
+					DongflixStickerPanelHelper.loadCircularAvatar(WatchActivity.this, photoUrl.trim(), avatarView, R.drawable.ic_profile);
 				}
 			}
 			if (initialView != null) initialView.setVisibility(View.GONE);

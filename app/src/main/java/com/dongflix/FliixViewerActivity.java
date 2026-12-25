@@ -354,7 +354,7 @@ public class FliixViewerActivity extends AppCompatActivity {
 		LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams((int) (38 * d), (int) (38 * d));
 		avLp.rightMargin = (int) (10 * d);
 		ivAv.setLayoutParams(avLp);
-		if (!authorAvatar.isEmpty()) Glide.with(this).load(authorAvatar).circleCrop().into(ivAv);
+		if (!authorAvatar.isEmpty()) DongflixStickerPanelHelper.loadCircularAvatar(this, authorAvatar, ivAv, R.drawable.ic_profile);
 		else ivAv.setImageResource(R.drawable.ic_profile);
 		authorRow.addView(ivAv);
 

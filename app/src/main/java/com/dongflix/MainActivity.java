@@ -1411,8 +1411,7 @@ public class MainActivity extends AppCompatActivity {
 					}
 				} catch (Exception ignored) {}
 			} else if (!isFinishing() && !isDestroyed()) {
-				Glide.with(this).load(Uri.parse(cleanUrl)).circleCrop()
-					.placeholder(R.drawable.ic_profile).error(R.drawable.ic_profile).into(target);
+				DongflixStickerPanelHelper.loadCircularAvatar(this, cleanUrl, target, R.drawable.ic_profile);
 				return;
 			}
 		}
@@ -7782,7 +7781,7 @@ public class MainActivity extends AppCompatActivity {
 				ivFeedLogoHeader.clearColorFilter();
 				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) ivFeedLogoHeader.setClipToOutline(true);
 				if (currentPhotoUrl != null && !currentPhotoUrl.isEmpty()) {
-					Glide.with(MainActivity.this).load(currentPhotoUrl).circleCrop().into(ivFeedLogoHeader);
+					DongflixStickerPanelHelper.loadCircularAvatar(MainActivity.this, currentPhotoUrl, ivFeedLogoHeader, R.drawable.ic_profile);
 				} else {
 					ivFeedLogoHeader.setImageResource(R.drawable.ic_feed);
 					ivFeedLogoHeader.setColorFilter(Color.parseColor("#F97316"), PorterDuff.Mode.SRC_IN);
@@ -8422,7 +8421,7 @@ public class MainActivity extends AppCompatActivity {
 					FirebaseUser fu = FirebaseAuth.getInstance().getCurrentUser();
 					String myPhoto = getLiveFirebaseAvatar(myEmail, currentPhotoUrl != null ? currentPhotoUrl : "");
 					if (!myPhoto.isEmpty()) {
-						Glide.with(MainActivity.this).load(myPhoto).circleCrop().into(ivAvatar);
+						DongflixStickerPanelHelper.loadCircularAvatar(MainActivity.this, myPhoto, ivAvatar, R.drawable.ic_profile);
 					} else if (fu != null && fu.getPhotoUrl() != null) {
 						Glide.with(MainActivity.this).load(fu.getPhotoUrl()).circleCrop().into(ivAvatar);
 					} else {
@@ -8456,7 +8455,7 @@ public class MainActivity extends AppCompatActivity {
 				String authorAvatar = getLiveFirebaseAvatar(ae, safeStr(firstStory, "author_avatar", ""));
 				tvName.setText(authorName);
 				if (!authorAvatar.isEmpty()) {
-					Glide.with(MainActivity.this).load(authorAvatar).circleCrop().into(ivAvatar);
+					DongflixStickerPanelHelper.loadCircularAvatar(MainActivity.this, authorAvatar, ivAvatar, R.drawable.ic_profile);
 				} else {
 					ivAvatar.setImageResource(R.drawable.ic_profile);
 				}
@@ -9222,7 +9221,7 @@ public class MainActivity extends AppCompatActivity {
 				}
 				tvTime.setText(timeTxt);
 				if (!authorAvatar.isEmpty()) {
-					Glide.with(MainActivity.this).load(authorAvatar).circleCrop().into(ivAv);
+					DongflixStickerPanelHelper.loadCircularAvatar(MainActivity.this, authorAvatar, ivAv, R.drawable.ic_profile);
 				} else {
 					ivAv.setImageResource(R.drawable.ic_profile);
 				}
@@ -9570,7 +9569,7 @@ public class MainActivity extends AppCompatActivity {
 						t1.setText(getLiveFirebaseName(peer, peer));
 						t2.setText(safeStr(last, "message", ""));
 						String av = getLiveFirebaseAvatar(peer, "");
-						if (!av.isEmpty()) Glide.with(MainActivity.this).load(av).circleCrop().into(iv);
+						if (!av.isEmpty()) DongflixStickerPanelHelper.loadCircularAvatar(MainActivity.this, av, iv, R.drawable.ic_profile);
 						else iv.setImageResource(R.drawable.ic_profile);
 						holder.itemView.setOnClickListener(new View.OnClickListener() {
 							@Override public void onClick(View v) { openPrivateChatThreadDialog(peer); }
@@ -10680,7 +10679,7 @@ public class MainActivity extends AppCompatActivity {
 							tv.setText((isSel ? "✓  " : "♪  ") + s[1]);
 							tv.setTextColor(isSel ? Color.parseColor("#38BDF8") : Color.WHITE);
 							btnPrev.setText(playingIdx[0] == pos ? "⏸" : "▶");
-							if (!s[2].isEmpty()) Glide.with(MainActivity.this).load(s[2]).circleCrop().into(iv);
+							if (!s[2].isEmpty()) DongflixStickerPanelHelper.loadCircularAvatar(MainActivity.this, s[2], iv, R.drawable.ic_profile);
 							else iv.setImageResource(R.drawable.ic_profile);
 
 							btnPrev.setOnClickListener(new View.OnClickListener() {
@@ -12101,7 +12100,7 @@ public class MainActivity extends AppCompatActivity {
 									});
 								}
 								String av = getLiveFirebaseAvatar(ae, "");
-								if (!av.isEmpty()) Glide.with(MainActivity.this).load(av).circleCrop().into(iv);
+								if (!av.isEmpty()) DongflixStickerPanelHelper.loadCircularAvatar(MainActivity.this, av, iv, R.drawable.ic_profile);
 								else iv.setImageResource(R.drawable.ic_profile);
 
 								iv.setOnClickListener(new View.OnClickListener() {
@@ -12444,7 +12443,7 @@ public class MainActivity extends AppCompatActivity {
 					avBg.setColor(Color.parseColor("#1E293B"));
 					ivAv.setBackground(avBg);
 					if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) ivAv.setClipToOutline(true);
-					if (!uAvatar.isEmpty()) Glide.with(MainActivity.this).load(uAvatar).circleCrop().into(ivAv);
+					if (!uAvatar.isEmpty()) DongflixStickerPanelHelper.loadCircularAvatar(MainActivity.this, uAvatar, ivAv, R.drawable.ic_profile);
 					else ivAv.setImageResource(R.drawable.ic_profile);
 
 					LinearLayout col = new LinearLayout(MainActivity.this);
@@ -12638,7 +12637,7 @@ public class MainActivity extends AppCompatActivity {
 				String curName = getLiveFirebaseName(vEmail, vEmail.contains("@") ? vEmail.substring(0, vEmail.indexOf("@")) : vEmail);
 				String curAv = getLiveFirebaseAvatar(vEmail, "");
 				tvName.setText(curName);
-				if (!curAv.isEmpty()) Glide.with(MainActivity.this).load(curAv).circleCrop().into(ivAv);
+				if (!curAv.isEmpty()) DongflixStickerPanelHelper.loadCircularAvatar(MainActivity.this, curAv, ivAv, R.drawable.ic_profile);
 				else ivAv.setImageResource(R.drawable.ic_profile);
 
 				resolveFirebaseUserProfile(vEmail, new Runnable() {
@@ -12647,7 +12646,7 @@ public class MainActivity extends AppCompatActivity {
 						String liveName = getLiveFirebaseName(vEmail, vEmail);
 						String liveAv = getLiveFirebaseAvatar(vEmail, "");
 						tvName.setText(liveName);
-						if (!liveAv.isEmpty()) Glide.with(MainActivity.this).load(liveAv).circleCrop().into(ivAv);
+						if (!liveAv.isEmpty()) DongflixStickerPanelHelper.loadCircularAvatar(MainActivity.this, liveAv, ivAv, R.drawable.ic_profile);
 					}
 				});
 
@@ -13447,7 +13446,7 @@ public class MainActivity extends AppCompatActivity {
 				avBg.setColor(Color.parseColor("#1B1E28"));
 				ivAv.setBackground(avBg);
 				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) ivAv.setClipToOutline(true);
-				if (!authorAvatar.isEmpty()) Glide.with(MainActivity.this).load(authorAvatar).circleCrop().into(ivAv);
+				if (!authorAvatar.isEmpty()) DongflixStickerPanelHelper.loadCircularAvatar(MainActivity.this, authorAvatar, ivAv, R.drawable.ic_profile);
 				else ivAv.setImageResource(R.drawable.ic_profile);
 				ringWrap.addView(ivAv);
 				authorRow.addView(ringWrap);

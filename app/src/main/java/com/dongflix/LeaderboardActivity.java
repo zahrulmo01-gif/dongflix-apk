@@ -836,7 +836,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 			&& entry.bannerUrl != null
 			&& !entry.bannerUrl.trim().isEmpty();
 
-		int rowHeightPx = (int) (66 * d);
+		int rowHeightPx = (int) (88 * d);
 		FrameLayout cardWrapper = new FrameLayout(this);
 		LinearLayout.LayoutParams wrapLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, rowHeightPx
@@ -867,10 +867,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 			));
 			ivBanner.setScaleType(ImageView.ScaleType.CENTER_CROP);
 			if (!isFinishing() && !isDestroyed()) {
-				Glide.with(this)
-					.load(Uri.parse(entry.bannerUrl.trim()))
-					.centerCrop()
-					.into(ivBanner);
+				DongflixStickerPanelHelper.loadAnimatedBanner(this, entry.bannerUrl.trim(), ivBanner);
 			}
 			cardWrapper.addView(ivBanner);
 

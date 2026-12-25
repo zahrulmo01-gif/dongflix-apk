@@ -497,7 +497,7 @@ public class FliixSearchActivity extends AppCompatActivity {
 					TextView t2 = h.itemView.findViewById(android.R.id.text2);
 					t1.setText(u[1]);
 					t2.setText(u[2].isEmpty() ? u[0] : ("@" + u[2]));
-					if (!u[3].isEmpty()) Glide.with(FliixSearchActivity.this).load(u[3]).circleCrop().into(iv);
+					if (!u[3].isEmpty()) DongflixStickerPanelHelper.loadCircularAvatar(FliixSearchActivity.this, u[3], iv, R.drawable.ic_profile);
 					else iv.setImageResource(R.drawable.ic_profile);
 					if (avRing != null) {
 						if (storyAuthorEmails.contains(u[0])) {
