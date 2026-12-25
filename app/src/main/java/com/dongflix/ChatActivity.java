@@ -575,7 +575,7 @@ public class ChatActivity extends AppCompatActivity {
 				int headerHeight = headerOverlayWrapper.getHeight();
 				if (headerHeight <= 0) return;
 
-				int topPad = headerHeight + (int) (4 * d);
+				int topPad = Math.max(0, headerHeight - (int) (38 * d));
 				if (chatScrollView.getPaddingTop() != topPad) {
 					chatScrollView.setPadding(
 						chatScrollView.getPaddingLeft(),
@@ -698,6 +698,10 @@ public class ChatActivity extends AppCompatActivity {
 		chatScrollView.addView(messagesContainer);
 		chatRoot.addView(chatScrollView);
 
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			getWindow().setStatusBarColor(Color.parseColor("#0E1118"));
+		}
+
 		headerOverlayWrapper = new FrameLayout(this);
 		headerOverlayWrapper.setLayoutParams(new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP
@@ -714,85 +718,57 @@ public class ChatActivity extends AppCompatActivity {
 		headerStack.setLayoutParams(new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
-		headerStack.setPadding(0, statusBarHeight + (int) (8 * d), 0, (int) (6 * d));
+		headerStack.setPadding(0, 0, 0, 0);
 		headerStack.setClipChildren(false);
 		headerStack.setClipToPadding(false);
 
-		int btnSize = (int) (46 * d);
-		float pillCorner = 23 * d;
+		GradientDrawable thGrad = new GradientDrawable(
+			GradientDrawable.Orientation.TOP_BOTTOM,
+			new int[]{
+				Color.parseColor("#FF0E1118"),
+				Color.parseColor("#FF0E1118"),
+				Color.parseColor("#CC0E1118"),
+				Color.parseColor("#550E1118"),
+				Color.parseColor("#000E1118")
+			}
+		);
 
 		chatHeader = new LinearLayout(this);
 		chatHeader.setOrientation(LinearLayout.HORIZONTAL);
 		chatHeader.setGravity(Gravity.CENTER_VERTICAL);
-		chatHeader.setClipChildren(false);
-		chatHeader.setClipToPadding(false);
+		chatHeader.setBackground(thGrad);
 		chatHeader.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
-		chatHeader.setPadding((int) (14 * d), (int) (4 * d), (int) (14 * d), (int) (6 * d));
-
-		FrameLayout backBtn = new FrameLayout(this);
-		LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(btnSize, btnSize);
-		backLp.rightMargin = (int) (10 * d);
-		backBtn.setLayoutParams(backLp);
-		backBtn.setBackground(createSolidSurface(btnSize / 2f, Color.parseColor("#141824"), Color.parseColor("#28FFFFFF")));
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) backBtn.setElevation(14f);
+		chatHeader.setPadding((int) (12 * d), statusBarHeight + (int) (12 * d), (int) (16 * d), (int) (50 * d));
 
 		ImageView backArrow = new ImageView(this);
-		int arrowSize = (int) (20 * d);
-		FrameLayout.LayoutParams arrowLp = new FrameLayout.LayoutParams(arrowSize, arrowSize, Gravity.CENTER);
-		backArrow.setLayoutParams(arrowLp);
 		backArrow.setImageResource(R.drawable.ic_back_arrow);
 		backArrow.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
-		backArrow.setScaleType(ImageView.ScaleType.FIT_CENTER);
-		backBtn.addView(backArrow);
-		backBtn.setOnClickListener(new View.OnClickListener() {
+		backArrow.setPadding((int) (6 * d), (int) (6 * d), (int) (8 * d), (int) (6 * d));
+		backArrow.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
 				finish();
 			}
 		});
-
-		FrameLayout headerCapsule = new FrameLayout(this);
-		LinearLayout.LayoutParams capLp = new LinearLayout.LayoutParams(0, btnSize, 1f);
-		capLp.rightMargin = (int) (10 * d);
-		headerCapsule.setLayoutParams(capLp);
-		headerCapsule.setBackground(createSolidSurface(pillCorner, Color.parseColor("#141824"), Color.parseColor("#28FFFFFF")));
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) headerCapsule.setElevation(14f);
-
-		LinearLayout titleCol = new LinearLayout(this);
-		titleCol.setOrientation(LinearLayout.VERTICAL);
-		titleCol.setGravity(Gravity.CENTER);
-		titleCol.setPadding((int) (14 * d), 0, (int) (14 * d), 0);
-
-		TextView tvTitle = new TextView(this);
-		tvTitle.setText("Live Chat");
-		tvTitle.setTextColor(Color.WHITE);
-		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-		styleText(tvTitle);
-
-		TextView tvOnline = new TextView(this);
-		tvOnline.setText("online");
-		tvOnline.setTextColor(Color.parseColor("#22C55E"));
-		tvOnline.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
-		styleText(tvOnline);
-
-		titleCol.addView(tvTitle);
-		titleCol.addView(tvOnline);
-		headerCapsule.addView(titleCol, new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-		));
+		chatHeader.addView(backArrow, new LinearLayout.LayoutParams((int) (36 * d), (int) (36 * d)));
 
 		FrameLayout profileBtn = new FrameLayout(this);
-		profileBtn.setLayoutParams(new LinearLayout.LayoutParams(btnSize, btnSize));
-		profileBtn.setBackground(createSolidSurface(btnSize / 2f, Color.parseColor("#141824"), Color.parseColor("#28FFFFFF")));
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) profileBtn.setElevation(14f);
+		int ringSz = (int) (42 * d);
+		LinearLayout.LayoutParams tavLp = new LinearLayout.LayoutParams(ringSz, ringSz);
+		tavLp.leftMargin = (int) (4 * d);
+		tavLp.rightMargin = (int) (10 * d);
+		profileBtn.setLayoutParams(tavLp);
 
 		headerProfileAvatar = new ImageView(this);
-		headerProfileAvatar.setLayoutParams(new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-		));
+		int avSz = (int) (36 * d);
+		headerProfileAvatar.setLayoutParams(new FrameLayout.LayoutParams(avSz, avSz, Gravity.CENTER));
 		headerProfileAvatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+		GradientDrawable avBg = new GradientDrawable();
+		avBg.setShape(GradientDrawable.OVAL);
+		avBg.setColor(Color.parseColor("#1E293B"));
+		headerProfileAvatar.setBackground(avBg);
 		headerProfileAvatar.setOutlineProvider(new ViewOutlineProvider() {
 			@Override
 			public void getOutline(View view, Outline outline) {
@@ -822,13 +798,40 @@ public class ChatActivity extends AppCompatActivity {
 				}
 			}
 		});
-
-		chatHeader.addView(backBtn);
-		chatHeader.addView(headerCapsule);
 		chatHeader.addView(profileBtn);
+
+		LinearLayout titleCol = new LinearLayout(this);
+		titleCol.setOrientation(LinearLayout.VERTICAL);
+		titleCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+		tvTitle.setText("Live Chat");
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+		tvTitle.setTypeface(null, Typeface.BOLD);
+		tvTitle.setMaxLines(1);
+		tvTitle.setEllipsize(TextUtils.TruncateAt.END);
+		styleText(tvTitle);
+
+		TextView tvOnline = new TextView(this);
+		tvOnline.setText("online");
+		tvOnline.setTextColor(Color.parseColor("#94A3B8"));
+		tvOnline.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		tvOnline.setMaxLines(1);
+		styleText(tvOnline);
+
+		titleCol.addView(tvTitle);
+		titleCol.addView(tvOnline);
+		chatHeader.addView(titleCol);
 		headerStack.addView(chatHeader);
 
 		pinnedMessageCard = buildPinnedMessageBanner(d);
+		if (pinnedMessageCard.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+			((LinearLayout.LayoutParams) pinnedMessageCard.getLayoutParams()).topMargin = (int) (-36 * d);
+		}
 		headerStack.addView(pinnedMessageCard);
 
 		headerOverlayWrapper.addView(headerStack, new FrameLayout.LayoutParams(
