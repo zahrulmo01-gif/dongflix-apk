@@ -722,25 +722,14 @@ public class ChatActivity extends AppCompatActivity {
 		headerStack.setClipChildren(false);
 		headerStack.setClipToPadding(false);
 
-		GradientDrawable thGrad = new GradientDrawable(
-			GradientDrawable.Orientation.TOP_BOTTOM,
-			new int[]{
-				Color.parseColor("#FF0E1118"),
-				Color.parseColor("#FF0E1118"),
-				Color.parseColor("#CC0E1118"),
-				Color.parseColor("#550E1118"),
-				Color.parseColor("#000E1118")
-			}
-		);
-
 		chatHeader = new LinearLayout(this);
 		chatHeader.setOrientation(LinearLayout.HORIZONTAL);
 		chatHeader.setGravity(Gravity.CENTER_VERTICAL);
-		chatHeader.setBackground(thGrad);
+		chatHeader.setBackgroundColor(Color.parseColor("#FF0E1118"));
 		chatHeader.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
-		chatHeader.setPadding((int) (12 * d), statusBarHeight + (int) (12 * d), (int) (16 * d), (int) (50 * d));
+		chatHeader.setPadding((int) (12 * d), statusBarHeight + (int) (12 * d), (int) (12 * d), (int) (12 * d));
 
 		ImageView backArrow = new ImageView(this);
 		backArrow.setImageResource(R.drawable.ic_back_arrow);
@@ -767,7 +756,7 @@ public class ChatActivity extends AppCompatActivity {
 		headerProfileAvatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
 		GradientDrawable avBg = new GradientDrawable();
 		avBg.setShape(GradientDrawable.OVAL);
-		avBg.setColor(Color.parseColor("#1E293B"));
+		avBg.setColor(Color.parseColor("#1D4ED8"));
 		headerProfileAvatar.setBackground(avBg);
 		headerProfileAvatar.setOutlineProvider(new ViewOutlineProvider() {
 			@Override
@@ -826,11 +815,42 @@ public class ChatActivity extends AppCompatActivity {
 		titleCol.addView(tvTitle);
 		titleCol.addView(tvOnline);
 		chatHeader.addView(titleCol);
+
+		ImageView ivPinInfo = new ImageView(this);
+		ivPinInfo.setImageResource(R.drawable.ic_info_circle);
+		ivPinInfo.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+		ivPinInfo.setPadding((int) (6 * d), (int) (6 * d), (int) (6 * d), (int) (6 * d));
+		ivPinInfo.setContentDescription("Pesan Tersemat");
+		ivPinInfo.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				if (pinnedMessageCard == null) return;
+				boolean show = pinnedMessageCard.getVisibility() != View.VISIBLE;
+				pinnedMessageCard.setVisibility(show ? View.VISIBLE : View.GONE);
+			}
+		});
+		chatHeader.addView(ivPinInfo, new LinearLayout.LayoutParams((int) (36 * d), (int) (36 * d)));
 		headerStack.addView(chatHeader);
 
+		View headerFadeStrip = new View(this);
+		GradientDrawable fadeBottom = new GradientDrawable(
+			GradientDrawable.Orientation.TOP_BOTTOM,
+			new int[]{
+				Color.parseColor("#FF0E1118"),
+				Color.parseColor("#CC0E1118"),
+				Color.parseColor("#550E1118"),
+				Color.parseColor("#000E1118")
+			}
+		);
+		headerFadeStrip.setBackground(fadeBottom);
+		headerStack.addView(headerFadeStrip, new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (42 * d)
+		));
+
 		pinnedMessageCard = buildPinnedMessageBanner(d);
+		pinnedMessageCard.setVisibility(View.GONE);
 		if (pinnedMessageCard.getLayoutParams() instanceof LinearLayout.LayoutParams) {
-			((LinearLayout.LayoutParams) pinnedMessageCard.getLayoutParams()).topMargin = (int) (-36 * d);
+			((LinearLayout.LayoutParams) pinnedMessageCard.getLayoutParams()).topMargin = (int) (-34 * d);
 		}
 		headerStack.addView(pinnedMessageCard);
 
@@ -1423,12 +1443,27 @@ public class ChatActivity extends AppCompatActivity {
 			}
 		}
 
-		int pad = (int) (8 * getResources().getDisplayMetrics().density);
+		String displayName = (prof != null && prof.get("name") != null) ? prof.get("name").toString().trim() : "";
+		String src = !displayName.isEmpty() ? displayName : (!email.isEmpty() ? email : "D");
+		String letter = src.substring(0, 1).toUpperCase(Locale.US);
+		int sizePx = Math.max(72, (int) (36 * getResources().getDisplayMetrics().density));
+		Bitmap bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888);
+		Canvas c = new Canvas(bmp);
+		Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+		p.setColor(Color.parseColor("#1D4ED8"));
+		c.drawCircle(sizePx / 2f, sizePx / 2f, sizePx / 2f, p);
+		p.setColor(Color.WHITE);
+		p.setTypeface(Typeface.DEFAULT_BOLD);
+		p.setTextAlign(Paint.Align.CENTER);
+		p.setTextSize(sizePx * 0.46f);
+		Paint.FontMetrics fm = p.getFontMetrics();
+		float y = sizePx / 2f - (fm.ascent + fm.descent) / 2f;
+		c.drawText(letter, sizePx / 2f, y, p);
+		headerProfileAvatar.setPadding(0, 0, 0, 0);
+		headerProfileAvatar.clearColorFilter();
 		headerProfileAvatar.setBackgroundColor(Color.TRANSPARENT);
-		headerProfileAvatar.setScaleType(ImageView.ScaleType.FIT_CENTER);
-		headerProfileAvatar.setPadding(pad, pad, pad, pad);
-		headerProfileAvatar.setImageResource(R.drawable.ic_profile);
-		headerProfileAvatar.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+		headerProfileAvatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+		headerProfileAvatar.setImageBitmap(bmp);
 	}
 
 	private void showCurrentUserProfileInfo() {
