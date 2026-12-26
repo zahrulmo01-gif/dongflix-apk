@@ -9817,10 +9817,10 @@ public class WatchActivity extends AppCompatActivity {
 
 			if (btnPlay != null) {
 				ViewGroup.LayoutParams lp = btnPlay.getLayoutParams();
-				lp.width = (int) (54 * density);
-				lp.height = (int) (54 * density);
+				lp.width = (int) (48 * density);
+				lp.height = (int) (48 * density);
 				btnPlay.setLayoutParams(lp);
-				int padPlay = (int) (6 * density);
+				int padPlay = (int) (9 * density);
 				btnPlay.setPadding(padPlay, padPlay, padPlay, padPlay);
 			}
 
