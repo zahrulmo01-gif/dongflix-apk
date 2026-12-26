@@ -155,7 +155,11 @@ public class WatchActivity extends AppCompatActivity {
 	private TextView textPlayerTitle, textPlayerClock, textTime, btnFullscreenEpisodes, btnQuality, textJudul, textRating, textYear, textGenre, textActionServer, textSortEpisodes, textCommentPreviewLabel, textCommentCount;
 	private TextView textDurationMeta, textViewsMeta, textLikeCount, textDislikeCount, textActionFavorite, textActionReportView;
 	private LinearLayout animSeekLeft, animSeekRight, btnUnlockScreen, pillSpeedHold, btnFill, btnOpenDetail, btnSortEpisodes, btnActionServer, btnActionDownload, btnActionShare, btnActionReport, btnCommentSection;
-	private LinearLayout pillLikeDislike, btnActionLike, btnActionDislike, btnActionFavorite;
+	private LinearLayout pillLikeDislike, btnActionLike, btnActionDislike, btnActionFavorite, btnActionTiming, btnSkipOp;
+	private TextView tvSkipOpLabel;
+	private int epIntroStartMs = -1, epIntroEndMs = -1, epOutroStartMs = -1, epOutroEndMs = -1;
+	private boolean skipOpTargetIsOutro = false;
+	private String loadedTimingEpisodeKey = "";
 	private ProgressBar playerLoading, miniVideoProgressBar;
 	private SeekBar playerSeekBar;
 	private RecyclerView recyclerEpisode, recyclerRekomendasi;
@@ -5520,6 +5524,7 @@ public class WatchActivity extends AppCompatActivity {
 				}
 				updateEpisodeNavButtons();
 				refreshDownloadButtonForCurrentEpisode();
+				loadEpisodeTimingFromSupabase();
 			} else {
 				tryStartEpisodeFromHistoryIfReady();
 			}
@@ -6103,6 +6108,599 @@ public class WatchActivity extends AppCompatActivity {
 
 		refreshLikeDislikeVisuals();
 		refreshFavoriteVisuals();
+		initSkipOpAndTimingUi();
+	}
+
+	private void initSkipOpAndTimingUi() {
+		float d = getResources().getDisplayMetrics().density;
+		int accent = ThemeAccentHelper.getPrimaryColor(this);
+
+		if (layoutPlayer != null && btnSkipOp == null) {
+			btnSkipOp = new LinearLayout(this);
+			btnSkipOp.setOrientation(LinearLayout.HORIZONTAL);
+			btnSkipOp.setGravity(Gravity.CENTER_VERTICAL);
+			btnSkipOp.setPadding((int) (14 * d), (int) (8 * d), (int) (12 * d), (int) (8 * d));
+			btnSkipOp.setClickable(true);
+			btnSkipOp.setFocusable(true);
+			btnSkipOp.setVisibility(View.GONE);
+
+			GradientDrawable skipBg = new GradientDrawable();
+			skipBg.setCornerRadius(100f * d);
+			skipBg.setColor(Color.parseColor("#D90E1118"));
+			skipBg.setStroke((int) Math.max(1f, 1.2f * d), Color.parseColor("#40FFFFFF"));
+			btnSkipOp.setBackground(skipBg);
+
+			tvSkipOpLabel = new TextView(this);
+			tvSkipOpLabel.setText("Lewati OP");
+			tvSkipOpLabel.setTextColor(Color.WHITE);
+			tvSkipOpLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+			tvSkipOpLabel.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+			btnSkipOp.addView(tvSkipOpLabel);
+
+			ImageView ivSkip = new ImageView(this);
+			LinearLayout.LayoutParams ivLp = new LinearLayout.LayoutParams((int) (15 * d), (int) (15 * d));
+			ivLp.leftMargin = (int) (6 * d);
+			ivSkip.setLayoutParams(ivLp);
+			ivSkip.setImageResource(R.drawable.ic_next);
+			ivSkip.setColorFilter(accent, PorterDuff.Mode.SRC_IN);
+			btnSkipOp.addView(ivSkip);
+
+			FrameLayout.LayoutParams skipLp = new FrameLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+				Gravity.BOTTOM | Gravity.END
+			);
+			skipLp.rightMargin = (int) (14 * d);
+			skipLp.bottomMargin = (int) (54 * d);
+			btnSkipOp.setLayoutParams(skipLp);
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+				btnSkipOp.setElevation(10 * d);
+			}
+			btnSkipOp.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					int targetMs = skipOpTargetIsOutro ? epOutroEndMs : epIntroEndMs;
+					if (mediaPlayer != null && targetMs > 0) {
+						try {
+							int dur = mediaPlayer.getDuration();
+							int safeTarget = (dur > 0) ? Math.min(targetMs, Math.max(0, dur - 500)) : targetMs;
+							seekPlayerExact(mediaPlayer, safeTarget);
+							lastKnownPositionMs = safeTarget;
+							btnSkipOp.setVisibility(View.GONE);
+							android.widget.Toast.makeText(WatchActivity.this,
+								skipOpTargetIsOutro ? "Melewati ED" : "Melewati OP",
+								android.widget.Toast.LENGTH_SHORT).show();
+						} catch (Exception ignored) {}
+					}
+				}
+			});
+			layoutPlayer.addView(btnSkipOp);
+		}
+
+		if (btnActionShare != null && btnActionTiming == null && btnActionShare.getParent() instanceof LinearLayout) {
+			LinearLayout actionRow = (LinearLayout) btnActionShare.getParent();
+			btnActionTiming = new LinearLayout(this);
+			btnActionTiming.setOrientation(LinearLayout.HORIZONTAL);
+			btnActionTiming.setGravity(Gravity.CENTER_VERTICAL);
+			btnActionTiming.setPadding((int) (16 * d), (int) (10 * d), (int) (16 * d), (int) (10 * d));
+			btnActionTiming.setClickable(true);
+			btnActionTiming.setFocusable(true);
+			LinearLayout.LayoutParams pillLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			pillLp.leftMargin = (int) (10 * d);
+			btnActionTiming.setLayoutParams(pillLp);
+
+			ImageView ivTiming = new ImageView(this);
+			LinearLayout.LayoutParams ivLp = new LinearLayout.LayoutParams((int) (17 * d), (int) (17 * d));
+			ivLp.rightMargin = (int) (6 * d);
+			ivTiming.setLayoutParams(ivLp);
+			ivTiming.setImageResource(R.drawable.ic_next);
+			ivTiming.setColorFilter(Color.parseColor("#E5E7EB"), PorterDuff.Mode.SRC_IN);
+			btnActionTiming.addView(ivTiming);
+
+			TextView tvTiming = new TextView(this);
+			tvTiming.setText("Timing OP");
+			tvTiming.setTextColor(Color.parseColor("#E5E7EB"));
+			tvTiming.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+			tvTiming.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			btnActionTiming.addView(tvTiming);
+
+			applyShapeRipple(btnActionTiming, 100f, Color.parseColor("#12141A"), Color.parseColor("#24FFFFFF"));
+			btnActionTiming.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					showAddTimingBottomSheet();
+				}
+			});
+
+			int insertIdx = actionRow.indexOfChild(btnActionShare) + 1;
+			if (insertIdx <= 0 || insertIdx > actionRow.getChildCount()) {
+				actionRow.addView(btnActionTiming);
+			} else {
+				actionRow.addView(btnActionTiming, insertIdx);
+			}
+		}
+	}
+
+	private String getCurrentEpisodeLabel() {
+		if (episodeList != null && currentEpisodeIndex >= 0 && currentEpisodeIndex < episodeList.size()) {
+			HashMap<String, Object> item = episodeList.get(currentEpisodeIndex);
+			if (item != null) {
+				Object epObj = item.get("episode");
+				if (epObj != null && !epObj.toString().trim().isEmpty()) {
+					return epObj.toString().trim();
+				}
+				Object titleObj = item.get("title");
+				if (titleObj != null && !titleObj.toString().trim().isEmpty()) {
+					return titleObj.toString().trim();
+				}
+			}
+		}
+		return "ep_" + (currentEpisodeIndex + 1);
+	}
+
+	private String getCurrentEpisodeTimingKey() {
+		String slug = (currentSlug != null && !currentSlug.trim().isEmpty())
+			? currentSlug.trim().toLowerCase(Locale.US)
+			: (detailTitle != null ? detailTitle.trim().toLowerCase(Locale.US) : "unknown");
+		return slug + "::" + getCurrentEpisodeLabel().toLowerCase(Locale.US);
+	}
+
+	private void loadEpisodeTimingFromSupabase() {
+		final String key = getCurrentEpisodeTimingKey();
+		loadedTimingEpisodeKey = key;
+		epIntroStartMs = -1;
+		epIntroEndMs = -1;
+		epOutroStartMs = -1;
+		epOutroEndMs = -1;
+		if (btnSkipOp != null) btnSkipOp.setVisibility(View.GONE);
+
+		FeedStorageConfig.fetchEpisodeTimingFromSupabase(key, new FeedStorageConfig.EpisodeTimingCallback() {
+			@Override
+			public void onLoaded(int introStartSec, int introEndSec, int outroStartSec, int outroEndSec) {
+				if (isFinishing() || isDestroyed()) return;
+				if (!key.equals(loadedTimingEpisodeKey)) return;
+				epIntroStartMs = (introStartSec >= 0 && introEndSec > introStartSec) ? introStartSec * 1000 : -1;
+				epIntroEndMs = (introStartSec >= 0 && introEndSec > introStartSec) ? introEndSec * 1000 : -1;
+				epOutroStartMs = (outroStartSec >= 0 && outroEndSec > outroStartSec) ? outroStartSec * 1000 : -1;
+				epOutroEndMs = (outroStartSec >= 0 && outroEndSec > outroStartSec) ? outroEndSec * 1000 : -1;
+				if (mediaPlayer != null) {
+					try {
+						updateSkipOpButtonVisibility(mediaPlayer.getCurrentPosition());
+					} catch (Exception ignored) {}
+				}
+			}
+		});
+	}
+
+	private void updateSkipOpButtonVisibility(int curMs) {
+		if (btnSkipOp == null || tvSkipOpLabel == null) return;
+		boolean inPip = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode());
+		if (inPip || isMinimizedToMiniPlayer || isScreenLocked || curMs < 0) {
+			if (btnSkipOp.getVisibility() != View.GONE) btnSkipOp.setVisibility(View.GONE);
+			return;
+		}
+		boolean inIntro = epIntroStartMs >= 0 && epIntroEndMs > epIntroStartMs && curMs >= epIntroStartMs && curMs < epIntroEndMs;
+		boolean inOutro = epOutroStartMs >= 0 && epOutroEndMs > epOutroStartMs && curMs >= epOutroStartMs && curMs < epOutroEndMs;
+		if (inIntro) {
+			skipOpTargetIsOutro = false;
+			if (!"Lewati OP".equals(tvSkipOpLabel.getText().toString())) tvSkipOpLabel.setText("Lewati OP");
+			if (btnSkipOp.getVisibility() != View.VISIBLE) btnSkipOp.setVisibility(View.VISIBLE);
+		} else if (inOutro) {
+			skipOpTargetIsOutro = true;
+			if (!"Lewati ED".equals(tvSkipOpLabel.getText().toString())) tvSkipOpLabel.setText("Lewati ED");
+			if (btnSkipOp.getVisibility() != View.VISIBLE) btnSkipOp.setVisibility(View.VISIBLE);
+		} else {
+			if (btnSkipOp.getVisibility() != View.GONE) btnSkipOp.setVisibility(View.GONE);
+		}
+	}
+
+	private int parseTimingToSeconds(String raw) {
+		if (raw == null) return -1;
+		String s = raw.trim();
+		if (s.isEmpty()) return -1;
+		try {
+			if (!s.contains(":")) {
+				int sec = Integer.parseInt(s);
+				return sec >= 0 ? sec : -1;
+			}
+			String[] parts = s.split(":");
+			if (parts.length == 2) {
+				int m = Integer.parseInt(parts[0].trim());
+				int sec = Integer.parseInt(parts[1].trim());
+				if (m < 0 || sec < 0 || sec >= 60) return -1;
+				return m * 60 + sec;
+			} else if (parts.length == 3) {
+				int h = Integer.parseInt(parts[0].trim());
+				int m = Integer.parseInt(parts[1].trim());
+				int sec = Integer.parseInt(parts[2].trim());
+				if (h < 0 || m < 0 || m >= 60 || sec < 0 || sec >= 60) return -1;
+				return h * 3600 + m * 60 + sec;
+			}
+		} catch (Exception ignored) {}
+		return -1;
+	}
+
+	private String formatSecondsToTiming(int totalSec) {
+		if (totalSec < 0) return "";
+		int h = totalSec / 3600;
+		int m = (totalSec % 3600) / 60;
+		int s = totalSec % 60;
+		if (h > 0) return String.format(Locale.US, "%d:%02d:%02d", h, m, s);
+		return String.format(Locale.US, "%d:%02d", m, s);
+	}
+
+	private void showAddTimingBottomSheet() {
+		final float d = getResources().getDisplayMetrics().density;
+		final int accent = ThemeAccentHelper.getPrimaryColor(this);
+
+		final BottomSheetDialog sheet = new BottomSheetDialog(this);
+		if (sheet.getWindow() != null) {
+			sheet.getWindow().setSoftInputMode(
+				WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+				| WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
+			);
+		}
+
+		ScrollView scroll = new ScrollView(this);
+		scroll.setFillViewport(true);
+		scroll.setVerticalScrollBarEnabled(false);
+
+		LinearLayout root = new LinearLayout(this);
+		root.setOrientation(LinearLayout.VERTICAL);
+		root.setPadding((int) (18 * d), (int) (12 * d), (int) (18 * d), (int) (24 * d));
+		GradientDrawable sheetBg = new GradientDrawable();
+		sheetBg.setColor(Color.parseColor("#0E1118"));
+		sheetBg.setCornerRadii(new float[]{22 * d, 22 * d, 22 * d, 22 * d, 0f, 0f, 0f, 0f});
+		root.setBackground(sheetBg);
+
+		View handle = new View(this);
+		LinearLayout.LayoutParams handleLp = new LinearLayout.LayoutParams((int) (38 * d), (int) (4 * d));
+		handleLp.gravity = Gravity.CENTER_HORIZONTAL;
+		handleLp.bottomMargin = (int) (14 * d);
+		handle.setLayoutParams(handleLp);
+		GradientDrawable handleBg = new GradientDrawable();
+		handleBg.setColor(Color.parseColor("#2A303E"));
+		handleBg.setCornerRadius(100f);
+		handle.setBackground(handleBg);
+		root.addView(handle);
+
+		LinearLayout headerRow = new LinearLayout(this);
+		headerRow.setOrientation(LinearLayout.HORIZONTAL);
+		headerRow.setGravity(Gravity.CENTER_VERTICAL);
+		LinearLayout.LayoutParams headerLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		headerLp.bottomMargin = (int) (14 * d);
+		headerRow.setLayoutParams(headerLp);
+
+		LinearLayout titleCol = new LinearLayout(this);
+		titleCol.setOrientation(LinearLayout.VERTICAL);
+		titleCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText("Tambahkan Timing");
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
+		tvTitle.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		titleCol.addView(tvTitle);
+
+		TextView tvSub = new TextView(this);
+		tvSub.setText("Bantu tandai intro dan outro episode ini");
+		tvSub.setTextColor(Color.parseColor("#8B95A8"));
+		tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		tvSub.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		subLp.topMargin = (int) (2 * d);
+		tvSub.setLayoutParams(subLp);
+		titleCol.addView(tvSub);
+		headerRow.addView(titleCol);
+
+		TextView btnClose = new TextView(this);
+		btnClose.setText("✕");
+		btnClose.setTextColor(Color.parseColor("#CBD5E1"));
+		btnClose.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		btnClose.setGravity(Gravity.CENTER);
+		LinearLayout.LayoutParams closeLp = new LinearLayout.LayoutParams((int) (34 * d), (int) (34 * d));
+		btnClose.setLayoutParams(closeLp);
+		GradientDrawable closeBg = new GradientDrawable();
+		closeBg.setShape(GradientDrawable.OVAL);
+		closeBg.setColor(Color.parseColor("#181C26"));
+		btnClose.setBackground(closeBg);
+		btnClose.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { sheet.dismiss(); }
+		});
+		headerRow.addView(btnClose);
+		root.addView(headerRow);
+
+		// Info card (only info 1 and info 4 per user request; items 2 & 3 removed)
+		LinearLayout infoBox = new LinearLayout(this);
+		infoBox.setOrientation(LinearLayout.VERTICAL);
+		infoBox.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
+		LinearLayout.LayoutParams infoLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		infoLp.bottomMargin = (int) (16 * d);
+		infoBox.setLayoutParams(infoLp);
+		GradientDrawable infoBg = new GradientDrawable();
+		infoBg.setCornerRadius(14 * d);
+		infoBg.setColor(Color.parseColor("#141824"));
+		infoBg.setStroke((int) Math.max(1f, d), Color.parseColor("#242B3D"));
+		infoBox.setBackground(infoBg);
+
+		String[] infoTexts = new String[]{
+			"Tulis waktunya seperti di pemutar: 1:30 untuk episode, 1:52:30 untuk film panjang. Detik polos seperti 90 juga boleh.",
+			"Cukup isi bagian yang kamu tahu, intro saja atau outro saja boleh."
+		};
+		for (int i = 0; i < infoTexts.length; i++) {
+			LinearLayout infoRow = new LinearLayout(this);
+			infoRow.setOrientation(LinearLayout.HORIZONTAL);
+			infoRow.setGravity(Gravity.TOP);
+			if (i > 0) {
+				LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+				);
+				rLp.topMargin = (int) (10 * d);
+				infoRow.setLayoutParams(rLp);
+			}
+			ImageView ivInfo = new ImageView(this);
+			LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams((int) (15 * d), (int) (15 * d));
+			iconLp.rightMargin = (int) (8 * d);
+			iconLp.topMargin = (int) (2 * d);
+			ivInfo.setLayoutParams(iconLp);
+			ivInfo.setImageResource(R.drawable.ic_info_circle);
+			ivInfo.setColorFilter(Color.parseColor("#8B95A8"), PorterDuff.Mode.SRC_IN);
+			infoRow.addView(ivInfo);
+
+			TextView tvInfo = new TextView(this);
+			tvInfo.setText(infoTexts[i]);
+			tvInfo.setTextColor(Color.parseColor("#CBD5E1"));
+			tvInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.2f);
+			tvInfo.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			tvInfo.setLineSpacing(2 * d, 1f);
+			tvInfo.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+			infoRow.addView(tvInfo);
+			infoBox.addView(infoRow);
+		}
+		root.addView(infoBox);
+
+		final EditText[] timingFields = new EditText[4];
+		String[] sectionTitles = new String[]{"Intro", "Outro"};
+		String[][] fieldLabels = new String[][]{{"Intro mulai", "Intro selesai"}, {"Outro mulai", "Outro selesai"}};
+		String[][] fieldHints = new String[][]{{"0:30", "2:00"}, {"21:40", "23:00"}};
+		String[] prefill = new String[]{
+			epIntroStartMs >= 0 ? formatSecondsToTiming(epIntroStartMs / 1000) : "",
+			epIntroEndMs >= 0 ? formatSecondsToTiming(epIntroEndMs / 1000) : "",
+			epOutroStartMs >= 0 ? formatSecondsToTiming(epOutroStartMs / 1000) : "",
+			epOutroEndMs >= 0 ? formatSecondsToTiming(epOutroEndMs / 1000) : ""
+		};
+
+		for (int secIdx = 0; secIdx < 2; secIdx++) {
+			TextView tvSec = new TextView(this);
+			tvSec.setText(sectionTitles[secIdx]);
+			tvSec.setTextColor(Color.WHITE);
+			tvSec.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+			tvSec.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+			LinearLayout.LayoutParams secLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			secLp.bottomMargin = (int) (8 * d);
+			if (secIdx > 0) secLp.topMargin = (int) (8 * d);
+			tvSec.setLayoutParams(secLp);
+			root.addView(tvSec);
+
+			LinearLayout pairRow = new LinearLayout(this);
+			pairRow.setOrientation(LinearLayout.HORIZONTAL);
+			pairRow.setLayoutParams(new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			));
+
+			for (int col = 0; col < 2; col++) {
+				int fIdx = secIdx * 2 + col;
+				LinearLayout colBox = new LinearLayout(this);
+				colBox.setOrientation(LinearLayout.VERTICAL);
+				LinearLayout.LayoutParams colLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+				if (col == 0) colLp.rightMargin = (int) (6 * d);
+				else colLp.leftMargin = (int) (6 * d);
+				colBox.setLayoutParams(colLp);
+
+				TextView tvLbl = new TextView(this);
+				tvLbl.setText(fieldLabels[secIdx][col]);
+				tvLbl.setTextColor(Color.parseColor("#8B95A8"));
+				tvLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+				tvLbl.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+				LinearLayout.LayoutParams lblLp = new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+				);
+				lblLp.bottomMargin = (int) (5 * d);
+				tvLbl.setLayoutParams(lblLp);
+				colBox.addView(tvLbl);
+
+				EditText et = new EditText(this);
+				et.setHint(fieldHints[secIdx][col]);
+				et.setText(prefill[fIdx]);
+				et.setHintTextColor(Color.parseColor("#5C667A"));
+				et.setTextColor(Color.WHITE);
+				et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+				et.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+				et.setSingleLine(true);
+				et.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
+				et.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(9)});
+				et.setPadding((int) (12 * d), (int) (11 * d), (int) (12 * d), (int) (11 * d));
+				GradientDrawable etBg = new GradientDrawable();
+				etBg.setCornerRadius(12 * d);
+				etBg.setColor(Color.parseColor("#141824"));
+				etBg.setStroke((int) Math.max(1f, d), Color.parseColor("#2A3245"));
+				et.setBackground(etBg);
+				colBox.addView(et);
+				timingFields[fIdx] = et;
+
+				final TextView tvCount = new TextView(this);
+				tvCount.setText(prefill[fIdx].length() + "/9");
+				tvCount.setTextColor(Color.parseColor("#64748B"));
+				tvCount.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+				tvCount.setGravity(Gravity.END);
+				LinearLayout.LayoutParams cntLp = new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+				);
+				cntLp.topMargin = (int) (3 * d);
+				tvCount.setLayoutParams(cntLp);
+				colBox.addView(tvCount);
+
+				et.addTextChangedListener(new TextWatcher() {
+					@Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+					@Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+						tvCount.setText((s != null ? s.length() : 0) + "/9");
+					}
+					@Override public void afterTextChanged(Editable s) {}
+				});
+
+				pairRow.addView(colBox);
+			}
+			root.addView(pairRow);
+		}
+
+		TextView tvNoteLbl = new TextView(this);
+		tvNoteLbl.setText("Catatan");
+		tvNoteLbl.setTextColor(Color.WHITE);
+		tvNoteLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		tvNoteLbl.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		LinearLayout.LayoutParams noteLblLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		noteLblLp.topMargin = (int) (8 * d);
+		noteLblLp.bottomMargin = (int) (6 * d);
+		tvNoteLbl.setLayoutParams(noteLblLp);
+		root.addView(tvNoteLbl);
+
+		final EditText etNote = new EditText(this);
+		etNote.setHint("Catatan tambahan (opsional)");
+		etNote.setHintTextColor(Color.parseColor("#5C667A"));
+		etNote.setTextColor(Color.WHITE);
+		etNote.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		etNote.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		etNote.setMinLines(2);
+		etNote.setMaxLines(3);
+		etNote.setGravity(Gravity.TOP | Gravity.START);
+		etNote.setPadding((int) (12 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
+		GradientDrawable noteBg = new GradientDrawable();
+		noteBg.setCornerRadius(12 * d);
+		noteBg.setColor(Color.parseColor("#141824"));
+		noteBg.setStroke((int) Math.max(1f, d), Color.parseColor("#2A3245"));
+		etNote.setBackground(noteBg);
+		LinearLayout.LayoutParams noteLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		noteLp.bottomMargin = (int) (18 * d);
+		etNote.setLayoutParams(noteLp);
+		root.addView(etNote);
+
+		final TextView btnSubmit = new TextView(this);
+		btnSubmit.setText("Tambahkan Timing");
+		btnSubmit.setTextColor(Color.WHITE);
+		btnSubmit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+		btnSubmit.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		btnSubmit.setGravity(Gravity.CENTER);
+		btnSubmit.setPadding((int) (16 * d), (int) (13 * d), (int) (16 * d), (int) (13 * d));
+		btnSubmit.setLayoutParams(new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
+		applyShapeRipple(btnSubmit, 100f * d, accent, 0);
+		btnSubmit.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				String sIntroStart = timingFields[0].getText().toString().trim();
+				String sIntroEnd = timingFields[1].getText().toString().trim();
+				String sOutroStart = timingFields[2].getText().toString().trim();
+				String sOutroEnd = timingFields[3].getText().toString().trim();
+
+				boolean hasIntroInput = !sIntroStart.isEmpty() || !sIntroEnd.isEmpty();
+				boolean hasOutroInput = !sOutroStart.isEmpty() || !sOutroEnd.isEmpty();
+				if (!hasIntroInput && !hasOutroInput) {
+					android.widget.Toast.makeText(WatchActivity.this, "Isi minimal timing Intro atau Outro", android.widget.Toast.LENGTH_SHORT).show();
+					return;
+				}
+
+				final int introStartSec = hasIntroInput ? parseTimingToSeconds(sIntroStart) : -1;
+				final int introEndSec = hasIntroInput ? parseTimingToSeconds(sIntroEnd) : -1;
+				if (hasIntroInput && (introStartSec < 0 || introEndSec <= introStartSec)) {
+					android.widget.Toast.makeText(WatchActivity.this, "Format Intro tidak valid (selesai harus > mulai)", android.widget.Toast.LENGTH_SHORT).show();
+					return;
+				}
+
+				final int outroStartSec = hasOutroInput ? parseTimingToSeconds(sOutroStart) : -1;
+				final int outroEndSec = hasOutroInput ? parseTimingToSeconds(sOutroEnd) : -1;
+				if (hasOutroInput && (outroStartSec < 0 || outroEndSec <= outroStartSec)) {
+					android.widget.Toast.makeText(WatchActivity.this, "Format Outro tidak valid (selesai harus > mulai)", android.widget.Toast.LENGTH_SHORT).show();
+					return;
+				}
+
+				btnSubmit.setEnabled(false);
+				btnSubmit.setAlpha(0.6f);
+				btnSubmit.setText("Menyimpan...");
+
+				FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+				String submittedBy = (user != null && user.getEmail() != null) ? user.getEmail() : "";
+				final String key = getCurrentEpisodeTimingKey();
+				String epLabel = getCurrentEpisodeLabel();
+
+				FeedStorageConfig.upsertEpisodeTimingInSupabase(
+					key,
+					currentSlug != null ? currentSlug : "",
+					epLabel,
+					introStartSec,
+					introEndSec,
+					outroStartSec,
+					outroEndSec,
+					etNote.getText().toString().trim(),
+					submittedBy,
+					new FeedStorageConfig.SupabasePostCallback() {
+						@Override
+						public void onSuccess() {
+							if (isFinishing() || isDestroyed()) return;
+							loadedTimingEpisodeKey = key;
+							epIntroStartMs = (introStartSec >= 0 && introEndSec > introStartSec) ? introStartSec * 1000 : -1;
+							epIntroEndMs = (introStartSec >= 0 && introEndSec > introStartSec) ? introEndSec * 1000 : -1;
+							epOutroStartMs = (outroStartSec >= 0 && outroEndSec > outroStartSec) ? outroStartSec * 1000 : -1;
+							epOutroEndMs = (outroStartSec >= 0 && outroEndSec > outroStartSec) ? outroEndSec * 1000 : -1;
+							if (mediaPlayer != null) {
+								try {
+									updateSkipOpButtonVisibility(mediaPlayer.getCurrentPosition());
+								} catch (Exception ignored) {}
+							}
+							android.widget.Toast.makeText(WatchActivity.this, "Timing berhasil disimpan", android.widget.Toast.LENGTH_SHORT).show();
+							sheet.dismiss();
+						}
+
+						@Override
+						public void onError(String message) {
+							if (isFinishing() || isDestroyed()) return;
+							btnSubmit.setEnabled(true);
+							btnSubmit.setAlpha(1f);
+							btnSubmit.setText("Tambahkan Timing");
+							android.widget.Toast.makeText(WatchActivity.this, message != null ? message : "Gagal menyimpan timing", android.widget.Toast.LENGTH_SHORT).show();
+						}
+					}
+				);
+			}
+		});
+		root.addView(btnSubmit);
+
+		scroll.addView(root);
+		sheet.setContentView(scroll);
+		sheet.setOnShowListener(new DialogInterface.OnShowListener() {
+			@Override
+			public void onShow(DialogInterface dialog) {
+				FrameLayout bs = ((BottomSheetDialog) dialog).findViewById(com.google.android.material.R.id.design_bottom_sheet);
+				if (bs != null) {
+					bs.setBackgroundColor(Color.TRANSPARENT);
+					BottomSheetBehavior.from(bs).setState(BottomSheetBehavior.STATE_EXPANDED);
+				}
+			}
+		});
+		sheet.show();
 	}
 
 	private void updateBottomDividerState() {
@@ -8000,6 +8598,7 @@ public class WatchActivity extends AppCompatActivity {
 		lastKnownPositionMs = savedSeekPosition;
 		updateEpisodeNavButtons();
 		refreshDownloadButtonForCurrentEpisode();
+		loadEpisodeTimingFromSupabase();
 
 		runOnUiThread(new Runnable() {
 			@Override
@@ -9667,6 +10266,7 @@ public class WatchActivity extends AppCompatActivity {
 						int cur = mediaPlayer.getCurrentPosition();
 						int tot = mediaPlayer.getDuration();
 						if (cur > 0) lastKnownPositionMs = cur;
+						updateSkipOpButtonVisibility(cur);
 
 						long nowMs = System.currentTimeMillis();
 						if (cur != lastObservedProgressMs) {

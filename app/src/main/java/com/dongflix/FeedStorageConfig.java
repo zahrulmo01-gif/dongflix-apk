@@ -2141,4 +2141,110 @@ public final class FeedStorageConfig {
 			}
 		});
 	}
+
+	public interface EpisodeTimingCallback {
+		void onLoaded(int introStartSec, int introEndSec, int outroStartSec, int outroEndSec);
+	}
+
+	public static void fetchEpisodeTimingFromSupabase(final String episodeKey, final EpisodeTimingCallback callback) {
+		if (!isSupabaseConfigured() || episodeKey == null || episodeKey.trim().isEmpty()) {
+			if (callback != null) MAIN_HANDLER.post(new Runnable() { @Override public void run() { callback.onLoaded(-1, -1, -1, -1); } });
+			return;
+		}
+		IO_EXEC.execute(new Runnable() {
+			@Override public void run() {
+				int is = -1, ie = -1, os = -1, oe = -1;
+				try {
+					String url = supabaseBaseUrl() + "/rest/v1/episode_timings?episode_key=eq."
+						+ URLEncoder.encode(episodeKey.trim(), "UTF-8")
+						+ "&select=intro_start,intro_end,outro_start,outro_end&limit=1";
+					HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+					conn.setRequestMethod("GET");
+					conn.setConnectTimeout(6000);
+					conn.setReadTimeout(6000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					int code = conn.getResponseCode();
+					String raw = (code >= 200 && code < 300) ? readStream(conn.getInputStream()) : "";
+					conn.disconnect();
+					if (code >= 200 && code < 300 && !raw.isEmpty()) {
+						JSONArray arr = new JSONArray(raw);
+						if (arr.length() > 0) {
+							JSONObject o = arr.optJSONObject(0);
+							if (o != null) {
+								if (!o.isNull("intro_start")) is = o.optInt("intro_start", -1);
+								if (!o.isNull("intro_end")) ie = o.optInt("intro_end", -1);
+								if (!o.isNull("outro_start")) os = o.optInt("outro_start", -1);
+								if (!o.isNull("outro_end")) oe = o.optInt("outro_end", -1);
+							}
+						}
+					}
+				} catch (Exception ignored) {}
+				final int fis = is, fie = ie, fos = os, foe = oe;
+				MAIN_HANDLER.post(new Runnable() {
+					@Override public void run() {
+						if (callback != null) callback.onLoaded(fis, fie, fos, foe);
+					}
+				});
+			}
+		});
+	}
+
+	public static void upsertEpisodeTimingInSupabase(
+		final String episodeKey,
+		final String slug,
+		final String episodeLabel,
+		final int introStartSec,
+		final int introEndSec,
+		final int outroStartSec,
+		final int outroEndSec,
+		final String note,
+		final String submittedBy,
+		final SupabasePostCallback callback
+	) {
+		if (!isSupabaseConfigured() || episodeKey == null || episodeKey.trim().isEmpty()) {
+			if (callback != null) MAIN_HANDLER.post(new Runnable() { @Override public void run() { callback.onError("Konfigurasi Supabase belum siap"); } });
+			return;
+		}
+		IO_EXEC.execute(new Runnable() {
+			@Override public void run() {
+				try {
+					HttpURLConnection conn = (HttpURLConnection) new URL(supabaseBaseUrl() + "/rest/v1/episode_timings?on_conflict=episode_key").openConnection();
+					conn.setRequestMethod("POST");
+					conn.setDoOutput(true);
+					conn.setConnectTimeout(10000);
+					conn.setReadTimeout(10000);
+					conn.setRequestProperty("apikey", SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+					conn.setRequestProperty("Content-Type", "application/json");
+					conn.setRequestProperty("Prefer", "resolution=merge-duplicates,return=minimal");
+					JSONObject body = new JSONObject();
+					body.put("episode_key", episodeKey.trim());
+					body.put("slug", slug != null ? slug.trim() : "");
+					body.put("episode_label", episodeLabel != null ? episodeLabel.trim() : "");
+					body.put("intro_start", introStartSec >= 0 ? introStartSec : JSONObject.NULL);
+					body.put("intro_end", introEndSec >= 0 ? introEndSec : JSONObject.NULL);
+					body.put("outro_start", outroStartSec >= 0 ? outroStartSec : JSONObject.NULL);
+					body.put("outro_end", outroEndSec >= 0 ? outroEndSec : JSONObject.NULL);
+					body.put("note", note != null ? note.trim() : "");
+					body.put("submitted_by", submittedBy != null ? submittedBy.trim().toLowerCase(Locale.US) : "");
+					OutputStream os = conn.getOutputStream();
+					os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+					os.flush();
+					os.close();
+					int code = conn.getResponseCode();
+					String errBody = (code >= 200 && code < 300) ? "" : readStream(conn.getErrorStream());
+					conn.disconnect();
+					if (code >= 200 && code < 300) {
+						MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onSuccess(); } });
+					} else {
+						final String errMsg = !errBody.isEmpty() ? ("Gagal menyimpan (" + code + ")") : ("HTTP " + code);
+						MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onError(errMsg); } });
+					}
+				} catch (Exception e) {
+					MAIN_HANDLER.post(new Runnable() { @Override public void run() { if (callback != null) callback.onError("Gagal menyimpan timing"); } });
+				}
+			}
+		});
+	}
 }
