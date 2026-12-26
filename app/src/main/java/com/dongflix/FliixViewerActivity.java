@@ -167,6 +167,7 @@ public class FliixViewerActivity extends AppCompatActivity {
 		if (postSound != null && !postSound[0].isEmpty()) {
 			soundPlayer = new ExoPlayer.Builder(this)
 				.setMediaSourceFactory(FeedVideoCache.getMediaSourceFactory(this))
+				.setLoadControl(FeedVideoCache.createFastLoadControl())
 				.build();
 			soundPlayer.setRepeatMode(Player.REPEAT_MODE_ONE);
 			soundPlayer.setMediaItem(MediaItem.fromUri(postSound[0]));
@@ -197,6 +198,7 @@ public class FliixViewerActivity extends AppCompatActivity {
 
 			videoPlayer = new ExoPlayer.Builder(this)
 				.setMediaSourceFactory(FeedVideoCache.getMediaSourceFactory(this))
+				.setLoadControl(FeedVideoCache.createFastLoadControl())
 				.build();
 			videoPlayer.setRepeatMode(Player.REPEAT_MODE_ONE);
 			videoPlayer.setVolume(soundPlayer != null ? 0f : 1f);

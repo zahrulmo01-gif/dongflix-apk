@@ -13087,13 +13087,9 @@ public class MainActivity extends AppCompatActivity {
 					final String cacheKey = !postId.isEmpty() ? postId : mediaUrl;
 					com.google.android.exoplayer2.ExoPlayer cachedEp = feedExoCache.get(cacheKey);
 					if (cachedEp == null) {
-						com.google.android.exoplayer2.DefaultLoadControl loadControl =
-							new com.google.android.exoplayer2.DefaultLoadControl.Builder()
-								.setBufferDurationsMs(2500, 15000, 400, 1000)
-								.build();
 						cachedEp = new com.google.android.exoplayer2.ExoPlayer.Builder(MainActivity.this)
 							.setMediaSourceFactory(FeedVideoCache.getMediaSourceFactory(MainActivity.this))
-							.setLoadControl(loadControl)
+							.setLoadControl(FeedVideoCache.createFastLoadControl())
 							.build();
 						cachedEp.setRepeatMode(com.google.android.exoplayer2.Player.REPEAT_MODE_ONE);
 						cachedEp.setVolume(soundEpRef[0] != null ? 0f : 1f);

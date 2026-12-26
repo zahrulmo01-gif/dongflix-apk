@@ -48,6 +48,16 @@ public class FeedVideoCache {
 	}
 
 	/**
+	 * Low-latency LoadControl so cached or partially buffered videos start and resume right away.
+	 */
+	public static com.google.android.exoplayer2.LoadControl createFastLoadControl() {
+		return new com.google.android.exoplayer2.DefaultLoadControl.Builder()
+			.setBufferDurationsMs(1500, 20000, 150, 400)
+			.setPrioritizeTimeOverSizeThresholds(true)
+			.build();
+	}
+
+	/**
 	 * Release SimpleCache and delete all cached Fliix video files from disk.
 	 */
 	public static synchronized void clearCache(Context ctx) {

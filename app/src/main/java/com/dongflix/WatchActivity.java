@@ -8322,10 +8322,22 @@ public class WatchActivity extends AppCompatActivity {
 						public boolean onInfo(MediaPlayer mp, int what, int extra) {
 							if (playToken != extractionRequestToken) return false;
 							if (what == MediaPlayer.MEDIA_INFO_BUFFERING_START) {
-								setCenterLoadingVisible(true);
-								if (btnPlay != null) {
-									btnPlay.setEnabled(false);
-									btnPlay.setAlpha(0.5f);
+								boolean hasBufferAhead = false;
+								try {
+									int dur = mp.getDuration();
+									int pos = mp.getCurrentPosition();
+									int pct = DongflixPlayerManager.getInstance().lastBufferPercent;
+									if (dur > 0 && pct > 0) {
+										long cachedMs = (dur * (long) pct) / 100L;
+										hasBufferAhead = (cachedMs - pos) > 1500L;
+									}
+								} catch (Exception ignored) {}
+								if (!hasBufferAhead) {
+									setCenterLoadingVisible(true);
+									if (btnPlay != null) {
+										btnPlay.setEnabled(false);
+										btnPlay.setAlpha(0.5f);
+									}
 								}
 								if (playerHandler != null && autoDowngradeRunnable != null && isAutoQualityMode && !hasAutoDowngradedCurrentStream) {
 									playerHandler.removeCallbacks(autoDowngradeRunnable);
