@@ -219,7 +219,7 @@ public class WatchActivity extends AppCompatActivity {
 	private boolean isEpisodesLoading = true;
 	private boolean isRekomLoading = true;
 
-	public MediaPlayer mediaPlayer;
+	public DongflixExoPlayer mediaPlayer;
 	public Handler playerHandler;
 	public Surface playerSurface;
 	public Runnable progressLoop;
@@ -1164,7 +1164,7 @@ public class WatchActivity extends AppCompatActivity {
 		playVideoUrl(qualityUrls.get(idx), seekMs);
 	}
 
-	private void seekPlayerExact(MediaPlayer mp, int posMs) {
+	private void seekPlayerExact(DongflixExoPlayer mp, int posMs) {
 		if (mp == null || posMs < 0) return;
 		try {
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -1268,7 +1268,7 @@ public class WatchActivity extends AppCompatActivity {
 			if (autoDowngradeRunnable != null) playerHandler.removeCallbacks(autoDowngradeRunnable);
 			if (prepareWatchdogRunnable != null) playerHandler.removeCallbacks(prepareWatchdogRunnable);
 		}
-		final MediaPlayer stalePlayer = mediaPlayer;
+		final DongflixExoPlayer stalePlayer = mediaPlayer;
 		mediaPlayer = null;
 		if (stalePlayer != null) {
 			try {
@@ -1277,20 +1277,8 @@ public class WatchActivity extends AppCompatActivity {
 				stalePlayer.setOnInfoListener(null);
 				stalePlayer.setOnBufferingUpdateListener(null);
 				stalePlayer.setOnVideoSizeChangedListener(null);
-				stalePlayer.setSurface(null);
+				stalePlayer.release();
 			} catch (Exception ignored) {}
-			StreamExtractorHelper.runBackground(new Runnable() {
-				@Override
-				public void run() {
-					try {
-						if (stalePlayer.isPlaying()) stalePlayer.stop();
-					} catch (Exception ignored) {}
-					try {
-						stalePlayer.reset();
-						stalePlayer.release();
-					} catch (Exception ignored) {}
-				}
-			});
 		}
 	}
 
@@ -6042,9 +6030,9 @@ public class WatchActivity extends AppCompatActivity {
 
 		if (isResumingFromMiniPlayer && mediaPlayer != null) {
 			try {
-				mediaPlayer.setOnVideoSizeChangedListener(new MediaPlayer.OnVideoSizeChangedListener() {
+				mediaPlayer.setOnVideoSizeChangedListener(new DongflixExoPlayer.OnVideoSizeChangedListener() {
 					@Override
-					public void onVideoSizeChanged(MediaPlayer mp, int width, int height) {
+					public void onVideoSizeChanged(DongflixExoPlayer mp, int width, int height) {
 						if (width > 0 && height > 0) {
 							currentVideoWidth = width;
 							currentVideoHeight = height;
@@ -6754,14 +6742,9 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	private void applyPlaybackSpeedValue(float speed) {
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && mediaPlayer != null) {
+		if (mediaPlayer != null) {
 			try {
-				boolean wasPlaying = mediaPlayer.isPlaying();
-				PlaybackParams params = mediaPlayer.getPlaybackParams();
-				if (params == null) params = new PlaybackParams();
-				params.setSpeed(speed);
-				mediaPlayer.setPlaybackParams(params);
-				if (!wasPlaying) mediaPlayer.pause();
+				mediaPlayer.setPlaybackSpeed(speed);
 			} catch (Exception ignored) {}
 		}
 	}
@@ -8531,7 +8514,7 @@ public class WatchActivity extends AppCompatActivity {
 		}
 	}
 
-	private void applyBufferPercentToSeekBars(MediaPlayer mp, int percent) {
+	private void applyBufferPercentToSeekBars(DongflixExoPlayer mp, int percent) {
 		if (mp == null || percent < 0) return;
 		try {
 			int duration = mp.getDuration();
@@ -8547,15 +8530,15 @@ public class WatchActivity extends AppCompatActivity {
 		} catch (Exception ignored) {}
 	}
 
-	private void attachBufferingListenerToPlayer(final MediaPlayer mp) {
+	private void attachBufferingListenerToPlayer(final DongflixExoPlayer mp) {
 		if (mp == null) return;
 		int savedPct = DongflixPlayerManager.getInstance().lastBufferPercent;
 		if (savedPct > 0) {
 			applyBufferPercentToSeekBars(mp, savedPct);
 		}
-		mp.setOnBufferingUpdateListener(new MediaPlayer.OnBufferingUpdateListener() {
+		mp.setOnBufferingUpdateListener(new DongflixExoPlayer.OnBufferingUpdateListener() {
 			@Override
-			public void onBufferingUpdate(MediaPlayer player, int percent) {
+			public void onBufferingUpdate(DongflixExoPlayer player, int percent) {
 				if (isFinishing() || isDestroyed() || player != mediaPlayer) return;
 				DongflixPlayerManager.getInstance().lastBufferPercent = percent;
 				applyBufferPercentToSeekBars(player, percent);
@@ -8937,19 +8920,29 @@ public class WatchActivity extends AppCompatActivity {
 					btnPlay.setAlpha(0.5f);
 				}
 
-				if (playerHandler != null && autoDowngradeRunnable != null) {
-					playerHandler.removeCallbacks(autoDowngradeRunnable);
+				if (playerHandler != null) {
+					if (progressLoop != null) playerHandler.removeCallbacks(progressLoop);
+					if (autoDowngradeRunnable != null) playerHandler.removeCallbacks(autoDowngradeRunnable);
+					if (prepareWatchdogRunnable != null) playerHandler.removeCallbacks(prepareWatchdogRunnable);
 				}
-
-				stopActivePlayerFast();
 
 				try {
 					lastPlayPosValue = -1;
 					lastPlayPosChangeMs = System.currentTimeMillis();
 					lastStallTickMs = 0L;
 
-					MediaPlayer mpInstance = new MediaPlayer();
-					mediaPlayer = mpInstance;
+					// Reuse existing ExoPlayer instance across episode & resolution switches for instant playback
+					DongflixExoPlayer mpInstance = mediaPlayer;
+					if (mpInstance == null) {
+						mpInstance = new DongflixExoPlayer(WatchActivity.this);
+						mediaPlayer = mpInstance;
+					} else {
+						mpInstance.setOnErrorListener(null);
+						mpInstance.setOnPreparedListener(null);
+						mpInstance.setOnInfoListener(null);
+						mpInstance.setOnBufferingUpdateListener(null);
+						mpInstance.setOnVideoSizeChangedListener(null);
+					}
 
 					if (playerTextureView != null && playerTextureView.isAvailable()) {
 						SurfaceTexture st = playerTextureView.getSurfaceTexture();
@@ -8990,10 +8983,13 @@ public class WatchActivity extends AppCompatActivity {
 					} else {
 						mpInstance.setDataSource(WatchActivity.this, Uri.parse(cleanUrl), headers);
 					}
+					if (savedSeekPosition > 0) {
+						mpInstance.setStartPositionMs(savedSeekPosition);
+					}
 
-					mpInstance.setOnVideoSizeChangedListener(new MediaPlayer.OnVideoSizeChangedListener() {
+					mpInstance.setOnVideoSizeChangedListener(new DongflixExoPlayer.OnVideoSizeChangedListener() {
 						@Override
-						public void onVideoSizeChanged(MediaPlayer mp, int width, int height) {
+						public void onVideoSizeChanged(DongflixExoPlayer mp, int width, int height) {
 							if (playToken != extractionRequestToken || sessionToken != playbackSessionToken) return;
 							if (width > 0 && height > 0) {
 								currentVideoWidth = width;
@@ -9006,9 +9002,9 @@ public class WatchActivity extends AppCompatActivity {
 					DongflixPlayerManager.getInstance().lastBufferPercent = 0;
 					attachBufferingListenerToPlayer(mpInstance);
 
-					mpInstance.setOnInfoListener(new MediaPlayer.OnInfoListener() {
+					mpInstance.setOnInfoListener(new DongflixExoPlayer.OnInfoListener() {
 						@Override
-						public boolean onInfo(MediaPlayer mp, int what, int extra) {
+						public boolean onInfo(DongflixExoPlayer mp, int what, int extra) {
 							if (playToken != extractionRequestToken || sessionToken != playbackSessionToken) return false;
 							if (what == MediaPlayer.MEDIA_INFO_BUFFERING_START) {
 								boolean hasBufferAhead = false;
@@ -9046,9 +9042,9 @@ public class WatchActivity extends AppCompatActivity {
 						}
 					});
 
-					mpInstance.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
+					mpInstance.setOnPreparedListener(new DongflixExoPlayer.OnPreparedListener() {
 						@Override
-						public void onPrepared(MediaPlayer mp) {
+						public void onPrepared(DongflixExoPlayer mp) {
 							if (playToken != extractionRequestToken || sessionToken != playbackSessionToken || isFinishing() || isDestroyed()) return;
 							isPlayingSniffedMedia = false;
 							hasRetriedExpiredStream = false;
@@ -9088,10 +9084,7 @@ public class WatchActivity extends AppCompatActivity {
 							}
 							if (playerSeekBar != null) playerSeekBar.setMax(duration);
 
-							if (savedSeekPosition > 0 && savedSeekPosition < duration) {
-								seekPlayerExact(mp, savedSeekPosition);
-								savedSeekPosition = 0;
-							}
+							savedSeekPosition = 0;
 							mp.start();
 							hasVideoRenderedOnce = true;
 							updatePlayerContainerBackground();
@@ -9134,9 +9127,9 @@ public class WatchActivity extends AppCompatActivity {
 						}
 					});
 
-					mpInstance.setOnErrorListener(new MediaPlayer.OnErrorListener() {
+					mpInstance.setOnErrorListener(new DongflixExoPlayer.OnErrorListener() {
 						@Override
-						public boolean onError(MediaPlayer mp, int what, int extra) {
+						public boolean onError(DongflixExoPlayer mp, int what, int extra) {
 							if (playToken != extractionRequestToken || sessionToken != playbackSessionToken || isFinishing() || isDestroyed()) return true;
 							if (playerHandler != null && autoDowngradeRunnable != null) {
 								playerHandler.removeCallbacks(autoDowngradeRunnable);
@@ -10814,7 +10807,9 @@ public class WatchActivity extends AppCompatActivity {
 		lastExtractTarget = targetUrl != null ? targetUrl : "";
 		webEmbedFallbackActive = false;
 		stopHiddenSniffer();
-		stopActivePlayerFast();
+		if (mediaPlayer != null) {
+			try { mediaPlayer.pause(); } catch (Exception ignored) {}
+		}
 		setCenterLoadingVisible(true);
 
 		StreamExtractorHelper.extract(server, targetUrl, new StreamExtractorHelper.ExtractionCallback() {

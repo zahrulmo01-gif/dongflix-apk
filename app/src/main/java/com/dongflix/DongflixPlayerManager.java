@@ -51,7 +51,7 @@ public class DongflixPlayerManager {
 
 	private static DongflixPlayerManager instance;
 
-	public MediaPlayer sharedMediaPlayer;
+	public DongflixExoPlayer sharedMediaPlayer;
 	public boolean isMiniPlayerActive = false;
 	public boolean userPausedMiniPlayer = false;
 	public int anchorPlaybackPosMs = -1;
@@ -895,7 +895,7 @@ public class DongflixPlayerManager {
 		return glassRoot;
 	}
 
-	public void onBackgroundPlayerPrepared(MediaPlayer mp, String streamUrl) {
+	public void onBackgroundPlayerPrepared(DongflixExoPlayer mp, String streamUrl) {
 		if (mp == null) return;
 		sharedMediaPlayer = mp;
 		if (streamUrl != null && !streamUrl.isEmpty()) {
