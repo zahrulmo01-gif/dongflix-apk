@@ -162,6 +162,7 @@ public class WatchActivity extends AppCompatActivity {
 	private long skipCooldownUntilMs = 0L;
 	private boolean isKeepScreenOnApplied = false;
 	private volatile int playbackSessionToken = 0;
+	private boolean waitingForPlaybackStart = false;
 	private Runnable prepareWatchdogRunnable;
 	private View defaultQualityToastView;
 	private Runnable defaultQualityToastHideRunnable;
@@ -7881,6 +7882,8 @@ public class WatchActivity extends AppCompatActivity {
 						if (autoIdx < 0 || autoIdx >= qualityUrls.size()) autoIdx = 0;
 						selectedQualityIndex = autoIdx;
 						updateQualityBadgeText();
+						waitingForPlaybackStart = true;
+						setCenterLoadingVisible(true);
 						playVideoUrl(qualityUrls.get(autoIdx), currentPos);
 					} else {
 						isAutoQualityMode = false;
@@ -7889,6 +7892,8 @@ public class WatchActivity extends AppCompatActivity {
 						hasAutoDowngradedCurrentStream = true;
 						selectedQualityIndex = targetRealIndices.get(which);
 						updateQualityBadgeText();
+						waitingForPlaybackStart = true;
+						setCenterLoadingVisible(true);
 						playVideoUrl(targetUrls.get(which), currentPos);
 						showApplyDefaultQualityBanner(pickedRes);
 					}
@@ -8780,6 +8785,7 @@ public class WatchActivity extends AppCompatActivity {
 		runOnUiThread(new Runnable() {
 			@Override
 			public void run() {
+				waitingForPlaybackStart = true;
 				setCenterLoadingVisible(true);
 				if (btnPlay != null) {
 					btnPlay.setEnabled(false);
@@ -9053,6 +9059,7 @@ public class WatchActivity extends AppCompatActivity {
 			public void run() {
 				if (playToken != extractionRequestToken || sessionToken != playbackSessionToken || isFinishing() || isDestroyed()) return;
 				updateDividerProgressBarVisibility();
+				waitingForPlaybackStart = true;
 				setCenterLoadingVisible(true);
 				if (btnPlay != null) {
 					btnPlay.setEnabled(false);
@@ -9155,14 +9162,26 @@ public class WatchActivity extends AppCompatActivity {
 									playerHandler.removeCallbacks(autoDowngradeRunnable);
 									playerHandler.postDelayed(autoDowngradeRunnable, 9000);
 								}
-							} else if (what == MediaPlayer.MEDIA_INFO_BUFFERING_END || what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
+							} else if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
 								if (playerHandler != null && autoDowngradeRunnable != null) {
 									playerHandler.removeCallbacks(autoDowngradeRunnable);
 								}
+								waitingForPlaybackStart = false;
 								setCenterLoadingVisible(false);
 								if (btnPlay != null) {
 									btnPlay.setEnabled(true);
 									btnPlay.setAlpha(1.0f);
+								}
+							} else if (what == MediaPlayer.MEDIA_INFO_BUFFERING_END) {
+								if (playerHandler != null && autoDowngradeRunnable != null) {
+									playerHandler.removeCallbacks(autoDowngradeRunnable);
+								}
+								if (!waitingForPlaybackStart) {
+									setCenterLoadingVisible(false);
+									if (btnPlay != null) {
+										btnPlay.setEnabled(true);
+										btnPlay.setAlpha(1.0f);
+									}
 								}
 							}
 							return false;
@@ -9182,7 +9201,6 @@ public class WatchActivity extends AppCompatActivity {
 							if (playerHandler != null && prepareWatchdogRunnable != null) {
 								playerHandler.removeCallbacks(prepareWatchdogRunnable);
 							}
-							setCenterLoadingVisible(false);
 							updateQualityBadgeText();
 							if (btnPlay != null) {
 								btnPlay.setEnabled(true);
@@ -9217,7 +9235,7 @@ public class WatchActivity extends AppCompatActivity {
 							updatePlayerContainerBackground();
 							lastVideoFrameRenderMs = 0L;
 							lastProgressAdvanceMs = System.currentTimeMillis();
-							lastObservedProgressMs = -1;
+							lastObservedProgressMs = mp.getCurrentPosition();
 							if (isMinimizedToMiniPlayer) {
 								DongflixPlayerManager.getInstance().onBackgroundPlayerPrepared(mp, currentPlayingUrl);
 								mediaPlayer = null;
@@ -10474,6 +10492,7 @@ public class WatchActivity extends AppCompatActivity {
 									} catch (Exception ignored) {}
 								}
 							} else {
+								waitingForPlaybackStart = false;
 								setCenterLoadingVisible(false);
 							}
 						} else if (lastProgressAdvanceMs > 0L && (nowMs - lastProgressAdvanceMs) >= 2500L) {
