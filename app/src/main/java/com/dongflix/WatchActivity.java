@@ -1266,7 +1266,7 @@ public class WatchActivity extends AppCompatActivity {
 				stalePlayer.setOnBufferingUpdateListener(null);
 				stalePlayer.setOnVideoSizeChangedListener(null);
 			} catch (Exception ignored) {}
-			new Thread(new Runnable() {
+			StreamExtractorHelper.runBackground(new Runnable() {
 				@Override
 				public void run() {
 					try {
@@ -1277,7 +1277,7 @@ public class WatchActivity extends AppCompatActivity {
 						stalePlayer.release();
 					} catch (Exception ignored) {}
 				}
-			}).start();
+			});
 		}
 	}
 
@@ -7706,43 +7706,71 @@ public class WatchActivity extends AppCompatActivity {
 		if (qualityNames == null || qualityNames.isEmpty()) return 0;
 
 		int targetHeight = 480;
-		if (measuredDownMbps > 0.0) {
-			if (measuredDownMbps >= 5.0) targetHeight = 720;
-			else if (measuredDownMbps >= 1.8) targetHeight = 480;
-			else targetHeight = 360;
-		} else {
-			try {
-				ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
-				if (cm != null) {
-					if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-						NetworkCapabilities caps = cm.getNetworkCapabilities(cm.getActiveNetwork());
-						if (caps != null) {
-							if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
-								int downMbps = caps.getLinkDownstreamBandwidthKbps() / 1000;
-								targetHeight = (downMbps >= 8) ? 720 : 480;
-							} else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
-								int downMbps = caps.getLinkDownstreamBandwidthKbps() / 1000;
-								targetHeight = (downMbps >= 6) ? 480 : 360;
-							}
-						}
-					} else {
-						NetworkInfo info = cm.getActiveNetworkInfo();
-						if (info != null && info.isConnected()) {
-							targetHeight = (info.getType() == ConnectivityManager.TYPE_WIFI) ? 720 : 480;
-						}
+		int signalLevel = -1; // 0 (very weak) .. 4 (excellent)
+		boolean isWifi = false;
+		int linkMbps = -1;
+		try {
+			ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+			if (cm != null) {
+				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+					NetworkCapabilities caps = cm.getNetworkCapabilities(cm.getActiveNetwork());
+					if (caps != null) {
+						isWifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
+						linkMbps = caps.getLinkDownstreamBandwidthKbps() / 1000;
+					}
+				} else {
+					NetworkInfo info = cm.getActiveNetworkInfo();
+					if (info != null && info.isConnected()) {
+						isWifi = (info.getType() == ConnectivityManager.TYPE_WIFI);
 					}
 				}
-			} catch (Exception ignored) {}
+			}
+			if (isWifi) {
+				android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+				if (wm != null && wm.getConnectionInfo() != null) {
+					int rssi = wm.getConnectionInfo().getRssi();
+					if (rssi < 0 && rssi > -127) {
+						signalLevel = android.net.wifi.WifiManager.calculateSignalLevel(rssi, 5);
+					}
+				}
+			} else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+				android.telephony.TelephonyManager tm = (android.telephony.TelephonyManager) getSystemService(Context.TELEPHONY_SERVICE);
+				if (tm != null && tm.getSignalStrength() != null) {
+					signalLevel = tm.getSignalStrength().getLevel();
+				}
+			}
+		} catch (Exception ignored) {}
+
+		if (measuredDownMbps > 0.0) {
+			if (measuredDownMbps >= 9.0 && (signalLevel < 0 || signalLevel >= 4)) targetHeight = 1080;
+			else if (measuredDownMbps >= 4.0 && (signalLevel < 0 || signalLevel >= 3)) targetHeight = 720;
+			else if (measuredDownMbps >= 1.8 && (signalLevel < 0 || signalLevel >= 2)) targetHeight = 480;
+			else targetHeight = 360;
+		} else if (signalLevel >= 0) {
+			if (signalLevel >= 4) targetHeight = isWifi ? 1080 : 720;
+			else if (signalLevel == 3) targetHeight = 720;
+			else if (signalLevel == 2) targetHeight = 480;
+			else targetHeight = 360;
+		} else if (linkMbps > 0) {
+			if (isWifi && linkMbps >= 20) targetHeight = 1080;
+			else if (linkMbps >= 8) targetHeight = 720;
+			else if (linkMbps >= 3) targetHeight = 480;
+			else targetHeight = 360;
+		} else {
+			targetHeight = isWifi ? 720 : 480;
 		}
 
+		return findClosestQualityIndexForHeight(targetHeight);
+	}
+
+	private int findClosestQualityIndexForHeight(int targetHeight) {
 		int bestIdx = 0;
 		int smallestDiff = Integer.MAX_VALUE;
 		for (int i = 0; i < qualityNames.size(); i++) {
 			String q = qualityNames.get(i);
 			if (q == null || "Auto".equalsIgnoreCase(q.trim())) continue;
-			String numStr = StreamExtractorHelper.normalizeResolutionToP(q).replaceAll("[^0-9]", "");
-			if (!numStr.isEmpty()) {
-				int resVal = Integer.parseInt(numStr);
+			int resVal = labelToInt(q);
+			if (resVal > 0) {
 				int diff = Math.abs(resVal - targetHeight);
 				if (diff < smallestDiff) {
 					smallestDiff = diff;
@@ -7770,9 +7798,16 @@ public class WatchActivity extends AppCompatActivity {
 			}
 		}
 
-		int lowerIdx = -1;
-		int closestLowerRes = -1;
+		// Jump directly to signal-appropriate resolution instead of stepping down one by one
+		int signalTargetIdx = getRecommendedQualityIndex();
+		int signalTargetRes = (signalTargetIdx >= 0 && signalTargetIdx < qualityNames.size())
+			? labelToInt(qualityNames.get(signalTargetIdx)) : 360;
+		int desiredRes = (signalTargetRes > 0 && signalTargetRes < currentRes)
+			? signalTargetRes
+			: (currentRes > 480 ? 480 : 360);
 
+		int lowerIdx = -1;
+		int bestDiff = Integer.MAX_VALUE;
 		for (int i = 0; i < qualityNames.size() && i < qualityUrls.size(); i++) {
 			if (i == selectedQualityIndex || triedAutoDowngradeIndices.contains(i)) continue;
 			String q = qualityNames.get(i);
@@ -7780,29 +7815,33 @@ public class WatchActivity extends AppCompatActivity {
 			if (q == null || "Auto".equalsIgnoreCase(q.trim()) || candUrl == null || candUrl.trim().isEmpty()) continue;
 			if (currentPlayingUrl != null && candUrl.trim().equals(currentPlayingUrl.trim())) continue;
 			int resVal = labelToInt(q);
-			if (resVal > 0 && resVal < currentRes && resVal > closestLowerRes) {
-				closestLowerRes = resVal;
-				lowerIdx = i;
+			if (resVal > 0 && resVal < currentRes) {
+				int diff = Math.abs(resVal - desiredRes);
+				if (diff < bestDiff) {
+					bestDiff = diff;
+					lowerIdx = i;
+				}
 			}
 		}
 
 		if (lowerIdx != -1) {
 			triedAutoDowngradeIndices.add(lowerIdx);
+			hasAutoDowngradedCurrentStream = true;
 			lastDowngradeAtMs = nowMs;
 			selectedQualityIndex = lowerIdx;
 			int currentPos = 0;
 			DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
-		mgr.cachedDetailSlug = currentSlug;
-		mgr.cachedDetailTitle = detailTitle;
-		mgr.cachedDetailCover = detailCover;
-		mgr.cachedDetailSynopsis = detailSynopsis;
-		mgr.cachedDetailGenres = detailAllGenres;
-		mgr.cachedDetailStatus = detailStatus;
-		mgr.cachedDetailYear = detailYear;
-		if (episodeList != null && !episodeList.isEmpty()) {
-			mgr.cachedEpisodeList = new ArrayList<>(episodeList);
-		}
-		if (mediaPlayer != null) {
+			mgr.cachedDetailSlug = currentSlug;
+			mgr.cachedDetailTitle = detailTitle;
+			mgr.cachedDetailCover = detailCover;
+			mgr.cachedDetailSynopsis = detailSynopsis;
+			mgr.cachedDetailGenres = detailAllGenres;
+			mgr.cachedDetailStatus = detailStatus;
+			mgr.cachedDetailYear = detailYear;
+			if (episodeList != null && !episodeList.isEmpty()) {
+				mgr.cachedEpisodeList = new ArrayList<>(episodeList);
+			}
+			if (mediaPlayer != null) {
 				try {
 					currentPos = mediaPlayer.getCurrentPosition();
 				} catch (Exception ignored) {}
@@ -7812,7 +7851,7 @@ public class WatchActivity extends AppCompatActivity {
 
 			String nextLabel = StreamExtractorHelper.normalizeResolutionToP(qualityNames.get(lowerIdx));
 			updateQualityBadgeText();
-			DongflixToast.show(WatchActivity.this, "Jaringan lambat, otomatis ke " + nextLabel);
+			DongflixToast.show(WatchActivity.this, "Menyesuaikan sinyal ke " + nextLabel);
 			playVideoUrl(qualityUrls.get(lowerIdx), currentPos);
 		} else {
 			hasAutoDowngradedCurrentStream = true;
@@ -7965,13 +8004,6 @@ public class WatchActivity extends AppCompatActivity {
 		runOnUiThread(new Runnable() {
 			@Override
 			public void run() {
-				if (recyclerEpisode != null) {
-					recyclerEpisode.scrollToPosition(targetIndex);
-					if (recyclerEpisode.getAdapter() != null) {
-						recyclerEpisode.getAdapter().notifyDataSetChanged();
-					}
-				}
-
 				setCenterLoadingVisible(true);
 				if (btnPlay != null) {
 					btnPlay.setEnabled(false);
@@ -8049,13 +8081,20 @@ public class WatchActivity extends AppCompatActivity {
 				String chosenServerName = currentEpisodeServerNames.get(targetServerIdx);
 				String chosenServerUrl = currentEpisodeServerUrls.get(targetServerIdx);
 
+				// Kick off stream extraction immediately before non-critical UI/Firebase updates
+				extractStream(chosenServerName, chosenServerUrl, savedSeekPosition);
+
 				if (textActionServer != null) {
 					textActionServer.setText(formatServerDisplayName(chosenServerName));
 				}
 				updateDividerProgressBarVisibility();
-
+				if (recyclerEpisode != null) {
+					recyclerEpisode.scrollToPosition(targetIndex);
+					if (recyclerEpisode.getAdapter() != null) {
+						recyclerEpisode.getAdapter().notifyDataSetChanged();
+					}
+				}
 				saveWatchHistoryToFirebase(savedSeekPosition, 0, true);
-				extractStream(chosenServerName, chosenServerUrl, savedSeekPosition);
 			}
 		});
 	}
@@ -8273,7 +8312,7 @@ public class WatchActivity extends AppCompatActivity {
 						mpInstance.setSurface(playerSurface);
 					}
 
-					Map<String, String> headers = new HashMap<>();
+					final Map<String, String> headers = new HashMap<>();
 					headers.put("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36");
 
 					if (cleanUrl.contains("ok.ru") || cleanUrl.contains("odnoklassniki") || cleanUrl.contains("okcdn")) {
@@ -8293,14 +8332,6 @@ public class WatchActivity extends AppCompatActivity {
 					}
 
 					headers.put("Accept", "*/*");
-
-					if (cleanUrl.startsWith("/") || cleanUrl.startsWith("file://")) {
-						String filePath = cleanUrl.startsWith("file://") ? cleanUrl.substring(7) : cleanUrl;
-						mpInstance.setDataSource(WatchActivity.this, Uri.fromFile(new java.io.File(filePath)));
-					} else {
-						// Do not run prewarmVideoStream here: downloading 1 MB on a throwaway connection steals bandwidth from prepareAsync().
-						mpInstance.setDataSource(WatchActivity.this, Uri.parse(cleanUrl), headers);
-					}
 					mpInstance.setAudioStreamType(AudioManager.STREAM_MUSIC);
 
 					mpInstance.setOnVideoSizeChangedListener(new MediaPlayer.OnVideoSizeChangedListener() {
@@ -8459,7 +8490,30 @@ public class WatchActivity extends AppCompatActivity {
 						}
 					});
 
-					mpInstance.prepareAsync();
+					final MediaPlayer targetMp = mpInstance;
+					StreamExtractorHelper.runBackground(new Runnable() {
+						@Override
+						public void run() {
+							if (playToken != extractionRequestToken || isFinishing() || isDestroyed()) return;
+							try {
+								if (cleanUrl.startsWith("/") || cleanUrl.startsWith("file://")) {
+									String filePath = cleanUrl.startsWith("file://") ? cleanUrl.substring(7) : cleanUrl;
+									targetMp.setDataSource(WatchActivity.this, Uri.fromFile(new java.io.File(filePath)));
+								} else {
+									targetMp.setDataSource(WatchActivity.this, Uri.parse(cleanUrl), headers);
+								}
+								if (playToken != extractionRequestToken || isFinishing() || isDestroyed()) return;
+								targetMp.prepareAsync();
+							} catch (Exception e) {
+								if (playToken != extractionRequestToken || isFinishing() || isDestroyed()) return;
+								runOnUiThread(new Runnable() {
+									@Override public void run() {
+										if (playToken == extractionRequestToken) reloadCurrentServerAfterStreamFailure();
+									}
+								});
+							}
+						}
+					});
 
 				} catch (Exception e) {
 					if (playToken != extractionRequestToken) return;
@@ -10041,44 +10095,46 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	private void preExtractNextEpisode() {
-		if (episodeList == null || currentEpisodeIndex <= 0) return;
-		int nextIdx = currentEpisodeIndex - 1;
-		if (nextIdx < 0 || nextIdx >= episodeList.size()) return;
-		HashMap<String, Object> nextEp = episodeList.get(nextIdx);
-		if (nextEp == null || !nextEp.containsKey("servers")) return;
-		try {
-			Object rawServers = nextEp.get("servers");
-			JSONArray sArray;
-			if (rawServers instanceof JSONArray) {
-				sArray = (JSONArray) rawServers;
-			} else if (rawServers instanceof ArrayList) {
-				sArray = new JSONArray((ArrayList<?>) rawServers);
-			} else {
-				sArray = new JSONArray(rawServers.toString());
-			}
-			String chosenName = "";
-			String chosenLink = "";
-			for (int i = 0; i < sArray.length(); i++) {
-				Object itemObj = sArray.get(i);
-				JSONObject sObj = (itemObj instanceof HashMap) ? new JSONObject((HashMap<?, ?>) itemObj) : sArray.getJSONObject(i);
-				String sName = sObj.optString("name", "");
-				String sLink = sObj.optString("link", "");
-				if (sLink.isEmpty()) continue;
-				if (chosenLink.isEmpty()) {
-					chosenName = sName;
-					chosenLink = sLink;
+		if (episodeList == null || episodeList.isEmpty()) return;
+		int[] adjacent = new int[]{currentEpisodeIndex - 1, currentEpisodeIndex + 1};
+		for (int nextIdx : adjacent) {
+			if (nextIdx < 0 || nextIdx >= episodeList.size()) continue;
+			HashMap<String, Object> nextEp = episodeList.get(nextIdx);
+			if (nextEp == null || !nextEp.containsKey("servers")) continue;
+			try {
+				Object rawServers = nextEp.get("servers");
+				JSONArray sArray;
+				if (rawServers instanceof JSONArray) {
+					sArray = (JSONArray) rawServers;
+				} else if (rawServers instanceof ArrayList) {
+					sArray = new JSONArray((ArrayList<?>) rawServers);
+				} else {
+					sArray = new JSONArray(rawServers.toString());
 				}
-				String low = sName.toLowerCase(Locale.US);
-				if (low.contains("ok") || low.contains("odnoklassniki") || low.contains("df server") || sLink.toLowerCase(Locale.US).contains("ok.ru")) {
-					chosenName = sName;
-					chosenLink = sLink;
-					break;
+				String chosenName = "";
+				String chosenLink = "";
+				for (int i = 0; i < sArray.length(); i++) {
+					Object itemObj = sArray.get(i);
+					JSONObject sObj = (itemObj instanceof HashMap) ? new JSONObject((HashMap<?, ?>) itemObj) : sArray.getJSONObject(i);
+					String sName = sObj.optString("name", "");
+					String sLink = sObj.optString("link", "");
+					if (sLink.isEmpty()) continue;
+					if (chosenLink.isEmpty()) {
+						chosenName = sName;
+						chosenLink = sLink;
+					}
+					String low = sName.toLowerCase(Locale.US);
+					if (low.contains("ok") || low.contains("odnoklassniki") || low.contains("df server") || sLink.toLowerCase(Locale.US).contains("ok.ru")) {
+						chosenName = sName;
+						chosenLink = sLink;
+						break;
+					}
 				}
-			}
-			if (!chosenLink.isEmpty()) {
-				StreamExtractorHelper.preExtract(chosenName, chosenLink);
-			}
-		} catch (Throwable ignored) {}
+				if (!chosenLink.isEmpty()) {
+					StreamExtractorHelper.preExtract(chosenName, chosenLink);
+				}
+			} catch (Throwable ignored) {}
+		}
 	}
 
 	public void extractStream(final String server, final String targetUrl) {

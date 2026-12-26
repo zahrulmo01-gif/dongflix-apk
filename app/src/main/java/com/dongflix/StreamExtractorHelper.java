@@ -37,6 +37,10 @@ public class StreamExtractorHelper {
 	private static final ConcurrentHashMap<String, ArrayList<ExtractionCallback>> IN_FLIGHT_CALLBACKS = new ConcurrentHashMap<>();
 	private static final java.util.concurrent.ExecutorService EXTRACT_EXECUTOR = java.util.concurrent.Executors.newCachedThreadPool();
 
+	public static void runBackground(Runnable task) {
+		if (task != null) EXTRACT_EXECUTOR.execute(task);
+	}
+
 	private static final class CachedExtraction {
 		final ArrayList<String> names;
 		final ArrayList<String> urls;
