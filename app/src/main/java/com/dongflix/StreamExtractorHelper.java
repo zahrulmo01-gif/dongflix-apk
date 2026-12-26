@@ -122,12 +122,11 @@ public class StreamExtractorHelper {
 					URL url = new URL(DETAIL_API_PREFIX + Uri.encode(slug));
 					conn = (HttpURLConnection) url.openConnection();
 					conn.setRequestMethod("GET");
-					conn.setConnectTimeout(3000);
-					conn.setReadTimeout(3500);
+					conn.setConnectTimeout(4500);
+					conn.setReadTimeout(4500);
 					conn.setRequestProperty("User-Agent", UA);
-					conn.setRequestProperty("Accept-Encoding", "gzip");
 					if (conn.getResponseCode() >= 200 && conn.getResponseCode() < 300) {
-						json = readAll(unwrapStream(conn));
+						json = readAll(conn.getInputStream());
 						if (!json.isEmpty()) {
 							DETAIL_JSON_CACHE.put(slug, json);
 						}
@@ -527,7 +526,7 @@ public class StreamExtractorHelper {
 
 		if (won.get()) return;
 		try {
-			raceLatch.await(3200, java.util.concurrent.TimeUnit.MILLISECONDS);
+			raceLatch.await(4500, java.util.concurrent.TimeUnit.MILLISECONDS);
 		} catch (InterruptedException ignored) {}
 		if (won.get()) return;
 
@@ -765,12 +764,11 @@ public class StreamExtractorHelper {
 			HttpURLConnection conn = (HttpURLConnection) url.openConnection();
 			try {
 				conn.setRequestMethod("GET");
-				conn.setConnectTimeout(2500);
-				conn.setReadTimeout(3000);
+				conn.setConnectTimeout(4500);
+				conn.setReadTimeout(4500);
 				conn.setInstanceFollowRedirects(false);
 				conn.setRequestProperty("User-Agent", UA);
 				conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,application/json,*/*;q=0.8");
-				conn.setRequestProperty("Accept-Encoding", "gzip");
 				if (referer != null && !referer.isEmpty()) conn.setRequestProperty("Referer", referer);
 				if (!jar.isEmpty()) conn.setRequestProperty("Cookie", joinCookies(jar));
 
@@ -786,22 +784,13 @@ public class StreamExtractorHelper {
 				}
 
 				String body = "";
-				if (code >= 200 && code < 300) body = readAll(unwrapStream(conn));
+				if (code >= 200 && code < 300) body = readAll(conn.getInputStream());
 				return new HttpFetchResult(body, saveCookies ? joinCookies(jar) : "");
 			} finally {
 				conn.disconnect();
 			}
 		}
 		return new HttpFetchResult("", saveCookies ? joinCookies(jar) : "");
-	}
-
-	private static InputStream unwrapStream(HttpURLConnection conn) throws Exception {
-		InputStream raw = conn.getInputStream();
-		String enc = conn.getContentEncoding();
-		if (enc != null && enc.toLowerCase(Locale.US).contains("gzip")) {
-			return new java.util.zip.GZIPInputStream(raw);
-		}
-		return raw;
 	}
 
 	private static void collectCookies(HttpURLConnection conn, Map<String, String> jar) {
@@ -847,12 +836,11 @@ public class StreamExtractorHelper {
 		HttpURLConnection conn = (HttpURLConnection) url.openConnection();
 		try {
 			conn.setRequestMethod("POST");
-			conn.setConnectTimeout(2500);
-			conn.setReadTimeout(3000);
+			conn.setConnectTimeout(4500);
+			conn.setReadTimeout(4500);
 			conn.setDoOutput(true);
 			conn.setRequestProperty("Content-Type", contentType);
 			conn.setRequestProperty("Accept", "application/json,*/*;q=0.8");
-			conn.setRequestProperty("Accept-Encoding", "gzip");
 			conn.setRequestProperty("User-Agent", UA);
 			if (referer != null && !referer.isEmpty()) {
 				conn.setRequestProperty("Referer", referer);
@@ -867,7 +855,7 @@ public class StreamExtractorHelper {
 
 			int respCode = conn.getResponseCode();
 			if (respCode < 200 || respCode >= 300) return "";
-			return readAll(unwrapStream(conn));
+			return readAll(conn.getInputStream());
 		} finally {
 			conn.disconnect();
 		}

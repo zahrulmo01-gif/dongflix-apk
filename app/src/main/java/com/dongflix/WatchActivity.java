@@ -2953,7 +2953,7 @@ public class WatchActivity extends AppCompatActivity {
 					tryStartEpisodeFromHistoryIfReady();
 				}
 			}
-		}, 200L);
+		}, 1200L);
 
 		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
 			.getReference("user_history")
@@ -2963,7 +2963,9 @@ public class WatchActivity extends AppCompatActivity {
 				@Override
 				public void onDataChange(@NonNull DataSnapshot snap) {
 					if (isFinishing() || isDestroyed()) return;
+					boolean hadHistory = false;
 					if (snap.exists()) {
+						hadHistory = true;
 						Object epObj = snap.child("episode").getValue();
 						pendingHistoryEpisode = epObj != null ? epObj.toString().trim() : "";
 						pendingHistoryEpisodeIndex = (int) parseLongSafe(snap.child("episodeIndex").getValue(), -1L);
@@ -2972,8 +2974,18 @@ public class WatchActivity extends AppCompatActivity {
 							pendingHistoryPositionMs = parseLongSafe(snap.child("currentTime").getValue(), 0L) * 1000L;
 						}
 					}
+					boolean alreadyStarted = initialEpisodeStarted;
 					historyLoaded = true;
-					tryStartEpisodeFromHistoryIfReady();
+					if (!alreadyStarted) {
+						tryStartEpisodeFromHistoryIfReady();
+					} else if (hadHistory && !isResumingFromMiniPlayer && episodeList != null && !episodeList.isEmpty()) {
+						int histIdx = resolveHistoryEpisodeIndex();
+						int resumeMs = (pendingHistoryPositionMs > 0L && pendingHistoryPositionMs < Integer.MAX_VALUE)
+							? (int) pendingHistoryPositionMs : 0;
+						if (histIdx >= 0 && histIdx != currentEpisodeIndex) {
+							playEpisodeByIndex(histIdx, resumeMs);
+						}
+					}
 				}
 
 				@Override
@@ -2984,16 +2996,12 @@ public class WatchActivity extends AppCompatActivity {
 			});
 	}
 
-	private void tryStartEpisodeFromHistoryIfReady() {
-		if (!historyLoaded || initialEpisodeStarted || isResumingFromMiniPlayer) return;
-		if (episodeList == null || episodeList.isEmpty()) return;
-
-		initialEpisodeStarted = true;
-		int targetIdx = 0;
-
+	private int resolveHistoryEpisodeIndex() {
+		if (episodeList == null || episodeList.isEmpty()) return 0;
 		if (pendingHistoryEpisodeIndex >= 0 && pendingHistoryEpisodeIndex < episodeList.size()) {
-			targetIdx = pendingHistoryEpisodeIndex;
-		} else if (!pendingHistoryEpisode.isEmpty()) {
+			return pendingHistoryEpisodeIndex;
+		}
+		if (!pendingHistoryEpisode.isEmpty()) {
 			String cleanTarget = pendingHistoryEpisode.replaceAll("(?i)^ep(isode)?\\s*", "").trim();
 			for (int i = 0; i < episodeList.size(); i++) {
 				HashMap<String, Object> item = episodeList.get(i);
@@ -3001,11 +3009,19 @@ public class WatchActivity extends AppCompatActivity {
 					? item.get("episode").toString().replaceAll("(?i)^ep(isode)?\\s*", "").trim()
 					: "";
 				if (!cleanTarget.isEmpty() && cleanTarget.equalsIgnoreCase(epVal)) {
-					targetIdx = i;
-					break;
+					return i;
 				}
 			}
 		}
+		return 0;
+	}
+
+	private void tryStartEpisodeFromHistoryIfReady() {
+		if (!historyLoaded || initialEpisodeStarted || isResumingFromMiniPlayer) return;
+		if (episodeList == null || episodeList.isEmpty()) return;
+
+		initialEpisodeStarted = true;
+		int targetIdx = resolveHistoryEpisodeIndex();
 
 		int resumeMs = (pendingHistoryPositionMs > 0L && pendingHistoryPositionMs < Integer.MAX_VALUE)
 			? (int) pendingHistoryPositionMs : 0;
@@ -8834,7 +8850,7 @@ public class WatchActivity extends AppCompatActivity {
 										});
 									} else if (low.contains(".png") || low.contains(".jpg") || low.contains(".jpeg")
 										|| low.contains(".gif") || low.contains(".webp") || low.contains(".svg")
-										|| low.contains(".woff") || low.contains(".ttf") || low.contains(".css")
+										|| low.contains(".woff") || low.contains(".ttf")
 										|| low.contains("doubleclick") || low.contains("googlesyndication")
 										|| low.contains("analytics") || low.contains("facebook.net")) {
 										return new WebResourceResponse("text/plain", "utf-8", new java.io.ByteArrayInputStream(new byte[0]));
@@ -8859,7 +8875,7 @@ public class WatchActivity extends AppCompatActivity {
 									}
 								}
 							};
-							playerHandler.postDelayed(snifferTimeoutRunnable, 4500L);
+							playerHandler.postDelayed(snifferTimeoutRunnable, 7000L);
 						}
 
 						Map<String, String> extraHeaders = new HashMap<>();
@@ -8968,6 +8984,12 @@ public class WatchActivity extends AppCompatActivity {
 
 					headers.put("Accept", "*/*");
 					mpInstance.setAudioStreamType(AudioManager.STREAM_MUSIC);
+					if (cleanUrl.startsWith("/") || cleanUrl.startsWith("file://")) {
+						String filePath = cleanUrl.startsWith("file://") ? cleanUrl.substring(7) : cleanUrl;
+						mpInstance.setDataSource(WatchActivity.this, Uri.fromFile(new java.io.File(filePath)));
+					} else {
+						mpInstance.setDataSource(WatchActivity.this, Uri.parse(cleanUrl), headers);
+					}
 
 					mpInstance.setOnVideoSizeChangedListener(new MediaPlayer.OnVideoSizeChangedListener() {
 						@Override
@@ -9132,12 +9154,6 @@ public class WatchActivity extends AppCompatActivity {
 						}
 					});
 
-					if (cleanUrl.startsWith("/") || cleanUrl.startsWith("file://")) {
-						String filePath = cleanUrl.startsWith("file://") ? cleanUrl.substring(7) : cleanUrl;
-						mpInstance.setDataSource(WatchActivity.this, Uri.fromFile(new java.io.File(filePath)));
-					} else {
-						mpInstance.setDataSource(WatchActivity.this, Uri.parse(cleanUrl), headers);
-					}
 					mpInstance.prepareAsync();
 
 					if (playerHandler == null) {
