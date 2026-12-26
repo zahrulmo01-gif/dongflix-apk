@@ -159,6 +159,7 @@ public class WatchActivity extends AppCompatActivity {
 	private TextView tvSkipOpLabel;
 	private int epIntroStartMs = -1, epIntroEndMs = -1, epOutroStartMs = -1, epOutroEndMs = -1;
 	private boolean skipOpTargetIsOutro = false;
+	private boolean isKeepScreenOnApplied = false;
 	private String loadedTimingEpisodeKey = "";
 	private ProgressBar playerLoading, miniVideoProgressBar;
 	private SeekBar playerSeekBar;
@@ -6194,12 +6195,12 @@ public class WatchActivity extends AppCompatActivity {
 			LinearLayout.LayoutParams ivLp = new LinearLayout.LayoutParams((int) (17 * d), (int) (17 * d));
 			ivLp.rightMargin = (int) (6 * d);
 			ivTiming.setLayoutParams(ivLp);
-			ivTiming.setImageResource(R.drawable.ic_next);
+			ivTiming.setImageResource(R.drawable.ic_timing_clock);
 			ivTiming.setColorFilter(Color.parseColor("#E5E7EB"), PorterDuff.Mode.SRC_IN);
 			btnActionTiming.addView(ivTiming);
 
 			TextView tvTiming = new TextView(this);
-			tvTiming.setText("Timing OP");
+			tvTiming.setText("Tambahkan Timing");
 			tvTiming.setTextColor(Color.parseColor("#E5E7EB"));
 			tvTiming.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
 			tvTiming.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
@@ -8111,8 +8112,22 @@ public class WatchActivity extends AppCompatActivity {
 			playerSurface = null;
 		}
 
-		getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+		updateKeepScreenOnState(false);
 		super.onDestroy();
+	}
+
+	private void updateKeepScreenOnState(boolean keepOn) {
+		if (isKeepScreenOnApplied == keepOn) return;
+		isKeepScreenOnApplied = keepOn;
+		try {
+			if (keepOn) {
+				getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+			} else {
+				getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+			}
+			if (playerTextureView != null) playerTextureView.setKeepScreenOn(keepOn);
+			if (layoutPlayer != null) layoutPlayer.setKeepScreenOn(keepOn);
+		} catch (Exception ignored) {}
 	}
 
 	private boolean wasInPipMode = false;
@@ -10259,6 +10274,8 @@ public class WatchActivity extends AppCompatActivity {
 			@Override
 			public void run() {
 				try {
+					boolean keepAwake = (mediaPlayer != null && mediaPlayer.isPlaying() && !isMinimizedToMiniPlayer);
+					updateKeepScreenOnState(keepAwake);
 					if (isAmbientCinemaActive) {
 						sampleAmbientColorsFromTextureView();
 					}
@@ -10346,12 +10363,12 @@ public class WatchActivity extends AppCompatActivity {
 						if (mediaPlayer.isPlaying()) {
 							mediaPlayer.pause();
 							btnPlay.setImageResource(R.drawable.ic_player_play);
-							getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+							updateKeepScreenOnState(false);
 							saveWatchHistoryToFirebase(mediaPlayer.getCurrentPosition(), mediaPlayer.getDuration(), true);
 						} else {
 							mediaPlayer.start();
 							btnPlay.setImageResource(R.drawable.ic_player_pause);
-							getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+							updateKeepScreenOnState(true);
 							resetControlsTimer();
 						}
 					}
