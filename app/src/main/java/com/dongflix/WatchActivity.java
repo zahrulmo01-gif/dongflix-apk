@@ -163,6 +163,8 @@ public class WatchActivity extends AppCompatActivity {
 	private boolean isKeepScreenOnApplied = false;
 	private volatile int playbackSessionToken = 0;
 	private Runnable prepareWatchdogRunnable;
+	private View defaultQualityToastView;
+	private Runnable defaultQualityToastHideRunnable;
 	private String loadedTimingEpisodeKey = "";
 	private ProgressBar playerLoading, miniVideoProgressBar;
 	private SeekBar playerSeekBar;
@@ -7879,15 +7881,137 @@ public class WatchActivity extends AppCompatActivity {
 						playVideoUrl(qualityUrls.get(autoIdx), currentPos);
 					} else {
 						isAutoQualityMode = false;
-						manualLockedQualityLabel = titles.get(which);
+						final String pickedRes = titles.get(which);
+						manualLockedQualityLabel = pickedRes;
 						hasAutoDowngradedCurrentStream = true;
 						selectedQualityIndex = targetRealIndices.get(which);
 						updateQualityBadgeText();
 						playVideoUrl(targetUrls.get(which), currentPos);
+						showApplyDefaultQualityBanner(pickedRes);
 					}
 				}
 			}
 		);
+	}
+
+	private void dismissDefaultQualityBanner() {
+		if (playerHandler != null && defaultQualityToastHideRunnable != null) {
+			playerHandler.removeCallbacks(defaultQualityToastHideRunnable);
+		}
+		if (defaultQualityToastView != null) {
+			try {
+				ViewGroup parent = (ViewGroup) defaultQualityToastView.getParent();
+				if (parent != null) parent.removeView(defaultQualityToastView);
+			} catch (Exception ignored) {}
+			defaultQualityToastView = null;
+		}
+	}
+
+	private void showApplyDefaultQualityBanner(final String resLabel) {
+		if (resLabel == null || resLabel.trim().isEmpty() || isFinishing() || isDestroyed()) return;
+		String currentDefault = getSharedPreferences(ThemeAccentHelper.PREFS_NAME, MODE_PRIVATE)
+			.getString(ThemeAccentHelper.KEY_DEFAULT_QUALITY, "Otomatis");
+		if (resLabel.trim().equalsIgnoreCase(currentDefault != null ? currentDefault.trim() : "")) return;
+
+		View content = findViewById(android.R.id.content);
+		if (!(content instanceof FrameLayout)) return;
+		FrameLayout rootContent = (FrameLayout) content;
+
+		dismissDefaultQualityBanner();
+
+		float d = getResources().getDisplayMetrics().density;
+		int accent = ThemeAccentHelper.getPrimaryColor(this);
+
+		LinearLayout bar = new LinearLayout(this);
+		bar.setOrientation(LinearLayout.HORIZONTAL);
+		bar.setGravity(Gravity.CENTER_VERTICAL);
+		bar.setPadding((int) (14 * d), (int) (10 * d), (int) (10 * d), (int) (10 * d));
+		GradientDrawable bg = new GradientDrawable();
+		bg.setCornerRadius(14 * d);
+		bg.setColor(Color.parseColor("#F0111520"));
+		bg.setStroke((int) Math.max(1f, d), Color.parseColor("#2E374B"));
+		bar.setBackground(bg);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			bar.setElevation(14 * d);
+		}
+
+		TextView tvMsg = new TextView(this);
+		tvMsg.setText("Terapkan " + resLabel + " ke default?");
+		tvMsg.setTextColor(Color.WHITE);
+		tvMsg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		tvMsg.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		LinearLayout.LayoutParams msgLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+		msgLp.rightMargin = (int) (10 * d);
+		tvMsg.setLayoutParams(msgLp);
+		bar.addView(tvMsg);
+
+		TextView btnApply = new TextView(this);
+		btnApply.setText("Terapkan");
+		btnApply.setTextColor(Color.WHITE);
+		btnApply.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		btnApply.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+		btnApply.setPadding((int) (12 * d), (int) (7 * d), (int) (12 * d), (int) (7 * d));
+		applyShapeRipple(btnApply, 100f * d, accent, 0);
+		LinearLayout.LayoutParams applyLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		applyLp.rightMargin = (int) (6 * d);
+		btnApply.setLayoutParams(applyLp);
+		btnApply.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				getSharedPreferences(ThemeAccentHelper.PREFS_NAME, MODE_PRIVATE)
+					.edit()
+					.putString(ThemeAccentHelper.KEY_DEFAULT_QUALITY, resLabel.trim())
+					.apply();
+				dismissDefaultQualityBanner();
+				DongflixToast.show(WatchActivity.this, "Kualitas default diatur ke " + resLabel);
+			}
+		});
+		bar.addView(btnApply);
+
+		TextView btnClose = new TextView(this);
+		btnClose.setText("✕");
+		btnClose.setTextColor(Color.parseColor("#CBD5E1"));
+		btnClose.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		btnClose.setGravity(Gravity.CENTER);
+		LinearLayout.LayoutParams closeLp = new LinearLayout.LayoutParams((int) (28 * d), (int) (28 * d));
+		btnClose.setLayoutParams(closeLp);
+		GradientDrawable closeBg = new GradientDrawable();
+		closeBg.setShape(GradientDrawable.OVAL);
+		closeBg.setColor(Color.parseColor("#1E2433"));
+		btnClose.setBackground(closeBg);
+		btnClose.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				dismissDefaultQualityBanner();
+			}
+		});
+		bar.addView(btnClose);
+
+		FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+			Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
+		);
+		lp.leftMargin = (int) (16 * d);
+		lp.rightMargin = (int) (16 * d);
+		lp.bottomMargin = (int) (26 * d);
+		bar.setLayoutParams(lp);
+		bar.setAlpha(0f);
+		bar.setTranslationY(16 * d);
+
+		defaultQualityToastView = bar;
+		rootContent.addView(bar);
+		bar.animate().alpha(1f).translationY(0f).setDuration(180L).start();
+
+		if (playerHandler == null) playerHandler = new Handler(Looper.getMainLooper());
+		defaultQualityToastHideRunnable = new Runnable() {
+			@Override
+			public void run() {
+				dismissDefaultQualityBanner();
+			}
+		};
+		playerHandler.postDelayed(defaultQualityToastHideRunnable, 6500L);
 	}
 
 	public void showSpeedDialog() {
