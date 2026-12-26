@@ -161,6 +161,7 @@ public class WatchActivity extends AppCompatActivity {
 	private boolean skipOpTargetIsOutro = false;
 	private long skipCooldownUntilMs = 0L;
 	private boolean isKeepScreenOnApplied = false;
+	private volatile int playbackSessionToken = 0;
 	private String loadedTimingEpisodeKey = "";
 	private ProgressBar playerLoading, miniVideoProgressBar;
 	private SeekBar playerSeekBar;
@@ -1187,8 +1188,7 @@ public class WatchActivity extends AppCompatActivity {
 			setCenterLoadingVisible(true);
 		}
 		if (!isAutoQualityMode || hasAutoDowngradedCurrentStream) return;
-		if (now - lastPlayPosChangeMs >= 5000L && now - lastDowngradeAtMs >= 10000L) {
-			lastDowngradeAtMs = now;
+		if (now - lastPlayPosChangeMs >= 9000L && now - lastDowngradeAtMs >= 15000L) {
 			lastPlayPosChangeMs = now;
 			triggerAutoDowngrade();
 		}
@@ -1275,6 +1275,7 @@ public class WatchActivity extends AppCompatActivity {
 				stalePlayer.setOnInfoListener(null);
 				stalePlayer.setOnBufferingUpdateListener(null);
 				stalePlayer.setOnVideoSizeChangedListener(null);
+				stalePlayer.setSurface(null);
 			} catch (Exception ignored) {}
 			StreamExtractorHelper.runBackground(new Runnable() {
 				@Override
@@ -6178,7 +6179,12 @@ public class WatchActivity extends AppCompatActivity {
 					}
 				}
 			});
-			bottomRightBar.addView(btnSkipOp);
+			int fsIdx = (btnFullscreen != null) ? bottomRightBar.indexOfChild(btnFullscreen) : -1;
+			if (fsIdx >= 0) {
+				bottomRightBar.addView(btnSkipOp, fsIdx);
+			} else {
+				bottomRightBar.addView(btnSkipOp);
+			}
 		}
 
 		if (btnActionShare != null && btnActionTiming == null && btnActionShare.getParent() instanceof LinearLayout) {
@@ -8468,9 +8474,7 @@ public class WatchActivity extends AppCompatActivity {
 			currentPos = Math.max(currentPos, Math.max(savedSeekPosition, lastKnownPositionMs));
 			if (currentPos > 0) lastKnownPositionMs = currentPos;
 
-			String nextLabel = StreamExtractorHelper.normalizeResolutionToP(qualityNames.get(lowerIdx));
 			updateQualityBadgeText();
-			DongflixToast.show(WatchActivity.this, "Menyesuaikan sinyal ke " + nextLabel);
 			playVideoUrl(qualityUrls.get(lowerIdx), currentPos);
 		} else {
 			hasAutoDowngradedCurrentStream = true;
@@ -8890,11 +8894,12 @@ public class WatchActivity extends AppCompatActivity {
 		currentPlayingUrl = cleanUrl;
 		savedSeekPosition = targetSeek;
 		final int playToken = extractionRequestToken;
+		final int sessionToken = ++playbackSessionToken;
 
 		runOnUiThread(new Runnable() {
 			@Override
 			public void run() {
-				if (playToken != extractionRequestToken || isFinishing() || isDestroyed()) return;
+				if (playToken != extractionRequestToken || sessionToken != playbackSessionToken || isFinishing() || isDestroyed()) return;
 				updateDividerProgressBarVisibility();
 				setCenterLoadingVisible(true);
 				if (btnPlay != null) {
@@ -8909,10 +8914,6 @@ public class WatchActivity extends AppCompatActivity {
 				stopActivePlayerFast();
 
 				try {
-					if (playerHandler != null && autoDowngradeRunnable != null && isAutoQualityMode && !hasAutoDowngradedCurrentStream) {
-						playerHandler.removeCallbacks(autoDowngradeRunnable);
-						playerHandler.postDelayed(autoDowngradeRunnable, 6500);
-					}
 					lastPlayPosValue = -1;
 					lastPlayPosChangeMs = System.currentTimeMillis();
 					lastStallTickMs = 0L;
@@ -8957,7 +8958,7 @@ public class WatchActivity extends AppCompatActivity {
 					mpInstance.setOnVideoSizeChangedListener(new MediaPlayer.OnVideoSizeChangedListener() {
 						@Override
 						public void onVideoSizeChanged(MediaPlayer mp, int width, int height) {
-							if (playToken != extractionRequestToken) return;
+							if (playToken != extractionRequestToken || sessionToken != playbackSessionToken) return;
 							if (width > 0 && height > 0) {
 								currentVideoWidth = width;
 								currentVideoHeight = height;
@@ -8972,7 +8973,7 @@ public class WatchActivity extends AppCompatActivity {
 					mpInstance.setOnInfoListener(new MediaPlayer.OnInfoListener() {
 						@Override
 						public boolean onInfo(MediaPlayer mp, int what, int extra) {
-							if (playToken != extractionRequestToken) return false;
+							if (playToken != extractionRequestToken || sessionToken != playbackSessionToken) return false;
 							if (what == MediaPlayer.MEDIA_INFO_BUFFERING_START) {
 								boolean hasBufferAhead = false;
 								try {
@@ -8992,7 +8993,7 @@ public class WatchActivity extends AppCompatActivity {
 									}
 									if (playerHandler != null && autoDowngradeRunnable != null && isAutoQualityMode && !hasAutoDowngradedCurrentStream) {
 										playerHandler.removeCallbacks(autoDowngradeRunnable);
-										playerHandler.postDelayed(autoDowngradeRunnable, 4500);
+										playerHandler.postDelayed(autoDowngradeRunnable, 9000);
 									}
 								}
 							} else if (what == MediaPlayer.MEDIA_INFO_BUFFERING_END || what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
@@ -9012,7 +9013,7 @@ public class WatchActivity extends AppCompatActivity {
 					mpInstance.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
 						@Override
 						public void onPrepared(MediaPlayer mp) {
-							if (playToken != extractionRequestToken || isFinishing() || isDestroyed()) return;
+							if (playToken != extractionRequestToken || sessionToken != playbackSessionToken || isFinishing() || isDestroyed()) return;
 							isPlayingSniffedMedia = false;
 							hasRetriedExpiredStream = false;
 							streamRetryCount = 0;
@@ -9096,7 +9097,7 @@ public class WatchActivity extends AppCompatActivity {
 					mpInstance.setOnErrorListener(new MediaPlayer.OnErrorListener() {
 						@Override
 						public boolean onError(MediaPlayer mp, int what, int extra) {
-							if (playToken != extractionRequestToken || isFinishing() || isDestroyed()) return true;
+							if (playToken != extractionRequestToken || sessionToken != playbackSessionToken || isFinishing() || isDestroyed()) return true;
 							if (playerHandler != null && autoDowngradeRunnable != null) {
 								playerHandler.removeCallbacks(autoDowngradeRunnable);
 							}
@@ -9114,7 +9115,10 @@ public class WatchActivity extends AppCompatActivity {
 					StreamExtractorHelper.runBackground(new Runnable() {
 						@Override
 						public void run() {
-							if (playToken != extractionRequestToken || isFinishing() || isDestroyed()) return;
+							if (playToken != extractionRequestToken || sessionToken != playbackSessionToken || isFinishing() || isDestroyed()) {
+								try { targetMp.release(); } catch (Exception ignored) {}
+								return;
+							}
 							try {
 								if (cleanUrl.startsWith("/") || cleanUrl.startsWith("file://")) {
 									String filePath = cleanUrl.startsWith("file://") ? cleanUrl.substring(7) : cleanUrl;
@@ -9122,13 +9126,19 @@ public class WatchActivity extends AppCompatActivity {
 								} else {
 									targetMp.setDataSource(WatchActivity.this, Uri.parse(cleanUrl), headers);
 								}
-								if (playToken != extractionRequestToken || isFinishing() || isDestroyed()) return;
+								if (playToken != extractionRequestToken || sessionToken != playbackSessionToken || isFinishing() || isDestroyed()) {
+									try { targetMp.release(); } catch (Exception ignored) {}
+									return;
+								}
 								targetMp.prepareAsync();
 							} catch (Exception e) {
-								if (playToken != extractionRequestToken || isFinishing() || isDestroyed()) return;
+								if (playToken != extractionRequestToken || sessionToken != playbackSessionToken || isFinishing() || isDestroyed()) {
+									try { targetMp.release(); } catch (Exception ignored) {}
+									return;
+								}
 								runOnUiThread(new Runnable() {
 									@Override public void run() {
-										if (playToken == extractionRequestToken) reloadCurrentServerAfterStreamFailure();
+										if (playToken == extractionRequestToken && sessionToken == playbackSessionToken) reloadCurrentServerAfterStreamFailure();
 									}
 								});
 							}
@@ -9136,7 +9146,7 @@ public class WatchActivity extends AppCompatActivity {
 					});
 
 				} catch (Exception e) {
-					if (playToken != extractionRequestToken) return;
+					if (playToken != extractionRequestToken || sessionToken != playbackSessionToken) return;
 					reloadCurrentServerAfterStreamFailure();
 				}
 			}
@@ -10792,15 +10802,6 @@ public class WatchActivity extends AppCompatActivity {
 					reloadCurrentServerAfterStreamFailure();
 					return;
 				}
-
-				if (isAutoQualityMode || manualLockedQualityLabel.isEmpty()) {
-					isAutoQualityMode = true;
-					selectedQualityIndex = getRecommendedQualityIndex();
-				} else {
-					int lockedIdx = findIndexForQualityLabel(manualLockedQualityLabel);
-					if (lockedIdx >= 0) selectedQualityIndex = lockedIdx;
-				}
-				updateQualityBadgeText();
 
 				chooseInitialQualityAndPlay(seekOnReadyMs, reqToken);
 			}
