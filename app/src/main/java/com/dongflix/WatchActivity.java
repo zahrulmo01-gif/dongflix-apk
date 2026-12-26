@@ -1173,11 +1173,11 @@ public class WatchActivity extends AppCompatActivity {
 			return;
 		}
 		lastStallTickMs = now;
-		if (now - lastPlayPosChangeMs >= 1100L) {
+		if (now - lastPlayPosChangeMs >= 1800L) {
 			setCenterLoadingVisible(true);
 		}
 		if (!isAutoQualityMode || hasAutoDowngradedCurrentStream) return;
-		if (now - lastPlayPosChangeMs >= 3000L && now - lastDowngradeAtMs >= 8000L) {
+		if (now - lastPlayPosChangeMs >= 5000L && now - lastDowngradeAtMs >= 10000L) {
 			lastDowngradeAtMs = now;
 			lastPlayPosChangeMs = now;
 			triggerAutoDowngrade();
@@ -8056,13 +8056,6 @@ public class WatchActivity extends AppCompatActivity {
 
 				saveWatchHistoryToFirebase(savedSeekPosition, 0, true);
 				extractStream(chosenServerName, chosenServerUrl, savedSeekPosition);
-
-				// Pre-extract backup servers in parallel so fallback/switching is instant
-				for (int i = 0; i < currentEpisodeServerUrls.size(); i++) {
-					if (i != targetServerIdx) {
-						StreamExtractorHelper.preExtract(currentEpisodeServerNames.get(i), currentEpisodeServerUrls.get(i));
-					}
-				}
 			}
 		});
 	}
@@ -8114,6 +8107,8 @@ public class WatchActivity extends AppCompatActivity {
 						ws.setJavaScriptEnabled(true);
 						ws.setDomStorageEnabled(true);
 						ws.setMediaPlaybackRequiresUserGesture(false);
+						ws.setLoadsImagesAutomatically(false);
+						ws.setBlockNetworkImage(true);
 						ws.setUserAgentString("Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36");
 
 						hiddenSnifferWebView.setWebChromeClient(new WebChromeClient());
@@ -8160,6 +8155,12 @@ public class WatchActivity extends AppCompatActivity {
 												}
 											}
 										});
+									} else if (low.contains(".png") || low.contains(".jpg") || low.contains(".jpeg")
+										|| low.contains(".gif") || low.contains(".webp") || low.contains(".svg")
+										|| low.contains(".woff") || low.contains(".ttf") || low.contains(".css")
+										|| low.contains("doubleclick") || low.contains("googlesyndication")
+										|| low.contains("analytics") || low.contains("facebook.net")) {
+										return new WebResourceResponse("text/plain", "utf-8", new java.io.ByteArrayInputStream(new byte[0]));
 									}
 								}
 								return super.shouldInterceptRequest(view, request);
@@ -8181,7 +8182,7 @@ public class WatchActivity extends AppCompatActivity {
 									}
 								}
 							};
-							playerHandler.postDelayed(snifferTimeoutRunnable, 7000L);
+							playerHandler.postDelayed(snifferTimeoutRunnable, 4500L);
 						}
 
 						Map<String, String> extraHeaders = new HashMap<>();
@@ -8251,7 +8252,7 @@ public class WatchActivity extends AppCompatActivity {
 				try {
 					if (playerHandler != null && autoDowngradeRunnable != null && isAutoQualityMode && !hasAutoDowngradedCurrentStream) {
 						playerHandler.removeCallbacks(autoDowngradeRunnable);
-						playerHandler.postDelayed(autoDowngradeRunnable, 4000);
+						playerHandler.postDelayed(autoDowngradeRunnable, 6500);
 					}
 					lastPlayPosValue = -1;
 					lastPlayPosChangeMs = System.currentTimeMillis();
@@ -8338,10 +8339,10 @@ public class WatchActivity extends AppCompatActivity {
 										btnPlay.setEnabled(false);
 										btnPlay.setAlpha(0.5f);
 									}
-								}
-								if (playerHandler != null && autoDowngradeRunnable != null && isAutoQualityMode && !hasAutoDowngradedCurrentStream) {
-									playerHandler.removeCallbacks(autoDowngradeRunnable);
-									playerHandler.postDelayed(autoDowngradeRunnable, 3500);
+									if (playerHandler != null && autoDowngradeRunnable != null && isAutoQualityMode && !hasAutoDowngradedCurrentStream) {
+										playerHandler.removeCallbacks(autoDowngradeRunnable);
+										playerHandler.postDelayed(autoDowngradeRunnable, 4500);
+									}
 								}
 							} else if (what == MediaPlayer.MEDIA_INFO_BUFFERING_END || what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
 								if (playerHandler != null && autoDowngradeRunnable != null) {
@@ -8411,6 +8412,13 @@ public class WatchActivity extends AppCompatActivity {
 								mediaPlayer = null;
 							}
 							preExtractNextEpisode();
+							if (currentEpisodeServerUrls != null && currentEpisodeServerNames != null) {
+								for (int si = 0; si < currentEpisodeServerUrls.size() && si < currentEpisodeServerNames.size(); si++) {
+									if (si != selectedServerIndex) {
+										StreamExtractorHelper.preExtract(currentEpisodeServerNames.get(si), currentEpisodeServerUrls.get(si));
+									}
+								}
+							}
 							lastAmbientSampleMs = 0L;
 							sampleAmbientColorsFromTextureView();
 							incrementEpisodeViewCount();

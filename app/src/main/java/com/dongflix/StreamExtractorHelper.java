@@ -34,6 +34,8 @@ public class StreamExtractorHelper {
 	private static final ConcurrentHashMap<String, CachedExtraction> EXTRACTION_CACHE = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<String, String> DETAIL_JSON_CACHE = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<String, Boolean> IN_FLIGHT_PREEXTRACT = new ConcurrentHashMap<>();
+	private static final ConcurrentHashMap<String, ArrayList<ExtractionCallback>> IN_FLIGHT_CALLBACKS = new ConcurrentHashMap<>();
+	private static final java.util.concurrent.ExecutorService EXTRACT_EXECUTOR = java.util.concurrent.Executors.newCachedThreadPool();
 
 	private static final class CachedExtraction {
 		final ArrayList<String> names;
@@ -72,7 +74,7 @@ public class StreamExtractorHelper {
 	public static void prefetchForSlug(final String rawSlug) {
 		if (rawSlug == null || rawSlug.trim().isEmpty()) return;
 		final String slug = rawSlug.trim();
-		new Thread(new Runnable() {
+		EXTRACT_EXECUTOR.execute(new Runnable() {
 			@Override
 			public void run() {
 				HttpURLConnection conn = null;
@@ -82,16 +84,12 @@ public class StreamExtractorHelper {
 						URL url = new URL(DETAIL_API_PREFIX + Uri.encode(slug));
 						conn = (HttpURLConnection) url.openConnection();
 						conn.setRequestMethod("GET");
-						conn.setConnectTimeout(4500);
-						conn.setReadTimeout(4500);
+						conn.setConnectTimeout(3000);
+						conn.setReadTimeout(3500);
 						conn.setRequestProperty("User-Agent", UA);
+						conn.setRequestProperty("Accept-Encoding", "gzip");
 						if (conn.getResponseCode() >= 200 && conn.getResponseCode() < 300) {
-							BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
-							StringBuilder sb = new StringBuilder();
-							String line;
-							while ((line = br.readLine()) != null) sb.append(line);
-							br.close();
-							json = sb.toString();
+							json = readAll(unwrapStream(conn));
 							if (!json.isEmpty()) {
 								DETAIL_JSON_CACHE.put(slug, json);
 							}
@@ -138,7 +136,7 @@ public class StreamExtractorHelper {
 					if (conn != null) conn.disconnect();
 				}
 			}
-		}).start();
+		});
 	}
 
 	public static void preExtract(final String server, final String targetUrl) {
@@ -239,7 +237,46 @@ public class StreamExtractorHelper {
 			return;
 		}
 
-		new Thread(new Runnable() {
+		// Coalesce duplicate in-flight requests (e.g., preExtract already running when user taps Play)
+		final ArrayList<ExtractionCallback> waiters;
+		synchronized (IN_FLIGHT_CALLBACKS) {
+			ArrayList<ExtractionCallback> existing = IN_FLIGHT_CALLBACKS.get(finalTargetUrl);
+			if (existing != null) {
+				existing.add(callback);
+				return;
+			}
+			waiters = new ArrayList<>();
+			waiters.add(callback);
+			IN_FLIGHT_CALLBACKS.put(finalTargetUrl, waiters);
+		}
+		final ExtractionCallback fanoutCallback = new ExtractionCallback() {
+			@Override
+			public void onSuccess(ArrayList<String> qualityLabels, ArrayList<String> streamUrls, String referer, String dmCookie) {
+				ArrayList<ExtractionCallback> list;
+				synchronized (IN_FLIGHT_CALLBACKS) {
+					list = IN_FLIGHT_CALLBACKS.remove(finalTargetUrl);
+				}
+				if (list != null) {
+					for (ExtractionCallback cb : list) {
+						cb.onSuccess(new ArrayList<>(qualityLabels), new ArrayList<>(streamUrls), referer, dmCookie);
+					}
+				}
+			}
+			@Override
+			public void onNeedSniffer(String snifferUrl, String referer) {
+				ArrayList<ExtractionCallback> list;
+				synchronized (IN_FLIGHT_CALLBACKS) {
+					list = IN_FLIGHT_CALLBACKS.remove(finalTargetUrl);
+				}
+				if (list != null) {
+					for (ExtractionCallback cb : list) {
+						cb.onNeedSniffer(snifferUrl, referer);
+					}
+				}
+			}
+		};
+
+		EXTRACT_EXECUTOR.execute(new Runnable() {
 			@Override
 			public void run() {
 				try {
@@ -247,15 +284,15 @@ public class StreamExtractorHelper {
 						ArrayList<String> names = new ArrayList<>();
 						ArrayList<String> urls = new ArrayList<>();
 						addUniqueQuality(names, urls, "720p", finalTargetUrl);
-						postSuccess(mainHandler, callback, names, urls, "https://ok.ru/", "");
+						postSuccess(mainHandler, fanoutCallback, names, urls, "https://ok.ru/", "");
 					} else {
-						extractOkRu(finalTargetUrl, mainHandler, callback);
+						extractOkRu(finalTargetUrl, mainHandler, fanoutCallback);
 					}
 				} catch (Throwable e) {
-					postSniffer(mainHandler, callback, finalTargetUrl, "https://ok.ru/");
+					postSniffer(mainHandler, fanoutCallback, finalTargetUrl, "https://ok.ru/");
 				}
 			}
-		}).start();
+		});
 	}
 
 	private static String buildEmbedUrlForNonOk(String type, String url) {
@@ -364,11 +401,11 @@ public class StreamExtractorHelper {
 			return;
 		}
 
-		// Race the tiny metadata JSON API against the embed HTML; first valid result wins immediately.
+		// Race metadata JSON API + embed HTML + lightweight mobile page; first valid result wins immediately.
 		final AtomicBoolean won = new AtomicBoolean(false);
-		final java.util.concurrent.CountDownLatch raceLatch = new java.util.concurrent.CountDownLatch(2);
+		final java.util.concurrent.CountDownLatch raceLatch = new java.util.concurrent.CountDownLatch(3);
 
-		new Thread(new Runnable() {
+		EXTRACT_EXECUTOR.execute(new Runnable() {
 			@Override
 			public void run() {
 				try {
@@ -389,7 +426,26 @@ public class StreamExtractorHelper {
 					raceLatch.countDown();
 				}
 			}
-		}).start();
+		});
+
+		EXTRACT_EXECUTOR.execute(new Runnable() {
+			@Override
+			public void run() {
+				try {
+					HttpFetchResult r = fetchHttp("https://m.ok.ru/video/" + vidId, "https://m.ok.ru/", true);
+					ArrayList<String> names = new ArrayList<>();
+					ArrayList<String> urls = new ArrayList<>();
+					String hls = parseOkHtml(r.body, names, urls);
+					if (urls.isEmpty() && !hls.isEmpty()) addUniqueQuality(names, urls, "Auto", hls);
+					if (!urls.isEmpty() && won.compareAndSet(false, true)) {
+						postSuccess(mainHandler, callback, names, urls, "https://ok.ru/", r.cookie);
+					}
+				} catch (Exception ignored) {
+				} finally {
+					raceLatch.countDown();
+				}
+			}
+		});
 
 		try {
 			HttpFetchResult r = fetchHttp(embedUrl, "https://ok.ru/", true);
@@ -407,7 +463,7 @@ public class StreamExtractorHelper {
 
 		if (won.get()) return;
 		try {
-			raceLatch.await(4800, java.util.concurrent.TimeUnit.MILLISECONDS);
+			raceLatch.await(3200, java.util.concurrent.TimeUnit.MILLISECONDS);
 		} catch (InterruptedException ignored) {}
 		if (won.get()) return;
 
@@ -645,11 +701,12 @@ public class StreamExtractorHelper {
 			HttpURLConnection conn = (HttpURLConnection) url.openConnection();
 			try {
 				conn.setRequestMethod("GET");
-				conn.setConnectTimeout(4500);
-				conn.setReadTimeout(4500);
+				conn.setConnectTimeout(2500);
+				conn.setReadTimeout(3000);
 				conn.setInstanceFollowRedirects(false);
 				conn.setRequestProperty("User-Agent", UA);
 				conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,application/json,*/*;q=0.8");
+				conn.setRequestProperty("Accept-Encoding", "gzip");
 				if (referer != null && !referer.isEmpty()) conn.setRequestProperty("Referer", referer);
 				if (!jar.isEmpty()) conn.setRequestProperty("Cookie", joinCookies(jar));
 
@@ -665,13 +722,22 @@ public class StreamExtractorHelper {
 				}
 
 				String body = "";
-				if (code >= 200 && code < 300) body = readAll(conn.getInputStream());
+				if (code >= 200 && code < 300) body = readAll(unwrapStream(conn));
 				return new HttpFetchResult(body, saveCookies ? joinCookies(jar) : "");
 			} finally {
 				conn.disconnect();
 			}
 		}
 		return new HttpFetchResult("", saveCookies ? joinCookies(jar) : "");
+	}
+
+	private static InputStream unwrapStream(HttpURLConnection conn) throws Exception {
+		InputStream raw = conn.getInputStream();
+		String enc = conn.getContentEncoding();
+		if (enc != null && enc.toLowerCase(Locale.US).contains("gzip")) {
+			return new java.util.zip.GZIPInputStream(raw);
+		}
+		return raw;
 	}
 
 	private static void collectCookies(HttpURLConnection conn, Map<String, String> jar) {
@@ -717,11 +783,12 @@ public class StreamExtractorHelper {
 		HttpURLConnection conn = (HttpURLConnection) url.openConnection();
 		try {
 			conn.setRequestMethod("POST");
-			conn.setConnectTimeout(4500);
-			conn.setReadTimeout(4500);
+			conn.setConnectTimeout(2500);
+			conn.setReadTimeout(3000);
 			conn.setDoOutput(true);
 			conn.setRequestProperty("Content-Type", contentType);
 			conn.setRequestProperty("Accept", "application/json,*/*;q=0.8");
+			conn.setRequestProperty("Accept-Encoding", "gzip");
 			conn.setRequestProperty("User-Agent", UA);
 			if (referer != null && !referer.isEmpty()) {
 				conn.setRequestProperty("Referer", referer);
@@ -736,7 +803,7 @@ public class StreamExtractorHelper {
 
 			int respCode = conn.getResponseCode();
 			if (respCode < 200 || respCode >= 300) return "";
-			return readAll(conn.getInputStream());
+			return readAll(unwrapStream(conn));
 		} finally {
 			conn.disconnect();
 		}
