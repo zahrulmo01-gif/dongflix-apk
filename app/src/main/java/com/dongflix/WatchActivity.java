@@ -159,6 +159,7 @@ public class WatchActivity extends AppCompatActivity {
 	private TextView tvSkipOpLabel;
 	private int epIntroStartMs = -1, epIntroEndMs = -1, epOutroStartMs = -1, epOutroEndMs = -1;
 	private boolean skipOpTargetIsOutro = false;
+	private long skipCooldownUntilMs = 0L;
 	private boolean isKeepScreenOnApplied = false;
 	private String loadedTimingEpisodeKey = "";
 	private ProgressBar playerLoading, miniVideoProgressBar;
@@ -1164,7 +1165,11 @@ public class WatchActivity extends AppCompatActivity {
 	private void seekPlayerExact(MediaPlayer mp, int posMs) {
 		if (mp == null || posMs < 0) return;
 		try {
-			mp.seekTo(posMs);
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+				mp.seekTo((long) posMs, MediaPlayer.SEEK_CLOSEST);
+			} else {
+				mp.seekTo(posMs);
+			}
 		} catch (Exception ignored) {}
 	}
 
@@ -6114,67 +6119,66 @@ public class WatchActivity extends AppCompatActivity {
 
 	private void initSkipOpAndTimingUi() {
 		float d = getResources().getDisplayMetrics().density;
-		int accent = ThemeAccentHelper.getPrimaryColor(this);
 
-		if (layoutPlayer != null && btnSkipOp == null) {
+		LinearLayout bottomRightBar = findViewById(R.id.linear2);
+		if (bottomRightBar != null && btnSkipOp == null) {
 			btnSkipOp = new LinearLayout(this);
 			btnSkipOp.setOrientation(LinearLayout.HORIZONTAL);
 			btnSkipOp.setGravity(Gravity.CENTER_VERTICAL);
-			btnSkipOp.setPadding((int) (14 * d), (int) (8 * d), (int) (12 * d), (int) (8 * d));
+			btnSkipOp.setPadding((int) (6 * d), (int) (4 * d), (int) (4 * d), (int) (4 * d));
 			btnSkipOp.setClickable(true);
 			btnSkipOp.setFocusable(true);
 			btnSkipOp.setVisibility(View.GONE);
-
-			GradientDrawable skipBg = new GradientDrawable();
-			skipBg.setCornerRadius(100f * d);
-			skipBg.setColor(Color.parseColor("#D90E1118"));
-			skipBg.setStroke((int) Math.max(1f, 1.2f * d), Color.parseColor("#40FFFFFF"));
-			btnSkipOp.setBackground(skipBg);
+			applyShapeRipple(btnSkipOp, 100f, Color.TRANSPARENT, 0);
 
 			tvSkipOpLabel = new TextView(this);
-			tvSkipOpLabel.setText("Lewati OP");
+			tvSkipOpLabel.setText("Lewati Intro");
 			tvSkipOpLabel.setTextColor(Color.WHITE);
-			tvSkipOpLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-			tvSkipOpLabel.setTypeface(getOutfitTypeface(), Typeface.BOLD);
+			tvSkipOpLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+			tvSkipOpLabel.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 			btnSkipOp.addView(tvSkipOpLabel);
 
 			ImageView ivSkip = new ImageView(this);
-			LinearLayout.LayoutParams ivLp = new LinearLayout.LayoutParams((int) (15 * d), (int) (15 * d));
-			ivLp.leftMargin = (int) (6 * d);
+			LinearLayout.LayoutParams ivLp = new LinearLayout.LayoutParams((int) (18 * d), (int) (18 * d));
+			ivLp.leftMargin = (int) (4 * d);
 			ivSkip.setLayoutParams(ivLp);
 			ivSkip.setImageResource(R.drawable.ic_next);
-			ivSkip.setColorFilter(accent, PorterDuff.Mode.SRC_IN);
+			ivSkip.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
 			btnSkipOp.addView(ivSkip);
 
-			FrameLayout.LayoutParams skipLp = new FrameLayout.LayoutParams(
-				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-				Gravity.BOTTOM | Gravity.END
+			LinearLayout.LayoutParams skipLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 			);
-			skipLp.rightMargin = (int) (14 * d);
-			skipLp.bottomMargin = (int) (54 * d);
+			skipLp.leftMargin = (int) (10 * d);
 			btnSkipOp.setLayoutParams(skipLp);
-			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-				btnSkipOp.setElevation(10 * d);
-			}
 			btnSkipOp.setOnClickListener(new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
-					int targetMs = skipOpTargetIsOutro ? epOutroEndMs : epIntroEndMs;
+					boolean isOutro = skipOpTargetIsOutro;
+					int targetMs = isOutro ? epOutroEndMs : epIntroEndMs;
 					if (mediaPlayer != null && targetMs > 0) {
 						try {
 							int dur = mediaPlayer.getDuration();
 							int safeTarget = (dur > 0) ? Math.min(targetMs, Math.max(0, dur - 500)) : targetMs;
+							skipCooldownUntilMs = System.currentTimeMillis() + 2000L;
 							seekPlayerExact(mediaPlayer, safeTarget);
+							savedSeekPosition = safeTarget;
 							lastKnownPositionMs = safeTarget;
+							lastObservedProgressMs = safeTarget;
+							lastProgressAdvanceMs = System.currentTimeMillis();
+							if (playerSeekBar != null) {
+								playerSeekBar.setProgress(safeTarget);
+							}
 							btnSkipOp.setVisibility(View.GONE);
+							resetControlsTimer();
 							android.widget.Toast.makeText(WatchActivity.this,
-								skipOpTargetIsOutro ? "Melewati ED" : "Melewati OP",
+								isOutro ? "Melewati Outro" : "Melewati Intro",
 								android.widget.Toast.LENGTH_SHORT).show();
 						} catch (Exception ignored) {}
 					}
 				}
 			});
-			layoutPlayer.addView(btnSkipOp);
+			bottomRightBar.addView(btnSkipOp);
 		}
 
 		if (btnActionShare != null && btnActionTiming == null && btnActionShare.getParent() instanceof LinearLayout) {
@@ -6254,6 +6258,7 @@ public class WatchActivity extends AppCompatActivity {
 		epIntroEndMs = -1;
 		epOutroStartMs = -1;
 		epOutroEndMs = -1;
+		skipCooldownUntilMs = 0L;
 		if (btnSkipOp != null) btnSkipOp.setVisibility(View.GONE);
 
 		FeedStorageConfig.fetchEpisodeTimingFromSupabase(key, new FeedStorageConfig.EpisodeTimingCallback() {
@@ -6276,6 +6281,7 @@ public class WatchActivity extends AppCompatActivity {
 
 	private void updateSkipOpButtonVisibility(int curMs) {
 		if (btnSkipOp == null || tvSkipOpLabel == null) return;
+		if (System.currentTimeMillis() < skipCooldownUntilMs) return;
 		boolean inPip = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode());
 		if (inPip || isMinimizedToMiniPlayer || isScreenLocked || curMs < 0) {
 			if (btnSkipOp.getVisibility() != View.GONE) btnSkipOp.setVisibility(View.GONE);
@@ -6285,11 +6291,11 @@ public class WatchActivity extends AppCompatActivity {
 		boolean inOutro = epOutroStartMs >= 0 && epOutroEndMs > epOutroStartMs && curMs >= epOutroStartMs && curMs < epOutroEndMs;
 		if (inIntro) {
 			skipOpTargetIsOutro = false;
-			if (!"Lewati OP".equals(tvSkipOpLabel.getText().toString())) tvSkipOpLabel.setText("Lewati OP");
+			if (!"Lewati Intro".equals(tvSkipOpLabel.getText().toString())) tvSkipOpLabel.setText("Lewati Intro");
 			if (btnSkipOp.getVisibility() != View.VISIBLE) btnSkipOp.setVisibility(View.VISIBLE);
 		} else if (inOutro) {
 			skipOpTargetIsOutro = true;
-			if (!"Lewati ED".equals(tvSkipOpLabel.getText().toString())) tvSkipOpLabel.setText("Lewati ED");
+			if (!"Lewati Outro".equals(tvSkipOpLabel.getText().toString())) tvSkipOpLabel.setText("Lewati Outro");
 			if (btnSkipOp.getVisibility() != View.VISIBLE) btnSkipOp.setVisibility(View.VISIBLE);
 		} else {
 			if (btnSkipOp.getVisibility() != View.GONE) btnSkipOp.setVisibility(View.GONE);
@@ -9552,13 +9558,13 @@ public class WatchActivity extends AppCompatActivity {
 			ImageView ivFillIcon = findViewById(R.id.imageview4);
 			if (ivFillIcon != null) {
 				ViewGroup.LayoutParams lp = ivFillIcon.getLayoutParams();
-				lp.width = (int) (22 * density);
-				lp.height = (int) (22 * density);
+				lp.width = (int) (26 * density);
+				lp.height = (int) (26 * density);
 				ivFillIcon.setLayoutParams(lp);
 			}
 			TextView tvFillLabel = findViewById(R.id.textview4);
 			if (tvFillLabel != null) {
-				tvFillLabel.setTextSize(14f);
+				tvFillLabel.setVisibility(View.GONE);
 			}
 			if (btnCast != null) {
 				LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) btnCast.getLayoutParams();
@@ -9699,13 +9705,13 @@ public class WatchActivity extends AppCompatActivity {
 			ImageView ivFillIconNormal = findViewById(R.id.imageview4);
 			if (ivFillIconNormal != null) {
 				ViewGroup.LayoutParams lp = ivFillIconNormal.getLayoutParams();
-				lp.width = (int) (18 * density);
-				lp.height = (int) (18 * density);
+				lp.width = (int) (22 * density);
+				lp.height = (int) (22 * density);
 				ivFillIconNormal.setLayoutParams(lp);
 			}
 			TextView tvFillLabelNormal = findViewById(R.id.textview4);
 			if (tvFillLabelNormal != null) {
-				tvFillLabelNormal.setTextSize(13f);
+				tvFillLabelNormal.setVisibility(View.GONE);
 			}
 			if (btnCast != null) {
 				LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) btnCast.getLayoutParams();

@@ -255,8 +255,8 @@
 
 							<ImageView
 								android:id="@+id/imageview4"
-								android:layout_width="18dp"
-								android:layout_height="18dp"
+								android:layout_width="22dp"
+								android:layout_height="22dp"
 								android:src="@drawable/ic_fill"
 								android:scaleType="fitCenter" />
 
@@ -267,7 +267,8 @@
 								android:layout_marginLeft="5dp"
 								android:text="Fill"
 								android:textSize="13sp"
-								android:textColor="#FFFFFF" />
+								android:textColor="#FFFFFF"
+								android:visibility="gone" />
 						</LinearLayout>
 
 						<ImageView
