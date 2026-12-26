@@ -49,7 +49,8 @@ public class UserBadgeView extends LinearLayout {
 		}
 
 		public String formatRange() {
-			return maxLevel > 0 ? ("Lv. " + minLevel + " - " + maxLevel) : ("Lv. " + minLevel + "+");
+			if (maxLevel > 0) return "Lv. " + minLevel + " - " + maxLevel;
+			return minLevel == 301 ? "Lv. 300+" : ("Lv. " + minLevel + "+");
 		}
 	}
 
@@ -64,11 +65,11 @@ public class UserBadgeView extends LinearLayout {
 		new LevelTier(7,  "Immortal",     71,  80,  "#F472B6", "#291224", "#EC4899", true),
 		new LevelTier(8,  "Prisma",       81,  90,  "#A5B4FC", "#1C1A33", "#818CF8", true),
 		new LevelTier(9,  "Transcendent", 91,  100, "#FDE68A", "#262015", "#D4AF37", true),
-		new LevelTier(10, "Celestial",    101, 110, "#7DD3FC", "#10222E", "#38BDF8", true),
-		new LevelTier(11, "Cosmic",       111, 120, "#A78BFA", "#1A1536", "#6366F1", true),
-		new LevelTier(12, "Eternal",      121, 130, "#FDBA74", "#261912", "#C27849", true),
-		new LevelTier(13, "Infinity",     131, 140, "#F9A8D4", "#1F1624", "#EC4899", true),
-		new LevelTier(14, "Absolute",     141, -1,  "#FDE047", "#26210C", "#EAB308", true)
+		new LevelTier(10, "Celestial",    101, 120, "#7DD3FC", "#10222E", "#38BDF8", true),
+		new LevelTier(11, "Cosmic",       121, 150, "#A78BFA", "#1A1536", "#6366F1", true),
+		new LevelTier(12, "Eternal",      151, 200, "#FDBA74", "#261912", "#C27849", true),
+		new LevelTier(13, "Infinity",     201, 300, "#F9A8D4", "#1F1624", "#EC4899", true),
+		new LevelTier(14, "Absolute",     301, -1,  "#FDE047", "#26210C", "#EAB308", true)
 	};
 
 	private final LinearLayout levelPill;

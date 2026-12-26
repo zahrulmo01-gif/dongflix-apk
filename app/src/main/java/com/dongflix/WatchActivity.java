@@ -1272,6 +1272,9 @@ public class WatchActivity extends AppCompatActivity {
 		if (btnPlay != null) {
 			btnPlay.setVisibility(visible ? View.INVISIBLE : View.VISIBLE);
 		}
+		if (playerTextureView != null) {
+			playerTextureView.setAlpha(visible ? 0.45f : 1.0f);
+		}
 		updateDividerProgressBarVisibility();
 	}
 
@@ -9143,26 +9146,14 @@ public class WatchActivity extends AppCompatActivity {
 						public boolean onInfo(DongflixExoPlayer mp, int what, int extra) {
 							if (playToken != extractionRequestToken || sessionToken != playbackSessionToken) return false;
 							if (what == MediaPlayer.MEDIA_INFO_BUFFERING_START) {
-								boolean hasBufferAhead = false;
-								try {
-									int dur = mp.getDuration();
-									int pos = mp.getCurrentPosition();
-									int pct = DongflixPlayerManager.getInstance().lastBufferPercent;
-									if (dur > 0 && pct > 0) {
-										long cachedMs = (dur * (long) pct) / 100L;
-										hasBufferAhead = (cachedMs - pos) > 1500L;
-									}
-								} catch (Exception ignored) {}
-								if (!hasBufferAhead) {
-									setCenterLoadingVisible(true);
-									if (btnPlay != null) {
-										btnPlay.setEnabled(false);
-										btnPlay.setAlpha(0.5f);
-									}
-									if (playerHandler != null && autoDowngradeRunnable != null && isAutoQualityMode && !hasAutoDowngradedCurrentStream) {
-										playerHandler.removeCallbacks(autoDowngradeRunnable);
-										playerHandler.postDelayed(autoDowngradeRunnable, 9000);
-									}
+								setCenterLoadingVisible(true);
+								if (btnPlay != null) {
+									btnPlay.setEnabled(false);
+									btnPlay.setAlpha(0.5f);
+								}
+								if (playerHandler != null && autoDowngradeRunnable != null && isAutoQualityMode && !hasAutoDowngradedCurrentStream) {
+									playerHandler.removeCallbacks(autoDowngradeRunnable);
+									playerHandler.postDelayed(autoDowngradeRunnable, 9000);
 								}
 							} else if (what == MediaPlayer.MEDIA_INFO_BUFFERING_END || what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
 								if (playerHandler != null && autoDowngradeRunnable != null) {
