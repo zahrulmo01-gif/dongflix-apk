@@ -10538,10 +10538,15 @@ public class WatchActivity extends AppCompatActivity {
 		if (mediaPlayer != null) {
 						if (mediaPlayer.isPlaying()) {
 							mediaPlayer.pause();
+							setCenterLoadingVisible(false);
 							btnPlay.setImageResource(R.drawable.ic_player_play);
 							updateKeepScreenOnState(false);
 							saveWatchHistoryToFirebase(mediaPlayer.getCurrentPosition(), mediaPlayer.getDuration(), true);
 						} else {
+							long nowMs = System.currentTimeMillis();
+							lastProgressAdvanceMs = nowMs;
+							lastVideoFrameRenderMs = nowMs;
+							lastPlayPosChangeMs = nowMs;
 							mediaPlayer.start();
 							btnPlay.setImageResource(R.drawable.ic_player_pause);
 							updateKeepScreenOnState(true);

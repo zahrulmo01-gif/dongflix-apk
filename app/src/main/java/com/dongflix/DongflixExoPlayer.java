@@ -84,10 +84,14 @@ public class DongflixExoPlayer {
 				}
 				dispatchBufferUpdateIfChanged();
 			} else if (playbackState == Player.STATE_BUFFERING) {
-				if (preparedFired && onInfoListener != null) {
+				if (preparedFired && exoPlayer != null && exoPlayer.getPlayWhenReady() && onInfoListener != null) {
 					onInfoListener.onInfo(DongflixExoPlayer.this, MediaPlayer.MEDIA_INFO_BUFFERING_START, 0);
 				}
 				dispatchBufferUpdateIfChanged();
+			} else if (playbackState == Player.STATE_ENDED) {
+				if (onInfoListener != null) {
+					onInfoListener.onInfo(DongflixExoPlayer.this, MediaPlayer.MEDIA_INFO_BUFFERING_END, 0);
+				}
 			}
 		}
 
