@@ -108,7 +108,8 @@ public class StreamExtractorHelper {
 					if (episodes == null) episodes = root.optJSONArray("episodes");
 					if (episodes == null || episodes.length() == 0) return;
 
-					JSONObject firstEp = episodes.optJSONObject(0);
+					// WatchActivity reverses the episodes array, so the last element is the newest default episode
+					JSONObject firstEp = episodes.optJSONObject(episodes.length() - 1);
 					if (firstEp == null) return;
 					JSONArray servers = firstEp.optJSONArray("servers");
 					if (servers == null || servers.length() == 0) return;

@@ -162,6 +162,7 @@ public class WatchActivity extends AppCompatActivity {
 	private long skipCooldownUntilMs = 0L;
 	private boolean isKeepScreenOnApplied = false;
 	private volatile int playbackSessionToken = 0;
+	private Runnable prepareWatchdogRunnable;
 	private String loadedTimingEpisodeKey = "";
 	private ProgressBar playerLoading, miniVideoProgressBar;
 	private SeekBar playerSeekBar;
@@ -1265,6 +1266,7 @@ public class WatchActivity extends AppCompatActivity {
 		if (playerHandler != null) {
 			if (progressLoop != null) playerHandler.removeCallbacks(progressLoop);
 			if (autoDowngradeRunnable != null) playerHandler.removeCallbacks(autoDowngradeRunnable);
+			if (prepareWatchdogRunnable != null) playerHandler.removeCallbacks(prepareWatchdogRunnable);
 		}
 		final MediaPlayer stalePlayer = mediaPlayer;
 		mediaPlayer = null;
@@ -2940,17 +2942,18 @@ public class WatchActivity extends AppCompatActivity {
 			return;
 		}
 
-		if (playerHandler != null) {
-			playerHandler.postDelayed(new Runnable() {
-				@Override
-				public void run() {
-					if (!historyLoaded && !isFinishing() && !isDestroyed()) {
-						historyLoaded = true;
-						tryStartEpisodeFromHistoryIfReady();
-					}
-				}
-			}, 1200L);
+		if (playerHandler == null) {
+			playerHandler = new Handler(Looper.getMainLooper());
 		}
+		playerHandler.postDelayed(new Runnable() {
+			@Override
+			public void run() {
+				if (!historyLoaded && !isFinishing() && !isDestroyed()) {
+					historyLoaded = true;
+					tryStartEpisodeFromHistoryIfReady();
+				}
+			}
+		}, 400L);
 
 		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
 			.getReference("user_history")
@@ -5533,6 +5536,9 @@ public class WatchActivity extends AppCompatActivity {
 				refreshDownloadButtonForCurrentEpisode();
 				loadEpisodeTimingFromSupabase();
 			} else {
+				if (!historyLoaded) {
+					preExtractEpisodeAt(0);
+				}
 				tryStartEpisodeFromHistoryIfReady();
 			}
 		}
@@ -9020,6 +9026,9 @@ public class WatchActivity extends AppCompatActivity {
 							if (playerHandler != null && autoDowngradeRunnable != null) {
 								playerHandler.removeCallbacks(autoDowngradeRunnable);
 							}
+							if (playerHandler != null && prepareWatchdogRunnable != null) {
+								playerHandler.removeCallbacks(prepareWatchdogRunnable);
+							}
 							setCenterLoadingVisible(false);
 							updateQualityBadgeText();
 							if (btnPlay != null) {
@@ -9101,6 +9110,9 @@ public class WatchActivity extends AppCompatActivity {
 							if (playerHandler != null && autoDowngradeRunnable != null) {
 								playerHandler.removeCallbacks(autoDowngradeRunnable);
 							}
+							if (playerHandler != null && prepareWatchdogRunnable != null) {
+								playerHandler.removeCallbacks(prepareWatchdogRunnable);
+							}
 							if (cleanUrl.contains("ipfs.io/ipfs/")) {
 								String altIpfs = cleanUrl.replace("https://ipfs.io/ipfs/", "https://dweb.link/ipfs/");
 								playVideoUrl(altIpfs, savedSeekPosition);
@@ -9111,39 +9123,33 @@ public class WatchActivity extends AppCompatActivity {
 						}
 					});
 
-					final MediaPlayer targetMp = mpInstance;
-					StreamExtractorHelper.runBackground(new Runnable() {
+					if (cleanUrl.startsWith("/") || cleanUrl.startsWith("file://")) {
+						String filePath = cleanUrl.startsWith("file://") ? cleanUrl.substring(7) : cleanUrl;
+						mpInstance.setDataSource(WatchActivity.this, Uri.fromFile(new java.io.File(filePath)));
+					} else {
+						mpInstance.setDataSource(WatchActivity.this, Uri.parse(cleanUrl), headers);
+					}
+					mpInstance.prepareAsync();
+
+					if (playerHandler == null) {
+						playerHandler = new Handler(Looper.getMainLooper());
+					}
+					if (prepareWatchdogRunnable != null) {
+						playerHandler.removeCallbacks(prepareWatchdogRunnable);
+					}
+					prepareWatchdogRunnable = new Runnable() {
 						@Override
 						public void run() {
-							if (playToken != extractionRequestToken || sessionToken != playbackSessionToken || isFinishing() || isDestroyed()) {
-								try { targetMp.release(); } catch (Exception ignored) {}
-								return;
+							if (playToken != extractionRequestToken || sessionToken != playbackSessionToken || isFinishing() || isDestroyed()) return;
+							if (mediaPlayer != null) {
+								try {
+									if (mediaPlayer.isPlaying()) return;
+								} catch (Exception ignored) {}
 							}
-							try {
-								if (cleanUrl.startsWith("/") || cleanUrl.startsWith("file://")) {
-									String filePath = cleanUrl.startsWith("file://") ? cleanUrl.substring(7) : cleanUrl;
-									targetMp.setDataSource(WatchActivity.this, Uri.fromFile(new java.io.File(filePath)));
-								} else {
-									targetMp.setDataSource(WatchActivity.this, Uri.parse(cleanUrl), headers);
-								}
-								if (playToken != extractionRequestToken || sessionToken != playbackSessionToken || isFinishing() || isDestroyed()) {
-									try { targetMp.release(); } catch (Exception ignored) {}
-									return;
-								}
-								targetMp.prepareAsync();
-							} catch (Exception e) {
-								if (playToken != extractionRequestToken || sessionToken != playbackSessionToken || isFinishing() || isDestroyed()) {
-									try { targetMp.release(); } catch (Exception ignored) {}
-									return;
-								}
-								runOnUiThread(new Runnable() {
-									@Override public void run() {
-										if (playToken == extractionRequestToken && sessionToken == playbackSessionToken) reloadCurrentServerAfterStreamFailure();
-									}
-								});
-							}
+							reloadCurrentServerAfterStreamFailure();
 						}
-					});
+					};
+					playerHandler.postDelayed(prepareWatchdogRunnable, 10000L);
 
 				} catch (Exception e) {
 					if (playToken != extractionRequestToken || sessionToken != playbackSessionToken) return;
@@ -10729,45 +10735,47 @@ public class WatchActivity extends AppCompatActivity {
 
 	private void preExtractNextEpisode() {
 		if (episodeList == null || episodeList.isEmpty()) return;
-		int[] adjacent = new int[]{currentEpisodeIndex - 1, currentEpisodeIndex + 1};
-		for (int nextIdx : adjacent) {
-			if (nextIdx < 0 || nextIdx >= episodeList.size()) continue;
-			HashMap<String, Object> nextEp = episodeList.get(nextIdx);
-			if (nextEp == null || !nextEp.containsKey("servers")) continue;
-			try {
-				Object rawServers = nextEp.get("servers");
-				JSONArray sArray;
-				if (rawServers instanceof JSONArray) {
-					sArray = (JSONArray) rawServers;
-				} else if (rawServers instanceof ArrayList) {
-					sArray = new JSONArray((ArrayList<?>) rawServers);
-				} else {
-					sArray = new JSONArray(rawServers.toString());
+		preExtractEpisodeAt(currentEpisodeIndex - 1);
+		preExtractEpisodeAt(currentEpisodeIndex + 1);
+	}
+
+	private void preExtractEpisodeAt(int nextIdx) {
+		if (episodeList == null || nextIdx < 0 || nextIdx >= episodeList.size()) return;
+		HashMap<String, Object> nextEp = episodeList.get(nextIdx);
+		if (nextEp == null || !nextEp.containsKey("servers")) return;
+		try {
+			Object rawServers = nextEp.get("servers");
+			JSONArray sArray;
+			if (rawServers instanceof JSONArray) {
+				sArray = (JSONArray) rawServers;
+			} else if (rawServers instanceof ArrayList) {
+				sArray = new JSONArray((ArrayList<?>) rawServers);
+			} else {
+				sArray = new JSONArray(rawServers.toString());
+			}
+			String chosenName = "";
+			String chosenLink = "";
+			for (int i = 0; i < sArray.length(); i++) {
+				Object itemObj = sArray.get(i);
+				JSONObject sObj = (itemObj instanceof HashMap) ? new JSONObject((HashMap<?, ?>) itemObj) : sArray.getJSONObject(i);
+				String sName = sObj.optString("name", "");
+				String sLink = sObj.optString("link", "");
+				if (sLink.isEmpty()) continue;
+				if (chosenLink.isEmpty()) {
+					chosenName = sName;
+					chosenLink = sLink;
 				}
-				String chosenName = "";
-				String chosenLink = "";
-				for (int i = 0; i < sArray.length(); i++) {
-					Object itemObj = sArray.get(i);
-					JSONObject sObj = (itemObj instanceof HashMap) ? new JSONObject((HashMap<?, ?>) itemObj) : sArray.getJSONObject(i);
-					String sName = sObj.optString("name", "");
-					String sLink = sObj.optString("link", "");
-					if (sLink.isEmpty()) continue;
-					if (chosenLink.isEmpty()) {
-						chosenName = sName;
-						chosenLink = sLink;
-					}
-					String low = sName.toLowerCase(Locale.US);
-					if (low.contains("ok") || low.contains("odnoklassniki") || low.contains("df server") || sLink.toLowerCase(Locale.US).contains("ok.ru")) {
-						chosenName = sName;
-						chosenLink = sLink;
-						break;
-					}
+				String low = sName.toLowerCase(Locale.US);
+				if (low.contains("ok") || low.contains("odnoklassniki") || low.contains("df server") || sLink.toLowerCase(Locale.US).contains("ok.ru")) {
+					chosenName = sName;
+					chosenLink = sLink;
+					break;
 				}
-				if (!chosenLink.isEmpty()) {
-					StreamExtractorHelper.preExtract(chosenName, chosenLink);
-				}
-			} catch (Throwable ignored) {}
-		}
+			}
+			if (!chosenLink.isEmpty()) {
+				StreamExtractorHelper.preExtract(chosenName, chosenLink);
+			}
+		} catch (Throwable ignored) {}
 	}
 
 	public void extractStream(final String server, final String targetUrl) {
