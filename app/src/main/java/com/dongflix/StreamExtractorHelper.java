@@ -69,6 +69,12 @@ public class StreamExtractorHelper {
 		EXTRACTION_CACHE.remove(clean);
 	}
 
+	public interface DetailJsonCallback {
+		void onResult(String json);
+	}
+
+	private static final ConcurrentHashMap<String, ArrayList<DetailJsonCallback>> IN_FLIGHT_DETAIL_CALLBACKS = new ConcurrentHashMap<>();
+
 	public static String getCachedDetailJson(final String slug) {
 		if (slug == null || slug.trim().isEmpty()) return "";
 		String val = DETAIL_JSON_CACHE.get(slug.trim());
@@ -76,72 +82,125 @@ public class StreamExtractorHelper {
 	}
 
 	public static void prefetchForSlug(final String rawSlug) {
-		if (rawSlug == null || rawSlug.trim().isEmpty()) return;
+		fetchDetailJson(rawSlug, null);
+	}
+
+	public static void fetchDetailJson(final String rawSlug, final DetailJsonCallback callback) {
+		if (rawSlug == null || rawSlug.trim().isEmpty()) {
+			if (callback != null) new Handler(Looper.getMainLooper()).post(new Runnable() { @Override public void run() { callback.onResult(""); } });
+			return;
+		}
 		final String slug = rawSlug.trim();
+		final Handler mainHandler = new Handler(Looper.getMainLooper());
+		String cached = DETAIL_JSON_CACHE.get(slug);
+		if (cached != null && !cached.isEmpty()) {
+			final String hit = cached;
+			if (callback != null) {
+				mainHandler.post(new Runnable() { @Override public void run() { callback.onResult(hit); } });
+			}
+			EXTRACT_EXECUTOR.execute(new Runnable() { @Override public void run() { preExtractDefaultFromDetailJson(hit); } });
+			return;
+		}
+
+		synchronized (IN_FLIGHT_DETAIL_CALLBACKS) {
+			ArrayList<DetailJsonCallback> existing = IN_FLIGHT_DETAIL_CALLBACKS.get(slug);
+			if (existing != null) {
+				if (callback != null) existing.add(callback);
+				return;
+			}
+			ArrayList<DetailJsonCallback> waiters = new ArrayList<>();
+			if (callback != null) waiters.add(callback);
+			IN_FLIGHT_DETAIL_CALLBACKS.put(slug, waiters);
+		}
+
 		EXTRACT_EXECUTOR.execute(new Runnable() {
 			@Override
 			public void run() {
 				HttpURLConnection conn = null;
+				String json = "";
 				try {
-					String json = DETAIL_JSON_CACHE.get(slug);
-					if (json == null || json.isEmpty()) {
-						URL url = new URL(DETAIL_API_PREFIX + Uri.encode(slug));
-						conn = (HttpURLConnection) url.openConnection();
-						conn.setRequestMethod("GET");
-						conn.setConnectTimeout(3000);
-						conn.setReadTimeout(3500);
-						conn.setRequestProperty("User-Agent", UA);
-						conn.setRequestProperty("Accept-Encoding", "gzip");
-						if (conn.getResponseCode() >= 200 && conn.getResponseCode() < 300) {
-							json = readAll(unwrapStream(conn));
-							if (!json.isEmpty()) {
-								DETAIL_JSON_CACHE.put(slug, json);
-							}
+					URL url = new URL(DETAIL_API_PREFIX + Uri.encode(slug));
+					conn = (HttpURLConnection) url.openConnection();
+					conn.setRequestMethod("GET");
+					conn.setConnectTimeout(3000);
+					conn.setReadTimeout(3500);
+					conn.setRequestProperty("User-Agent", UA);
+					conn.setRequestProperty("Accept-Encoding", "gzip");
+					if (conn.getResponseCode() >= 200 && conn.getResponseCode() < 300) {
+						json = readAll(unwrapStream(conn));
+						if (!json.isEmpty()) {
+							DETAIL_JSON_CACHE.put(slug, json);
 						}
-					}
-					if (json == null || json.isEmpty()) return;
-
-					JSONObject root = new JSONObject(json);
-					JSONObject data = root.has("data") ? root.optJSONObject("data") : root;
-					if (data == null) data = root;
-					JSONArray episodes = data.optJSONArray("episodes");
-					if (episodes == null) episodes = root.optJSONArray("episodes");
-					if (episodes == null || episodes.length() == 0) return;
-
-					// WatchActivity reverses the episodes array, so the last element is the newest default episode
-					JSONObject firstEp = episodes.optJSONObject(episodes.length() - 1);
-					if (firstEp == null) return;
-					JSONArray servers = firstEp.optJSONArray("servers");
-					if (servers == null || servers.length() == 0) return;
-
-					String chosenName = "";
-					String chosenLink = "";
-					for (int i = 0; i < servers.length(); i++) {
-						JSONObject srv = servers.optJSONObject(i);
-						if (srv == null) continue;
-						String sName = srv.optString("name", "");
-						String sLink = srv.optString("link", "");
-						if (sLink.isEmpty()) continue;
-						if (chosenLink.isEmpty()) {
-							chosenName = sName;
-							chosenLink = sLink;
-						}
-						String low = sName.toLowerCase(Locale.US);
-						if (low.contains("ok") || low.contains("odnoklassniki") || sLink.toLowerCase(Locale.US).contains("ok.ru")) {
-							chosenName = sName;
-							chosenLink = sLink;
-							break;
-						}
-					}
-					if (!chosenLink.isEmpty()) {
-						preExtract(chosenName, chosenLink);
 					}
 				} catch (Throwable ignored) {
 				} finally {
 					if (conn != null) conn.disconnect();
 				}
+
+				final String finalJson = json != null ? json : "";
+				// Start OK.ru extraction immediately in parallel before UI even parses episodes
+				if (!finalJson.isEmpty()) {
+					preExtractDefaultFromDetailJson(finalJson);
+				}
+
+				ArrayList<DetailJsonCallback> list;
+				synchronized (IN_FLIGHT_DETAIL_CALLBACKS) {
+					list = IN_FLIGHT_DETAIL_CALLBACKS.remove(slug);
+				}
+				if (list != null && !list.isEmpty()) {
+					final ArrayList<DetailJsonCallback> toNotify = list;
+					mainHandler.post(new Runnable() {
+						@Override
+						public void run() {
+							for (DetailJsonCallback cb : toNotify) {
+								if (cb != null) cb.onResult(finalJson);
+							}
+						}
+					});
+				}
 			}
 		});
+	}
+
+	private static void preExtractDefaultFromDetailJson(String json) {
+		if (json == null || json.isEmpty()) return;
+		try {
+			JSONObject root = new JSONObject(json);
+			JSONObject data = root.has("data") ? root.optJSONObject("data") : root;
+			if (data == null) data = root;
+			JSONArray episodes = data.optJSONArray("episodes");
+			if (episodes == null) episodes = root.optJSONArray("episodes");
+			if (episodes == null || episodes.length() == 0) return;
+
+			// WatchActivity reverses the episodes array, so the last element is the newest default episode
+			JSONObject firstEp = episodes.optJSONObject(episodes.length() - 1);
+			if (firstEp == null) return;
+			JSONArray servers = firstEp.optJSONArray("servers");
+			if (servers == null || servers.length() == 0) return;
+
+			String chosenName = "";
+			String chosenLink = "";
+			for (int i = 0; i < servers.length(); i++) {
+				JSONObject srv = servers.optJSONObject(i);
+				if (srv == null) continue;
+				String sName = srv.optString("name", "");
+				String sLink = srv.optString("link", "");
+				if (sLink.isEmpty()) continue;
+				if (chosenLink.isEmpty()) {
+					chosenName = sName;
+					chosenLink = sLink;
+				}
+				String low = sName.toLowerCase(Locale.US);
+				if (low.contains("ok") || low.contains("odnoklassniki") || low.contains("df server") || sLink.toLowerCase(Locale.US).contains("ok.ru")) {
+					chosenName = sName;
+					chosenLink = sLink;
+					break;
+				}
+			}
+			if (!chosenLink.isEmpty()) {
+				preExtract(chosenName, chosenLink);
+			}
+		} catch (Throwable ignored) {}
 	}
 
 	public static void preExtract(final String server, final String targetUrl) {

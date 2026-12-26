@@ -3813,6 +3813,7 @@ public class MainActivity extends AppCompatActivity {
 		feat.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
 				if (topSlug.isEmpty()) return;
+				StreamExtractorHelper.prefetchForSlug(topSlug);
 				Intent i = new Intent(MainActivity.this, WatchActivity.class);
 				i.putExtra("slug", topSlug);
 				startActivity(i);
@@ -3894,6 +3895,7 @@ public class MainActivity extends AppCompatActivity {
 			row.setOnClickListener(new View.OnClickListener() {
 				@Override public void onClick(View v) {
 					if (slug.isEmpty()) return;
+					StreamExtractorHelper.prefetchForSlug(slug);
 					Intent i = new Intent(MainActivity.this, WatchActivity.class);
 					i.putExtra("slug", slug);
 					startActivity(i);

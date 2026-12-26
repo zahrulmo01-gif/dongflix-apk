@@ -2953,7 +2953,7 @@ public class WatchActivity extends AppCompatActivity {
 					tryStartEpisodeFromHistoryIfReady();
 				}
 			}
-		}, 400L);
+		}, 200L);
 
 		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
 			.getReference("user_history")
@@ -5999,15 +5999,26 @@ public class WatchActivity extends AppCompatActivity {
 			if (cachedCatalog != null && !cachedCatalog.isEmpty()) {
 				handleCatalogJson(cachedCatalog);
 			} else {
-				req_watch.startRequestNetwork("GET", CATALOG_URL, "", _req_watch_request_listener);
+				if (playerHandler == null) playerHandler = new Handler(Looper.getMainLooper());
+				playerHandler.postDelayed(new Runnable() {
+					@Override public void run() {
+						if (isFinishing() || isDestroyed()) return;
+						req_watch.startRequestNetwork("GET", CATALOG_URL, "", _req_watch_request_listener);
+					}
+				}, 2500L);
 			}
-			String prefetchedSlugJson = StreamExtractorHelper.getCachedDetailJson(currentSlug);
-			if (prefetchedSlugJson != null && !prefetchedSlugJson.isEmpty()) {
-				mgr.cachedEpisodesJson = prefetchedSlugJson;
-				handleEpisodesJson(prefetchedSlugJson, true);
-			} else {
-				req_watch.startRequestNetwork("GET", CATALOG_URL + "?slug=" + currentSlug, "slug", _req_watch_request_listener);
-			}
+			StreamExtractorHelper.fetchDetailJson(currentSlug, new StreamExtractorHelper.DetailJsonCallback() {
+				@Override
+				public void onResult(String json) {
+					if (isFinishing() || isDestroyed()) return;
+					if (json != null && !json.isEmpty()) {
+						DongflixPlayerManager.getInstance().cachedEpisodesJson = json;
+						handleEpisodesJson(json, true);
+					} else {
+						req_watch.startRequestNetwork("GET", CATALOG_URL + "?slug=" + currentSlug, "slug", _req_watch_request_listener);
+					}
+				}
+			});
 		}
 
 		_initPlayerViews();
@@ -8373,18 +8384,15 @@ public class WatchActivity extends AppCompatActivity {
 		} catch (Exception ignored) {}
 
 		if (measuredDownMbps > 0.0) {
-			if (measuredDownMbps >= 9.0 && (signalLevel < 0 || signalLevel >= 4)) targetHeight = 1080;
-			else if (measuredDownMbps >= 4.0 && (signalLevel < 0 || signalLevel >= 3)) targetHeight = 720;
+			if (measuredDownMbps >= 4.5 && (signalLevel < 0 || signalLevel >= 3)) targetHeight = 720;
 			else if (measuredDownMbps >= 1.8 && (signalLevel < 0 || signalLevel >= 2)) targetHeight = 480;
 			else targetHeight = 360;
 		} else if (signalLevel >= 0) {
-			if (signalLevel >= 4) targetHeight = isWifi ? 1080 : 720;
-			else if (signalLevel == 3) targetHeight = 720;
-			else if (signalLevel == 2) targetHeight = 480;
+			if (signalLevel >= 3 && isWifi) targetHeight = 720;
+			else if (signalLevel >= 2) targetHeight = 480;
 			else targetHeight = 360;
 		} else if (linkMbps > 0) {
-			if (isWifi && linkMbps >= 20) targetHeight = 1080;
-			else if (linkMbps >= 8) targetHeight = 720;
+			if (isWifi && linkMbps >= 10) targetHeight = 720;
 			else if (linkMbps >= 3) targetHeight = 480;
 			else targetHeight = 360;
 		} else {
@@ -9072,13 +9080,14 @@ public class WatchActivity extends AppCompatActivity {
 								DongflixPlayerManager.getInstance().onBackgroundPlayerPrepared(mp, currentPlayingUrl);
 								mediaPlayer = null;
 							}
-							preExtractNextEpisode();
-							if (currentEpisodeServerUrls != null && currentEpisodeServerNames != null) {
-								for (int si = 0; si < currentEpisodeServerUrls.size() && si < currentEpisodeServerNames.size(); si++) {
-									if (si != selectedServerIndex) {
-										StreamExtractorHelper.preExtract(currentEpisodeServerNames.get(si), currentEpisodeServerUrls.get(si));
+							if (playerHandler != null) {
+								playerHandler.postDelayed(new Runnable() {
+									@Override public void run() {
+										if (playToken == extractionRequestToken && !isFinishing() && !isDestroyed()) {
+											preExtractNextEpisode();
+										}
 									}
-								}
+								}, 3000L);
 							}
 							lastAmbientSampleMs = 0L;
 							sampleAmbientColorsFromTextureView();
@@ -11070,6 +11079,7 @@ public class WatchActivity extends AppCompatActivity {
 				public void onClick(View v) {
 					String nextSlug = item.get("slug") != null ? item.get("slug").toString() : "";
 					if (!nextSlug.isEmpty()) {
+						StreamExtractorHelper.prefetchForSlug(nextSlug);
 						Intent intent = new Intent(WatchActivity.this, WatchActivity.class);
 						intent.putExtra("slug", nextSlug);
 						startActivity(intent);
