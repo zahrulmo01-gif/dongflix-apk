@@ -48,6 +48,10 @@ public class DongflixExoPlayer {
 		void onBufferingUpdate(DongflixExoPlayer mp, int percent);
 	}
 
+	public interface OnCompletionListener {
+		void onCompletion(DongflixExoPlayer mp);
+	}
+
 	private final Context appContext;
 	private final Handler mainHandler = new Handler(Looper.getMainLooper());
 	private ExoPlayer exoPlayer;
@@ -58,6 +62,7 @@ public class DongflixExoPlayer {
 	private long pendingStartPositionMs = 0L;
 
 	private boolean preparedFired = false;
+	private boolean completionFired = false;
 	private boolean isReleased = false;
 	private int videoWidth = 0;
 	private int videoHeight = 0;
@@ -68,12 +73,14 @@ public class DongflixExoPlayer {
 	private OnInfoListener onInfoListener;
 	private OnVideoSizeChangedListener onVideoSizeChangedListener;
 	private OnBufferingUpdateListener onBufferingUpdateListener;
+	private OnCompletionListener onCompletionListener;
 
 	private final Player.Listener playerListener = new Player.Listener() {
 		@Override
 		public void onPlaybackStateChanged(int playbackState) {
 			if (isReleased) return;
 			if (playbackState == Player.STATE_READY) {
+				completionFired = false;
 				if (!preparedFired) {
 					preparedFired = true;
 					if (onPreparedListener != null) {
@@ -91,6 +98,10 @@ public class DongflixExoPlayer {
 			} else if (playbackState == Player.STATE_ENDED) {
 				if (onInfoListener != null) {
 					onInfoListener.onInfo(DongflixExoPlayer.this, MediaPlayer.MEDIA_INFO_BUFFERING_END, 0);
+				}
+				if (!completionFired && onCompletionListener != null) {
+					completionFired = true;
+					onCompletionListener.onCompletion(DongflixExoPlayer.this);
 				}
 			}
 		}
@@ -184,6 +195,7 @@ public class DongflixExoPlayer {
 	public void prepareAsync() {
 		if (exoPlayer == null || isReleased || pendingUri == null) return;
 		preparedFired = false;
+		completionFired = false;
 		lastReportedBufferPct = -1;
 		try {
 			DefaultHttpDataSource.Factory httpFactory = new DefaultHttpDataSource.Factory()
@@ -263,6 +275,7 @@ public class DongflixExoPlayer {
 		onInfoListener = null;
 		onVideoSizeChangedListener = null;
 		onBufferingUpdateListener = null;
+		onCompletionListener = null;
 		if (target == null) return;
 		Runnable releaseTask = new Runnable() {
 			@Override
@@ -278,6 +291,15 @@ public class DongflixExoPlayer {
 			releaseTask.run();
 		} else {
 			mainHandler.post(releaseTask);
+		}
+	}
+
+	public boolean isEnded() {
+		if (exoPlayer == null || isReleased) return false;
+		try {
+			return exoPlayer.getPlaybackState() == Player.STATE_ENDED;
+		} catch (Exception e) {
+			return false;
 		}
 	}
 
@@ -326,6 +348,7 @@ public class DongflixExoPlayer {
 
 	public void seekTo(long msec, int mode) {
 		if (exoPlayer == null || isReleased) return;
+		completionFired = false;
 		try {
 			exoPlayer.seekTo(Math.max(0L, msec));
 		} catch (Exception ignored) {}
@@ -356,5 +379,9 @@ public class DongflixExoPlayer {
 
 	public void setOnBufferingUpdateListener(OnBufferingUpdateListener listener) {
 		this.onBufferingUpdateListener = listener;
+	}
+
+	public void setOnCompletionListener(OnCompletionListener listener) {
+		this.onCompletionListener = listener;
 	}
 }

@@ -7129,15 +7129,19 @@ public class WatchActivity extends AppCompatActivity {
 		String currentSpeedLabel = (Math.abs(currentPlaybackSpeed - 1.0f) < 0.01f) ? "Normal" : currentPlaybackSpeed + "x";
 		String currentServerLabel = (textActionServer != null) ? formatServerDisplayName(textActionServer.getText().toString()) : "DF Server";
 
-		String[] menuTitles = new String[]{"Kualitas", "Kecepatan Putar", "Server Streaming", "Lampu", "Sinematik"};
+		boolean autoSkipOn = isAutoSkipNextEnabled();
+		final int accentBlue = ThemeAccentHelper.getPrimaryColor(this);
+
+		String[] menuTitles = new String[]{"Kualitas", "Kecepatan Putar", "Server Streaming", "Lampu", "Sinematik", "Skip Otomatis"};
 		final String[] menuValues = new String[]{
 			currentQualityLabel,
 			currentSpeedLabel,
 			currentServerLabel,
 			isLightDimModeActive ? "Aktif" : "Nonaktif",
-			isAmbientCinemaActive ? "Aktif" : "Nonaktif"
+			isAmbientCinemaActive ? "Aktif" : "Nonaktif",
+			autoSkipOn ? "Aktif" : "Nonaktif"
 		};
-		int[] iconTypes = new int[]{9, 10, 11, 1, 2};
+		int[] iconTypes = new int[]{9, 10, 11, 1, 2, -1};
 
 		for (int i = 0; i < menuTitles.length; i++) {
 			final int idx = i;
@@ -7153,7 +7157,13 @@ public class WatchActivity extends AppCompatActivity {
 			int iconColor = Color.parseColor("#E5E7EB");
 			if (idx == 3 && isLightDimModeActive) iconColor = Color.parseColor("#FBBF24");
 			else if (idx == 4 && isAmbientCinemaActive) iconColor = Color.parseColor("#38BDF8");
-			ivIcon.setImageDrawable(createUiIconDrawable(iconTypes[i], iconColor, stroke));
+			else if (idx == 5 && autoSkipOn) iconColor = accentBlue;
+			if (idx == 5) {
+				ivIcon.setImageResource(R.drawable.ic_next);
+				ivIcon.setColorFilter(iconColor, PorterDuff.Mode.SRC_IN);
+			} else {
+				ivIcon.setImageDrawable(createUiIconDrawable(iconTypes[i], iconColor, stroke));
+			}
 			row.addView(ivIcon);
 
 			TextView tvLeft = new TextView(this);
@@ -7169,6 +7179,7 @@ public class WatchActivity extends AppCompatActivity {
 			int rightColor = Color.parseColor("#D1D5DB");
 			if (idx == 3 && isLightDimModeActive) rightColor = Color.parseColor("#FBBF24");
 			else if (idx == 4 && isAmbientCinemaActive) rightColor = Color.parseColor("#38BDF8");
+			else if (idx == 5 && autoSkipOn) rightColor = accentBlue;
 			tvRight.setTextColor(rightColor);
 			tvRight.setTextSize(14f);
 			tvRight.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
@@ -7210,6 +7221,15 @@ public class WatchActivity extends AppCompatActivity {
 						tvRight.setTextColor(c);
 						ivIcon.setImageDrawable(createUiIconDrawable(2, isAmbientCinemaActive ? c : Color.parseColor("#E5E7EB"), stroke));
 						DongflixToast.show(WatchActivity.this, isAmbientCinemaActive ? "Mode Sinematik aktif" : "Mode Sinematik nonaktif");
+					} else if (idx == 5) {
+						boolean nextVal = !isAutoSkipNextEnabled();
+						getSharedPreferences("dongflix_prefs", MODE_PRIVATE).edit()
+							.putBoolean("auto_skip_next_episode", nextVal).apply();
+						tvRight.setText(nextVal ? "Aktif" : "Nonaktif");
+						int c = nextVal ? accentBlue : Color.parseColor("#D1D5DB");
+						tvRight.setTextColor(c);
+						ivIcon.setColorFilter(nextVal ? accentBlue : Color.parseColor("#E5E7EB"), PorterDuff.Mode.SRC_IN);
+						DongflixToast.show(WatchActivity.this, nextVal ? "Skip Otomatis aktif" : "Skip Otomatis nonaktif");
 					}
 				}
 			});
@@ -7218,6 +7238,10 @@ public class WatchActivity extends AppCompatActivity {
 		}
 
 		dialogHolder[0] = createAdaptiveSheetDialog(root);
+	}
+
+	private boolean isAutoSkipNextEnabled() {
+		return getSharedPreferences("dongflix_prefs", MODE_PRIVATE).getBoolean("auto_skip_next_episode", true);
 	}
 
 	public void showDetailBottomSheet() {
@@ -9088,6 +9112,7 @@ public class WatchActivity extends AppCompatActivity {
 						mpInstance.setOnInfoListener(null);
 						mpInstance.setOnBufferingUpdateListener(null);
 						mpInstance.setOnVideoSizeChangedListener(null);
+						mpInstance.setOnCompletionListener(null);
 					}
 
 					if (playerTextureView != null && playerTextureView.isAvailable()) {
@@ -9289,6 +9314,31 @@ public class WatchActivity extends AppCompatActivity {
 							}
 							reloadCurrentServerAfterStreamFailure();
 							return true;
+						}
+					});
+
+					mpInstance.setOnCompletionListener(new DongflixExoPlayer.OnCompletionListener() {
+						@Override
+						public void onCompletion(DongflixExoPlayer mp) {
+							if (playToken != extractionRequestToken || sessionToken != playbackSessionToken || isFinishing() || isDestroyed()) return;
+							waitingForPlaybackStart = false;
+							setCenterLoadingVisible(false);
+							if (isAutoSkipNextEnabled() && !isOfflineLocalPlayback() && episodeList != null && !episodeList.isEmpty()) {
+								int nextIdx = isNewestFirst ? (currentEpisodeIndex - 1) : (currentEpisodeIndex + 1);
+								if (nextIdx >= 0 && nextIdx < episodeList.size()) {
+									DongflixToast.show(WatchActivity.this, "Memutar episode berikutnya...");
+									playEpisodeByIndex(nextIdx, 0);
+									return;
+								}
+							}
+							try { mp.pause(); } catch (Exception ignored) {}
+							if (btnPlay != null) {
+								btnPlay.setEnabled(true);
+								btnPlay.setAlpha(1.0f);
+								btnPlay.setImageResource(R.drawable.ic_player_play);
+							}
+							updateKeepScreenOnState(false);
+							showControls();
 						}
 					});
 
@@ -10557,6 +10607,17 @@ public class WatchActivity extends AppCompatActivity {
 							lastProgressAdvanceMs = nowMs;
 							lastVideoFrameRenderMs = nowMs;
 							lastPlayPosChangeMs = nowMs;
+							int curPos = 0, durMs = 0;
+							try {
+								curPos = mediaPlayer.getCurrentPosition();
+								durMs = mediaPlayer.getDuration();
+							} catch (Exception ignored) {}
+							if (mediaPlayer.isEnded() || (durMs > 0 && curPos >= durMs - 800)) {
+								seekPlayerExact(mediaPlayer, 0);
+								lastKnownPositionMs = 0;
+								lastObservedProgressMs = 0;
+								if (playerSeekBar != null) playerSeekBar.setProgress(0);
+							}
 							mediaPlayer.start();
 							btnPlay.setImageResource(R.drawable.ic_player_pause);
 							updateKeepScreenOnState(true);
