@@ -1255,9 +1255,20 @@ public class WatchActivity extends AppCompatActivity {
 
 	private void setCenterLoadingVisible(boolean visible) {
 		if (playerLoading == null) return;
-		playerLoading.setVisibility(visible ? View.VISIBLE : View.GONE);
 		if (visible) {
+			try {
+				playerLoading.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(ThemeAccentHelper.getPrimaryColor(this)));
+			} catch (Exception ignored) {}
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+				playerLoading.setElevation(16f * getResources().getDisplayMetrics().density);
+			}
+			playerLoading.setVisibility(View.VISIBLE);
 			playerLoading.bringToFront();
+		} else {
+			playerLoading.setVisibility(View.GONE);
+		}
+		if (btnPlay != null) {
+			btnPlay.setVisibility(visible ? View.INVISIBLE : View.VISIBLE);
 		}
 		updateDividerProgressBarVisibility();
 	}
@@ -5996,6 +6007,7 @@ public class WatchActivity extends AppCompatActivity {
 			}
 		} else {
 			mgr.stopAndCloseEverything(this);
+			setCenterLoadingVisible(true);
 			startLoadingShimmer();
 			loadWatchHistoryFromFirebase();
 			networkReqStartMs = System.currentTimeMillis();
@@ -9662,10 +9674,10 @@ public class WatchActivity extends AppCompatActivity {
 
 			if (btnPlay != null) {
 				ViewGroup.LayoutParams lp = btnPlay.getLayoutParams();
-				lp.width = (int) (52 * density);
-				lp.height = (int) (52 * density);
+				lp.width = (int) (60 * density);
+				lp.height = (int) (60 * density);
 				btnPlay.setLayoutParams(lp);
-				int padPlay = (int) (9 * density);
+				int padPlay = (int) (6 * density);
 				btnPlay.setPadding(padPlay, padPlay, padPlay, padPlay);
 			}
 
@@ -9805,10 +9817,10 @@ public class WatchActivity extends AppCompatActivity {
 
 			if (btnPlay != null) {
 				ViewGroup.LayoutParams lp = btnPlay.getLayoutParams();
-				lp.width = (int) (48 * density);
-				lp.height = (int) (48 * density);
+				lp.width = (int) (54 * density);
+				lp.height = (int) (54 * density);
 				btnPlay.setLayoutParams(lp);
-				int padPlay = (int) (9 * density);
+				int padPlay = (int) (6 * density);
 				btnPlay.setPadding(padPlay, padPlay, padPlay, padPlay);
 			}
 

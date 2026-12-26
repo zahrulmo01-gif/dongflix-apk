@@ -333,9 +333,9 @@
 
 						<ImageView
 							android:id="@+id/btnPlay"
-							android:layout_width="48dp"
-							android:layout_height="48dp"
-							android:padding="9dp"
+							android:layout_width="54dp"
+							android:layout_height="54dp"
+							android:padding="6dp"
 							android:src="@drawable/ic_player_play"
 							android:scaleType="fitCenter"
 							android:layout_gravity="center" />
