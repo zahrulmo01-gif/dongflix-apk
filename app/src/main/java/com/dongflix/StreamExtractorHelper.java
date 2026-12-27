@@ -61,12 +61,76 @@ public class StreamExtractorHelper {
 		}
 	}
 
+	private static volatile java.io.File appCacheDir;
+
+	public static void init(android.content.Context context) {
+		if (context != null) {
+			appCacheDir = context.getApplicationContext().getCacheDir();
+		}
+	}
+
+	private static boolean looksLikeBareDailymotionId(String raw) {
+		if (raw == null) return false;
+		String s = raw.trim();
+		return !s.isEmpty()
+			&& !s.contains("://")
+			&& !s.contains("/")
+			&& !s.contains(".")
+			&& !s.contains("?")
+			&& s.matches("^[a-zA-Z0-9_-]{5,32}$");
+	}
+
+	public static String extractDailymotionId(String raw) {
+		if (raw == null) return "";
+		String s = raw.trim();
+		if (s.isEmpty()) return "";
+		if (looksLikeBareDailymotionId(s)) return s;
+		try {
+			String parseable = s.startsWith("//") ? ("https:" + s) : (s.startsWith("http") ? s : ("https://" + s));
+			Uri u = Uri.parse(parseable);
+			String qId = u.getQueryParameter("id");
+			if (qId != null && !qId.trim().isEmpty()) return qId.trim().split("[?&#_/]")[0];
+			String qVid = u.getQueryParameter("video");
+			if (qVid != null && !qVid.trim().isEmpty()) return qVid.trim().split("[?&#_/]")[0];
+		} catch (Exception ignored) {}
+		Matcher m = Pattern.compile("(?i)(?:dailymotion\\.com/(?:embed/)?video/|dai\\.ly/)([a-zA-Z0-9_-]+)").matcher(s);
+		if (m.find()) return m.group(1).split("_")[0];
+		m = Pattern.compile("[?&](?:id|video)=([a-zA-Z0-9_-]+)").matcher(s);
+		if (m.find()) return m.group(1).split("_")[0];
+		return "";
+	}
+
+	private static String normalizeTargetUrl(String server, String targetUrl) {
+		if (targetUrl == null) return "";
+		String clean = targetUrl.trim();
+		if (clean.isEmpty()) return "";
+		String srvLow = server != null ? server.trim().toLowerCase(Locale.US) : "";
+		if (looksLikeBareDailymotionId(clean)) {
+			if (srvLow.contains("daily") || clean.startsWith("k") || clean.startsWith("x")) {
+				return "https://www.dailymotion.com/video/" + clean;
+			}
+		}
+		if (clean.startsWith("//")) return "https:" + clean;
+		if (!clean.startsWith("http")) return "https://" + clean;
+		return clean;
+	}
+
+	public static boolean isExtractableServer(String server, String targetUrl) {
+		if (targetUrl == null || targetUrl.trim().isEmpty()) return false;
+		String srvKey = server != null ? server.trim().toLowerCase(Locale.US) : "";
+		String norm = normalizeTargetUrl(server, targetUrl).toLowerCase(Locale.US);
+		String type = detectServer(srvKey, norm);
+		return "ok".equals(type) || "okdirect".equals(type) || "daily".equals(type);
+	}
+
 	public static void invalidateCache(final String targetUrl) {
 		if (targetUrl == null || targetUrl.trim().isEmpty()) return;
-		String clean = targetUrl.trim();
-		if (clean.startsWith("//")) clean = "https:" + clean;
-		else if (!clean.startsWith("http")) clean = "https://" + clean;
+		String clean = normalizeTargetUrl("", targetUrl);
 		EXTRACTION_CACHE.remove(clean);
+		String dmId = extractDailymotionId(targetUrl);
+		if (!dmId.isEmpty()) {
+			EXTRACTION_CACHE.remove("https://www.dailymotion.com/video/" + dmId);
+		}
 	}
 
 	public interface DetailJsonCallback {
@@ -184,6 +248,8 @@ public class StreamExtractorHelper {
 				if (srv == null) continue;
 				String sName = srv.optString("name", "");
 				String sLink = srv.optString("link", "");
+				if (sLink.isEmpty()) sLink = srv.optString("id", "");
+				if (sLink.isEmpty()) sLink = srv.optString("url", "");
 				if (sLink.isEmpty()) continue;
 				if (chosenLink.isEmpty()) {
 					chosenName = sName;
@@ -204,9 +270,7 @@ public class StreamExtractorHelper {
 
 	public static void preExtract(final String server, final String targetUrl) {
 		if (targetUrl == null || targetUrl.trim().isEmpty()) return;
-		String clean = targetUrl.trim();
-		if (clean.startsWith("//")) clean = "https:" + clean;
-		else if (!clean.startsWith("http")) clean = "https://" + clean;
+		String clean = normalizeTargetUrl(server, targetUrl);
 		CachedExtraction cached = EXTRACTION_CACHE.get(clean);
 		if (cached != null && !cached.isExpired()) return;
 		if (IN_FLIGHT_PREEXTRACT.putIfAbsent(clean, Boolean.TRUE) != null) return;
@@ -267,14 +331,7 @@ public class StreamExtractorHelper {
 	public static void extract(final String server, final String targetUrl, final ExtractionCallback rawCallback) {
 		if (targetUrl == null || targetUrl.trim().isEmpty() || rawCallback == null) return;
 
-		String cleanUrl = targetUrl.trim();
-		if (cleanUrl.startsWith("//")) {
-			cleanUrl = "https:" + cleanUrl;
-		} else if (!cleanUrl.startsWith("http")) {
-			cleanUrl = "https://" + cleanUrl;
-		}
-
-		final String finalTargetUrl = cleanUrl;
+		final String finalTargetUrl = normalizeTargetUrl(server, targetUrl);
 		final String serverKey = (server != null) ? server.trim().toLowerCase(Locale.US) : "";
 		final String lowerUrl = finalTargetUrl.toLowerCase(Locale.US);
 		final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -283,17 +340,29 @@ public class StreamExtractorHelper {
 
 		CachedExtraction cached = EXTRACTION_CACHE.get(finalTargetUrl);
 		if (cached != null && !cached.isExpired() && !cached.urls.isEmpty()) {
-			mainHandler.post(new Runnable() {
-				@Override
-				public void run() {
-					callback.onSuccess(new ArrayList<>(cached.names), new ArrayList<>(cached.urls), cached.referer, cached.cookie);
+			boolean filesOk = true;
+			for (String u : cached.urls) {
+				if (u != null && u.startsWith("file://")) {
+					if (!new java.io.File(u.substring(7)).exists()) {
+						filesOk = false;
+						break;
+					}
 				}
-			});
-			return;
+			}
+			if (filesOk) {
+				mainHandler.post(new Runnable() {
+					@Override
+					public void run() {
+						callback.onSuccess(new ArrayList<>(cached.names), new ArrayList<>(cached.urls), cached.referer, cached.cookie);
+					}
+				});
+				return;
+			}
+			EXTRACTION_CACHE.remove(finalTargetUrl);
 		}
 
-		// Selain OK.ru: langsung buka pakai iframe sendiri (tanpa ekstraksi)
-		if (!"ok".equals(type) && !"okdirect".equals(type)) {
+		// Selain OK.ru dan Dailymotion: langsung buka pakai iframe sendiri (tanpa ekstraksi)
+		if (!"ok".equals(type) && !"okdirect".equals(type) && !"daily".equals(type)) {
 			String embedUrl = buildEmbedUrlForNonOk(type, finalTargetUrl);
 			String ref = getRefererForType(type, finalTargetUrl);
 			postSniffer(mainHandler, callback, embedUrl, ref);
@@ -348,11 +417,15 @@ public class StreamExtractorHelper {
 						ArrayList<String> urls = new ArrayList<>();
 						addUniqueQuality(names, urls, "720p", finalTargetUrl);
 						postSuccess(mainHandler, fanoutCallback, names, urls, "https://ok.ru/", "");
+					} else if ("daily".equals(type)) {
+						extractDailymotion(finalTargetUrl, mainHandler, fanoutCallback);
 					} else {
 						extractOkRu(finalTargetUrl, mainHandler, fanoutCallback);
 					}
 				} catch (Throwable e) {
-					postSniffer(mainHandler, fanoutCallback, finalTargetUrl, "https://ok.ru/");
+					String fbUrl = "daily".equals(type) ? buildEmbedUrlForNonOk("daily", finalTargetUrl) : finalTargetUrl;
+					String fbRef = "daily".equals(type) ? "https://geo.dailymotion.com/" : "https://ok.ru/";
+					postSniffer(mainHandler, fanoutCallback, fbUrl, fbRef);
 				}
 			}
 		});
@@ -360,30 +433,265 @@ public class StreamExtractorHelper {
 
 	private static String buildEmbedUrlForNonOk(String type, String url) {
 		if ("daily".equals(type)) {
-			try {
-				Uri parsedUri = Uri.parse(url);
-				String dailyId = "";
-				String playerId = "xid0t";
-				String qId = parsedUri.getQueryParameter("id");
-				String qVideo = parsedUri.getQueryParameter("video");
-				if (qId != null && !qId.trim().isEmpty()) {
-					dailyId = qId.trim();
-				} else if (qVideo != null && !qVideo.trim().isEmpty()) {
-					dailyId = qVideo.trim();
-				} else if (url.contains("/video/")) {
-					String[] parts = url.split("/video/");
-					if (parts.length > 1) dailyId = parts[1].split("[?&#_/]")[0].trim();
-				} else if (url.contains("dai.ly/")) {
-					String[] parts = url.split("dai.ly/");
-					if (parts.length > 1) dailyId = parts[1].split("[?&#]")[0].trim();
-				}
-				if (!dailyId.isEmpty()) {
-					return "https://geo.dailymotion.com/player/" + playerId + ".html?video=" + Uri.encode(dailyId);
-				}
-			} catch (Exception ignored) {}
+			String dailyId = extractDailymotionId(url);
+			if (!dailyId.isEmpty()) {
+				return "https://geo.dailymotion.com/player/xid0t.html?video=" + Uri.encode(dailyId);
+			}
 		}
 		// D-Tube, Rumble, Odysee, dan server lain pakai URL asli langsung agar tidak error domain
 		return url;
+	}
+
+	// =====================================================================
+	// DAILYMOTION (METADATA JSON + SESSION COOKIES + SPLIT AUDIO/VIDEO HLS)
+	// =====================================================================
+
+	private static void extractDailymotion(String finalTargetUrl, final Handler mainHandler, final ExtractionCallback callback) {
+		final String vidId = extractDailymotionId(finalTargetUrl);
+		final String fallbackEmbed = buildEmbedUrlForNonOk("daily", finalTargetUrl);
+		if (vidId.isEmpty()) {
+			postSniffer(mainHandler, callback, fallbackEmbed, "https://geo.dailymotion.com/");
+			return;
+		}
+
+		Map<String, String> cookieJar = new LinkedHashMap<>();
+		String metaBody = "";
+		try {
+			String metaUrl = "https://www.dailymotion.com/player/metadata/video/" + Uri.encode(vidId)
+				+ "?embedder=https%3A%2F%2Fgeo.dailymotion.com%2F&app=com.dailymotion.neon&client_type=website";
+			metaBody = fetchHttpWithJar(metaUrl, "https://geo.dailymotion.com/", cookieJar).body;
+		} catch (Exception ignored) {}
+
+		if (metaBody == null || metaBody.trim().isEmpty() || !metaBody.contains("qualities")) {
+			try {
+				String plainMetaUrl = "https://www.dailymotion.com/player/metadata/video/" + Uri.encode(vidId);
+				metaBody = fetchHttpWithJar(plainMetaUrl, "https://geo.dailymotion.com/", cookieJar).body;
+			} catch (Exception ignored) {}
+		}
+
+		if (metaBody == null || metaBody.trim().isEmpty()) {
+			postSniffer(mainHandler, callback, fallbackEmbed, "https://geo.dailymotion.com/");
+			return;
+		}
+
+		String masterHlsUrl = "";
+		ArrayList<String> names = new ArrayList<>();
+		ArrayList<String> urls = new ArrayList<>();
+
+		JSONObject qualitiesObj = null;
+		try {
+			JSONObject meta = new JSONObject(metaBody);
+			qualitiesObj = meta.optJSONObject("qualities");
+			if (qualitiesObj != null) {
+				JSONArray autoArr = qualitiesObj.optJSONArray("auto");
+				if (autoArr != null) {
+					for (int i = 0; i < autoArr.length(); i++) {
+						JSONObject entry = autoArr.optJSONObject(i);
+						if (entry == null) continue;
+						String u = cleanUrl(entry.optString("url", ""));
+						if (!u.isEmpty() && (u.contains(".m3u8") || entry.optString("type", "").toLowerCase(Locale.US).contains("mpegurl"))) {
+							masterHlsUrl = u;
+							break;
+						}
+					}
+				}
+			}
+		} catch (Exception ignored) {}
+
+		String cookieHeader = joinCookies(cookieJar);
+
+		// Fetch master HLS playlist with session cookies (required by cdndirector.dailymotion.com)
+		if (!masterHlsUrl.isEmpty()) {
+			try {
+				String masterM3u8 = fetchHttpWithJar(masterHlsUrl, "https://geo.dailymotion.com/", cookieJar).body;
+				cookieHeader = joinCookies(cookieJar);
+				if (masterM3u8 != null && masterM3u8.contains("#EXTM3U")) {
+					parseDailymotionMasterHls(vidId, masterHlsUrl, masterM3u8, names, urls);
+				}
+			} catch (Exception ignored) {}
+		}
+
+		// Fill any missing direct qualities from metadata JSON as fallback
+		if (qualitiesObj != null) {
+			try {
+				java.util.Iterator<String> keys = qualitiesObj.keys();
+				while (keys.hasNext()) {
+					String qKey = keys.next();
+					if (qKey == null || "auto".equalsIgnoreCase(qKey)) continue;
+					JSONArray arr = qualitiesObj.optJSONArray(qKey);
+					if (arr == null) continue;
+					for (int i = 0; i < arr.length(); i++) {
+						JSONObject entry = arr.optJSONObject(i);
+						if (entry == null) continue;
+						String u = stripFragment(cleanUrl(entry.optString("url", "")));
+						if (!u.isEmpty()) {
+							addUniqueQuality(names, urls, normalizeResolutionToP(qKey), u);
+							break;
+						}
+					}
+				}
+			} catch (Exception ignored) {}
+		}
+
+		if (urls.isEmpty() && !masterHlsUrl.isEmpty()) {
+			addUniqueQuality(names, urls, "Auto", masterHlsUrl);
+		}
+
+		if (!urls.isEmpty()) {
+			postSuccess(mainHandler, callback, names, urls, "https://geo.dailymotion.com/", cookieHeader);
+		} else {
+			postSniffer(mainHandler, callback, fallbackEmbed, "https://geo.dailymotion.com/");
+		}
+	}
+
+	private static String stripFragment(String url) {
+		if (url == null) return "";
+		int hash = url.indexOf('#');
+		return hash >= 0 ? url.substring(0, hash) : url;
+	}
+
+	private static String resolveRelativeUrl(String baseUrl, String target) {
+		if (target == null || target.trim().isEmpty()) return "";
+		String clean = stripFragment(target.trim());
+		if (clean.startsWith("http://") || clean.startsWith("https://")) return clean;
+		try {
+			return stripFragment(new URL(new URL(baseUrl), clean).toString());
+		} catch (Exception e) {
+			return clean;
+		}
+	}
+
+	private static void parseDailymotionMasterHls(
+		String vidId,
+		String masterUrl,
+		String m3u8Content,
+		ArrayList<String> names,
+		ArrayList<String> urls
+	) {
+		Map<String, String> audioGroupLines = new LinkedHashMap<>();
+		String[] rawLines = m3u8Content.split("\\r?\\n");
+
+		// 1. Collect separate audio group declarations (#EXT-X-MEDIA:TYPE=AUDIO)
+		for (String rawLine : rawLines) {
+			String line = rawLine.trim();
+			if (line.startsWith("#EXT-X-MEDIA:") && line.contains("TYPE=AUDIO")) {
+				Matcher gMatch = Pattern.compile("GROUP-ID=\"([^\"]+)\"").matcher(line);
+				Matcher uMatch = Pattern.compile("URI=\"([^\"]+)\"").matcher(line);
+				if (gMatch.find() && uMatch.find()) {
+					String groupId = gMatch.group(1);
+					String absAudioUri = resolveRelativeUrl(masterUrl, uMatch.group(1));
+					String fixedLine = line.replace("URI=\"" + uMatch.group(1) + "\"", "URI=\"" + absAudioUri + "\"");
+					if (!audioGroupLines.containsKey(groupId)) {
+						audioGroupLines.put(groupId, fixedLine);
+					}
+				}
+			}
+		}
+
+		// 2. Parse video variants, preferring H.264 (avc1) over AV1 (av01) for hardware decoder compatibility
+		Map<String, String[]> chosenByRes = new LinkedHashMap<>(); // resLabel -> [streamInfLine, absVarUrl, audioGroup, isAvc1]
+		for (int i = 0; i < rawLines.length; i++) {
+			String line = rawLines[i].trim();
+			if (!line.startsWith("#EXT-X-STREAM-INF:")) continue;
+			String nextUrl = "";
+			for (int j = i + 1; j < rawLines.length; j++) {
+				String cand = rawLines[j].trim();
+				if (cand.isEmpty()) continue;
+				if (cand.startsWith("#")) break;
+				nextUrl = cand;
+				i = j;
+				break;
+			}
+			if (nextUrl.isEmpty()) continue;
+
+			String absVarUrl = resolveRelativeUrl(masterUrl, nextUrl);
+			String resLabel = "";
+			Matcher nameM = Pattern.compile("NAME=\"([^\"]+)\"").matcher(line);
+			if (nameM.find()) {
+				resLabel = normalizeResolutionToP(nameM.group(1));
+			} else {
+				Matcher resM = Pattern.compile("RESOLUTION=\\d+x(\\d+)").matcher(line);
+				if (resM.find()) resLabel = normalizeResolutionToP(resM.group(1) + "p");
+				else resLabel = guessLabel(absVarUrl, chosenByRes.size());
+			}
+
+			String codecs = "";
+			Matcher codM = Pattern.compile("CODECS=\"([^\"]+)\"").matcher(line);
+			if (codM.find()) codecs = codM.group(1).toLowerCase(Locale.US);
+			boolean isAvc1 = codecs.contains("avc1") || (!codecs.contains("av01") && !codecs.contains("hev1") && !codecs.contains("hvc1"));
+
+			String audioGroup = "";
+			Matcher audM = Pattern.compile("AUDIO=\"([^\"]+)\"").matcher(line);
+			if (audM.find()) audioGroup = audM.group(1);
+
+			String[] existing = chosenByRes.get(resLabel);
+			if (existing == null || (!"1".equals(existing[3]) && isAvc1)) {
+				chosenByRes.put(resLabel, new String[]{line, absVarUrl, audioGroup, isAvc1 ? "1" : "0"});
+			}
+		}
+
+		// 3. Emit playable URL per resolution (local mini-master preserving split AUDIO+VIDEO, or direct muxed URL)
+		for (Map.Entry<String, String[]> en : chosenByRes.entrySet()) {
+			String resLabel = en.getKey();
+			String[] info = en.getValue();
+			String streamInf = info[0];
+			String varUrl = info[1];
+			String audioGroup = info[2];
+			String audioLine = (!audioGroup.isEmpty()) ? audioGroupLines.get(audioGroup) : null;
+
+			if (audioLine != null && !audioLine.isEmpty()) {
+				String localManifest = writeLocalDmManifest(vidId, resLabel, audioLine, streamInf, varUrl);
+				if (!localManifest.isEmpty()) {
+					addUniqueQuality(names, urls, resLabel, localManifest);
+				}
+			} else {
+				addUniqueQuality(names, urls, resLabel, varUrl);
+			}
+		}
+	}
+
+	private static String writeLocalDmManifest(
+		String vidId,
+		String resLabel,
+		String audioMediaLine,
+		String streamInfLine,
+		String variantUrl
+	) {
+		java.io.File baseDir = appCacheDir;
+		if (baseDir == null) return "";
+		try {
+			java.io.File dir = new java.io.File(baseDir, "dm_hls");
+			if (!dir.exists()) dir.mkdirs();
+			String safeId = vidId.replaceAll("[^a-zA-Z0-9_-]", "");
+			String safeRes = resLabel.replaceAll("[^a-zA-Z0-9]", "");
+			String activePrefix = "dm_" + safeId + "_";
+			java.io.File[] existing = dir.listFiles();
+			if (existing != null && existing.length > 40) {
+				long cutoff = System.currentTimeMillis() - (10L * 60L * 1000L);
+				for (java.io.File f : existing) {
+					if (!f.getName().startsWith(activePrefix) && f.lastModified() < cutoff) {
+						try { f.delete(); } catch (Exception ignored) {}
+					}
+				}
+			}
+			java.io.File outFile = new java.io.File(dir, activePrefix + safeRes + ".m3u8");
+			StringBuilder sb = new StringBuilder();
+			sb.append("#EXTM3U\n");
+			sb.append("#EXT-X-VERSION:6\n");
+			sb.append(audioMediaLine).append("\n");
+			sb.append(streamInfLine).append("\n");
+			sb.append(variantUrl).append("\n");
+			java.io.FileOutputStream fos = new java.io.FileOutputStream(outFile);
+			try {
+				fos.write(sb.toString().getBytes("UTF-8"));
+				fos.flush();
+			} finally {
+				fos.close();
+			}
+			return "file://" + outFile.getAbsolutePath();
+		} catch (Exception e) {
+			return "";
+		}
 	}
 
 	private static String getRefererForType(String type, String url) {
@@ -756,8 +1064,14 @@ public class StreamExtractorHelper {
 	}
 
 	private static HttpFetchResult fetchHttp(String targetUrl, String referer, boolean saveCookies) throws Exception {
-		String currentUrl = targetUrl;
 		Map<String, String> jar = new LinkedHashMap<>();
+		HttpFetchResult res = fetchHttpWithJar(targetUrl, referer, jar);
+		return new HttpFetchResult(res.body, saveCookies ? res.cookie : "");
+	}
+
+	private static HttpFetchResult fetchHttpWithJar(String targetUrl, String referer, Map<String, String> jar) throws Exception {
+		String currentUrl = targetUrl;
+		if (jar == null) jar = new LinkedHashMap<>();
 
 		for (int redirectCount = 0; redirectCount < 6; redirectCount++) {
 			URL url = new URL(currentUrl);
@@ -769,7 +1083,13 @@ public class StreamExtractorHelper {
 				conn.setInstanceFollowRedirects(false);
 				conn.setRequestProperty("User-Agent", UA);
 				conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,application/json,*/*;q=0.8");
-				if (referer != null && !referer.isEmpty()) conn.setRequestProperty("Referer", referer);
+				if (referer != null && !referer.isEmpty()) {
+					conn.setRequestProperty("Referer", referer);
+					try {
+						URL r = new URL(referer);
+						conn.setRequestProperty("Origin", r.getProtocol() + "://" + r.getHost());
+					} catch (Exception ignored) {}
+				}
 				if (!jar.isEmpty()) conn.setRequestProperty("Cookie", joinCookies(jar));
 
 				int code = conn.getResponseCode();
@@ -785,12 +1105,12 @@ public class StreamExtractorHelper {
 
 				String body = "";
 				if (code >= 200 && code < 300) body = readAll(conn.getInputStream());
-				return new HttpFetchResult(body, saveCookies ? joinCookies(jar) : "");
+				return new HttpFetchResult(body, joinCookies(jar));
 			} finally {
 				conn.disconnect();
 			}
 		}
-		return new HttpFetchResult("", saveCookies ? joinCookies(jar) : "");
+		return new HttpFetchResult("", joinCookies(jar));
 	}
 
 	private static void collectCookies(HttpURLConnection conn, Map<String, String> jar) {

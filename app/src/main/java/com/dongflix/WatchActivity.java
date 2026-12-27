@@ -1135,7 +1135,7 @@ public class WatchActivity extends AppCompatActivity {
 		String activeSrv = (currentEpisodeServerNames != null && selectedServerIndex >= 0 && selectedServerIndex < currentEpisodeServerNames.size())
 			? currentEpisodeServerNames.get(selectedServerIndex).toLowerCase(Locale.US)
 			: "";
-		boolean isDfServer = activeSrv.isEmpty() || activeSrv.contains("df server") || activeSrv.contains("ok") || activeSrv.contains("odnoklassniki");
+		boolean isDfServer = activeSrv.isEmpty() || activeSrv.contains("df server") || activeSrv.contains("ok") || activeSrv.contains("odnoklassniki") || activeSrv.contains("daily");
 		String savedDefQual = getSharedPreferences(ThemeAccentHelper.PREFS_NAME, MODE_PRIVATE)
 			.getString(ThemeAccentHelper.KEY_DEFAULT_QUALITY, "Otomatis");
 
@@ -1204,14 +1204,11 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	private String buildWebEmbedUrl(String target) {
+		if (target == null) return "";
 		String low = target.toLowerCase(Locale.US);
-		if (low.contains("dailymotion") || low.contains("dai.ly")) {
-			Uri u = Uri.parse(target);
-			String id = u.getQueryParameter("id");
-			if (id == null || id.trim().isEmpty()) id = u.getQueryParameter("video");
-			if (id != null && !id.trim().isEmpty()) {
-				return "https://geo.dailymotion.com/player/xid0t.html?video=" + Uri.encode(id.trim());
-			}
+		String dmId = StreamExtractorHelper.extractDailymotionId(target);
+		if (!dmId.isEmpty() && (low.contains("dailymotion") || low.contains("dai.ly") || StreamExtractorHelper.isExtractableServer("daily", target))) {
+			return "https://geo.dailymotion.com/player/xid0t.html?video=" + Uri.encode(dmId);
 		}
 		return target;
 	}
@@ -1244,12 +1241,16 @@ public class WatchActivity extends AppCompatActivity {
 			isDf = false;
 		} else if (currentEpisodeServerNames != null && selectedServerIndex >= 0 && selectedServerIndex < currentEpisodeServerNames.size()) {
 			String srv = currentEpisodeServerNames.get(selectedServerIndex);
+			String srvUrl = (currentEpisodeServerUrls != null && selectedServerIndex < currentEpisodeServerUrls.size())
+				? currentEpisodeServerUrls.get(selectedServerIndex)
+				: "";
 			String disp = formatServerDisplayName(srv);
-			isDf = disp != null && disp.trim().toUpperCase(Locale.US).startsWith("DF");
+			String dispUp = disp != null ? disp.trim().toUpperCase(Locale.US) : "";
+			isDf = dispUp.startsWith("DF") || dispUp.contains("DAILY") || StreamExtractorHelper.isExtractableServer(srv, srvUrl);
 		} else if (textActionServer != null) {
 			String disp = textActionServer.getText().toString().trim().toUpperCase(Locale.US);
 			if (!disp.isEmpty() && !disp.equals("SERVER")) {
-				isDf = disp.startsWith("DF");
+				isDf = disp.startsWith("DF") || disp.contains("DAILY");
 			}
 		}
 		boolean showProgress = isDf && hasVideoRenderedOnce && !isLoadingNow && !controlsShown;
@@ -8214,8 +8215,7 @@ public class WatchActivity extends AppCompatActivity {
 
 					stopHiddenSniffer();
 					stopActivePlayerFast();
-					String disp = formatServerDisplayName(chosenName).trim().toUpperCase(Locale.US);
-					if (!disp.startsWith("DF")) {
+					if (!StreamExtractorHelper.isExtractableServer(chosenName, chosenUrl)) {
 						showSnifferPlayerInLayout(buildWebEmbedUrl(chosenUrl));
 					} else {
 						if (playerTextureView != null) playerTextureView.setVisibility(View.VISIBLE);
@@ -9268,6 +9268,8 @@ public class WatchActivity extends AppCompatActivity {
 
 						String sName = sObj.optString("name", "Server " + (i + 1));
 						String sLink = sObj.optString("link");
+						if (sLink.isEmpty()) sLink = sObj.optString("id");
+						if (sLink.isEmpty()) sLink = sObj.optString("url");
 						if (!sLink.isEmpty()) {
 							currentEpisodeServerNames.add(sName);
 							currentEpisodeServerUrls.add(sLink);
@@ -9545,7 +9547,8 @@ public class WatchActivity extends AppCompatActivity {
 
 					if (cleanUrl.contains("ok.ru") || cleanUrl.contains("odnoklassniki") || cleanUrl.contains("okcdn")) {
 						headers.put("Referer", "https://ok.ru/");
-					} else if (cleanUrl.contains("dailymotion") || cleanUrl.contains("dmcdn")) {
+					} else if (cleanUrl.contains("dailymotion") || cleanUrl.contains("dmcdn") || cleanUrl.contains("/dm_hls/")
+						|| (currentStreamReferer != null && currentStreamReferer.contains("dailymotion"))) {
 						headers.put("Referer", "https://geo.dailymotion.com/");
 						headers.put("Origin", "https://geo.dailymotion.com");
 						if (dmSessionCookie != null && !dmSessionCookie.isEmpty()) {
@@ -9563,7 +9566,7 @@ public class WatchActivity extends AppCompatActivity {
 					mpInstance.setAudioStreamType(AudioManager.STREAM_MUSIC);
 					if (cleanUrl.startsWith("/") || cleanUrl.startsWith("file://")) {
 						String filePath = cleanUrl.startsWith("file://") ? cleanUrl.substring(7) : cleanUrl;
-						mpInstance.setDataSource(WatchActivity.this, Uri.fromFile(new java.io.File(filePath)));
+						mpInstance.setDataSource(WatchActivity.this, Uri.fromFile(new java.io.File(filePath)), headers);
 					} else {
 						mpInstance.setDataSource(WatchActivity.this, Uri.parse(cleanUrl), headers);
 					}
@@ -11408,6 +11411,8 @@ public class WatchActivity extends AppCompatActivity {
 				JSONObject sObj = (itemObj instanceof HashMap) ? new JSONObject((HashMap<?, ?>) itemObj) : sArray.getJSONObject(i);
 				String sName = sObj.optString("name", "");
 				String sLink = sObj.optString("link", "");
+				if (sLink.isEmpty()) sLink = sObj.optString("id", "");
+				if (sLink.isEmpty()) sLink = sObj.optString("url", "");
 				if (sLink.isEmpty()) continue;
 				if (chosenLink.isEmpty()) {
 					chosenName = sName;
@@ -11432,6 +11437,7 @@ public class WatchActivity extends AppCompatActivity {
 
 	public void extractStream(final String server, final String targetUrl, final int seekOnReadyMs) {
 		if (targetUrl == null || targetUrl.trim().isEmpty()) return;
+		StreamExtractorHelper.init(this);
 
 		final int reqToken = ++extractionRequestToken;
 		lastExtractTarget = targetUrl != null ? targetUrl : "";

@@ -10,6 +10,7 @@ public class DongflixApp extends Application {
 	@Override
 	public void onCreate() {
 		super.onCreate();
+		StreamExtractorHelper.init(this);
 		FeedVideoCache.clearCache(this);
 		try {
 			com.google.firebase.database.FirebaseDatabase db = com.google.firebase.database.FirebaseDatabase

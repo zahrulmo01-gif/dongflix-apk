@@ -210,8 +210,13 @@ public class DongflixExoPlayer {
 				httpFactory.setDefaultRequestProperties(pendingHeaders);
 			}
 			DefaultDataSource.Factory dataSourceFactory = new DefaultDataSource.Factory(appContext, httpFactory);
+			MediaItem.Builder itemBuilder = new MediaItem.Builder().setUri(pendingUri);
+			String uriLower = pendingUri.toString().toLowerCase(java.util.Locale.US);
+			if (uriLower.contains(".m3u8")) {
+				itemBuilder.setMimeType(com.google.android.exoplayer2.util.MimeTypes.APPLICATION_M3U8);
+			}
 			MediaSource mediaSource = new DefaultMediaSourceFactory(dataSourceFactory)
-				.createMediaSource(MediaItem.fromUri(pendingUri));
+				.createMediaSource(itemBuilder.build());
 
 			if (currentSurface != null && currentSurface.isValid()) {
 				exoPlayer.setVideoSurface(currentSurface);
