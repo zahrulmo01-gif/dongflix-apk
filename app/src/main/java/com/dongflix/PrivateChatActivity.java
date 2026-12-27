@@ -1793,6 +1793,9 @@ public class PrivateChatActivity extends AppCompatActivity {
 					}
 					if ("poll".equals(msgType) && pollBox != null) {
 						bubbleCol.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (8 * d));
+						LinearLayout.LayoutParams pLp = (LinearLayout.LayoutParams) pollBox.getLayoutParams();
+						pLp.width = (int) (245 * d);
+						pollBox.setLayoutParams(pLp);
 						shareCard.setVisibility(View.GONE);
 						tvMsg.setVisibility(View.GONE);
 						pollBox.setVisibility(View.VISIBLE);
@@ -1800,6 +1803,10 @@ public class PrivateChatActivity extends AppCompatActivity {
 					} else if (rawMsg.startsWith(TelegramReportHelper.REPORT_CARD_PREFIX) && pollBox != null) {
 						bubbleCol.setBackground(null);
 						bubbleCol.setPadding(0, (int) (2 * d), 0, (int) (2 * d));
+						int cardW = Math.min((int) (286 * d), getResources().getDisplayMetrics().widthPixels - (int) (72 * d));
+						LinearLayout.LayoutParams pLp = (LinearLayout.LayoutParams) pollBox.getLayoutParams();
+						pLp.width = cardW;
+						pollBox.setLayoutParams(pLp);
 						shareCard.setVisibility(View.GONE);
 						shareCard.setOnClickListener(null);
 						tvMsg.setVisibility(View.GONE);
@@ -3145,7 +3152,9 @@ public class PrivateChatActivity extends AppCompatActivity {
 					if ("slug".equalsIgnoreCase(key) && !"-".equals(val)) {
 						slugVal = val;
 					}
-					if (!"url".equalsIgnoreCase(key)) {
+					String keyLow = key.toLowerCase(Locale.US);
+					boolean isReporterEmail = keyLow.contains("email") || "pelapor".equals(keyLow);
+					if (!"url".equalsIgnoreCase(key) && !isReporterEmail) {
 						fields.add(new String[]{key, val});
 					}
 					continue;
@@ -3173,10 +3182,11 @@ public class PrivateChatActivity extends AppCompatActivity {
 			chipLabel = "EPISODE";
 		}
 
-		int cardW = Math.min((int) (282 * d), getResources().getDisplayMetrics().widthPixels - (int) (72 * d));
 		LinearLayout card = new LinearLayout(this);
 		card.setOrientation(LinearLayout.VERTICAL);
-		LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(cardW, ViewGroup.LayoutParams.WRAP_CONTENT);
+		LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
 		card.setLayoutParams(cardLp);
 		GradientDrawable cardBg = new GradientDrawable();
 		cardBg.setColor(Color.parseColor("#141824"));
@@ -3219,7 +3229,11 @@ public class PrivateChatActivity extends AppCompatActivity {
 		tvTitle.setTextColor(Color.parseColor("#F8FAFC"));
 		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
 		tvTitle.setTypeface(FontHelper.getBold(this));
-		tvTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		tvTitle.setMaxLines(1);
+		tvTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+		LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+		titleLp.rightMargin = (int) (8 * d);
+		tvTitle.setLayoutParams(titleLp);
 		hdr.addView(tvTitle);
 
 		TextView tvChip = new TextView(this);
