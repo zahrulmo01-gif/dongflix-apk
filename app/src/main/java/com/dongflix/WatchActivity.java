@@ -9330,12 +9330,198 @@ public class WatchActivity extends AppCompatActivity {
 		if (iframeFsBtn != null) iframeFsBtn.setVisibility(View.GONE);
 		if (hiddenSnifferWebView != null) {
 			try {
+				hiddenSnifferWebView.removeJavascriptInterface("DfDmBridge");
 				hiddenSnifferWebView.stopLoading();
 				hiddenSnifferWebView.setVisibility(View.GONE);
 				hiddenSnifferWebView.setAlpha(0f);
 				hiddenSnifferWebView.loadUrl("about:blank");
 			} catch (Exception ignored) {}
 		}
+	}
+
+	private void extractDailymotionViaWebView(
+		final String vidId,
+		final String rawTargetUrl,
+		final String fallbackEmbed,
+		final int seekOnReadyMs,
+		final int reqToken
+	) {
+		runOnUiThread(new Runnable() {
+			@Override
+			public void run() {
+				if (reqToken != extractionRequestToken || isFinishing() || isDestroyed()) return;
+				try {
+					stopHiddenSniffer();
+					isSnifferActive = true;
+					final String webFallback = (rawTargetUrl != null && rawTargetUrl.toLowerCase(Locale.US).contains("dongflix-dailymotion"))
+						? rawTargetUrl.trim()
+						: fallbackEmbed;
+					activeSnifferEmbedUrl = webFallback != null ? webFallback : "";
+					setCenterLoadingVisible(true);
+
+					if (hiddenSnifferWebView == null && layoutPlayer != null) {
+						hiddenSnifferWebView = new WebView(WatchActivity.this);
+						FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(1, 1);
+						hiddenSnifferWebView.setLayoutParams(lp);
+						hiddenSnifferWebView.setAlpha(0f);
+						hiddenSnifferWebView.setVisibility(View.INVISIBLE);
+						layoutPlayer.addView(hiddenSnifferWebView, 0);
+					}
+					if (hiddenSnifferWebView == null) {
+						showSnifferPlayerInLayout(activeSnifferEmbedUrl);
+						return;
+					}
+
+					hiddenSnifferWebView.setLayoutParams(new FrameLayout.LayoutParams(1, 1));
+					hiddenSnifferWebView.setAlpha(0f);
+					hiddenSnifferWebView.setVisibility(View.INVISIBLE);
+
+					WebSettings ws = hiddenSnifferWebView.getSettings();
+					ws.setJavaScriptEnabled(true);
+					ws.setDomStorageEnabled(true);
+					ws.setLoadsImagesAutomatically(false);
+					ws.setBlockNetworkImage(true);
+					ws.setUserAgentString(WebSettings.getDefaultUserAgent(WatchActivity.this));
+
+					try {
+						android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+						cm.setAcceptCookie(true);
+						if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+							cm.setAcceptThirdPartyCookies(hiddenSnifferWebView, true);
+						}
+					} catch (Exception ignored) {}
+
+					final String safeId = vidId.replaceAll("[^a-zA-Z0-9_-]", "");
+					final String extractorUrl = "https://geo.dailymotion.com/__df_dm_extract.html";
+					final String html = "<!doctype html><html><head><meta charset='utf-8'></head><body><script>"
+						+ "(async function(){"
+						+ "try{"
+						+ "var id='" + safeId + "';"
+						+ "var u1='https://www.dailymotion.com/player/metadata/video/'+encodeURIComponent(id)+'?embedder=https%3A%2F%2Fgeo.dailymotion.com%2F&app=com.dailymotion.neon&client_type=website';"
+						+ "var r1=await fetch(u1,{credentials:'include'});"
+						+ "var meta=r1.ok?await r1.json():null;"
+						+ "if(!meta||!meta.qualities){"
+						+ "var r1b=await fetch('https://www.dailymotion.com/player/metadata/video/'+encodeURIComponent(id),{credentials:'include'});"
+						+ "if(r1b.ok)meta=await r1b.json();"
+						+ "}"
+						+ "if(!meta){DfDmBridge.onError('meta_empty');return;}"
+						+ "if(meta.error&&!meta.qualities){DfDmBridge.onError('dm_err_'+(meta.error.code||meta.error.status_code||'deleted'));return;}"
+						+ "var mUrl='';"
+						+ "var autoArr=meta.qualities&&meta.qualities.auto;"
+						+ "if(autoArr&&autoArr.length){for(var i=0;i<autoArr.length;i++){if(autoArr[i]&&autoArr[i].url){mUrl=autoArr[i].url;break;}}}"
+						+ "if(!mUrl){DfDmBridge.onError('no_master');return;}"
+						+ "var r2=await fetch(mUrl,{credentials:'include'});"
+						+ "if(!r2.ok){DfDmBridge.onError('master_'+r2.status);return;}"
+						+ "var txt=await r2.text();"
+						+ "if(!txt||txt.indexOf('#EXTM3U')===-1){DfDmBridge.onError('bad_m3u8');return;}"
+						+ "DfDmBridge.onMaster(mUrl,txt);"
+						+ "}catch(e){DfDmBridge.onError(String(e));}"
+						+ "})();"
+						+ "</script></body></html>";
+
+					hiddenSnifferWebView.removeJavascriptInterface("DfDmBridge");
+					hiddenSnifferWebView.addJavascriptInterface(new Object() {
+						@android.webkit.JavascriptInterface
+						public void onMaster(final String masterUrl, final String m3u8Text) {
+							runOnUiThread(new Runnable() {
+								@Override
+								public void run() {
+									if (reqToken != extractionRequestToken || !isSnifferActive || isFinishing() || isDestroyed()) return;
+									String dmCookie = "";
+									try {
+										String c = android.webkit.CookieManager.getInstance().getCookie("https://www.dailymotion.com");
+										if (c != null) dmCookie = c;
+									} catch (Exception ignored) {}
+									ArrayList<String> builtNames = new ArrayList<>();
+									ArrayList<String> builtUrls = new ArrayList<>();
+									boolean ok = StreamExtractorHelper.buildDailymotionStreamsFromMaster(
+										safeId, rawTargetUrl, masterUrl, m3u8Text, dmCookie, builtNames, builtUrls
+									);
+									stopHiddenSniffer();
+									if (ok && !builtUrls.isEmpty()) {
+										currentStreamReferer = "https://geo.dailymotion.com/";
+										if (!dmCookie.isEmpty()) dmSessionCookie = dmCookie;
+										qualityNames.clear();
+										qualityUrls.clear();
+										qualityNames.addAll(builtNames);
+										qualityUrls.addAll(builtUrls);
+										chooseInitialQualityAndPlay(seekOnReadyMs, reqToken);
+									} else {
+										showSnifferPlayerInLayout(activeSnifferEmbedUrl.isEmpty() ? webFallback : activeSnifferEmbedUrl);
+									}
+								}
+							});
+						}
+
+						@android.webkit.JavascriptInterface
+						public void onError(final String reason) {
+							runOnUiThread(new Runnable() {
+								@Override
+								public void run() {
+									if (reqToken != extractionRequestToken || !isSnifferActive || isFinishing() || isDestroyed()) return;
+									String fb = activeSnifferEmbedUrl.isEmpty() ? webFallback : activeSnifferEmbedUrl;
+									stopHiddenSniffer();
+									if (reason != null && (reason.contains("DM002") || reason.contains("410"))) {
+										setCenterLoadingVisible(false);
+										DongflixToast.show(WatchActivity.this, "Video Dailymotion sudah tidak tersedia");
+									} else if (fb != null && !fb.isEmpty()) {
+										showSnifferPlayerInLayout(fb);
+									} else {
+										setCenterLoadingVisible(false);
+									}
+								}
+							});
+						}
+					}, "DfDmBridge");
+
+					hiddenSnifferWebView.setWebChromeClient(new WebChromeClient());
+					hiddenSnifferWebView.setWebViewClient(new WebViewClient() {
+						@Override
+						public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+							if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && request != null && request.getUrl() != null) {
+								if (extractorUrl.equals(request.getUrl().toString())) {
+									try {
+										Map<String, String> rh = new HashMap<>();
+										rh.put("Cache-Control", "no-store");
+										return new WebResourceResponse(
+											"text/html",
+											"UTF-8",
+											200,
+											"OK",
+											rh,
+											new java.io.ByteArrayInputStream(html.getBytes("UTF-8"))
+										);
+									} catch (Exception ignored) {}
+								}
+							}
+							return super.shouldInterceptRequest(view, request);
+						}
+					});
+
+					if (playerHandler != null) {
+						snifferTimeoutRunnable = new Runnable() {
+							@Override
+							public void run() {
+								if (reqToken == extractionRequestToken && isSnifferActive && !isFinishing() && !isDestroyed()) {
+									String fb = activeSnifferEmbedUrl.isEmpty() ? webFallback : activeSnifferEmbedUrl;
+									stopHiddenSniffer();
+									if (fb != null && !fb.isEmpty()) {
+										showSnifferPlayerInLayout(fb);
+									} else {
+										setCenterLoadingVisible(false);
+									}
+								}
+							}
+						};
+						playerHandler.postDelayed(snifferTimeoutRunnable, 8000L);
+					}
+
+					hiddenSnifferWebView.loadUrl(extractorUrl);
+				} catch (Exception e) {
+					showSnifferPlayerInLayout(fallbackEmbed);
+				}
+			}
+		});
 	}
 
 	private void sniffStreamForPlayer(final String embedUrl, final int seekOnReadyMs, final int reqToken) {
@@ -11474,6 +11660,15 @@ public class WatchActivity extends AppCompatActivity {
 			public void onNeedSniffer(String snifferUrl, String referer) {
 				if (reqToken != extractionRequestToken || isFinishing() || isDestroyed()) return;
 				currentStreamReferer = referer != null ? referer : "";
+				if (StreamExtractorHelper.isDailymotionTarget(server, targetUrl)
+					|| (snifferUrl != null && snifferUrl.toLowerCase(Locale.US).contains("dailymotion"))) {
+					String dmId = StreamExtractorHelper.extractDailymotionId(targetUrl);
+					if (dmId.isEmpty()) dmId = StreamExtractorHelper.extractDailymotionId(snifferUrl);
+					if (!dmId.isEmpty()) {
+						extractDailymotionViaWebView(dmId, targetUrl, buildWebEmbedUrl(snifferUrl), seekOnReadyMs, reqToken);
+						return;
+					}
+				}
 				String dispSrv = formatServerDisplayName(server).trim().toUpperCase(Locale.US);
 				if (!dispSrv.startsWith("DF")) {
 					showSnifferPlayerInLayout(buildWebEmbedUrl(snifferUrl));

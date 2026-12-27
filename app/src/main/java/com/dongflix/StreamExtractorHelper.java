@@ -115,6 +115,13 @@ public class StreamExtractorHelper {
 		return clean;
 	}
 
+	public static boolean isDailymotionTarget(String server, String targetUrl) {
+		if (targetUrl == null || targetUrl.trim().isEmpty()) return false;
+		String srvKey = server != null ? server.trim().toLowerCase(Locale.US) : "";
+		String norm = normalizeTargetUrl(server, targetUrl).toLowerCase(Locale.US);
+		return "daily".equals(detectServer(srvKey, norm));
+	}
+
 	public static boolean isExtractableServer(String server, String targetUrl) {
 		if (targetUrl == null || targetUrl.trim().isEmpty()) return false;
 		String srvKey = server != null ? server.trim().toLowerCase(Locale.US) : "";
@@ -446,6 +453,85 @@ public class StreamExtractorHelper {
 	// DAILYMOTION (METADATA JSON + SESSION COOKIES + SPLIT AUDIO/VIDEO HLS)
 	// =====================================================================
 
+	private static volatile okhttp3.OkHttpClient dmOkHttpClient;
+
+	private static okhttp3.OkHttpClient getDmOkHttpClient() {
+		if (dmOkHttpClient == null) {
+			dmOkHttpClient = new okhttp3.OkHttpClient.Builder()
+				.connectTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+				.readTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+				.followRedirects(true)
+				.followSslRedirects(true)
+				.build();
+		}
+		return dmOkHttpClient;
+	}
+
+	private static String fetchDmOkHttp(String urlStr, String referer, Map<String, String> cookieJar) {
+		okhttp3.Response resp = null;
+		try {
+			okhttp3.Request.Builder rb = new okhttp3.Request.Builder()
+				.url(urlStr)
+				.header("User-Agent", UA)
+				.header("Accept", "*/*")
+				.header("Accept-Language", "en-US,en;q=0.9")
+				.header("Priority", "u=1, i")
+				.header("Sec-Fetch-Dest", "empty")
+				.header("Sec-Fetch-Mode", "cors")
+				.header("Sec-Fetch-Site", "same-site");
+			if (referer != null && !referer.isEmpty()) {
+				rb.header("Referer", referer);
+				URL r = new URL(referer);
+				rb.header("Origin", r.getProtocol() + "://" + r.getHost());
+			}
+			if (cookieJar != null && !cookieJar.isEmpty()) {
+				rb.header("Cookie", joinCookies(cookieJar));
+			}
+			resp = getDmOkHttpClient().newCall(rb.build()).execute();
+			if (cookieJar != null) {
+				for (String sc : resp.headers("Set-Cookie")) {
+					String main = sc.split(";")[0];
+					int eq = main.indexOf('=');
+					if (eq > 0) cookieJar.put(main.substring(0, eq).trim(), main.substring(eq + 1).trim());
+				}
+			}
+			if (!resp.isSuccessful() || resp.body() == null) return "";
+			return resp.body().string();
+		} catch (Throwable ignored) {
+			return "";
+		} finally {
+			if (resp != null) {
+				try { resp.close(); } catch (Throwable ignored) {}
+			}
+		}
+	}
+
+	public static boolean buildDailymotionStreamsFromMaster(
+		String vidId,
+		String cacheTargetUrl,
+		String masterUrl,
+		String m3u8Content,
+		String cookieHeader,
+		ArrayList<String> outNames,
+		ArrayList<String> outUrls
+	) {
+		if (vidId == null || vidId.trim().isEmpty() || m3u8Content == null || !m3u8Content.contains("#EXTM3U")) {
+			return false;
+		}
+		outNames.clear();
+		outUrls.clear();
+		parseDailymotionMasterHls(vidId.trim(), masterUrl != null ? masterUrl : "", m3u8Content, outNames, outUrls);
+		sortQualities(outNames, outUrls);
+		if (outUrls.isEmpty()) return false;
+		String cookie = cookieHeader != null ? cookieHeader : "";
+		CachedExtraction entry = new CachedExtraction(outNames, outUrls, "https://geo.dailymotion.com/", cookie);
+		if (cacheTargetUrl != null && !cacheTargetUrl.trim().isEmpty()) {
+			EXTRACTION_CACHE.put(normalizeTargetUrl("daily", cacheTargetUrl), entry);
+		}
+		EXTRACTION_CACHE.put("https://www.dailymotion.com/video/" + vidId.trim(), entry);
+		return true;
+	}
+
 	private static void extractDailymotion(String finalTargetUrl, final Handler mainHandler, final ExtractionCallback callback) {
 		final String vidId = extractDailymotionId(finalTargetUrl);
 		final String fallbackEmbed = buildEmbedUrlForNonOk("daily", finalTargetUrl);
@@ -455,21 +541,17 @@ public class StreamExtractorHelper {
 		}
 
 		Map<String, String> cookieJar = new LinkedHashMap<>();
-		String metaBody = "";
-		try {
-			String metaUrl = "https://www.dailymotion.com/player/metadata/video/" + Uri.encode(vidId)
-				+ "?embedder=https%3A%2F%2Fgeo.dailymotion.com%2F&app=com.dailymotion.neon&client_type=website";
-			metaBody = fetchHttpWithJar(metaUrl, "https://geo.dailymotion.com/", cookieJar).body;
-		} catch (Exception ignored) {}
+		String metaUrl = "https://www.dailymotion.com/player/metadata/video/" + Uri.encode(vidId)
+			+ "?embedder=https%3A%2F%2Fgeo.dailymotion.com%2F&app=com.dailymotion.neon&client_type=website";
+		String metaBody = fetchDmOkHttp(metaUrl, "https://geo.dailymotion.com/", cookieJar);
 
-		if (metaBody == null || metaBody.trim().isEmpty() || !metaBody.contains("qualities")) {
-			try {
-				String plainMetaUrl = "https://www.dailymotion.com/player/metadata/video/" + Uri.encode(vidId);
-				metaBody = fetchHttpWithJar(plainMetaUrl, "https://geo.dailymotion.com/", cookieJar).body;
-			} catch (Exception ignored) {}
+		if (metaBody.isEmpty() || !metaBody.contains("qualities")) {
+			String plainMetaUrl = "https://www.dailymotion.com/player/metadata/video/" + Uri.encode(vidId);
+			String plainBody = fetchDmOkHttp(plainMetaUrl, "https://geo.dailymotion.com/", cookieJar);
+			if (!plainBody.isEmpty()) metaBody = plainBody;
 		}
 
-		if (metaBody == null || metaBody.trim().isEmpty()) {
+		if (metaBody.isEmpty()) {
 			postSniffer(mainHandler, callback, fallbackEmbed, "https://geo.dailymotion.com/");
 			return;
 		}
@@ -502,13 +584,11 @@ public class StreamExtractorHelper {
 
 		// Fetch master HLS playlist with session cookies (required by cdndirector.dailymotion.com)
 		if (!masterHlsUrl.isEmpty()) {
-			try {
-				String masterM3u8 = fetchHttpWithJar(masterHlsUrl, "https://geo.dailymotion.com/", cookieJar).body;
-				cookieHeader = joinCookies(cookieJar);
-				if (masterM3u8 != null && masterM3u8.contains("#EXTM3U")) {
-					parseDailymotionMasterHls(vidId, masterHlsUrl, masterM3u8, names, urls);
-				}
-			} catch (Exception ignored) {}
+			String masterM3u8 = fetchDmOkHttp(masterHlsUrl, "https://geo.dailymotion.com/", cookieJar);
+			cookieHeader = joinCookies(cookieJar);
+			if (masterM3u8 != null && masterM3u8.contains("#EXTM3U")) {
+				parseDailymotionMasterHls(vidId, masterHlsUrl, masterM3u8, names, urls);
+			}
 		}
 
 		// Fill any missing direct qualities from metadata JSON as fallback
@@ -533,11 +613,9 @@ public class StreamExtractorHelper {
 			} catch (Exception ignored) {}
 		}
 
-		if (urls.isEmpty() && !masterHlsUrl.isEmpty()) {
-			addUniqueQuality(names, urls, "Auto", masterHlsUrl);
-		}
-
-		if (!urls.isEmpty()) {
+		// Cloudflare degrades non-browser TLS clients to 403 or single 380p stream:
+		// escalate to WatchActivity's real Chrome WebView extractor whenever < 2 qualities were obtained.
+		if (urls.size() >= 2) {
 			postSuccess(mainHandler, callback, names, urls, "https://geo.dailymotion.com/", cookieHeader);
 		} else {
 			postSniffer(mainHandler, callback, fallbackEmbed, "https://geo.dailymotion.com/");
