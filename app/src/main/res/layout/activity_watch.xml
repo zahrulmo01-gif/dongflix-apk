@@ -431,7 +431,7 @@
 					<SeekBar
 						android:id="@+id/playerSeekBar"
 						android:layout_width="match_parent"
-						android:layout_height="22dp"
+						android:layout_height="28dp"
 						android:paddingLeft="8dp"
 						android:paddingRight="8dp"
 						android:maxHeight="4dp"

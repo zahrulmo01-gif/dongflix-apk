@@ -5756,6 +5756,49 @@ public class WatchActivity extends AppCompatActivity {
 		bindEpisodeRecyclerForSelectedSeason(true);
 	}
 
+	private int findNextChronologicalEpisodeIndex() {
+		if (episodeList == null || episodeList.size() <= 1) return -1;
+		if (currentEpisodeIndex < 0 || currentEpisodeIndex >= episodeList.size()) return -1;
+
+		HashMap<String, Object> curItem = episodeList.get(currentEpisodeIndex);
+		int curSeason = getSeasonSortOrder(extractRawSeasonLabel(curItem));
+		double curNum = extractEpisodeSortNumber(curItem, currentEpisodeIndex + 1);
+
+		int[] candidates = new int[]{currentEpisodeIndex - 1, currentEpisodeIndex + 1};
+		for (int cand : candidates) {
+			if (cand < 0 || cand >= episodeList.size()) continue;
+			HashMap<String, Object> candItem = episodeList.get(cand);
+			int candSeason = getSeasonSortOrder(extractRawSeasonLabel(candItem));
+			double candNum = extractEpisodeSortNumber(candItem, cand + 1);
+			if (candSeason > curSeason || (candSeason == curSeason && candNum > curNum)) {
+				return cand;
+			}
+		}
+		return -1;
+	}
+
+	private void updateFullscreenPlayerTitle() {
+		if (textPlayerTitle == null || isOfflineLocalPlayback()) return;
+		String baseTitle = !detailTitle.isEmpty()
+			? detailTitle.trim()
+			: (textJudul != null ? textJudul.getText().toString().trim() : "");
+		if (baseTitle.isEmpty()) return;
+		String epChip = "";
+		if (episodeList != null && currentEpisodeIndex >= 0 && currentEpisodeIndex < episodeList.size()) {
+			epChip = formatCleanEpisodeChip(episodeList.get(currentEpisodeIndex), currentEpisodeIndex + 1);
+		}
+		if (epChip.isEmpty()) {
+			textPlayerTitle.setText(baseTitle);
+		} else {
+			String low = epChip.toLowerCase(Locale.US);
+			if (low.startsWith("ep") || low.startsWith("ova") || low.startsWith("movie") || low.startsWith("sp")) {
+				textPlayerTitle.setText(baseTitle + " " + epChip);
+			} else {
+				textPlayerTitle.setText(baseTitle + " Ep " + epChip);
+			}
+		}
+	}
+
 	private void ensureSeasonTabsBarView() {
 		if (seasonTabsScroll != null || recyclerEpisode == null) return;
 		if (!(recyclerEpisode.getParent() instanceof LinearLayout)) return;
@@ -9246,6 +9289,7 @@ public class WatchActivity extends AppCompatActivity {
 				}
 				updateDividerProgressBarVisibility();
 				syncSeasonTabForCurrentEpisode();
+				updateFullscreenPlayerTitle();
 				saveWatchHistoryToFirebase(savedSeekPosition, 0, true);
 			}
 		});
@@ -9670,7 +9714,7 @@ public class WatchActivity extends AppCompatActivity {
 							waitingForPlaybackStart = false;
 							setCenterLoadingVisible(false);
 							if (isAutoSkipNextEnabled() && !isOfflineLocalPlayback() && episodeList != null && !episodeList.isEmpty()) {
-								int nextIdx = isNewestFirst ? (currentEpisodeIndex - 1) : (currentEpisodeIndex + 1);
+								int nextIdx = findNextChronologicalEpisodeIndex();
 								if (nextIdx >= 0 && nextIdx < episodeList.size()) {
 									DongflixToast.show(WatchActivity.this, "Memutar episode berikutnya...");
 									playEpisodeByIndex(nextIdx, 0);
@@ -10112,8 +10156,8 @@ public class WatchActivity extends AppCompatActivity {
 				layoutPlayer.setLayoutParams(lp);
 			}
 
-			if (textPlayerTitle != null && textJudul != null) {
-				textPlayerTitle.setText(textJudul.getText().toString());
+			if (textPlayerTitle != null) {
+				updateFullscreenPlayerTitle();
 				textPlayerTitle.setTextSize(16f);
 				textPlayerTitle.setVisibility(View.VISIBLE);
 			}
@@ -10538,12 +10582,19 @@ public class WatchActivity extends AppCompatActivity {
 			final int normalThumbSize = (int) (12 * density);
 			final int activeThumbSize = (int) (16 * density);
 
-			final GradientDrawable customThumb = new GradientDrawable();
-			customThumb.setShape(GradientDrawable.OVAL);
-			customThumb.setColor(0xFF3B82F6);
-			customThumb.setSize(normalThumbSize, normalThumbSize);
+			final GradientDrawable normalThumb = new GradientDrawable();
+			normalThumb.setShape(GradientDrawable.OVAL);
+			normalThumb.setColor(0xFF3B82F6);
+			normalThumb.setSize(normalThumbSize, normalThumbSize);
+			normalThumb.setBounds(0, 0, normalThumbSize, normalThumbSize);
 
-			playerSeekBar.setThumb(customThumb);
+			final GradientDrawable activeThumb = new GradientDrawable();
+			activeThumb.setShape(GradientDrawable.OVAL);
+			activeThumb.setColor(0xFF3B82F6);
+			activeThumb.setSize(activeThumbSize, activeThumbSize);
+			activeThumb.setBounds(0, 0, activeThumbSize, activeThumbSize);
+
+			playerSeekBar.setThumb(normalThumb);
 			playerSeekBar.setThumbOffset(normalThumbSize / 2);
 
 			playerSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -10563,8 +10614,7 @@ public class WatchActivity extends AppCompatActivity {
 				@Override
 				public void onStartTrackingTouch(SeekBar seekBar) {
 					isUserTrackingSeekBar[0] = true;
-					customThumb.setSize(activeThumbSize, activeThumbSize);
-					seekBar.setThumb(customThumb);
+					seekBar.setThumb(activeThumb);
 					seekBar.setThumbOffset(activeThumbSize / 2);
 
 					if (playerHandler != null && hideControlsRunnable != null) {
@@ -10590,8 +10640,7 @@ public class WatchActivity extends AppCompatActivity {
 						lastKnownPositionMs = seekBar.getProgress();
 						saveWatchHistoryToFirebase(seekBar.getProgress(), mediaPlayer.getDuration(), true);
 					}
-					customThumb.setSize(normalThumbSize, normalThumbSize);
-					seekBar.setThumb(customThumb);
+					seekBar.setThumb(normalThumb);
 					seekBar.setThumbOffset(normalThumbSize / 2);
 
 					isUserTrackingSeekBar[0] = false;
