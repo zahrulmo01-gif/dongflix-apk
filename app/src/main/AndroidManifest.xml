@@ -25,7 +25,14 @@
             android:name=".SplashActivity"
             android:exported="true"
             android:screenOrientation="portrait"
-            android:theme="@style/Theme.Dongflix" />
+            android:theme="@style/Theme.Dongflix">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="dongflix" />
+            </intent-filter>
+        </activity>
 
         <activity-alias
             android:name=".AppIconDefault"

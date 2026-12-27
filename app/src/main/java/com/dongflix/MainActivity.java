@@ -748,6 +748,18 @@ public class MainActivity extends AppCompatActivity {
 
 	private void handleExternalFeedIntent(Intent intent) {
 		if (intent == null) return;
+		String deepLinkStr = intent.getStringExtra("deep_link_uri");
+		if ((deepLinkStr == null || deepLinkStr.trim().isEmpty())
+			&& intent.getData() != null
+			&& "dongflix".equalsIgnoreCase(intent.getData().getScheme())) {
+			deepLinkStr = intent.getData().toString();
+		}
+		if (deepLinkStr != null && !deepLinkStr.trim().isEmpty()) {
+			intent.removeExtra("deep_link_uri");
+			intent.setData(null);
+			handleDongflixDeepLink(Uri.parse(deepLinkStr.trim()));
+			return;
+		}
 		String fPostId = intent.getStringExtra("open_fliix_post_id");
 		String sEmail = intent.getStringExtra("open_story_email");
 		if (fPostId != null && !fPostId.trim().isEmpty()) {
@@ -760,6 +772,72 @@ public class MainActivity extends AppCompatActivity {
 			intent.removeExtra("open_story_email");
 			selectNavTabByIndex(4, false);
 			tryOpenPendingStoryEmail();
+		}
+	}
+
+	private void handleDongflixDeepLink(Uri uri) {
+		if (uri == null) return;
+		String host = uri.getHost() != null ? uri.getHost().trim().toLowerCase(Locale.US) : "";
+		java.util.List<String> segs = uri.getPathSegments();
+		String route = host;
+		String firstArg = (segs != null && !segs.isEmpty()) ? segs.get(0) : "";
+
+		if (route.isEmpty() || "open".equals(route) || "app".equals(route)) {
+			route = firstArg != null ? firstArg.trim().toLowerCase(Locale.US) : "";
+			firstArg = (segs != null && segs.size() > 1) ? segs.get(1) : "";
+		}
+
+		if (route.isEmpty() || "home".equals(route) || "beranda".equals(route)) {
+			selectNavTabByIndex(0, false);
+		} else if ("jelajahi".equals(route) || "explore".equals(route)) {
+			selectNavTabByIndex(1, false);
+		} else if ("pustaka".equals(route) || "favorit".equals(route) || "favorite".equals(route)) {
+			selectNavTabByIndex(2, false);
+		} else if ("profil".equals(route) || "profile".equals(route) || "akun".equals(route)) {
+			if (firstArg != null && !firstArg.trim().isEmpty()) {
+				ProfileActivity.open(MainActivity.this, firstArg.trim(), "", "", "");
+			} else {
+				selectNavTabByIndex(3, false);
+			}
+		} else if ("fliix".equals(route) || "feed".equals(route)) {
+			selectNavTabByIndex(4, false);
+		} else if ("search".equals(route) || "cari".equals(route)) {
+			selectNavTabByIndex(5, false);
+		} else if ("watch".equals(route) || "share".equals(route) || "donghua".equals(route)) {
+			String slug = uri.getQueryParameter("slug");
+			if (slug == null || slug.trim().isEmpty()) slug = firstArg;
+			if (slug != null && !slug.trim().isEmpty()) {
+				String cleanSlug = slug.trim();
+				StreamExtractorHelper.prefetchForSlug(cleanSlug);
+				Intent watchIntent = new Intent(MainActivity.this, WatchActivity.class);
+				watchIntent.putExtra("slug", cleanSlug);
+				watchIntent.setData(uri);
+				startActivity(watchIntent);
+			} else {
+				selectNavTabByIndex(0, false);
+			}
+		} else if ("katalog".equals(route) || "catalog".equals(route)) {
+			String filter = uri.getQueryParameter("filter");
+			if (filter == null || filter.trim().isEmpty()) filter = firstArg;
+			Intent catIntent = new Intent(MainActivity.this, CatalogActivity.class);
+			catIntent.putExtra("section_title", "Katalog Donghua");
+			catIntent.putExtra("filter_type", (filter != null && !filter.trim().isEmpty()) ? filter.trim() : "all");
+			startActivity(catIntent);
+		} else if ("chat".equals(route) || "livechat".equals(route)) {
+			startActivity(new Intent(MainActivity.this, ChatActivity.class));
+		} else if ("donasi".equals(route) || "donation".equals(route)) {
+			FirebaseUser fu = FirebaseAuth.getInstance().getCurrentUser();
+			if (fu == null) {
+				DongflixToast.show(MainActivity.this, "Silakan masuk akun terlebih dahulu untuk berdonasi");
+				return;
+			}
+			String email = fu.getEmail() != null ? fu.getEmail() : currentUserEmail;
+			String uKey = (currentUserKey != null && !currentUserKey.isEmpty())
+				? currentUserKey
+				: (!email.isEmpty() ? email.toLowerCase(Locale.US).trim().replace(".", ",") : fu.getUid());
+			DonationActivity.open(MainActivity.this, uKey, currentDisplayName, email);
+		} else {
+			selectNavTabByIndex(0, false);
 		}
 	}
 

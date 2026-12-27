@@ -30,6 +30,21 @@ public class SplashActivity extends AppCompatActivity {
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
+
+		android.net.Uri incomingDeepLink = getIntent() != null ? getIntent().getData() : null;
+		if (incomingDeepLink != null && "dongflix".equalsIgnoreCase(incomingDeepLink.getScheme())) {
+			FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+			Intent next = new Intent(SplashActivity.this, user != null ? MainActivity.class : LoginActivity.class);
+			next.putExtra("deep_link_uri", incomingDeepLink.toString());
+			next.setData(incomingDeepLink);
+			if (user != null) {
+				next.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+			}
+			startActivity(next);
+			finish();
+			return;
+		}
+
 		setContentView(R.layout.activity_splash);
 
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
