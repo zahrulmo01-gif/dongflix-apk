@@ -1396,6 +1396,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 					} else {
 						String previewTxt = it[2];
 						if (previewTxt.startsWith("[FLIIX_SHARE:")) previewTxt = "Membagikan video Fliix";
+						else if (previewTxt.startsWith(TelegramReportHelper.REPORT_CARD_PREFIX)) previewTxt = TelegramReportHelper.getReportPreview(previewTxt);
 						t2.setText(previewTxt);
 						t2.setTextColor(Color.parseColor("#94A3B8"));
 					}
@@ -1796,6 +1797,14 @@ public class PrivateChatActivity extends AppCompatActivity {
 						tvMsg.setVisibility(View.GONE);
 						pollBox.setVisibility(View.VISIBLE);
 						bindPollIntoBox(pollBox, m, d, accent);
+					} else if (rawMsg.startsWith(TelegramReportHelper.REPORT_CARD_PREFIX) && pollBox != null) {
+						bubbleCol.setBackground(null);
+						bubbleCol.setPadding(0, (int) (2 * d), 0, (int) (2 * d));
+						shareCard.setVisibility(View.GONE);
+						shareCard.setOnClickListener(null);
+						tvMsg.setVisibility(View.GONE);
+						pollBox.setVisibility(View.VISIBLE);
+						bindReportCardIntoBox(pollBox, rawMsg, d);
 					} else if (rawMsg.isEmpty() && storyRef.startsWith("http")) {
 						// Sticker or Announcement photo: render without empty text bubble
 						final boolean isAnnPhoto = "image".equals(msgType)
@@ -3107,6 +3116,210 @@ public class PrivateChatActivity extends AppCompatActivity {
 
 	private void openPrivateStickerPicker() {
 		toggleStickerPanel();
+	}
+
+	private void bindReportCardIntoBox(LinearLayout box, final String rawMsg, float d) {
+		box.removeAllViews();
+		String body = rawMsg.startsWith(TelegramReportHelper.REPORT_CARD_PREFIX)
+			? rawMsg.substring(TelegramReportHelper.REPORT_CARD_PREFIX.length()).trim()
+			: rawMsg.trim();
+
+		String title = "Laporan Baru";
+		String slugVal = "";
+		final StringBuilder extraLines = new StringBuilder();
+		ArrayList<String[]> fields = new ArrayList<>();
+
+		String[] lines = body.split("\\r?\\n");
+		for (String rawLine : lines) {
+			String line = rawLine.trim();
+			if (line.isEmpty()) continue;
+			int colon = line.indexOf(':');
+			if (colon <= 0 && "Laporan Baru".equals(title)) {
+				title = TelegramReportHelper.prettifyReportTitle(line);
+				continue;
+			}
+			if (colon > 0 && !line.startsWith("http://") && !line.startsWith("https://")) {
+				String key = line.substring(0, colon).trim();
+				String val = line.substring(colon + 1).trim();
+				if (key.length() <= 24 && !val.isEmpty()) {
+					if ("slug".equalsIgnoreCase(key) && !"-".equals(val)) {
+						slugVal = val;
+					}
+					if (!"url".equalsIgnoreCase(key)) {
+						fields.add(new String[]{key, val});
+					}
+					continue;
+				}
+			}
+			if (extraLines.length() > 0) extraLines.append("\n");
+			extraLines.append(line);
+		}
+
+		String titleLow = title.toLowerCase(Locale.US);
+		int accentColor = Color.parseColor("#F59E0B");
+		int chipBgColor = Color.parseColor("#2A2212");
+		String chipLabel = "LAPORAN";
+		if (titleLow.contains("error") || titleLow.contains("crash")) {
+			accentColor = Color.parseColor("#EF4444");
+			chipBgColor = Color.parseColor("#2D1519");
+			chipLabel = "ERROR";
+		} else if (titleLow.contains("donasi")) {
+			accentColor = Color.parseColor("#10B981");
+			chipBgColor = Color.parseColor("#102920");
+			chipLabel = "DONASI";
+		} else if (titleLow.contains("episode")) {
+			accentColor = Color.parseColor("#38BDF8");
+			chipBgColor = Color.parseColor("#122433");
+			chipLabel = "EPISODE";
+		}
+
+		int cardW = Math.min((int) (282 * d), getResources().getDisplayMetrics().widthPixels - (int) (72 * d));
+		LinearLayout card = new LinearLayout(this);
+		card.setOrientation(LinearLayout.VERTICAL);
+		LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(cardW, ViewGroup.LayoutParams.WRAP_CONTENT);
+		card.setLayoutParams(cardLp);
+		GradientDrawable cardBg = new GradientDrawable();
+		cardBg.setColor(Color.parseColor("#141824"));
+		cardBg.setCornerRadius(16 * d);
+		cardBg.setStroke(Math.max(1, Math.round(1 * d)), Color.parseColor("#24FFFFFF"));
+		card.setBackground(cardBg);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			card.setClipToOutline(true);
+		}
+
+		// Colored top accent bar
+		View topStripe = new View(this);
+		topStripe.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(3, Math.round(3.5f * d))));
+		topStripe.setBackgroundColor(accentColor);
+		card.addView(topStripe);
+
+		LinearLayout inner = new LinearLayout(this);
+		inner.setOrientation(LinearLayout.VERTICAL);
+		inner.setPadding((int) (14 * d), (int) (12 * d), (int) (14 * d), (int) (12 * d));
+		card.addView(inner);
+
+		// Header row: title + category badge
+		LinearLayout hdr = new LinearLayout(this);
+		hdr.setOrientation(LinearLayout.HORIZONTAL);
+		hdr.setGravity(Gravity.CENTER_VERTICAL);
+		inner.addView(hdr);
+
+		View iconDot = new View(this);
+		LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams((int) (9 * d), (int) (9 * d));
+		dotLp.rightMargin = (int) (8 * d);
+		iconDot.setLayoutParams(dotLp);
+		GradientDrawable dotBg = new GradientDrawable();
+		dotBg.setShape(GradientDrawable.OVAL);
+		dotBg.setColor(accentColor);
+		iconDot.setBackground(dotBg);
+		hdr.addView(iconDot);
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText(title);
+		tvTitle.setTextColor(Color.parseColor("#F8FAFC"));
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+		tvTitle.setTypeface(FontHelper.getBold(this));
+		tvTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		hdr.addView(tvTitle);
+
+		TextView tvChip = new TextView(this);
+		tvChip.setText(chipLabel);
+		tvChip.setTextColor(accentColor);
+		tvChip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
+		tvChip.setTypeface(FontHelper.getBold(this));
+		tvChip.setPadding((int) (8 * d), (int) (3 * d), (int) (8 * d), (int) (3 * d));
+		GradientDrawable chipBg = new GradientDrawable();
+		chipBg.setColor(chipBgColor);
+		chipBg.setCornerRadius(99 * d);
+		tvChip.setBackground(chipBg);
+		hdr.addView(tvChip);
+
+		// Divider
+		View div = new View(this);
+		LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Math.round(1 * d)));
+		divLp.topMargin = (int) (10 * d);
+		divLp.bottomMargin = (int) (8 * d);
+		div.setLayoutParams(divLp);
+		div.setBackgroundColor(Color.parseColor("#1AFFFFFF"));
+		inner.addView(div);
+
+		// Key-value rows
+		for (int i = 0; i < fields.size(); i++) {
+			String[] kv = fields.get(i);
+			LinearLayout row = new LinearLayout(this);
+			row.setOrientation(LinearLayout.HORIZONTAL);
+			row.setGravity(Gravity.TOP);
+			LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			if (i > 0) rLp.topMargin = (int) (6 * d);
+			row.setLayoutParams(rLp);
+
+			TextView tvK = new TextView(this);
+			tvK.setText(kv[0]);
+			tvK.setTextColor(Color.parseColor("#94A3B8"));
+			tvK.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+			tvK.setTypeface(FontHelper.getRegular(this));
+			LinearLayout.LayoutParams kLp = new LinearLayout.LayoutParams((int) (88 * d), ViewGroup.LayoutParams.WRAP_CONTENT);
+			kLp.rightMargin = (int) (8 * d);
+			tvK.setLayoutParams(kLp);
+
+			TextView tvV = new TextView(this);
+			tvV.setText(kv[1]);
+			tvV.setTextColor(Color.parseColor("#F1F5F9"));
+			tvV.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+			tvV.setTypeface(FontHelper.getMedium(this));
+			tvV.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+			row.addView(tvK);
+			row.addView(tvV);
+			inner.addView(row);
+		}
+
+		if (extraLines.length() > 0) {
+			TextView tvExtra = new TextView(this);
+			String extraStr = extraLines.toString();
+			if (extraStr.length() > 360) extraStr = extraStr.substring(0, 360) + "...";
+			tvExtra.setText(extraStr);
+			tvExtra.setTextColor(Color.parseColor("#CBD5E1"));
+			tvExtra.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+			tvExtra.setTypeface(FontHelper.getRegular(this));
+			LinearLayout.LayoutParams exLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			exLp.topMargin = (int) (8 * d);
+			tvExtra.setLayoutParams(exLp);
+			tvExtra.setPadding((int) (10 * d), (int) (8 * d), (int) (10 * d), (int) (8 * d));
+			GradientDrawable exBg = new GradientDrawable();
+			exBg.setColor(Color.parseColor("#0D111A"));
+			exBg.setCornerRadius(10 * d);
+			tvExtra.setBackground(exBg);
+			inner.addView(tvExtra);
+		}
+
+		// Quick action button for episode reports
+		if (!slugVal.isEmpty()) {
+			final String targetSlug = slugVal;
+			TextView btnOpen = new TextView(this);
+			btnOpen.setText("Buka Donghua");
+			btnOpen.setGravity(Gravity.CENTER);
+			btnOpen.setTextColor(Color.parseColor("#0B0C10"));
+			btnOpen.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+			btnOpen.setTypeface(FontHelper.getBold(this));
+			LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (36 * d));
+			bLp.topMargin = (int) (12 * d);
+			btnOpen.setLayoutParams(bLp);
+			GradientDrawable bBg = new GradientDrawable();
+			bBg.setColor(accentColor);
+			bBg.setCornerRadius(10 * d);
+			btnOpen.setBackground(bBg);
+			btnOpen.setOnClickListener(new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					Intent wi = new Intent(PrivateChatActivity.this, WatchActivity.class);
+					wi.putExtra("slug", targetSlug);
+					startActivity(wi);
+				}
+			});
+			inner.addView(btnOpen);
+		}
+
+		box.addView(card);
 	}
 
 	private String safeStr(HashMap<String, Object> m, String key, String fb) {

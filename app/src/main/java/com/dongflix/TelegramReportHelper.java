@@ -19,12 +19,76 @@ public class TelegramReportHelper {
 	private static final String FALLBACK_TOKEN = "9267448781:AAH2nBl4ajhCtTV1xg8_xi9-Qp05VU7kgVA";
 	private static final String FALLBACK_CHAT_ID = "1163053213";
 	private static final String PREF_NAME = "dongflix_tg_cfg";
+	public static final String ADMIN_EMAIL = "zahrulms01@gmail.com";
+	public static final String REPORT_CARD_PREFIX = "[REPORT_CARD]";
 
 	public interface ReportCallback {
 		void onResult(boolean success);
 	}
 
+	public static String getReportPreview(String rawMessage) {
+		if (rawMessage == null) return "Laporan baru";
+		String body = rawMessage.startsWith(REPORT_CARD_PREFIX)
+			? rawMessage.substring(REPORT_CARD_PREFIX.length()).trim()
+			: rawMessage.trim();
+		String title = "Laporan Baru";
+		String extra = "";
+		String[] lines = body.split("\\r?\\n");
+		for (String rawLine : lines) {
+			String line = rawLine.trim();
+			if (line.isEmpty()) continue;
+			if (!line.contains(":") && "Laporan Baru".equals(title)) {
+				title = prettifyReportTitle(line);
+				continue;
+			}
+			int colon = line.indexOf(':');
+			if (colon > 0 && extra.isEmpty()) {
+				String key = line.substring(0, colon).trim().toLowerCase(java.util.Locale.US);
+				String val = line.substring(colon + 1).trim();
+				if (!val.isEmpty() && !"-".equals(val) && (key.equals("judul") || key.equals("alasan") || key.equals("pengirim") || key.equals("dilaporkan") || key.equals("nama") || key.equals("isi pesan"))) {
+					extra = val;
+				}
+			}
+		}
+		return extra.isEmpty() ? title : (title + " • " + extra);
+	}
+
+	public static String prettifyReportTitle(String rawTitle) {
+		if (rawTitle == null || rawTitle.trim().isEmpty()) return "Laporan Baru";
+		String low = rawTitle.trim().toLowerCase(java.util.Locale.US);
+		if (low.contains("episode")) return "Laporan Episode";
+		if (low.contains("komentar")) return "Laporan Komentar";
+		if (low.contains("pesan") || low.contains("chat")) return "Laporan Pesan";
+		if (low.contains("pengguna") || low.contains("user") || low.contains("profil")) return "Laporan Pengguna";
+		if (low.contains("donasi") || low.contains("donation")) return "Laporan Donasi";
+		if (low.contains("crash") || low.contains("error") || low.contains("log")) return "Laporan Error";
+		String cleaned = rawTitle.replace("DONGFLIX", "").trim();
+		return cleaned.isEmpty() ? "Laporan Baru" : cleaned;
+	}
+
+	private static void sendAdminReportCard(String rawText) {
+		try {
+			if (rawText == null || rawText.trim().isEmpty()) return;
+			String sender = "sistem@dongflix.app";
+			try {
+				com.google.firebase.auth.FirebaseUser fu = com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
+				if (fu != null && fu.getEmail() != null && !fu.getEmail().trim().isEmpty()) {
+					sender = fu.getEmail().trim().toLowerCase(java.util.Locale.US);
+				}
+			} catch (Throwable ignored) {}
+			String content = rawText.trim();
+			if (content.length() > 3000) {
+				content = content.substring(0, 3000) + "\n...(terpotong)";
+			}
+			String payload = REPORT_CARD_PREFIX + "\n" + content;
+			FeedStorageConfig.sendPrivateMessageToSupabase(sender, ADMIN_EMAIL, payload, "", null);
+		} catch (Throwable ignored) {}
+	}
+
 	public static void sendMessage(final Context ctx, final String text, final ReportCallback callback) {
+		// Mirror report into admin's private chat as a structured report card
+		sendAdminReportCard(text);
+
 		new Thread(new Runnable() {
 			@Override
 			public void run() {

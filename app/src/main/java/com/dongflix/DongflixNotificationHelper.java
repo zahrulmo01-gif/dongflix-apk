@@ -148,6 +148,7 @@ public class DongflixNotificationHelper {
 									String ref = refObj != null ? refObj.toString().trim() : "";
 									if (body.isEmpty() && ref.startsWith("http")) body = "Mengirim stiker";
 									else if (body.startsWith("[FLIIX_SHARE:")) body = "Membagikan video Fliix";
+									else if (body.startsWith(TelegramReportHelper.REPORT_CARD_PREFIX)) body = TelegramReportHelper.getReportPreview(body);
 									else if (body.isEmpty()) body = "Pesan baru";
 									resolveSenderNameAndNotify(activity, s, body, id.hashCode());
 								}
