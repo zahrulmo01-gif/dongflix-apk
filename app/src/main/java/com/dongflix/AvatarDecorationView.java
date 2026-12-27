@@ -105,18 +105,31 @@ public class AvatarDecorationView extends FrameLayout {
 			tvInitial.setVisibility(View.GONE);
 
 			if (clean.startsWith("data:image")) {
+				ivAvatar.setTag(clean);
+				try {
+					Glide.with(getContext().getApplicationContext()).clear(ivAvatar);
+				} catch (Throwable ignored) {}
 				try {
 					String b64 = clean.substring(clean.indexOf(",") + 1);
 					byte[] raw = Base64.decode(b64, Base64.DEFAULT);
 					Bitmap bmp = BitmapFactory.decodeByteArray(raw, 0, raw.length);
 					if (bmp != null) {
 						ivAvatar.setImageBitmap(makeCircleBitmap(bmp, avatarSizePx));
+					} else {
+						ivAvatar.setImageResource(R.drawable.ic_profile);
 					}
-				} catch (Exception ignored) {}
+				} catch (Exception ignored) {
+					ivAvatar.setImageResource(R.drawable.ic_profile);
+				}
 			} else {
 				DongflixStickerPanelHelper.loadCircularAvatar(getContext(), clean, ivAvatar, R.drawable.ic_profile);
 			}
 		} else {
+			ivAvatar.setTag("");
+			try {
+				Glide.with(getContext().getApplicationContext()).clear(ivAvatar);
+			} catch (Throwable ignored) {}
+			ivAvatar.setImageDrawable(null);
 			ivAvatar.setVisibility(View.GONE);
 			tvInitial.setVisibility(View.VISIBLE);
 			tvInitial.setText(initial);
@@ -161,6 +174,9 @@ public class AvatarDecorationView extends FrameLayout {
 				.load(Uri.parse(gifFrameUrl.trim()))
 				.into(ivGifFrame);
 		} else {
+			try {
+				Glide.with(getContext().getApplicationContext()).clear(ivGifFrame);
+			} catch (Throwable ignored) {}
 			ivGifFrame.setVisibility(View.GONE);
 			ivGifFrame.setImageDrawable(null);
 		}

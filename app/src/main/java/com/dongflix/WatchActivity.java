@@ -396,7 +396,7 @@ public class WatchActivity extends AppCompatActivity {
 		if (low.contains("ok.ru") || low.contains("odnoklassniki") || low.equals("ok") || low.startsWith("ok ")) {
 			return "DF Server";
 		}
-		if (low.contains("dailymotion") || low.contains("daily motion") || low.equals("daily") || low.startsWith("daily ") || low.equals("df server 2")) {
+		if (low.equals("df server 2")) {
 			return "DF Server 2";
 		}
 		String cleaned = rawName.trim()
@@ -1038,7 +1038,8 @@ public class WatchActivity extends AppCompatActivity {
 		if (currentEpisodeServerNames == null || currentEpisodeServerUrls == null) return -1;
 		int count = Math.min(currentEpisodeServerNames.size(), currentEpisodeServerUrls.size());
 		for (int i = 0; i < count; i++) {
-			if (StreamExtractorHelper.isDailymotionTarget(currentEpisodeServerNames.get(i), currentEpisodeServerUrls.get(i))) {
+			String name = currentEpisodeServerNames.get(i);
+			if (name != null && "df server 2".equals(name.trim().toLowerCase(Locale.US))) {
 				return i;
 			}
 		}
@@ -1050,8 +1051,8 @@ public class WatchActivity extends AppCompatActivity {
 		int curIdx = (selectedServerIndex >= 0 && selectedServerIndex < currentEpisodeServerUrls.size()) ? selectedServerIndex : 0;
 		String curName = curIdx < currentEpisodeServerNames.size() ? currentEpisodeServerNames.get(curIdx) : "";
 		String curUrl = curIdx < currentEpisodeServerUrls.size() ? currentEpisodeServerUrls.get(curIdx) : "";
-		// Only auto-fallback from DF Server (OK.ru), never loop if already on DF Server 2
-		if (StreamExtractorHelper.isDailymotionTarget(curName, curUrl)) return false;
+		// Only auto-fallback from DF Server (OK.ru), never loop if already on DF Server 2 or manual Dailymotion
+		if ("df server 2".equals(curName.trim().toLowerCase(Locale.US)) || StreamExtractorHelper.isDailymotionTarget(curName, curUrl)) return false;
 		int dmIdx = findDfServer2Index();
 		if (dmIdx < 0 || dmIdx == curIdx) return false;
 
@@ -8262,7 +8263,8 @@ public class WatchActivity extends AppCompatActivity {
 
 					stopHiddenSniffer();
 					stopActivePlayerFast();
-					if (!StreamExtractorHelper.isExtractableServer(chosenName, chosenUrl)) {
+					String disp = formatServerDisplayName(chosenName).trim().toUpperCase(Locale.US);
+					if (!disp.startsWith("DF")) {
 						showSnifferPlayerInLayout(buildWebEmbedUrl(chosenUrl));
 					} else {
 						if (playerTextureView != null) playerTextureView.setVisibility(View.VISIBLE);
@@ -9331,8 +9333,15 @@ public class WatchActivity extends AppCompatActivity {
 							dfNames.add(sName);
 							dfUrls.add(sLink);
 						} else if (StreamExtractorHelper.isDailymotionTarget(sName, sLink)) {
-							df2Names.add(sName);
-							df2Urls.add(sLink);
+							if (!"df server 2".equals(lowName.trim())) {
+								df2Names.add("DF Server 2");
+								df2Urls.add(sLink);
+								otherNames.add(sName);
+								otherUrls.add(sLink);
+							} else {
+								df2Names.add(sName);
+								df2Urls.add(sLink);
+							}
 						} else {
 							otherNames.add(sName);
 							otherUrls.add(sLink);

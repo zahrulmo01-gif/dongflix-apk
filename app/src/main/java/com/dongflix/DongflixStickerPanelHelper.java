@@ -401,7 +401,21 @@ public class DongflixStickerPanelHelper {
 	// Shared circular avatar loader: plays animated GIF/WebP on API 28+ with oval clip, falls back safely to Glide circleCrop
 	public static void loadCircularAvatar(final Context ctx, final String url, final ImageView iv, final int placeholderRes) {
 		if (ctx == null || iv == null || url == null || url.trim().isEmpty()) return;
+		if (ctx instanceof Activity) {
+			Activity a = (Activity) ctx;
+			if (a.isFinishing() || a.isDestroyed()) return;
+		}
 		final String clean = url.trim();
+		final Object prevTag = iv.getTag();
+		final boolean urlChanged = (prevTag == null || !clean.equals(prevTag));
+		iv.setTag(clean);
+		if (urlChanged) {
+			try {
+				Glide.with(ctx.getApplicationContext()).clear(iv);
+			} catch (Throwable ignored) {}
+			if (placeholderRes != 0) iv.setImageResource(placeholderRes);
+			else iv.setImageDrawable(null);
+		}
 		final String lower = clean.toLowerCase(Locale.US);
 		final boolean isAnim = lower.contains(".webp") || lower.contains(".gif") || lower.contains("c_crop");
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && isAnim) {
@@ -419,10 +433,6 @@ public class DongflixStickerPanelHelper {
 		}
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
 			iv.setClipToOutline(false);
-		}
-		if (ctx instanceof Activity) {
-			Activity a = (Activity) ctx;
-			if (a.isFinishing() || a.isDestroyed()) return;
 		}
 		try {
 			com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable> req =
@@ -447,13 +457,16 @@ public class DongflixStickerPanelHelper {
 			if (a.isFinishing() || a.isDestroyed()) return;
 		}
 		final String clean = url.trim();
+		final Object prevTag = iv.getTag();
+		final boolean urlChanged = (prevTag == null || !clean.equals(prevTag));
+		iv.setTag(clean);
 		final String lower = clean.toLowerCase(Locale.US);
 		final boolean maybeAnim = lower.contains(".webp") || lower.contains(".gif") || lower.contains("stickers/") || lower.contains("c_crop");
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && maybeAnim) {
-			iv.setTag(clean);
-			// Set placeholder immediately while animated bytes download so avatars are never blank
-			if (placeholderRes != 0 && iv.getDrawable() == null) {
-				iv.setImageResource(placeholderRes);
+			if (urlChanged) {
+				try { Glide.with(ctx.getApplicationContext()).clear(iv); } catch (Throwable ignored) {}
+				if (placeholderRes != 0) iv.setImageResource(placeholderRes);
+				else iv.setImageDrawable(null);
 			}
 			Glide.with(ctx.getApplicationContext())
 				.asFile()
