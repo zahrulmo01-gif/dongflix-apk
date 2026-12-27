@@ -253,6 +253,11 @@ public class WatchActivity extends AppCompatActivity {
 
 	public int currentEpisodeIndex = 0;
 	public ArrayList<HashMap<String, Object>> episodeList = new ArrayList<>();
+	private android.widget.HorizontalScrollView seasonTabsScroll;
+	private LinearLayout seasonTabsRow;
+	private final ArrayList<String> seasonTabNames = new ArrayList<>();
+	private final ArrayList<ArrayList<Integer>> seasonGlobalIndices = new ArrayList<>();
+	private int selectedSeasonTabIndex = 0;
 
 	public ArrayList<String> currentEpisodeServerNames = new ArrayList<>();
 	public ArrayList<String> currentEpisodeServerUrls = new ArrayList<>();
@@ -5535,24 +5540,16 @@ public class WatchActivity extends AppCompatActivity {
 			eps.removeAll(Collections.singleton(null));
 		}
 		if (eps != null && !eps.isEmpty()) {
-			Collections.reverse(eps);
 			isNewestFirst = true;
 			if (textSortEpisodes != null) textSortEpisodes.setText("Terbaru");
 
-			if (recyclerEpisode != null) {
-				recyclerEpisode.setAdapter(new RecyclerEpisodeAdapter(eps));
-			}
 			episodeList = eps;
+			organizeEpisodesAndBuildSeasons(true);
 
 			if (isResumingFromMiniPlayer && mediaPlayer != null) {
 				DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
-				currentEpisodeIndex = mgr.activeEpisodeIndex;
-				if (recyclerEpisode != null) {
-					recyclerEpisode.scrollToPosition(currentEpisodeIndex);
-					if (recyclerEpisode.getAdapter() != null) {
-						recyclerEpisode.getAdapter().notifyDataSetChanged();
-					}
-				}
+				currentEpisodeIndex = Math.max(0, Math.min(episodeList.size() - 1, mgr.activeEpisodeIndex));
+				syncSeasonTabForCurrentEpisode();
 				updateEpisodeNavButtons();
 				refreshDownloadButtonForCurrentEpisode();
 				loadEpisodeTimingFromSupabase();
@@ -5564,6 +5561,294 @@ public class WatchActivity extends AppCompatActivity {
 			}
 		}
 		checkStopShimmerIfDone();
+	}
+
+	private String extractRawSeasonLabel(HashMap<String, Object> item) {
+		if (item == null) return "";
+		Object sObj = item.get("season");
+		if (sObj != null) {
+			String s = sObj.toString().trim();
+			if (!s.isEmpty() && !"null".equalsIgnoreCase(s)) {
+				if (s.matches("^\\d+$")) return "Season " + Integer.parseInt(s);
+				return s;
+			}
+		}
+		String epStr = item.get("episode") != null ? item.get("episode").toString().trim() : "";
+		String titleStr = item.get("title") != null ? item.get("title").toString().trim() : "";
+		String combined = !epStr.isEmpty() ? epStr : titleStr;
+		if (combined.isEmpty()) return "";
+
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)\\b(?:season|musim)\\s*(\\d{1,2})\\b").matcher(combined);
+		if (m.find()) return "Season " + Integer.parseInt(m.group(1));
+
+		m = java.util.regex.Pattern.compile("(?i)(?:^|\\b)S(\\d{1,2})(?=\\s*(?:E|Ep|Eps|Episode|[._-]|\\b))").matcher(combined);
+		if (m.find()) return "Season " + Integer.parseInt(m.group(1));
+
+		m = java.util.regex.Pattern.compile("(?i)\\bPart\\s*(\\d{1,2})\\b").matcher(combined);
+		if (m.find()) return "Part " + Integer.parseInt(m.group(1));
+
+		if (combined.matches("(?i).*\\b(ova)\\b.*")) return "OVA";
+		if (combined.matches("(?i).*\\b(movie|film)\\b.*")) return "Movie";
+		if (combined.matches("(?i).*\\b(special|sp)\\b.*") && !combined.matches("(?i).*\\bepisode\\s*\\d+.*")) return "Special";
+		return "";
+	}
+
+	private int getSeasonSortOrder(String seasonLabel) {
+		if (seasonLabel == null || seasonLabel.isEmpty()) return 1;
+		String low = seasonLabel.toLowerCase(Locale.US);
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)").matcher(low);
+		if (low.startsWith("season") && m.find()) return Integer.parseInt(m.group(1));
+		if (low.startsWith("part") && m.find()) return 100 + Integer.parseInt(m.group(1));
+		if (low.contains("ova")) return 500;
+		if (low.contains("special")) return 510;
+		if (low.contains("movie")) return 520;
+		return 600;
+	}
+
+	private double extractEpisodeSortNumber(HashMap<String, Object> item, int fallbackIdx) {
+		if (item == null) return fallbackIdx;
+		String raw = "";
+		if (item.get("episode") != null) raw = item.get("episode").toString().trim();
+		else if (item.get("title") != null) raw = item.get("title").toString().trim();
+		if (raw.isEmpty()) return fallbackIdx;
+
+		String stripped = raw
+			.replaceAll("(?i)\\b(?:season|musim|part)\\s*\\d{1,2}\\b", " ")
+			.replaceAll("(?i)(?:^|\\b)S\\d{1,2}(?=\\s*(?:E|Ep|Eps|Episode|[._-]|\\b))", " ")
+			.trim();
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+(?:\\.\\d+)?)").matcher(stripped);
+		if (m.find()) {
+			try { return Double.parseDouble(m.group(1)); } catch (Exception ignored) {}
+		}
+		return fallbackIdx;
+	}
+
+	private String formatCleanEpisodeChip(HashMap<String, Object> item, int fallbackNum) {
+		if (item == null) return String.valueOf(fallbackNum);
+		String raw = "";
+		if (item.get("episode") != null) raw = item.get("episode").toString().trim();
+		else if (item.get("title") != null) raw = item.get("title").toString().trim();
+		if (raw.isEmpty()) return String.valueOf(fallbackNum);
+
+		String cleaned = raw
+			.replaceAll("(?i)\\b(?:season|musim|part)\\s*\\d{1,2}\\b", "")
+			.replaceAll("(?i)(?:^|\\b)S\\d{1,2}(?=\\s*(?:E|Ep|Eps|Episode|[._-]|\\b))", "")
+			.replaceAll("(?i)\\b(?:episodes?|eps?)\\b\\.?", "")
+			.replaceAll("(?i)^\\s*E(?=\\d)", "")
+			.replaceAll("^[\\s._:-]+|[\\s._:-]+$", "")
+			.replaceAll("\\s+", " ")
+			.trim();
+		if (cleaned.isEmpty()) {
+			java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+(?:\\.\\d+)?)").matcher(raw);
+			if (m.find()) return m.group(1);
+			return String.valueOf(fallbackNum);
+		}
+		if (cleaned.equalsIgnoreCase("special")) return "SP";
+		return cleaned;
+	}
+
+	private void organizeEpisodesAndBuildSeasons(boolean sortByOrder) {
+		if (episodeList == null || episodeList.isEmpty()) return;
+
+		if (sortByOrder) {
+			final HashMap<HashMap<String, Object>, Integer> origIdxMap = new HashMap<>();
+			final HashMap<HashMap<String, Object>, Integer> seasonOrderMap = new HashMap<>();
+			final HashMap<HashMap<String, Object>, Double> epNumMap = new HashMap<>();
+
+			boolean anyExplicitSeason = false;
+			for (int i = 0; i < episodeList.size(); i++) {
+				HashMap<String, Object> it = episodeList.get(i);
+				origIdxMap.put(it, i);
+				String sl = extractRawSeasonLabel(it);
+				if (!sl.isEmpty()) anyExplicitSeason = true;
+			}
+			for (int i = 0; i < episodeList.size(); i++) {
+				HashMap<String, Object> it = episodeList.get(i);
+				String sl = extractRawSeasonLabel(it);
+				if (sl.isEmpty() && anyExplicitSeason) sl = "Season 1";
+				seasonOrderMap.put(it, getSeasonSortOrder(sl));
+				epNumMap.put(it, extractEpisodeSortNumber(it, i + 1));
+			}
+
+			Collections.sort(episodeList, new Comparator<HashMap<String, Object>>() {
+				@Override
+				public int compare(HashMap<String, Object> a, HashMap<String, Object> b) {
+					int sa = seasonOrderMap.get(a) != null ? seasonOrderMap.get(a) : 1;
+					int sb = seasonOrderMap.get(b) != null ? seasonOrderMap.get(b) : 1;
+					if (sa != sb) return Integer.compare(sa, sb);
+					double ea = epNumMap.get(a) != null ? epNumMap.get(a) : 0;
+					double eb = epNumMap.get(b) != null ? epNumMap.get(b) : 0;
+					if (Double.compare(ea, eb) != 0) return Double.compare(ea, eb);
+					int oa = origIdxMap.get(a) != null ? origIdxMap.get(a) : 0;
+					int ob = origIdxMap.get(b) != null ? origIdxMap.get(b) : 0;
+					return Integer.compare(oa, ob);
+				}
+			});
+			if (isNewestFirst) {
+				Collections.reverse(episodeList);
+			}
+		}
+
+		rebuildSeasonGroupsAndTabs(true);
+	}
+
+	private void rebuildSeasonGroupsAndTabs(boolean autoSelectCurrent) {
+		seasonTabNames.clear();
+		seasonGlobalIndices.clear();
+		if (episodeList == null || episodeList.isEmpty()) return;
+
+		boolean anyExplicitSeason = false;
+		for (int i = 0; i < episodeList.size(); i++) {
+			if (!extractRawSeasonLabel(episodeList.get(i)).isEmpty()) {
+				anyExplicitSeason = true;
+				break;
+			}
+		}
+
+		java.util.LinkedHashMap<String, ArrayList<Integer>> grouped = new java.util.LinkedHashMap<>();
+		for (int i = 0; i < episodeList.size(); i++) {
+			String sl = extractRawSeasonLabel(episodeList.get(i));
+			if (sl.isEmpty()) sl = anyExplicitSeason ? "Season 1" : "Semua";
+			ArrayList<Integer> bucket = grouped.get(sl);
+			if (bucket == null) {
+				bucket = new ArrayList<>();
+				grouped.put(sl, bucket);
+			}
+			bucket.add(i);
+		}
+
+		ArrayList<String> orderedKeys = new ArrayList<>(grouped.keySet());
+		Collections.sort(orderedKeys, new Comparator<String>() {
+			@Override
+			public int compare(String a, String b) {
+				return Integer.compare(getSeasonSortOrder(a), getSeasonSortOrder(b));
+			}
+		});
+		for (String k : orderedKeys) {
+			seasonTabNames.add(k);
+			seasonGlobalIndices.add(grouped.get(k));
+		}
+
+		if (autoSelectCurrent) {
+			selectedSeasonTabIndex = findSeasonTabIndexForGlobal(currentEpisodeIndex);
+		} else if (selectedSeasonTabIndex < 0 || selectedSeasonTabIndex >= seasonTabNames.size()) {
+			selectedSeasonTabIndex = 0;
+		}
+
+		renderSeasonTabsBar();
+		bindEpisodeRecyclerForSelectedSeason(false);
+	}
+
+	private int findSeasonTabIndexForGlobal(int globalIdx) {
+		for (int s = 0; s < seasonGlobalIndices.size(); s++) {
+			if (seasonGlobalIndices.get(s).contains(globalIdx)) return s;
+		}
+		return 0;
+	}
+
+	private void syncSeasonTabForCurrentEpisode() {
+		if (seasonGlobalIndices.isEmpty()) return;
+		int targetTab = findSeasonTabIndexForGlobal(currentEpisodeIndex);
+		if (targetTab != selectedSeasonTabIndex) {
+			selectedSeasonTabIndex = targetTab;
+			renderSeasonTabsBar();
+		}
+		bindEpisodeRecyclerForSelectedSeason(true);
+	}
+
+	private void ensureSeasonTabsBarView() {
+		if (seasonTabsScroll != null || recyclerEpisode == null) return;
+		if (!(recyclerEpisode.getParent() instanceof LinearLayout)) return;
+		LinearLayout parent = (LinearLayout) recyclerEpisode.getParent();
+		float d = getResources().getDisplayMetrics().density;
+
+		seasonTabsScroll = new android.widget.HorizontalScrollView(this);
+		seasonTabsScroll.setHorizontalScrollBarEnabled(false);
+		seasonTabsScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+		LinearLayout.LayoutParams scLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		scLp.topMargin = (int) (10 * d);
+		seasonTabsScroll.setLayoutParams(scLp);
+		seasonTabsScroll.setVisibility(View.GONE);
+
+		seasonTabsRow = new LinearLayout(this);
+		seasonTabsRow.setOrientation(LinearLayout.HORIZONTAL);
+		seasonTabsRow.setGravity(Gravity.CENTER_VERTICAL);
+		seasonTabsScroll.addView(seasonTabsRow);
+
+		int idx = parent.indexOfChild(recyclerEpisode);
+		if (idx >= 0) parent.addView(seasonTabsScroll, idx);
+		else parent.addView(seasonTabsScroll);
+	}
+
+	private void renderSeasonTabsBar() {
+		ensureSeasonTabsBarView();
+		if (seasonTabsScroll == null || seasonTabsRow == null) return;
+		if (seasonTabNames.size() <= 1) {
+			seasonTabsScroll.setVisibility(View.GONE);
+			return;
+		}
+
+		seasonTabsScroll.setVisibility(View.VISIBLE);
+		seasonTabsRow.removeAllViews();
+		float d = getResources().getDisplayMetrics().density;
+
+		for (int i = 0; i < seasonTabNames.size(); i++) {
+			final int tabIdx = i;
+			boolean isSel = (i == selectedSeasonTabIndex);
+			TextView tab = new TextView(this);
+			tab.setText(seasonTabNames.get(i));
+			tab.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+			tab.setTypeface(getOutfitTypeface(), isSel ? Typeface.BOLD : Typeface.NORMAL);
+			tab.setTextColor(isSel ? Color.parseColor("#0B0C10") : Color.parseColor("#CBD5E1"));
+			tab.setPadding((int) (14 * d), (int) (7 * d), (int) (14 * d), (int) (7 * d));
+
+			GradientDrawable bg;
+			if (isSel) {
+				bg = new GradientDrawable(
+					GradientDrawable.Orientation.TL_BR,
+					new int[]{Color.parseColor("#60A5FA"), Color.parseColor("#E0F2FE")}
+				);
+			} else {
+				bg = new GradientDrawable();
+				bg.setColor(Color.parseColor("#141824"));
+				bg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#24FFFFFF"));
+			}
+			bg.setCornerRadius(100f * d);
+			tab.setBackground(bg);
+
+			LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			tLp.rightMargin = (int) (8 * d);
+			tab.setLayoutParams(tLp);
+			tab.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					if (selectedSeasonTabIndex == tabIdx) return;
+					selectedSeasonTabIndex = tabIdx;
+					renderSeasonTabsBar();
+					bindEpisodeRecyclerForSelectedSeason(false);
+				}
+			});
+			seasonTabsRow.addView(tab);
+		}
+	}
+
+	private void bindEpisodeRecyclerForSelectedSeason(boolean scrollToCurrent) {
+		if (recyclerEpisode == null || seasonGlobalIndices.isEmpty()) return;
+		if (selectedSeasonTabIndex < 0 || selectedSeasonTabIndex >= seasonGlobalIndices.size()) {
+			selectedSeasonTabIndex = 0;
+		}
+		ArrayList<Integer> indices = seasonGlobalIndices.get(selectedSeasonTabIndex);
+		recyclerEpisode.setAdapter(new RecyclerEpisodeAdapter(episodeList, indices));
+		if (scrollToCurrent) {
+			int localPos = indices.indexOf(currentEpisodeIndex);
+			if (localPos >= 0) {
+				recyclerEpisode.scrollToPosition(localPos);
+			}
+		}
 	}
 
 	private void handleCatalogJson(String _response) {
@@ -6903,10 +7188,8 @@ public class WatchActivity extends AppCompatActivity {
 			textSortEpisodes.setText(isNewestFirst ? "Terbaru" : "Terlama");
 		}
 
-		if (recyclerEpisode != null && recyclerEpisode.getAdapter() != null) {
-			recyclerEpisode.getAdapter().notifyDataSetChanged();
-			recyclerEpisode.scrollToPosition(currentEpisodeIndex);
-		}
+		rebuildSeasonGroupsAndTabs(true);
+		syncSeasonTabForCurrentEpisode();
 		updateEpisodeNavButtons();
 		refreshDownloadButtonForCurrentEpisode();
 	}
@@ -7579,11 +7862,31 @@ public class WatchActivity extends AppCompatActivity {
 		headRow.addView(btnClose);
 		root.addView(headRow);
 
-		// Range pills (chunks of 100)
-		final int total = episodeList.size();
+		final boolean hasMultipleSeasons = seasonTabNames.size() > 1 && seasonGlobalIndices.size() == seasonTabNames.size();
+		final int[] activeSeason = new int[]{hasMultipleSeasons ? findSeasonTabIndexForGlobal(currentEpisodeIndex) : 0};
 		final int chunkSize = 100;
-		final int numRanges = Math.max(1, (int) Math.ceil((double) total / chunkSize));
-		final int[] activeRange = new int[]{Math.max(0, Math.min(numRanges - 1, currentEpisodeIndex / chunkSize))};
+		final int[] activeRange = new int[]{0};
+		if (hasMultipleSeasons) {
+			ArrayList<Integer> initSeasonList = seasonGlobalIndices.get(activeSeason[0]);
+			int localCur = initSeasonList.indexOf(currentEpisodeIndex);
+			if (localCur >= 0) activeRange[0] = localCur / chunkSize;
+		} else {
+			activeRange[0] = Math.max(0, currentEpisodeIndex / chunkSize);
+		}
+
+		final LinearLayout sheetSeasonRow = new LinearLayout(this);
+		if (hasMultipleSeasons) {
+			android.widget.HorizontalScrollView sheetSeasonScroll = new android.widget.HorizontalScrollView(this);
+			sheetSeasonScroll.setHorizontalScrollBarEnabled(false);
+			LinearLayout.LayoutParams sscLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			sscLp.bottomMargin = (int)(10 * d);
+			sheetSeasonScroll.setLayoutParams(sscLp);
+			sheetSeasonRow.setOrientation(LinearLayout.HORIZONTAL);
+			sheetSeasonScroll.addView(sheetSeasonRow);
+			root.addView(sheetSeasonScroll);
+		}
 
 		final android.widget.HorizontalScrollView rangeScroll = new android.widget.HorizontalScrollView(this);
 		rangeScroll.setHorizontalScrollBarEnabled(false);
@@ -7609,11 +7912,64 @@ public class WatchActivity extends AppCompatActivity {
 		final Runnable[] renderRangeGridRef = new Runnable[]{null};
 		final Runnable renderRangeGrid = new Runnable() {
 			@Override public void run() {
+				if (hasMultipleSeasons) {
+					sheetSeasonRow.removeAllViews();
+					for (int sIdx = 0; sIdx < seasonTabNames.size(); sIdx++) {
+						final int sI = sIdx;
+						boolean isSelS = (sIdx == activeSeason[0]);
+						TextView sPill = new TextView(WatchActivity.this);
+						sPill.setText(seasonTabNames.get(sIdx));
+						sPill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+						sPill.setTypeface(getOutfitTypeface(), isSelS ? Typeface.BOLD : Typeface.NORMAL);
+						sPill.setTextColor(isSelS ? Color.parseColor("#0B0C10") : Color.parseColor("#CBD5E1"));
+						sPill.setPadding((int)(14 * d), (int)(7 * d), (int)(14 * d), (int)(7 * d));
+						GradientDrawable sBg;
+						if (isSelS) {
+							sBg = new GradientDrawable(
+								GradientDrawable.Orientation.TL_BR,
+								new int[]{Color.parseColor("#60A5FA"), Color.parseColor("#E0F2FE")}
+							);
+						} else {
+							sBg = new GradientDrawable();
+							sBg.setColor(Color.parseColor("#1B1F2A"));
+						}
+						sBg.setCornerRadius(100f);
+						sPill.setBackground(sBg);
+						LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
+							ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+						);
+						sLp.rightMargin = (int)(8 * d);
+						sPill.setLayoutParams(sLp);
+						sPill.setOnClickListener(new View.OnClickListener() {
+							@Override public void onClick(View v) {
+								if (activeSeason[0] == sI) return;
+								activeSeason[0] = sI;
+								activeRange[0] = 0;
+								if (renderRangeGridRef[0] != null) renderRangeGridRef[0].run();
+							}
+						});
+						sheetSeasonRow.addView(sPill);
+					}
+				}
+
+				ArrayList<Integer> activeIndices;
+				if (hasMultipleSeasons) {
+					activeIndices = seasonGlobalIndices.get(activeSeason[0]);
+				} else {
+					activeIndices = new ArrayList<>(episodeList.size());
+					for (int k = 0; k < episodeList.size(); k++) activeIndices.add(k);
+				}
+
+				int totalInTab = activeIndices.size();
+				int numRanges = Math.max(1, (int) Math.ceil((double) totalInTab / chunkSize));
+				if (activeRange[0] >= numRanges) activeRange[0] = 0;
+
 				rangeRow.removeAllViews();
+				rangeScroll.setVisibility(numRanges > 1 ? View.VISIBLE : View.GONE);
 				for (int rIdx = 0; rIdx < numRanges; rIdx++) {
 					final int rangeI = rIdx;
 					int startNum = (rIdx * chunkSize) + 1;
-					int endNum = Math.min(total, (rIdx + 1) * chunkSize);
+					int endNum = Math.min(totalInTab, (rIdx + 1) * chunkSize);
 					boolean isSelRange = (rIdx == activeRange[0]);
 
 					TextView pill = new TextView(WatchActivity.this);
@@ -7651,7 +8007,7 @@ public class WatchActivity extends AppCompatActivity {
 				gridContainer.removeAllViews();
 				activeRowRef[0] = null;
 				int startIdx = activeRange[0] * chunkSize;
-				int endIdx = Math.min(total, startIdx + chunkSize);
+				int endIdx = Math.min(totalInTab, startIdx + chunkSize);
 				int countInRange = Math.max(0, endIdx - startIdx);
 				int rows = (int) Math.ceil((double) countInRange / columns);
 
@@ -7666,22 +8022,16 @@ public class WatchActivity extends AppCompatActivity {
 					rowLayout.setLayoutParams(rowLp);
 
 					for (int c = 0; c < columns; c++) {
-						final int epIdx = startIdx + (r * columns) + c;
+						int localIdx = startIdx + (r * columns) + c;
 						LinearLayout.LayoutParams cellLp = new LinearLayout.LayoutParams(0, (int)(48 * d), 1f);
 						if (c < columns - 1) cellLp.rightMargin = (int)(9 * d);
 
-						if (epIdx < endIdx) {
+						if (localIdx < endIdx) {
+							final int epIdx = activeIndices.get(localIdx);
 							boolean isActive = (epIdx == currentEpisodeIndex);
 							if (isActive) activeRowRef[0] = rowLayout;
 							HashMap<String, Object> itemData = episodeList.get(epIdx);
-
-							String epLabel = String.valueOf(epIdx + 1);
-							if (itemData.containsKey("episode") && itemData.get("episode") != null) {
-								epLabel = itemData.get("episode").toString().replace("Ep ", "").replace("Eps ", "").trim();
-							} else if (itemData.containsKey("title") && itemData.get("title") != null) {
-								String parsedNum = itemData.get("title").toString().replaceAll("[^0-9]", "").trim();
-								if (!parsedNum.isEmpty()) epLabel = parsedNum;
-							}
+							String epLabel = formatCleanEpisodeChip(itemData, localIdx + 1);
 
 							TextView cellBtn = new TextView(WatchActivity.this);
 							cellBtn.setLayoutParams(cellLp);
@@ -7689,6 +8039,7 @@ public class WatchActivity extends AppCompatActivity {
 							cellBtn.setSingleLine(true);
 							cellBtn.setMaxLines(1);
 							cellBtn.setEllipsize(TextUtils.TruncateAt.END);
+							cellBtn.setPadding((int)(4 * d), 0, (int)(4 * d), 0);
 							cellBtn.setText(epLabel);
 							cellBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, isLandscapeOrFullscreen() ? 13f : 14f);
 							cellBtn.setTypeface(getOutfitTypeface(), Typeface.BOLD);
@@ -8775,7 +9126,7 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	public void updateEpisodeNavButtons() {
-		int totalItems = (recyclerEpisode != null && recyclerEpisode.getAdapter() != null) ? recyclerEpisode.getAdapter().getItemCount() : (episodeList != null ? episodeList.size() : 0);
+		int totalItems = (episodeList != null) ? episodeList.size() : 0;
 
 		if (btnPrevEpisode != null) {
 			btnPrevEpisode.setEnabled(currentEpisodeIndex > 0);
@@ -8894,12 +9245,7 @@ public class WatchActivity extends AppCompatActivity {
 					textActionServer.setText(formatServerDisplayName(chosenServerName));
 				}
 				updateDividerProgressBarVisibility();
-				if (recyclerEpisode != null) {
-					recyclerEpisode.scrollToPosition(targetIndex);
-					if (recyclerEpisode.getAdapter() != null) {
-						recyclerEpisode.getAdapter().notifyDataSetChanged();
-					}
-				}
+				syncSeasonTabForCurrentEpisode();
 				saveWatchHistoryToFirebase(savedSeekPosition, 0, true);
 			}
 		});
@@ -10705,7 +11051,7 @@ public class WatchActivity extends AppCompatActivity {
 				@Override
 				public void onClick(View v) {
 					resetControlsTimer();
-					int totalItems = (recyclerEpisode != null && recyclerEpisode.getAdapter() != null) ? recyclerEpisode.getAdapter().getItemCount() : 0;
+					int totalItems = (episodeList != null) ? episodeList.size() : 0;
 					if (currentEpisodeIndex < (totalItems - 1)) {
 						playEpisodeByIndex(currentEpisodeIndex + 1, 0);
 					}
@@ -11122,9 +11468,19 @@ public class WatchActivity extends AppCompatActivity {
 	public class RecyclerEpisodeAdapter extends RecyclerView.Adapter<RecyclerEpisodeAdapter.ViewHolder> {
 
 		ArrayList<HashMap<String, Object>> _data;
+		ArrayList<Integer> _globalIndices;
 
 		public RecyclerEpisodeAdapter(ArrayList<HashMap<String, Object>> _arr) {
 			_data = _arr;
+			_globalIndices = new ArrayList<>();
+			if (_arr != null) {
+				for (int i = 0; i < _arr.size(); i++) _globalIndices.add(i);
+			}
+		}
+
+		public RecyclerEpisodeAdapter(ArrayList<HashMap<String, Object>> _arr, ArrayList<Integer> globalIndices) {
+			_data = _arr;
+			_globalIndices = globalIndices != null ? globalIndices : new ArrayList<Integer>();
 		}
 
 		@Override
@@ -11137,24 +11493,28 @@ public class WatchActivity extends AppCompatActivity {
 		@Override
 		public void onBindViewHolder(ViewHolder _holder, final int _position) {
 			final int pos = _position;
+			final int globalPos = (pos >= 0 && pos < _globalIndices.size()) ? _globalIndices.get(pos) : pos;
 			final View itemView = _holder.itemView;
 			final float density = itemView.getContext().getResources().getDisplayMetrics().density;
 
-			int boxPx = (int) (50 * density);
+			int minW = (int) (50 * density);
+			int boxH = (int) (46 * density);
 			int marginEndPx = (int) (8 * density);
 
-			RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(boxPx, boxPx);
+			RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, boxH);
 			params.setMarginEnd(marginEndPx);
 			itemView.setLayoutParams(params);
+			itemView.setMinimumWidth(minW);
 
 			TextView tvEpisode = itemView.findViewById(R.id.textview1);
 			if (tvEpisode != null) {
 				tvEpisode.setSingleLine(true);
 				tvEpisode.setMaxLines(1);
 				tvEpisode.setEllipsize(TextUtils.TruncateAt.END);
-				tvEpisode.setPadding((int) (4 * density), 0, (int) (4 * density), 0);
+				tvEpisode.setMinWidth(minW);
+				tvEpisode.setPadding((int) (10 * density), 0, (int) (10 * density), 0);
 			}
-			final boolean isActive = (pos == currentEpisodeIndex);
+			final boolean isActive = (globalPos == currentEpisodeIndex);
 
 			GradientDrawable itemBg;
 			if (isActive) {
@@ -11186,43 +11546,24 @@ public class WatchActivity extends AppCompatActivity {
 			itemBg.setCornerRadius(12 * density);
 			itemView.setBackground(itemBg);
 
-			if (tvEpisode != null && _data.get(pos) != null) {
-				HashMap<String, Object> itemData = _data.get(pos);
-				if (itemData.containsKey("episode")) {
-					Object epObj = itemData.get("episode");
-					if (epObj != null) {
-						tvEpisode.setText(epObj.toString().replace("Ep ", "").replace("Eps ", "").trim());
-					}
-				} else if (itemData.containsKey("title")) {
-					Object tObj = itemData.get("title");
-					if (tObj != null) {
-						tvEpisode.setText(tObj.toString().replaceAll("[^0-9]", "").trim());
-					}
-				} else {
-					tvEpisode.setText(String.valueOf(pos + 1));
-				}
+			if (tvEpisode != null && _data != null && globalPos >= 0 && globalPos < _data.size()) {
+				tvEpisode.setText(formatCleanEpisodeChip(_data.get(globalPos), pos + 1));
 			}
 
 			itemView.setOnClickListener(new View.OnClickListener() {
 				@Override
 				public void onClick(View v) {
-					if (currentEpisodeIndex == pos && mediaPlayer != null && mediaPlayer.isPlaying()) {
+					if (currentEpisodeIndex == globalPos && mediaPlayer != null && mediaPlayer.isPlaying()) {
 						return;
 					}
-
-					if (episodeList != _data) {
-						episodeList.clear();
-						episodeList.addAll(_data);
-					}
-
-					playEpisodeByIndex(pos, 0);
+					playEpisodeByIndex(globalPos, 0);
 				}
 			});
 		}
 
 		@Override
 		public int getItemCount() {
-			return _data.size();
+			return _globalIndices != null ? _globalIndices.size() : 0;
 		}
 
 		public class ViewHolder extends RecyclerView.ViewHolder {
