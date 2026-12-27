@@ -5540,8 +5540,8 @@ public class WatchActivity extends AppCompatActivity {
 			eps.removeAll(Collections.singleton(null));
 		}
 		if (eps != null && !eps.isEmpty()) {
-			isNewestFirst = true;
-			if (textSortEpisodes != null) textSortEpisodes.setText("Terbaru");
+			isNewestFirst = false;
+			if (textSortEpisodes != null) textSortEpisodes.setText("Terlama");
 
 			episodeList = eps;
 			organizeEpisodesAndBuildSeasons(true);
@@ -11557,6 +11557,7 @@ public class WatchActivity extends AppCompatActivity {
 
 			TextView tvEpisode = itemView.findViewById(R.id.textview1);
 			if (tvEpisode != null) {
+				tvEpisode.setGravity(Gravity.CENTER);
 				tvEpisode.setSingleLine(true);
 				tvEpisode.setMaxLines(1);
 				tvEpisode.setEllipsize(TextUtils.TruncateAt.END);
