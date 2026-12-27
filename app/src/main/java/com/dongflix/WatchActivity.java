@@ -396,6 +396,9 @@ public class WatchActivity extends AppCompatActivity {
 		if (low.contains("ok.ru") || low.contains("odnoklassniki") || low.equals("ok") || low.startsWith("ok ")) {
 			return "DF Server";
 		}
+		if (low.contains("dailymotion") || low.contains("daily motion") || low.equals("daily") || low.startsWith("daily ") || low.equals("df server 2")) {
+			return "DF Server 2";
+		}
 		String cleaned = rawName.trim()
 			.replaceAll("(?i)\\s*[\\[(]\\s*ads\\s*[\\])]", "")
 			.replaceAll("(?i)\\bads\\b", "")
@@ -1031,8 +1034,58 @@ public class WatchActivity extends AppCompatActivity {
 		});
 	}
 
+	private int findDfServer2Index() {
+		if (currentEpisodeServerNames == null || currentEpisodeServerUrls == null) return -1;
+		int count = Math.min(currentEpisodeServerNames.size(), currentEpisodeServerUrls.size());
+		for (int i = 0; i < count; i++) {
+			if (StreamExtractorHelper.isDailymotionTarget(currentEpisodeServerNames.get(i), currentEpisodeServerUrls.get(i))) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	private boolean tryFallbackToDfServer2(int resumeMs) {
+		if (currentEpisodeServerNames == null || currentEpisodeServerUrls == null) return false;
+		int curIdx = (selectedServerIndex >= 0 && selectedServerIndex < currentEpisodeServerUrls.size()) ? selectedServerIndex : 0;
+		String curName = curIdx < currentEpisodeServerNames.size() ? currentEpisodeServerNames.get(curIdx) : "";
+		String curUrl = curIdx < currentEpisodeServerUrls.size() ? currentEpisodeServerUrls.get(curIdx) : "";
+		// Only auto-fallback from DF Server (OK.ru), never loop if already on DF Server 2
+		if (StreamExtractorHelper.isDailymotionTarget(curName, curUrl)) return false;
+		int dmIdx = findDfServer2Index();
+		if (dmIdx < 0 || dmIdx == curIdx) return false;
+
+		selectedServerIndex = dmIdx;
+		streamRetryCount = 0;
+		hasRetriedExpiredStream = false;
+		webEmbedFallbackActive = false;
+		String dmName = currentEpisodeServerNames.get(dmIdx);
+		String dmUrl = currentEpisodeServerUrls.get(dmIdx);
+		if (textActionServer != null) {
+			textActionServer.setText(formatServerDisplayName(dmName));
+		}
+		updateDividerProgressBarVisibility();
+		DongflixToast.show(WatchActivity.this, "DF Server bermasalah, beralih ke DF Server 2...");
+		extractStream(dmName, dmUrl, Math.max(0, resumeMs));
+		return true;
+	}
+
 	private void reloadCurrentServerAfterStreamFailure() {
 		setCenterLoadingVisible(true);
+		int resumeMs = 0;
+		if (mediaPlayer != null) {
+			try { resumeMs = mediaPlayer.getCurrentPosition(); } catch (Exception ignored) {}
+		}
+		if (resumeMs <= 0) resumeMs = Math.max(savedSeekPosition, lastKnownPositionMs);
+		final int finalResumeMs = Math.max(0, resumeMs);
+
+		if (currentEpisodeServerUrls != null && !currentEpisodeServerUrls.isEmpty()) {
+			// Give DF Server 1 quick retry for transient errors, then auto-switch to DF Server 2
+			if (streamRetryCount >= 1 && tryFallbackToDfServer2(finalResumeMs)) {
+				return;
+			}
+		}
+
 		if (currentEpisodeServerUrls != null && !currentEpisodeServerUrls.isEmpty() && streamRetryCount < MAX_STREAM_RETRIES) {
 			streamRetryCount++;
 			hasRetriedExpiredStream = (streamRetryCount >= 2);
@@ -1055,23 +1108,17 @@ public class WatchActivity extends AppCompatActivity {
 
 			StreamExtractorHelper.invalidateCache(srvUrl);
 
-			int resumeMs = 0;
 			DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
-		mgr.cachedDetailSlug = currentSlug;
-		mgr.cachedDetailTitle = detailTitle;
-		mgr.cachedDetailCover = detailCover;
-		mgr.cachedDetailSynopsis = detailSynopsis;
-		mgr.cachedDetailGenres = detailAllGenres;
-		mgr.cachedDetailStatus = detailStatus;
-		mgr.cachedDetailYear = detailYear;
-		if (episodeList != null && !episodeList.isEmpty()) {
-			mgr.cachedEpisodeList = new ArrayList<>(episodeList);
-		}
-		if (mediaPlayer != null) {
-				try { resumeMs = mediaPlayer.getCurrentPosition(); } catch (Exception ignored) {}
+			mgr.cachedDetailSlug = currentSlug;
+			mgr.cachedDetailTitle = detailTitle;
+			mgr.cachedDetailCover = detailCover;
+			mgr.cachedDetailSynopsis = detailSynopsis;
+			mgr.cachedDetailGenres = detailAllGenres;
+			mgr.cachedDetailStatus = detailStatus;
+			mgr.cachedDetailYear = detailYear;
+			if (episodeList != null && !episodeList.isEmpty()) {
+				mgr.cachedEpisodeList = new ArrayList<>(episodeList);
 			}
-			if (resumeMs <= 0) resumeMs = Math.max(savedSeekPosition, lastKnownPositionMs);
-			final int finalResumeMs = Math.max(0, resumeMs);
 
 			long delayMs = streamRetryCount == 1 ? 150L : 500L;
 			if (playerHandler != null) {
@@ -9257,6 +9304,13 @@ public class WatchActivity extends AppCompatActivity {
 						sArray = new JSONArray(rawServers.toString());
 					}
 
+					ArrayList<String> dfNames = new ArrayList<>();
+					ArrayList<String> dfUrls = new ArrayList<>();
+					ArrayList<String> df2Names = new ArrayList<>();
+					ArrayList<String> df2Urls = new ArrayList<>();
+					ArrayList<String> otherNames = new ArrayList<>();
+					ArrayList<String> otherUrls = new ArrayList<>();
+
 					for (int i = 0; i < sArray.length(); i++) {
 						JSONObject sObj;
 						Object itemObj = sArray.get(i);
@@ -9270,11 +9324,27 @@ public class WatchActivity extends AppCompatActivity {
 						String sLink = sObj.optString("link");
 						if (sLink.isEmpty()) sLink = sObj.optString("id");
 						if (sLink.isEmpty()) sLink = sObj.optString("url");
-						if (!sLink.isEmpty()) {
-							currentEpisodeServerNames.add(sName);
-							currentEpisodeServerUrls.add(sLink);
+						if (sLink.isEmpty()) continue;
+
+						String lowName = sName.toLowerCase(Locale.US);
+						if (lowName.contains("ok") || lowName.contains("odnoklassniki") || sLink.toLowerCase(Locale.US).contains("ok.ru")) {
+							dfNames.add(sName);
+							dfUrls.add(sLink);
+						} else if (StreamExtractorHelper.isDailymotionTarget(sName, sLink)) {
+							df2Names.add(sName);
+							df2Urls.add(sLink);
+						} else {
+							otherNames.add(sName);
+							otherUrls.add(sLink);
 						}
 					}
+
+					currentEpisodeServerNames.addAll(dfNames);
+					currentEpisodeServerUrls.addAll(dfUrls);
+					currentEpisodeServerNames.addAll(df2Names);
+					currentEpisodeServerUrls.addAll(df2Urls);
+					currentEpisodeServerNames.addAll(otherNames);
+					currentEpisodeServerUrls.addAll(otherUrls);
 				} catch (Exception ignored) {
 					setCenterLoadingVisible(false);
 					if (btnPlay != null) {
@@ -11670,6 +11740,9 @@ public class WatchActivity extends AppCompatActivity {
 					}
 				}
 				String dispSrv = formatServerDisplayName(server).trim().toUpperCase(Locale.US);
+				if ("DF SERVER".equals(dispSrv) && tryFallbackToDfServer2(seekOnReadyMs)) {
+					return;
+				}
 				if (!dispSrv.startsWith("DF")) {
 					showSnifferPlayerInLayout(buildWebEmbedUrl(snifferUrl));
 				} else {
