@@ -6190,6 +6190,29 @@ public class WatchActivity extends AppCompatActivity {
 		}
 
 		String slug = getIntent().getStringExtra("slug");
+		if (slug == null || slug.trim().isEmpty()) {
+			Uri deepUri = getIntent().getData();
+			if (deepUri != null) {
+				String qSlug = deepUri.getQueryParameter("slug");
+				if (qSlug != null && !qSlug.trim().isEmpty()) {
+					slug = qSlug.trim();
+				} else {
+					List<String> segs = deepUri.getPathSegments();
+					if (segs != null && !segs.isEmpty()) {
+						if ("share".equalsIgnoreCase(segs.get(0)) && segs.size() > 1) {
+							slug = segs.get(1);
+						} else {
+							slug = segs.get(0);
+						}
+					}
+				}
+				String qEp = deepUri.getQueryParameter("ep");
+				if (qEp == null || qEp.trim().isEmpty()) qEp = deepUri.getQueryParameter("episode");
+				if (qEp != null && !qEp.trim().isEmpty()) {
+					pendingHistoryEpisode = qEp.trim();
+				}
+			}
+		}
 		currentSlug = slug != null ? slug.trim() : "";
 		final String localFilePath = getIntent().getStringExtra("local_file_path");
 		final boolean isFullscreenOnly = getIntent().getBooleanExtra("fullscreen_only", false);
@@ -11274,7 +11297,7 @@ public class WatchActivity extends AppCompatActivity {
 				public void onClick(View v) {
 					String titleStr = getCurrentTitleForDownload();
 					String epStr = getCurrentEpisodeLabelForDownload();
-					String shareText = "Nonton " + titleStr + " (" + epStr + ") Sub Indo di Dongflix!\nhttps://dongflix.my.id/donghua/" + currentSlug;
+					String shareText = "Nonton " + titleStr + " (" + epStr + ") Sub Indo di Dongflix!\nhttps://dongflix.my.id/share/" + currentSlug;
 					Intent shareIntent = new Intent(Intent.ACTION_SEND);
 					shareIntent.setType("text/plain");
 					shareIntent.putExtra(Intent.EXTRA_SUBJECT, titleStr + " - " + epStr);

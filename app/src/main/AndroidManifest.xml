@@ -201,7 +201,16 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:supportsPictureInPicture="true"
             android:windowSoftInputMode="stateAlwaysHidden|adjustResize"
-            android:exported="false" />
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="dongflix"
+                    android:host="share" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".ChatActivity"
             android:exported="false"

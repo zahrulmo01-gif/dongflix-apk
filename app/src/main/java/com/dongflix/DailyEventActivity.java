@@ -581,7 +581,7 @@ public class DailyEventActivity extends AppCompatActivity {
 			shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Dongflix - Nonton Donghua Sub Indo");
 			shareIntent.putExtra(
 				Intent.EXTRA_TEXT,
-				"Yuk nonton donghua sub Indo & video seru di Dongflix! Download sekarang di https://dongflix.my.id"
+				"Yuk nonton donghua sub Indo & video seru di Dongflix! Download sekarang di https://app.dongflix.com"
 			);
 			startActivity(Intent.createChooser(shareIntent, "Bagikan Dongflix"));
 			DailyEventHelper.recordShareApp();
