@@ -3842,17 +3842,42 @@ public class WatchActivity extends AppCompatActivity {
 			if (commentSkeletonHelper != null) commentSkeletonHelper.stop();
 			return;
 		}
+		String cleanKey = getSanitizedSlugKey();
+		DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
+		if (isResumingFromMiniPlayer && mgr.hasCachedComments && cleanKey.equals(mgr.cachedCommentsSlug)) {
+			mainCommentList.clear();
+			mainCommentList.addAll(mgr.cachedMainComments);
+			repliesByParentMap.clear();
+			for (Map.Entry<String, List<HashMap<String, Object>>> en : mgr.cachedRepliesByParent.entrySet()) {
+				repliesByParentMap.put(en.getKey(), new ArrayList<>(en.getValue()));
+			}
+			commentLikesByCommentId.clear();
+			for (Map.Entry<String, Set<String>> en : mgr.cachedCommentLikes.entrySet()) {
+				commentLikesByCommentId.put(en.getKey(), new HashSet<>(en.getValue()));
+			}
+			int total = mgr.cachedCommentsTotalCount;
+			isCommentsLoading = false;
+			if (commentSkeletonView != null) commentSkeletonView.setVisibility(View.GONE);
+			if (commentSkeletonHelper != null) commentSkeletonHelper.stop();
+			if (textCommentCount != null) textCommentCount.setText(String.valueOf(total));
+			if (inlineCommentHeaderTitle != null) inlineCommentHeaderTitle.setText("Komentar (" + total + ")");
+			if (emptyCommentStateView != null) emptyCommentStateView.setVisibility(mainCommentList.isEmpty() ? View.VISIBLE : View.GONE);
+			if (activeCommentSheetHeader != null) activeCommentSheetHeader.setText("Komentar " + total);
+			if (activeCommentSheetAdapter != null) activeCommentSheetAdapter.notifyDataSetChanged();
+			return;
+		}
+
 		detachCommentsListener();
 		isCommentsLoading = true;
 		if (commentSkeletonView != null) commentSkeletonView.setVisibility(View.VISIBLE);
 		if (emptyCommentStateView != null) emptyCommentStateView.setVisibility(View.GONE);
 		if (commentSkeletonHelper != null) commentSkeletonHelper.start();
 
-		String cleanKey = getSanitizedSlugKey();
 		commentsRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
 			.getReference("comments")
 			.child(cleanKey);
 
+		final String cacheKey = cleanKey;
 		commentsListener = new ValueEventListener() {
 			@Override
 			public void onDataChange(@NonNull DataSnapshot snap) {
@@ -3912,6 +3937,17 @@ public class WatchActivity extends AppCompatActivity {
 				}
 
 				int total = allItems.size();
+				DongflixPlayerManager pm = DongflixPlayerManager.getInstance();
+				pm.cachedCommentsSlug = cacheKey;
+				pm.cachedMainComments.clear();
+				pm.cachedMainComments.addAll(mainCommentList);
+				pm.cachedRepliesByParent.clear();
+				for (Map.Entry<String, List<HashMap<String, Object>>> en : repliesByParentMap.entrySet()) {
+					pm.cachedRepliesByParent.put(en.getKey(), new ArrayList<>(en.getValue()));
+				}
+				pm.cachedCommentsTotalCount = total;
+				pm.hasCachedComments = true;
+
 				isCommentsLoading = false;
 				if (commentSkeletonView != null) commentSkeletonView.setVisibility(View.GONE);
 				if (commentSkeletonHelper != null) commentSkeletonHelper.stop();
@@ -3942,6 +3978,13 @@ public class WatchActivity extends AppCompatActivity {
 				commentLikesByCommentId.clear();
 				if (likesByCommentId != null) {
 					commentLikesByCommentId.putAll(likesByCommentId);
+				}
+				DongflixPlayerManager pm = DongflixPlayerManager.getInstance();
+				if (videoKey.equals(pm.cachedCommentsSlug)) {
+					pm.cachedCommentLikes.clear();
+					for (Map.Entry<String, Set<String>> en : commentLikesByCommentId.entrySet()) {
+						pm.cachedCommentLikes.put(en.getKey(), new HashSet<>(en.getValue()));
+					}
 				}
 				if (activeCommentSheetAdapter != null) {
 					activeCommentSheetAdapter.notifyDataSetChanged();
@@ -6347,9 +6390,12 @@ public class WatchActivity extends AppCompatActivity {
 			}
 			final String cachedCatalogSnap = mgr.cachedAllCatalogJson;
 			final String cachedEpisodesSnap = mgr.cachedEpisodesJson;
-			View postTarget = playerTextureView != null ? playerTextureView : rootWatchView;
-			if (postTarget != null) {
-				postTarget.postDelayed(new Runnable() {
+			if (!cachedCatalogSnap.isEmpty() && !cachedEpisodesSnap.isEmpty()) {
+				handleCatalogJson(cachedCatalogSnap);
+				handleEpisodesJson(cachedEpisodesSnap, true);
+			} else {
+				View postTarget = playerTextureView != null ? playerTextureView : rootWatchView;
+				Runnable restoreTask = new Runnable() {
 					@Override
 					public void run() {
 						if (isFinishing() || isDestroyed()) return;
@@ -6364,18 +6410,9 @@ public class WatchActivity extends AppCompatActivity {
 							req_watch.startRequestNetwork("GET", CATALOG_URL + "?slug=" + currentSlug, "slug", _req_watch_request_listener);
 						}
 					}
-				}, 220L);
-			} else {
-				if (!cachedCatalogSnap.isEmpty()) {
-					handleCatalogJson(cachedCatalogSnap);
-				} else {
-					req_watch.startRequestNetwork("GET", CATALOG_URL, "", _req_watch_request_listener);
-				}
-				if (!cachedEpisodesSnap.isEmpty()) {
-					handleEpisodesJson(cachedEpisodesSnap, true);
-				} else {
-					req_watch.startRequestNetwork("GET", CATALOG_URL + "?slug=" + currentSlug, "slug", _req_watch_request_listener);
-				}
+				};
+				if (postTarget != null) postTarget.post(restoreTask);
+				else restoreTask.run();
 			}
 			refreshDownloadButtonForCurrentEpisode();
 		} else if (localFilePath != null && !localFilePath.trim().isEmpty()) {

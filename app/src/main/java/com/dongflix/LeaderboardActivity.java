@@ -63,9 +63,6 @@ public class LeaderboardActivity extends AppCompatActivity {
 	}
 
 	private final ArrayList<LeaderboardEntry> allEntries = new ArrayList<>();
-	private static final ArrayList<LeaderboardEntry> sCachedLeaderboard = new ArrayList<>();
-	private static long sCachedLeaderboardAtMs = 0L;
-	private static final long LEADERBOARD_CACHE_TTL_MS = 5L * 60L * 1000L;
 	private String activeMetric = "EXP";
 	private int activePeriod = 0; // 0 = Today, 1 = All Time
 	private String currentUserKey = "";
@@ -403,19 +400,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 		}
 	}
 
-	private static String sCachedLeaderboardDate = "";
-
 	private void fetchLeaderboardFromFirebase() {
-		final String todayDateCheck = DailyEventHelper.getTodayDate();
-		if (!sCachedLeaderboard.isEmpty()
-			&& todayDateCheck.equals(sCachedLeaderboardDate)
-			&& (System.currentTimeMillis() - sCachedLeaderboardAtMs) < LEADERBOARD_CACHE_TTL_MS) {
-			if (loadingBar != null) loadingBar.setVisibility(View.GONE);
-			allEntries.clear();
-			allEntries.addAll(sCachedLeaderboard);
-			renderLeaderboard();
-			return;
-		}
 		DatabaseReference usersRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference("users");
 		usersRef.addListenerForSingleValueEvent(new ValueEventListener() {
 			@Override
@@ -517,10 +502,6 @@ public class LeaderboardActivity extends AppCompatActivity {
 					allEntries.add(entry);
 				}
 
-				sCachedLeaderboard.clear();
-				sCachedLeaderboard.addAll(allEntries);
-				sCachedLeaderboardDate = todayDate;
-				sCachedLeaderboardAtMs = System.currentTimeMillis();
 				renderLeaderboard();
 			}
 

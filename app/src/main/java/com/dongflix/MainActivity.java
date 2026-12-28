@@ -1200,7 +1200,7 @@ public class MainActivity extends AppCompatActivity {
 
 	private void applyTwoToneSectionTitle(TextView tv, String rawTitle) {
 		if (tv == null || rawTitle == null) return;
-		tv.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		tv.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
 		String trimmed = rawTitle.trim();
 		if (trimmed.isEmpty()) return;
 		int firstSpace = trimmed.indexOf(' ');
@@ -3147,7 +3147,7 @@ public class MainActivity extends AppCompatActivity {
 		rv.setOnFlingListener(null);
 		rv.setClipToPadding(false);
 		rv.setPadding((int) (16 * d), 0, (int) (16 * d), 0);
-		rv.setAdapter(new HorizontalPosterAdapter(items, 114, 162));
+		rv.setAdapter(new HorizontalPosterAdapter(items, 114, 162, rv == recyclerPopular));
 	}
 
 	private ArrayList<HashMap<String, Object>> buildEmptyDummyList(int count) {
@@ -14151,10 +14151,15 @@ public class MainActivity extends AppCompatActivity {
 	public class HorizontalPosterAdapter extends RecyclerView.Adapter<HorizontalPosterAdapter.ViewHolder> {
 		private final ArrayList<HashMap<String, Object>> data;
 		private final int cardWidthDp, cardHeightDp;
+		private final boolean showRankBadge;
 		public HorizontalPosterAdapter(ArrayList<HashMap<String, Object>> arr, int wDp, int hDp) {
+			this(arr, wDp, hDp, false);
+		}
+		public HorizontalPosterAdapter(ArrayList<HashMap<String, Object>> arr, int wDp, int hDp, boolean showRankBadge) {
 			this.data = arr;
 			this.cardWidthDp = wDp;
 			this.cardHeightDp = hDp;
+			this.showRankBadge = showRankBadge;
 		}
 		@Override
 		public ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
@@ -14181,17 +14186,40 @@ public class MainActivity extends AppCompatActivity {
 			scrim.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (60 * d), Gravity.BOTTOM));
 			scrim.setTag("bottom_scrim");
 			overlay.addView(scrim);
+			LinearLayout topRow = new LinearLayout(parent.getContext());
+			topRow.setOrientation(LinearLayout.HORIZONTAL);
+			topRow.setGravity(Gravity.CENTER_VERTICAL);
+			FrameLayout.LayoutParams trLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
+			trLp.setMargins((int) (8 * d), (int) (8 * d), (int) (8 * d), 0);
+			topRow.setLayoutParams(trLp);
+
 			TextView tvStatus = new TextView(parent.getContext());
-			FrameLayout.LayoutParams sLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
-			sLp.setMargins((int) (8 * d), (int) (8 * d), (int) (8 * d), 0);
-			tvStatus.setLayoutParams(sLp);
+			tvStatus.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 			tvStatus.setPadding((int) (8 * d), (int) (3 * d), (int) (8 * d), (int) (3 * d));
 			tvStatus.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 			tvStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
 			tvStatus.setTextColor(Color.WHITE);
 			tvStatus.setMaxLines(1);
 			tvStatus.setTag("text_status");
-			overlay.addView(tvStatus);
+			topRow.addView(tvStatus);
+
+			TextView tvRank = new TextView(parent.getContext());
+			LinearLayout.LayoutParams rkLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			rkLp.leftMargin = (int) (5 * d);
+			tvRank.setLayoutParams(rkLp);
+			tvRank.setPadding((int) (7 * d), (int) (3 * d), (int) (7 * d), (int) (3 * d));
+			tvRank.setTypeface(FontHelper.getBold(parent.getContext()), Typeface.BOLD);
+			tvRank.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+				tvRank.setFontFeatureSettings("tnum");
+			}
+			tvRank.setTextColor(Color.WHITE);
+			tvRank.setMaxLines(1);
+			tvRank.setVisibility(View.GONE);
+			tvRank.setTag("text_rank");
+			topRow.addView(tvRank);
+
+			overlay.addView(topRow);
 			TextView tvEp = new TextView(parent.getContext());
 			FrameLayout.LayoutParams eLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START);
 			eLp.setMargins((int) (9 * d), 0, (int) (9 * d), (int) (8 * d));
@@ -14237,6 +14265,7 @@ public class MainActivity extends AppCompatActivity {
 			ImageView imgCover = v.findViewWithTag("img_cover");
 			View scrim = v.findViewWithTag("bottom_scrim");
 			TextView tvStatus = v.findViewWithTag("text_status");
+			TextView tvRank = v.findViewWithTag("text_rank");
 			TextView tvEp = v.findViewWithTag("text_episode");
 			TextView tvTitle = v.findViewWithTag("text_title");
 			final HashMap<String, Object> item = data.get(pos);
@@ -14245,6 +14274,7 @@ public class MainActivity extends AppCompatActivity {
 				if (imgCover != null) { imgCover.setImageResource(android.R.color.transparent); imgCover.setBackground(createMainShimmerDrawable(16 * d)); }
 				if (scrim != null) scrim.setVisibility(View.GONE);
 				if (tvStatus != null) { tvStatus.setText(""); tvStatus.setVisibility(View.INVISIBLE); }
+				if (tvRank != null) { tvRank.setText(""); tvRank.setVisibility(View.GONE); }
 				if (tvEp != null) { tvEp.setText(""); tvEp.setVisibility(View.INVISIBLE); }
 				if (tvTitle != null) {
 					tvTitle.setText("");
@@ -14266,6 +14296,37 @@ public class MainActivity extends AppCompatActivity {
 					badge.setColor(ThemeAccentHelper.getPrimaryColorAlpha(MainActivity.this, 0xB3));
 					tvStatus.setBackground(badge);
 					tvStatus.setText(safeStr(item, "status", ""));
+				}
+				if (tvRank != null) {
+					if (showRankBadge) {
+						int rank = pos + 1;
+						tvRank.setVisibility(View.VISIBLE);
+						tvRank.setText("#" + rank);
+						tvRank.setTypeface(FontHelper.getBold(MainActivity.this), Typeface.BOLD);
+						GradientDrawable rkBg;
+						if (rank == 1) {
+							rkBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+								new int[]{Color.parseColor("#FDE047"), Color.parseColor("#F59E0B")});
+							tvRank.setTextColor(Color.parseColor("#0B0C10"));
+						} else if (rank == 2) {
+							rkBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+								new int[]{Color.parseColor("#F8FAFC"), Color.parseColor("#94A3B8")});
+							tvRank.setTextColor(Color.parseColor("#0B0C10"));
+						} else if (rank == 3) {
+							rkBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+								new int[]{Color.parseColor("#FDBA74"), Color.parseColor("#EA580C")});
+							tvRank.setTextColor(Color.WHITE);
+						} else {
+							rkBg = new GradientDrawable();
+							rkBg.setColor(Color.parseColor("#B30B0C10"));
+							rkBg.setStroke(Math.max(1, Math.round(0.8f * d)), Color.parseColor("#33FFFFFF"));
+							tvRank.setTextColor(Color.WHITE);
+						}
+						rkBg.setCornerRadius(100f);
+						tvRank.setBackground(rkBg);
+					} else {
+						tvRank.setVisibility(View.GONE);
+					}
 				}
 				if (tvEp != null) { tvEp.setVisibility(View.VISIBLE); tvEp.setText(safeStr(item, "episode", "")); }
 				if (tvTitle != null) {
