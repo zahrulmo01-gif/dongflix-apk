@@ -1374,7 +1374,9 @@ public class MainActivity extends AppCompatActivity {
 						navDownRawX = rawX;
 						navInitialPillTx = liquidDragPill.getTranslationX();
 						isDraggingNavbarPill = false;
-						liquidDragPill.animate().scaleX(1.08f).scaleY(1.08f).setDuration(110).start();
+						liquidDragPill.animate().scaleX(1.08f).scaleY(1.08f)
+							.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator())
+							.setDuration(140).start();
 						return true;
 					}
 					break;
@@ -1385,8 +1387,8 @@ public class MainActivity extends AppCompatActivity {
 							if (!isDraggingNavbarPill) {
 								isDraggingNavbarPill = true;
 								liquidDragPill.animate().scaleX(1.16f).scaleY(1.14f)
-									.setInterpolator(new DecelerateInterpolator())
-									.setDuration(130).start();
+									.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator())
+									.setDuration(180).start();
 							}
 						}
 						if (isDraggingNavbarPill) {
@@ -1399,8 +1401,8 @@ public class MainActivity extends AppCompatActivity {
 				case MotionEvent.ACTION_CANCEL:
 					if (navDownRawX > 0f) {
 						liquidDragPill.animate().scaleX(1f).scaleY(1f)
-							.setInterpolator(new DecelerateInterpolator())
-							.setDuration(150).start();
+							.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator())
+							.setDuration(260).start();
 						float slotW = Math.max(1f, (trackW - (10 * d)) / 5f);
 						int targetSlot = isDraggingNavbarPill
 							? Math.max(0, Math.min(4, Math.round(liquidDragPill.getTranslationX() / slotW)))
@@ -7381,19 +7383,17 @@ public class MainActivity extends AppCompatActivity {
 			: (mapNavTabToSlot(idx) * targetW + (6 * d) - (extraW / 2f));
 		float maxTx = Math.max(0f, innerW - pillW);
 		float tx = Math.max(0f, Math.min(maxTx, rawTx));
-		liquidDragPill.animate().cancel();
 		if (animate) {
+			liquidDragPill.animate().cancel();
 			liquidDragPill.animate()
 				.translationX(tx)
 				.scaleX(1f)
 				.scaleY(1f)
-				.setInterpolator(new DecelerateInterpolator())
-				.setDuration(180)
+				.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator())
+				.setDuration(260)
 				.start();
 		} else {
 			liquidDragPill.setTranslationX(tx);
-			liquidDragPill.setScaleX(1f);
-			liquidDragPill.setScaleY(1f);
 		}
 	}
 
