@@ -1388,7 +1388,9 @@ public class MainActivity extends AppCompatActivity {
 				case MotionEvent.ACTION_UP:
 				case MotionEvent.ACTION_CANCEL:
 					if (navDownRawX > 0f) {
-						liquidDragPill.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
+						float restSx = isNavbarShrunk ? 1.12f : 1f;
+						float restSy = isNavbarShrunk ? 1.10f : 1f;
+						liquidDragPill.animate().scaleX(restSx).scaleY(restSy).setDuration(140).start();
 						float slotW = Math.max(1f, (trackW - (10 * d)) / 5f);
 						int targetSlot = isDraggingNavbarPill
 							? Math.max(0, Math.min(4, Math.round(liquidDragPill.getTranslationX() / slotW)))
@@ -7316,11 +7318,10 @@ public class MainActivity extends AppCompatActivity {
 		if (navbarExpanded == null || tabBeranda == null) return;
 		final float d = getResources().getDisplayMetrics().density;
 		if (liquidDragPill == null) {
+			navbarExpanded.setClipChildren(false);
+			navbarExpanded.setClipToPadding(false);
 			liquidDragPill = new View(this);
-			GradientDrawable pillBg = new GradientDrawable();
-			pillBg.setColor(Color.parseColor("#66000000"));
-			pillBg.setCornerRadius(1000f);
-			liquidDragPill.setBackground(pillBg);
+			liquidDragPill.setBackground(buildNavbarPillDrawable(false, d));
 			FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams((int) (66 * d), (int) (60 * d), Gravity.CENTER_VERTICAL | Gravity.START);
 			lp.leftMargin = (int) (6 * d);
 			liquidDragPill.setLayoutParams(lp);
@@ -7620,17 +7621,48 @@ public class MainActivity extends AppCompatActivity {
 		}
 	}
 
+	private GradientDrawable buildNavbarPillDrawable(boolean liquidGlass, float d) {
+		GradientDrawable pillBg;
+		if (liquidGlass) {
+			pillBg = new GradientDrawable(
+				GradientDrawable.Orientation.TOP_BOTTOM,
+				new int[]{
+					Color.parseColor("#47FFFFFF"),
+					Color.parseColor("#2E0F172A"),
+					Color.parseColor("#33FFFFFF")
+				}
+			);
+			pillBg.setStroke(Math.max(1, Math.round(1f * d)), Color.parseColor("#66FFFFFF"));
+		} else {
+			pillBg = new GradientDrawable();
+			pillBg.setColor(Color.parseColor("#66000000"));
+		}
+		pillBg.setCornerRadius(1000f);
+		return pillBg;
+	}
+
 	private void setNavbarShrunkState(boolean shrunk) {
 		if (isNavbarShrunk == shrunk || navbarExpanded == null) return;
 		isNavbarShrunk = shrunk;
+		float d = getResources().getDisplayMetrics().density;
 		navbarExpanded.animate().cancel();
 		navbarExpanded.animate()
-			.scaleX(shrunk ? 0.92f : 1f)
-			.scaleY(shrunk ? 0.92f : 1f)
-			.alpha(shrunk ? 0.95f : 1f)
+			.scaleX(shrunk ? 0.96f : 1f)
+			.scaleY(shrunk ? 0.96f : 1f)
+			.alpha(shrunk ? 0.96f : 1f)
 			.setInterpolator(new DecelerateInterpolator())
-			.setDuration(180)
+			.setDuration(200)
 			.start();
+		if (liquidDragPill != null) {
+			liquidDragPill.setBackground(buildNavbarPillDrawable(shrunk, d));
+			liquidDragPill.animate().cancel();
+			liquidDragPill.animate()
+				.scaleX(shrunk ? 1.12f : 1f)
+				.scaleY(shrunk ? 1.10f : 1f)
+				.setInterpolator(new DecelerateInterpolator())
+				.setDuration(200)
+				.start();
+		}
 	}
 
 	public void resetNavbarToExpanded() {
