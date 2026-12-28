@@ -7383,9 +7383,17 @@ public class MainActivity extends AppCompatActivity {
 		float tx = Math.max(0f, Math.min(maxTx, rawTx));
 		liquidDragPill.animate().cancel();
 		if (animate) {
-			liquidDragPill.animate().translationX(tx).setInterpolator(new DecelerateInterpolator()).setDuration(180).start();
+			liquidDragPill.animate()
+				.translationX(tx)
+				.scaleX(1f)
+				.scaleY(1f)
+				.setInterpolator(new DecelerateInterpolator())
+				.setDuration(180)
+				.start();
 		} else {
 			liquidDragPill.setTranslationX(tx);
+			liquidDragPill.setScaleX(1f);
+			liquidDragPill.setScaleY(1f);
 		}
 	}
 
