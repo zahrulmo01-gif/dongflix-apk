@@ -1144,9 +1144,12 @@ public class MainActivity extends AppCompatActivity {
 			View v = queue.poll();
 			if (v instanceof TextView) {
 				TextView tv = (TextView) v;
-				if (tv == tvPustakaSelectedCount || isSectionTitleId(tv.getId())
-					|| "text_rank".equals(tv.getTag()) || "rank_badge".equals(tv.getTag())) {
+				if (tv == tvPustakaSelectedCount || "text_rank".equals(tv.getTag()) || "rank_badge".equals(tv.getTag())) {
 					tv.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+					continue;
+				}
+				if (isSectionTitleId(tv.getId())) {
+					tv.setTypeface(FontHelper.getMedium(this), Typeface.NORMAL);
 					continue;
 				}
 				if (tv == tvPustakaTitle) {
@@ -1265,7 +1268,7 @@ public class MainActivity extends AppCompatActivity {
 
 	private void applyTwoToneSectionTitle(TextView tv, String rawTitle) {
 		if (tv == null || rawTitle == null) return;
-		tv.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
+		tv.setTypeface(FontHelper.getMedium(this), Typeface.NORMAL);
 		String trimmed = rawTitle.trim();
 		if (trimmed.isEmpty()) return;
 		int firstSpace = trimmed.indexOf(' ');
@@ -1371,14 +1374,21 @@ public class MainActivity extends AppCompatActivity {
 						navDownRawX = rawX;
 						navInitialPillTx = liquidDragPill.getTranslationX();
 						isDraggingNavbarPill = false;
-						liquidDragPill.animate().scaleX(1.04f).scaleY(1.03f).setDuration(100).start();
+						liquidDragPill.animate().scaleX(1.08f).scaleY(1.08f).setDuration(110).start();
 						return true;
 					}
 					break;
 				case MotionEvent.ACTION_MOVE:
 					if (navDownRawX > 0f) {
 						float dx = rawX - navDownRawX;
-						if (Math.abs(dx) > (6 * d)) isDraggingNavbarPill = true;
+						if (Math.abs(dx) > (6 * d)) {
+							if (!isDraggingNavbarPill) {
+								isDraggingNavbarPill = true;
+								liquidDragPill.animate().scaleX(1.16f).scaleY(1.14f)
+									.setInterpolator(new DecelerateInterpolator())
+									.setDuration(130).start();
+							}
+						}
 						if (isDraggingNavbarPill) {
 							liquidDragPill.setTranslationX(Math.max(minTx, Math.min(maxTx, navInitialPillTx + dx)));
 							return true;
@@ -1388,9 +1398,9 @@ public class MainActivity extends AppCompatActivity {
 				case MotionEvent.ACTION_UP:
 				case MotionEvent.ACTION_CANCEL:
 					if (navDownRawX > 0f) {
-						float restSx = isNavbarShrunk ? 1.12f : 1f;
-						float restSy = isNavbarShrunk ? 1.10f : 1f;
-						liquidDragPill.animate().scaleX(restSx).scaleY(restSy).setDuration(140).start();
+						liquidDragPill.animate().scaleX(1f).scaleY(1f)
+							.setInterpolator(new DecelerateInterpolator())
+							.setDuration(150).start();
 						float slotW = Math.max(1f, (trackW - (10 * d)) / 5f);
 						int targetSlot = isDraggingNavbarPill
 							? Math.max(0, Math.min(4, Math.round(liquidDragPill.getTranslationX() / slotW)))
@@ -7622,21 +7632,8 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private GradientDrawable buildNavbarPillDrawable(boolean liquidGlass, float d) {
-		GradientDrawable pillBg;
-		if (liquidGlass) {
-			pillBg = new GradientDrawable(
-				GradientDrawable.Orientation.TOP_BOTTOM,
-				new int[]{
-					Color.parseColor("#47FFFFFF"),
-					Color.parseColor("#2E0F172A"),
-					Color.parseColor("#33FFFFFF")
-				}
-			);
-			pillBg.setStroke(Math.max(1, Math.round(1f * d)), Color.parseColor("#66FFFFFF"));
-		} else {
-			pillBg = new GradientDrawable();
-			pillBg.setColor(Color.parseColor("#66000000"));
-		}
+		GradientDrawable pillBg = new GradientDrawable();
+		pillBg.setColor(Color.parseColor("#66000000"));
 		pillBg.setCornerRadius(1000f);
 		return pillBg;
 	}
@@ -7644,25 +7641,14 @@ public class MainActivity extends AppCompatActivity {
 	private void setNavbarShrunkState(boolean shrunk) {
 		if (isNavbarShrunk == shrunk || navbarExpanded == null) return;
 		isNavbarShrunk = shrunk;
-		float d = getResources().getDisplayMetrics().density;
 		navbarExpanded.animate().cancel();
 		navbarExpanded.animate()
-			.scaleX(shrunk ? 0.96f : 1f)
-			.scaleY(shrunk ? 0.96f : 1f)
-			.alpha(shrunk ? 0.96f : 1f)
+			.scaleX(shrunk ? 0.92f : 1f)
+			.scaleY(shrunk ? 0.92f : 1f)
+			.alpha(shrunk ? 0.95f : 1f)
 			.setInterpolator(new DecelerateInterpolator())
-			.setDuration(200)
+			.setDuration(180)
 			.start();
-		if (liquidDragPill != null) {
-			liquidDragPill.setBackground(buildNavbarPillDrawable(shrunk, d));
-			liquidDragPill.animate().cancel();
-			liquidDragPill.animate()
-				.scaleX(shrunk ? 1.12f : 1f)
-				.scaleY(shrunk ? 1.10f : 1f)
-				.setInterpolator(new DecelerateInterpolator())
-				.setDuration(200)
-				.start();
-		}
 	}
 
 	public void resetNavbarToExpanded() {
