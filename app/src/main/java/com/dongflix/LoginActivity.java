@@ -1413,6 +1413,11 @@ public class LoginActivity extends AppCompatActivity {
 								? snapshot.child("name").getValue().toString().trim() : "";
 							String existingUname = snapshot.child("username").getValue() != null
 								? snapshot.child("username").getValue().toString().trim() : "";
+							String existingPhoto = snapshot.child("photoURL").getValue() != null
+								? snapshot.child("photoURL").getValue().toString().trim() : "";
+							if (snapshot.exists() && existingPhoto.isEmpty() && !gPhoto.isEmpty()) {
+								usersRef.child(key).child("photoURL").setValue(gPhoto);
+							}
 							if (snapshot.exists() && !existingName.isEmpty() && !existingUname.isEmpty()) {
 								usersRef.child(key).child("authProvider").setValue("google");
 								setBusy(false);
@@ -1424,7 +1429,7 @@ public class LoginActivity extends AppCompatActivity {
 								}
 								setBusy(false);
 								String prefillName = !existingName.isEmpty() ? existingName : gName;
-								showCompleteGoogleProfileDialog(gEmail, prefillName, gPhoto, snapshot.exists());
+								showCompleteGoogleProfileDialog(gEmail, prefillName, existingPhoto.isEmpty() ? gPhoto : existingPhoto, snapshot.exists());
 							}
 						}
 

@@ -1480,9 +1480,6 @@ public class ChatActivity extends AppCompatActivity {
 		if (prof != null && prof.get("photoURL") != null) {
 			photoSrc = normalizeAvatarSource(prof.get("photoURL").toString());
 		}
-		if (photoSrc.isEmpty() && currentUser.getPhotoUrl() != null) {
-			photoSrc = normalizeAvatarSource(currentUser.getPhotoUrl().toString());
-		}
 
 		if (!photoSrc.isEmpty()) {
 			headerProfileAvatar.setPadding(0, 0, 0, 0);

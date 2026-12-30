@@ -1712,7 +1712,7 @@ public class MainActivity extends AppCompatActivity {
 		currentDisplayName = fallbackName;
 		currentUsername = fallbackName.toLowerCase(Locale.US).replaceAll("[^a-z0-9_]", "");
 		if (currentUsername.isEmpty()) currentUsername = "rulsz";
-		currentPhotoUrl = user.getPhotoUrl() != null ? user.getPhotoUrl().toString() : "";
+		currentPhotoUrl = "";
 		TextView tvUserHeader = findViewById(R.id.text_username);
 		if (tvUserHeader != null) tvUserHeader.setText(currentDisplayName);
 		applyCircularAvatar(imgUserAvatar, currentPhotoUrl);
@@ -8711,12 +8711,9 @@ public class MainActivity extends AppCompatActivity {
 					badgePlus.setVisibility(hasMyStories ? View.GONE : View.VISIBLE);
 					ivGlobe.setVisibility(View.GONE);
 					tvName.setText("Story kamu");
-					FirebaseUser fu = FirebaseAuth.getInstance().getCurrentUser();
 					String myPhoto = getLiveFirebaseAvatar(myEmail, currentPhotoUrl != null ? currentPhotoUrl : "");
 					if (!myPhoto.isEmpty()) {
 						DongflixStickerPanelHelper.loadCircularAvatar(MainActivity.this, myPhoto, ivAvatar, R.drawable.ic_profile);
-					} else if (fu != null && fu.getPhotoUrl() != null) {
-						Glide.with(MainActivity.this).load(fu.getPhotoUrl()).circleCrop().into(ivAvatar);
 					} else {
 						ivAvatar.setImageResource(R.drawable.ic_profile);
 					}
