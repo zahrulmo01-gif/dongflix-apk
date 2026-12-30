@@ -55,6 +55,8 @@ public class DetailActivity extends AppCompatActivity {
 	private static final int TEXT_PRIMARY = 0xFFF8FAFC;
 	private static final int TEXT_SECONDARY = 0xFF94A3B8;
 
+	private static final int EPISODES_PER_TAB = 50;
+
 	private String currentSlug = "";
 	private String currentTitle = "Donghua";
 	private String currentCover = "";
@@ -63,6 +65,8 @@ public class DetailActivity extends AppCompatActivity {
 	private String cachedEpisodesJson = "";
 	private String historyEpisodeLabel = "";
 	private int historyEpisodeIndex = -1;
+	private int activeEpisodeTab = 0;
+	private boolean historyTabAutoSelected = false;
 	private boolean isFavoriteSaved = false;
 	private boolean isSynopsisExpanded = false;
 	private boolean isNewestFirst = false;
@@ -85,8 +89,13 @@ public class DetailActivity extends AppCompatActivity {
 	private TextView tvHistoryHint;
 	private TextView tvEpisodeCount;
 	private TextView btnSortEpisodes;
+	private HorizontalScrollView episodeTabScroll;
+	private LinearLayout episodeTabRow;
 	private ProgressBar episodeLoading;
 	private LinearLayout episodeListContainer;
+	private FrameLayout collapsingToolbar;
+	private TextView tvToolbarTitle;
+	private View toolbarDivider;
 	private final ArrayList<JSONObject> episodes = new ArrayList<>();
 
 	@Override
@@ -382,13 +391,17 @@ public class DetailActivity extends AppCompatActivity {
 		btnToggleSynopsis.setTypeface(fontMedium());
 		btnToggleSynopsis.setVisibility(View.GONE);
 		btnToggleSynopsis.setPadding(0, (int) (6 * d), 0, 0);
-		btnToggleSynopsis.setOnClickListener(new View.OnClickListener() {
+		View.OnClickListener toggleSynClick = new View.OnClickListener() {
 			@Override public void onClick(View v) {
+				if (btnToggleSynopsis.getVisibility() != View.VISIBLE) return;
 				isSynopsisExpanded = !isSynopsisExpanded;
 				tvSynopsis.setMaxLines(isSynopsisExpanded ? Integer.MAX_VALUE : 4);
-				btnToggleSynopsis.setText(isSynopsisExpanded ? "Lebih sedikit" : "Selengkapnya");
+				tvSynopsis.setEllipsize(isSynopsisExpanded ? null : TextUtils.TruncateAt.END);
+				btnToggleSynopsis.setText(isSynopsisExpanded ? "Sembunyikan" : "Selengkapnya");
 			}
-		});
+		};
+		btnToggleSynopsis.setOnClickListener(toggleSynClick);
+		tvSynopsis.setOnClickListener(toggleSynClick);
 		synCard.addView(btnToggleSynopsis);
 		content.addView(synCard, synCardLp);
 
@@ -428,11 +441,25 @@ public class DetailActivity extends AppCompatActivity {
 			@Override public void onClick(View v) {
 				isNewestFirst = !isNewestFirst;
 				btnSortEpisodes.setText(isNewestFirst ? "Terbaru" : "Terlama");
+				renderEpisodeTabs();
 				renderEpisodes();
 			}
 		});
 		epHeader.addView(btnSortEpisodes);
 		content.addView(epHeader);
+
+		// Episode range tabs (1-50, 51-100, ...)
+		episodeTabScroll = new HorizontalScrollView(this);
+		episodeTabScroll.setHorizontalScrollBarEnabled(false);
+		episodeTabScroll.setVisibility(View.GONE);
+		episodeTabScroll.setPadding((int) (16 * d), 0, (int) (16 * d), (int) (10 * d));
+		episodeTabScroll.setClipToPadding(false);
+		episodeTabRow = new LinearLayout(this);
+		episodeTabRow.setOrientation(LinearLayout.HORIZONTAL);
+		episodeTabScroll.addView(episodeTabRow);
+		content.addView(episodeTabScroll, new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		));
 
 		episodeLoading = new ProgressBar(this);
 		LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams((int) (28 * d), (int) (28 * d));
@@ -451,8 +478,20 @@ public class DetailActivity extends AppCompatActivity {
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));
 
-		// Floating translucent back button
+		// Collapsing sticky toolbar
 		int statusTop = getStatusBarHeight();
+		int toolbarContentH = (int) (56 * d);
+		collapsingToolbar = new FrameLayout(this);
+		collapsingToolbar.setBackgroundColor(Color.TRANSPARENT);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			collapsingToolbar.setElevation(6 * d);
+		}
+
+		LinearLayout barRow = new LinearLayout(this);
+		barRow.setOrientation(LinearLayout.HORIZONTAL);
+		barRow.setGravity(Gravity.CENTER_VERTICAL);
+		barRow.setPadding((int) (14 * d), statusTop, (int) (16 * d), 0);
+
 		ImageView btnBack = new ImageView(this);
 		btnBack.setImageResource(R.drawable.ic_back_arrow);
 		btnBack.setColorFilter(Color.WHITE);
@@ -467,16 +506,62 @@ public class DetailActivity extends AppCompatActivity {
 				finish();
 			}
 		});
-		FrameLayout.LayoutParams backLp = new FrameLayout.LayoutParams((int) (40 * d), (int) (40 * d), Gravity.TOP | Gravity.START);
-		backLp.leftMargin = (int) (14 * d);
-		backLp.topMargin = statusTop + (int) (10 * d);
-		root.addView(btnBack, backLp);
+		barRow.addView(btnBack, new LinearLayout.LayoutParams((int) (40 * d), (int) (40 * d)));
+
+		tvToolbarTitle = new TextView(this);
+		tvToolbarTitle.setText(currentTitle);
+		tvToolbarTitle.setTextColor(TEXT_PRIMARY);
+		tvToolbarTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+		tvToolbarTitle.setTypeface(fontBold());
+		tvToolbarTitle.setSingleLine(true);
+		tvToolbarTitle.setEllipsize(TextUtils.TruncateAt.END);
+		tvToolbarTitle.setAlpha(0f);
+		tvToolbarTitle.setTranslationY(8 * d);
+		LinearLayout.LayoutParams ttLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+		ttLp.leftMargin = (int) (12 * d);
+		barRow.addView(tvToolbarTitle, ttLp);
+
+		collapsingToolbar.addView(barRow, new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+		));
+
+		toolbarDivider = new View(this);
+		toolbarDivider.setBackgroundColor(0xFF1F2A3F);
+		toolbarDivider.setAlpha(0f);
+		collapsingToolbar.addView(toolbarDivider, new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) d), Gravity.BOTTOM
+		));
+
+		root.addView(collapsingToolbar, new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, statusTop + toolbarContentH, Gravity.TOP
+		));
+
+		final float collapseStart = 140f * d;
+		final float collapseEnd = 235f * d;
+		final ScrollView finalScroll = scroll;
+		finalScroll.getViewTreeObserver().addOnScrollChangedListener(new android.view.ViewTreeObserver.OnScrollChangedListener() {
+			@Override public void onScrollChanged() {
+				if (collapsingToolbar == null) return;
+				int sy = finalScroll.getScrollY();
+				float t = (sy - collapseStart) / (collapseEnd - collapseStart);
+				if (t < 0f) t = 0f;
+				else if (t > 1f) t = 1f;
+				int bgAlpha = Math.round(t * 245f);
+				collapsingToolbar.setBackgroundColor(Color.argb(bgAlpha, 0x0B, 0x0F, 0x17));
+				toolbarDivider.setAlpha(t);
+				tvToolbarTitle.setAlpha(t);
+				tvToolbarTitle.setTranslationY((1f - t) * 8f * d);
+			}
+		});
 
 		return root;
 	}
 
 	private void applyPreview(String title, String cover, String banner, String status, String rating, String ep) {
-		if (!title.isEmpty()) tvTitle.setText(title);
+		if (!title.isEmpty()) {
+			tvTitle.setText(title);
+			if (tvToolbarTitle != null) tvToolbarTitle.setText(title);
+		}
 		String heroImg = !banner.isEmpty() ? banner : cover;
 		if (!cover.isEmpty()) {
 			Glide.with(this).load(cover).placeholder(R.drawable.default_image).error(R.drawable.default_image).into(ivPoster);
@@ -561,6 +646,7 @@ public class DetailActivity extends AppCompatActivity {
 			if (!title.isEmpty()) {
 				currentTitle = title;
 				tvTitle.setText(title);
+				if (tvToolbarTitle != null) tvToolbarTitle.setText(title);
 			}
 
 			String cover = normalizeImgUrl(firstNonEmpty(found, "cover", "poster", "image"));
@@ -600,17 +686,28 @@ public class DetailActivity extends AppCompatActivity {
 				tvSubMeta.setVisibility(View.VISIBLE);
 			}
 
-			String synopsis = cleanSynopsisText(firstNonEmpty(found, "synopsis", "description", "summary"));
+			final String synopsis = cleanSynopsisText(firstNonEmpty(found, "synopsis", "description", "summary"));
 			if (!synopsis.isEmpty()) {
+				isSynopsisExpanded = false;
+				tvSynopsis.setMaxLines(4);
+				tvSynopsis.setEllipsize(TextUtils.TruncateAt.END);
 				tvSynopsis.setText(synopsis);
+				btnToggleSynopsis.setText("Selengkapnya");
 				tvSynopsis.post(new Runnable() {
 					@Override public void run() {
-						if (tvSynopsis.getLineCount() > 4) {
-							btnToggleSynopsis.setVisibility(View.VISIBLE);
+						android.text.Layout layout = tvSynopsis.getLayout();
+						boolean truncated;
+						if (layout != null && layout.getLineCount() > 0) {
+							truncated = layout.getLineCount() > 4
+								|| layout.getEllipsisCount(layout.getLineCount() - 1) > 0;
+						} else {
+							truncated = synopsis.length() > 160;
 						}
+						btnToggleSynopsis.setVisibility(truncated ? View.VISIBLE : View.GONE);
 					}
 				});
 			} else {
+				btnToggleSynopsis.setVisibility(View.GONE);
 				tvSynopsis.setText("Sinopsis belum tersedia.");
 			}
 
@@ -663,6 +760,7 @@ public class DetailActivity extends AppCompatActivity {
 							}
 						} catch (Throwable ignored) {}
 						tvEpisodeCount.setText(episodes.isEmpty() ? "" : "(" + episodes.size() + ")");
+						renderEpisodeTabs();
 						renderEpisodes();
 					}
 				});
@@ -704,7 +802,10 @@ public class DetailActivity extends AppCompatActivity {
 						tvWatchLabel.setText("Lanjut Nonton Eps " + historyEpisodeLabel);
 						tvHistoryHint.setText("Terakhir ditonton: Episode " + historyEpisodeLabel);
 						tvHistoryHint.setVisibility(View.VISIBLE);
-						if (!episodes.isEmpty()) renderEpisodes();
+						if (!episodes.isEmpty()) {
+							renderEpisodeTabs();
+							renderEpisodes();
+						}
 					}
 				}
 				@Override public void onCancelled(@NonNull DatabaseError error) {}
@@ -789,6 +890,79 @@ public class DetailActivity extends AppCompatActivity {
 		btnSave.setBackground(bg);
 	}
 
+	private void renderEpisodeTabs() {
+		if (episodeTabScroll == null || episodeTabRow == null) return;
+		int total = episodes.size();
+		if (total <= 0) {
+			episodeTabScroll.setVisibility(View.GONE);
+			return;
+		}
+		int tabCount = (int) Math.ceil(total / (double) EPISODES_PER_TAB);
+
+		// Auto-select tab containing last-watched episode once
+		if (!historyTabAutoSelected && (historyEpisodeIndex >= 0 || !historyEpisodeLabel.isEmpty())) {
+			for (int i = 0; i < total; i++) {
+				String lbl = formatEpisodeLabel(episodes.get(i), i + 1);
+				if ((historyEpisodeIndex >= 0 && i == historyEpisodeIndex)
+					|| (!historyEpisodeLabel.isEmpty() && historyEpisodeLabel.equals(lbl))) {
+					int displayPos = isNewestFirst ? (total - 1 - i) : i;
+					activeEpisodeTab = Math.max(0, Math.min(tabCount - 1, displayPos / EPISODES_PER_TAB));
+					historyTabAutoSelected = true;
+					break;
+				}
+			}
+		}
+		if (activeEpisodeTab >= tabCount) activeEpisodeTab = tabCount - 1;
+		if (activeEpisodeTab < 0) activeEpisodeTab = 0;
+
+		episodeTabRow.removeAllViews();
+		for (int t = 0; t < tabCount; t++) {
+			final int tabIdx = t;
+			int startNum;
+			int endNum;
+			if (isNewestFirst) {
+				endNum = total - (t * EPISODES_PER_TAB);
+				startNum = Math.max(1, endNum - EPISODES_PER_TAB + 1);
+			} else {
+				startNum = t * EPISODES_PER_TAB + 1;
+				endNum = Math.min(total, (t + 1) * EPISODES_PER_TAB);
+			}
+			String tabLabel = isNewestFirst ? (endNum + "-" + startNum) : (startNum + "-" + endNum);
+			boolean selected = (t == activeEpisodeTab);
+
+			TextView tab = new TextView(this);
+			tab.setText(tabLabel);
+			tab.setTextColor(selected ? Color.WHITE : TEXT_SECONDARY);
+			tab.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+			tab.setTypeface(selected ? fontBold() : fontMedium());
+			tab.setPadding((int) (14 * d), (int) (7 * d), (int) (14 * d), (int) (7 * d));
+			GradientDrawable tBg = new GradientDrawable();
+			tBg.setCornerRadius(999f);
+			if (selected) {
+				tBg.setColor(withAlpha(accentColor, 0x38));
+				tBg.setStroke(Math.max(1, (int) (1.2f * d)), accentColor);
+			} else {
+				tBg.setColor(CARD_BG);
+				tBg.setStroke(Math.max(1, (int) d), CARD_STROKE);
+			}
+			tab.setBackground(tBg);
+			LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			tLp.rightMargin = (int) (8 * d);
+			tab.setOnClickListener(new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					if (activeEpisodeTab == tabIdx) return;
+					activeEpisodeTab = tabIdx;
+					renderEpisodeTabs();
+					renderEpisodes();
+				}
+			});
+			episodeTabRow.addView(tab, tLp);
+		}
+		episodeTabScroll.setVisibility(View.VISIBLE);
+	}
+
 	private void renderEpisodes() {
 		episodeListContainer.removeAllViews();
 		if (episodes.isEmpty()) {
@@ -804,10 +978,13 @@ public class DetailActivity extends AppCompatActivity {
 		for (int i = 0; i < episodes.size(); i++) indices.add(i);
 		if (isNewestFirst) Collections.reverse(indices);
 
+		int start = Math.max(0, activeEpisodeTab * EPISODES_PER_TAB);
+		int end = Math.min(indices.size(), start + EPISODES_PER_TAB);
+		int countInTab = Math.max(0, end - start);
+
 		int cols = 4;
 		LinearLayout row = null;
-		int maxShow = Math.min(indices.size(), 160);
-		for (int i = 0; i < maxShow; i++) {
+		for (int i = 0; i < countInTab; i++) {
 			if (i % cols == 0) {
 				row = new LinearLayout(this);
 				row.setOrientation(LinearLayout.HORIZONTAL);
@@ -817,7 +994,7 @@ public class DetailActivity extends AppCompatActivity {
 				rLp.bottomMargin = (int) (8 * d);
 				episodeListContainer.addView(row, rLp);
 			}
-			int realIdx = indices.get(i);
+			int realIdx = indices.get(start + i);
 			JSONObject ep = episodes.get(realIdx);
 			String label = formatEpisodeLabel(ep, realIdx + 1);
 			boolean isCurrentHistory = (historyEpisodeIndex >= 0 && realIdx == historyEpisodeIndex)
@@ -851,7 +1028,7 @@ public class DetailActivity extends AppCompatActivity {
 			});
 			row.addView(cell, cLp);
 		}
-		int rem = maxShow % cols;
+		int rem = countInTab % cols;
 		if (rem != 0 && row != null) {
 			for (int k = rem; k < cols; k++) {
 				View spacer = new View(this);
