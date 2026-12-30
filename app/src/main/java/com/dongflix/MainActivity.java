@@ -1205,6 +1205,10 @@ public class MainActivity extends AppCompatActivity {
 					tv.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
 					continue;
 				}
+				if (tv.getId() == R.id.tv_chat_ticker_author) {
+					tv.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+					continue;
+				}
 				if (isSectionTitleId(tv.getId())) {
 					tv.setTypeface(FontHelper.getMedium(this), Typeface.NORMAL);
 					continue;
@@ -1240,8 +1244,7 @@ public class MainActivity extends AppCompatActivity {
 			|| id == R.id.text_title_mystery
 			|| id == R.id.text_title_movie
 			|| id == R.id.text_search_section_label
-			|| id == R.id.tv_chat_ticker_label
-			|| id == R.id.tv_chat_ticker_author;
+			|| id == R.id.tv_chat_ticker_label;
 	}
 
 	private void styleRankBadge(TextView tvRank, int rank, float d) {
@@ -3097,7 +3100,15 @@ public class MainActivity extends AppCompatActivity {
 				heroStroke.setColor(Color.TRANSPARENT);
 				heroStroke.setCornerRadius(24 * d);
 				heroStroke.setStroke(Math.max(1, Math.round(0.75f * d)), 0x24FFFFFF);
-				heroCard.setForeground(heroStroke);
+				GradientDrawable rippleMask = new GradientDrawable();
+				rippleMask.setColor(Color.WHITE);
+				rippleMask.setCornerRadius(24 * d);
+				android.graphics.drawable.RippleDrawable heroRipple = new android.graphics.drawable.RippleDrawable(
+					android.content.res.ColorStateList.valueOf(0x33FFFFFF),
+					heroStroke,
+					rippleMask
+				);
+				heroCard.setForeground(heroRipple);
 			}
 			if (scrim != null) {
 				scrim.setBackground(new GradientDrawable(
@@ -3160,7 +3171,13 @@ public class MainActivity extends AppCompatActivity {
 						}
 					});
 			}
-			v.setOnClickListener(new View.OnClickListener() {
+			View heroClickTarget = heroCard != null ? heroCard : v;
+			if (heroCard != null) {
+				v.setOnClickListener(null);
+				heroCard.setClickable(true);
+				heroCard.setFocusable(true);
+			}
+			heroClickTarget.setOnClickListener(new View.OnClickListener() {
 				@Override
 				public void onClick(View view) {
 					if (recyclerHeroSlider != null && recyclerHeroSlider.getScrollState() != RecyclerView.SCROLL_STATE_IDLE) {
@@ -6897,7 +6914,7 @@ public class MainActivity extends AppCompatActivity {
 			tvLabel.setTypeface(FontHelper.getMedium(this), Typeface.NORMAL);
 			tvLabel.setBackground(null);
 		}
-		if (tvChatTickerAuthor != null) tvChatTickerAuthor.setTypeface(FontHelper.getMedium(this), Typeface.NORMAL);
+		if (tvChatTickerAuthor != null) tvChatTickerAuthor.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
 		if (tvChatTickerMsg != null) tvChatTickerMsg.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		if (chatTickerSlot != null && tvChatTickerAuthor != null && chatTickerSlot.findViewWithTag("chat_ticker_role_badge") == null) {
 			ImageView ivBadge = new ImageView(this);
@@ -7120,7 +7137,7 @@ public class MainActivity extends AppCompatActivity {
 			@Override
 			public void run() {
 				if (tvChatTickerAuthor != null) {
-					tvChatTickerAuthor.setTypeface(FontHelper.getMedium(MainActivity.this), Typeface.NORMAL);
+					tvChatTickerAuthor.setTypeface(FontHelper.getSemiBold(MainActivity.this), Typeface.NORMAL);
 					tvChatTickerAuthor.setText(author);
 				}
 				applyChatTickerRoleBadge(badgeType);

@@ -581,7 +581,7 @@ public class ChatActivity extends AppCompatActivity {
 				int headerHeight = headerOverlayWrapper.getHeight();
 				if (headerHeight <= 0) return;
 
-				int topPad = Math.max(0, headerHeight - (int) (50 * d));
+				int topPad = Math.max(0, headerHeight - (int) (18 * d));
 				if (chatRecyclerView.getPaddingTop() != topPad) {
 					chatRecyclerView.setPadding(
 						chatRecyclerView.getPaddingLeft(),
@@ -763,9 +763,8 @@ public class ChatActivity extends AppCompatActivity {
 			new int[]{
 				Color.parseColor("#FF0E1118"),
 				Color.parseColor("#FF0E1118"),
-				Color.parseColor("#FF0E1118"),
-				Color.parseColor("#CC0E1118"),
-				Color.parseColor("#550E1118"),
+				Color.parseColor("#D90E1118"),
+				Color.parseColor("#660E1118"),
 				Color.parseColor("#000E1118")
 			}
 		);
@@ -777,7 +776,7 @@ public class ChatActivity extends AppCompatActivity {
 		chatHeader.setLayoutParams(new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
-		chatHeader.setPadding((int) (12 * d), (int) (12 * d), (int) (16 * d), (int) (62 * d));
+		chatHeader.setPadding((int) (12 * d), (int) (12 * d), (int) (16 * d), (int) (26 * d));
 
 		ImageView backArrow = new ImageView(this);
 		backArrow.setImageResource(R.drawable.ic_back_arrow);
@@ -1475,16 +1474,15 @@ public class ChatActivity extends AppCompatActivity {
 	private void bindHeaderProfileAvatar() {
 		if (headerProfileAvatar == null) return;
 		float d = getResources().getDisplayMetrics().density;
-		int pad = (int) (8.5f * d);
+		int pad = (int) (8 * d);
 		GradientDrawable bg = new GradientDrawable();
 		bg.setShape(GradientDrawable.OVAL);
-		bg.setColor(Color.parseColor("#1A2B4B"));
-		bg.setStroke(Math.max(1, Math.round(0.8f * d)), Color.parseColor("#284272"));
+		bg.setColor(Color.parseColor("#1D2E40"));
 		headerProfileAvatar.setBackground(bg);
 		headerProfileAvatar.setPadding(pad, pad, pad, pad);
 		headerProfileAvatar.setScaleType(ImageView.ScaleType.FIT_CENTER);
 		headerProfileAvatar.setImageResource(R.drawable.ic_chat);
-		headerProfileAvatar.setColorFilter(Color.parseColor("#93C5FD"), PorterDuff.Mode.SRC_IN);
+		headerProfileAvatar.setColorFilter(Color.parseColor("#38BDF8"), PorterDuff.Mode.SRC_IN);
 	}
 
 	private void showCurrentUserProfileInfo() {
