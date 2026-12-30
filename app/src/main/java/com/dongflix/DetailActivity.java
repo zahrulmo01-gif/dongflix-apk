@@ -430,12 +430,15 @@ public class DetailActivity extends AppCompatActivity {
 		ecLp.leftMargin = (int) (8 * d);
 		epHeader.addView(tvEpisodeCount, ecLp);
 
+		int pillHeight = (int) (34 * d);
+
 		btnSortEpisodes = new TextView(this);
 		btnSortEpisodes.setText("Terlama");
 		btnSortEpisodes.setTextColor(TEXT_PRIMARY);
 		btnSortEpisodes.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
 		btnSortEpisodes.setTypeface(fontMedium());
-		btnSortEpisodes.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
+		btnSortEpisodes.setGravity(Gravity.CENTER);
+		btnSortEpisodes.setPadding((int) (14 * d), 0, (int) (14 * d), 0);
 		GradientDrawable sortBg = new GradientDrawable();
 		sortBg.setColor(CARD_BG);
 		sortBg.setCornerRadius(999f);
@@ -449,7 +452,9 @@ public class DetailActivity extends AppCompatActivity {
 				renderEpisodes();
 			}
 		});
-		epHeader.addView(btnSortEpisodes);
+		epHeader.addView(btnSortEpisodes, new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, pillHeight
+		));
 
 		LinearLayout modeToggle = new LinearLayout(this);
 		modeToggle.setOrientation(LinearLayout.HORIZONTAL);
@@ -461,13 +466,13 @@ public class DetailActivity extends AppCompatActivity {
 		mtBg.setStroke(Math.max(1, (int) d), CARD_STROKE);
 		modeToggle.setBackground(mtBg);
 		LinearLayout.LayoutParams mtLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			ViewGroup.LayoutParams.WRAP_CONTENT, pillHeight
 		);
 		mtLp.leftMargin = (int) (8 * d);
 
 		btnEpGrid = new ImageView(this);
 		btnEpGrid.setImageResource(R.drawable.ic_ep_grid);
-		btnEpGrid.setPadding((int) (7 * d), (int) (6 * d), (int) (7 * d), (int) (6 * d));
+		btnEpGrid.setPadding((int) (7 * d), (int) (5 * d), (int) (7 * d), (int) (5 * d));
 		btnEpGrid.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
 				if (isEpisodeGridMode) return;
@@ -477,11 +482,11 @@ public class DetailActivity extends AppCompatActivity {
 				renderEpisodes();
 			}
 		});
-		modeToggle.addView(btnEpGrid, new LinearLayout.LayoutParams((int) (30 * d), (int) (28 * d)));
+		modeToggle.addView(btnEpGrid, new LinearLayout.LayoutParams((int) (32 * d), ViewGroup.LayoutParams.MATCH_PARENT));
 
 		btnEpList = new ImageView(this);
 		btnEpList.setImageResource(R.drawable.ic_ep_list);
-		btnEpList.setPadding((int) (7 * d), (int) (6 * d), (int) (7 * d), (int) (6 * d));
+		btnEpList.setPadding((int) (7 * d), (int) (5 * d), (int) (7 * d), (int) (5 * d));
 		btnEpList.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
 				if (!isEpisodeGridMode) return;
@@ -491,7 +496,7 @@ public class DetailActivity extends AppCompatActivity {
 				renderEpisodes();
 			}
 		});
-		modeToggle.addView(btnEpList, new LinearLayout.LayoutParams((int) (30 * d), (int) (28 * d)));
+		modeToggle.addView(btnEpList, new LinearLayout.LayoutParams((int) (32 * d), ViewGroup.LayoutParams.MATCH_PARENT));
 		refreshEpisodeModeToggle();
 
 		epHeader.addView(modeToggle, mtLp);
@@ -1056,68 +1061,111 @@ public class DetailActivity extends AppCompatActivity {
 				JSONObject ep = episodes.get(realIdx);
 				String numLabel = formatEpisodeLabel(ep, realIdx + 1);
 				String rawTitle = firstNonEmpty(ep, "title", "name");
-				String displayTitle = !rawTitle.isEmpty() ? rawTitle : ("Episode " + numLabel);
+				String cleanSub = rawTitle
+					.replaceAll("(?i)^.*?\\b(?:episode|eps?|ep)\\s*\\.?\\s*\\d+(?:\\.\\d+)?\\s*[:\\-–—]?\\s*", "")
+					.trim();
 				boolean isCurrentHistory = (historyEpisodeIndex >= 0 && realIdx == historyEpisodeIndex)
 					|| (!historyEpisodeLabel.isEmpty() && historyEpisodeLabel.equals(numLabel));
 
 				LinearLayout row = new LinearLayout(this);
 				row.setOrientation(LinearLayout.HORIZONTAL);
 				row.setGravity(Gravity.CENTER_VERTICAL);
-				row.setPadding((int) (12 * d), (int) (11 * d), (int) (12 * d), (int) (11 * d));
+				row.setPadding((int) (10 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
 				GradientDrawable rBg = new GradientDrawable();
 				if (isCurrentHistory) {
-					rBg.setColor(withAlpha(accentColor, 0x26));
+					rBg.setColor(withAlpha(accentColor, 0x20));
 					rBg.setStroke(Math.max(1, (int) (1.2f * d)), accentColor);
 				} else {
 					rBg.setColor(CARD_BG);
 					rBg.setStroke(Math.max(1, (int) d), CARD_STROKE);
 				}
-				rBg.setCornerRadius(12 * d);
+				rBg.setCornerRadius(14 * d);
 				row.setBackground(rBg);
 
-				TextView badge = new TextView(this);
-				badge.setText(numLabel);
-				badge.setTextColor(isCurrentHistory ? accentColor : TEXT_PRIMARY);
-				badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-				badge.setTypeface(fontBold());
-				badge.setGravity(Gravity.CENTER);
-				badge.setMinWidth((int) (36 * d));
-				badge.setPadding((int) (8 * d), (int) (6 * d), (int) (8 * d), (int) (6 * d));
+				// Left sleek stacked EP badge
+				LinearLayout badgeCol = new LinearLayout(this);
+				badgeCol.setOrientation(LinearLayout.VERTICAL);
+				badgeCol.setGravity(Gravity.CENTER);
 				GradientDrawable bBg = new GradientDrawable();
-				bBg.setCornerRadius(8 * d);
-				bBg.setColor(isCurrentHistory ? withAlpha(accentColor, 0x2A) : 0xFF1A1D26);
-				badge.setBackground(bBg);
-				row.addView(badge);
+				bBg.setCornerRadius(10 * d);
+				bBg.setColor(isCurrentHistory ? withAlpha(accentColor, 0x33) : 0xFF1A1D26);
+				bBg.setStroke(Math.max(1, (int) (0.8f * d)), isCurrentHistory ? withAlpha(accentColor, 0x80) : 0xFF282D3A);
+				badgeCol.setBackground(bBg);
+
+				TextView tvEpTiny = new TextView(this);
+				tvEpTiny.setText("EP");
+				tvEpTiny.setTextColor(isCurrentHistory ? accentColor : 0xFF64748B);
+				tvEpTiny.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
+				tvEpTiny.setTypeface(fontBold());
+				tvEpTiny.setIncludeFontPadding(false);
+				badgeCol.addView(tvEpTiny);
+
+				TextView tvEpNum = new TextView(this);
+				tvEpNum.setText(numLabel);
+				tvEpNum.setTextColor(isCurrentHistory ? Color.WHITE : TEXT_PRIMARY);
+				tvEpNum.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+				tvEpNum.setTypeface(fontBold());
+				tvEpNum.setIncludeFontPadding(false);
+				tvEpNum.setSingleLine(true);
+				badgeCol.addView(tvEpNum);
+
+				row.addView(badgeCol, new LinearLayout.LayoutParams((int) (44 * d), (int) (42 * d)));
 
 				LinearLayout textCol = new LinearLayout(this);
 				textCol.setOrientation(LinearLayout.VERTICAL);
 				LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-				tLp.leftMargin = (int) (11 * d);
-				tLp.rightMargin = (int) (8 * d);
+				tLp.leftMargin = (int) (12 * d);
+				tLp.rightMargin = (int) (10 * d);
 
 				TextView tvEpTitle = new TextView(this);
-				tvEpTitle.setText(displayTitle);
+				tvEpTitle.setText("Episode " + numLabel);
 				tvEpTitle.setTextColor(isCurrentHistory ? Color.WHITE : TEXT_PRIMARY);
-				tvEpTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+				tvEpTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
 				tvEpTitle.setTypeface(isCurrentHistory ? fontBold() : fontMedium());
 				tvEpTitle.setSingleLine(true);
 				tvEpTitle.setEllipsize(TextUtils.TruncateAt.END);
 				textCol.addView(tvEpTitle);
 
+				String subLine = "";
+				int subColor = TEXT_SECONDARY;
 				if (isCurrentHistory) {
-					TextView tvHistTag = new TextView(this);
-					tvHistTag.setText("Terakhir ditonton");
-					tvHistTag.setTextColor(accentColor);
-					tvHistTag.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
-					tvHistTag.setTypeface(fontMedium());
-					textCol.addView(tvHistTag);
+					subLine = "Terakhir ditonton";
+					subColor = accentColor;
+				} else if (!cleanSub.isEmpty() && !cleanSub.equalsIgnoreCase(currentTitle) && !cleanSub.matches("(?i)^sub\\s*indo.*")) {
+					subLine = cleanSub;
+				} else if (!currentTitle.isEmpty()) {
+					subLine = currentTitle;
+				}
+				if (!subLine.isEmpty()) {
+					TextView tvSub = new TextView(this);
+					tvSub.setText(subLine);
+					tvSub.setTextColor(subColor);
+					tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.2f);
+					tvSub.setTypeface(isCurrentHistory ? fontMedium() : fontRegular());
+					tvSub.setSingleLine(true);
+					tvSub.setEllipsize(TextUtils.TruncateAt.END);
+					LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+						ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+					);
+					subLp.topMargin = (int) (2 * d);
+					textCol.addView(tvSub, subLp);
 				}
 				row.addView(textCol, tLp);
 
+				// Right circular play button
+				FrameLayout playCircle = new FrameLayout(this);
+				GradientDrawable pcBg = new GradientDrawable();
+				pcBg.setShape(GradientDrawable.OVAL);
+				pcBg.setColor(isCurrentHistory ? accentColor : 0xFF1D222E);
+				if (!isCurrentHistory) pcBg.setStroke(Math.max(1, (int) (0.8f * d)), 0xFF2B303C);
+				playCircle.setBackground(pcBg);
 				ImageView ivPlay = new ImageView(this);
 				ivPlay.setImageResource(R.drawable.ic_player_play);
-				ivPlay.setColorFilter(isCurrentHistory ? accentColor : TEXT_SECONDARY);
-				row.addView(ivPlay, new LinearLayout.LayoutParams((int) (18 * d), (int) (18 * d)));
+				ivPlay.setColorFilter(isCurrentHistory ? Color.WHITE : 0xFFCBD5E1);
+				FrameLayout.LayoutParams pLp = new FrameLayout.LayoutParams((int) (13 * d), (int) (13 * d), Gravity.CENTER);
+				pLp.leftMargin = (int) (1.2f * d);
+				playCircle.addView(ivPlay, pLp);
+				row.addView(playCircle, new LinearLayout.LayoutParams((int) (32 * d), (int) (32 * d)));
 
 				LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
 					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -1191,13 +1239,36 @@ public class DetailActivity extends AppCompatActivity {
 	}
 
 	private String formatEpisodeLabel(JSONObject ep, int fallbackNum) {
-		String num = firstNonEmpty(ep, "number", "episode_number", "ep");
-		if (!num.isEmpty()) return num.replaceAll("(?i)^(eps?|episode)\\s*", "").trim();
+		String num = firstNonEmpty(ep, "number", "episode_number", "episode", "ep");
+		if (!num.isEmpty()) {
+			String cleaned = num.replaceAll("(?i)^(?:episodes?|eps?|ep)\\s*\\.?\\s*", "").trim();
+			if (cleaned.matches("^\\d+(?:\\.\\d+)?$")) return cleaned;
+		}
 		String title = firstNonEmpty(ep, "title", "name");
 		if (!title.isEmpty()) {
-			String digits = title.replaceAll(".*?(\\d+(?:\\.\\d+)?).*", "$1");
-			if (!digits.isEmpty() && !digits.equals(title)) return digits;
-			return title;
+			java.util.regex.Matcher epMatcher = java.util.regex.Pattern
+				.compile("(?i)\\b(?:episodes?|eps?|ep)\\s*\\.?\\s*(\\d+(?:\\.\\d+)?)")
+				.matcher(title);
+			String lastEpMatch = "";
+			while (epMatcher.find()) {
+				lastEpMatch = epMatcher.group(1);
+			}
+			if (lastEpMatch != null && !lastEpMatch.isEmpty()) return lastEpMatch;
+
+			java.util.regex.Matcher numMatcher = java.util.regex.Pattern
+				.compile("\\d+(?:\\.\\d+)?")
+				.matcher(title);
+			String lastNonYear = "";
+			String lastAny = "";
+			while (numMatcher.find()) {
+				String token = numMatcher.group();
+				lastAny = token;
+				if (!token.matches("^(?:19|20)\\d{2}$")) {
+					lastNonYear = token;
+				}
+			}
+			if (!lastNonYear.isEmpty()) return lastNonYear;
+			if (!lastAny.isEmpty()) return lastAny;
 		}
 		return String.valueOf(fallbackNum);
 	}
