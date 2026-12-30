@@ -1183,6 +1183,14 @@ public class MainActivity extends AppCompatActivity {
 		return outfitFont;
 	}
 
+	private boolean isCustomFontWeight(Typeface cur) {
+		if (cur == null) return false;
+		return cur.equals(FontHelper.getMedium(this))
+			|| cur.equals(FontHelper.getSemiBold(this))
+			|| cur.equals(FontHelper.getBold(this))
+			|| cur.equals(FontHelper.getExtraBold(this));
+	}
+
 	private void applyOutfitFontsWithoutBold() {
 		Typeface tf = getOutfitTypeface();
 		View contentView = getWindow().getDecorView().findViewById(android.R.id.content);
@@ -1203,6 +1211,10 @@ public class MainActivity extends AppCompatActivity {
 				}
 				if (tv == tvPustakaTitle) {
 					tv.setTypeface(FontHelper.getRegular(this), Typeface.NORMAL);
+					continue;
+				}
+				// Permanently preserve any explicit Medium/SemiBold/Bold/ExtraBold font set elsewhere
+				if (isCustomFontWeight(tv.getTypeface())) {
 					continue;
 				}
 				tv.setTypeface(tf, Typeface.NORMAL);
@@ -1227,7 +1239,9 @@ public class MainActivity extends AppCompatActivity {
 			|| id == R.id.text_title_comedy
 			|| id == R.id.text_title_mystery
 			|| id == R.id.text_title_movie
-			|| id == R.id.text_search_section_label;
+			|| id == R.id.text_search_section_label
+			|| id == R.id.tv_chat_ticker_label
+			|| id == R.id.tv_chat_ticker_author;
 	}
 
 	private void styleRankBadge(TextView tvRank, int rank, float d) {
@@ -3241,7 +3255,10 @@ public class MainActivity extends AppCompatActivity {
 
 	private void applyGoogleSansRegularRecursive(View root) {
 		if (root instanceof TextView) {
-			((TextView) root).setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			TextView tv = (TextView) root;
+			if (!isCustomFontWeight(tv.getTypeface())) {
+				tv.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+			}
 		} else if (root instanceof ViewGroup) {
 			ViewGroup vg = (ViewGroup) root;
 			for (int i = 0; i < vg.getChildCount(); i++) {
@@ -6880,7 +6897,7 @@ public class MainActivity extends AppCompatActivity {
 			tvLabel.setTypeface(FontHelper.getMedium(this), Typeface.NORMAL);
 			tvLabel.setBackground(null);
 		}
-		if (tvChatTickerAuthor != null) tvChatTickerAuthor.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		if (tvChatTickerAuthor != null) tvChatTickerAuthor.setTypeface(FontHelper.getMedium(this), Typeface.NORMAL);
 		if (tvChatTickerMsg != null) tvChatTickerMsg.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		if (chatTickerSlot != null && tvChatTickerAuthor != null && chatTickerSlot.findViewWithTag("chat_ticker_role_badge") == null) {
 			ImageView ivBadge = new ImageView(this);
