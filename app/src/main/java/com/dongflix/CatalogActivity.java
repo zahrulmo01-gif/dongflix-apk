@@ -208,9 +208,19 @@ public class CatalogActivity extends AppCompatActivity {
 					String slug = safeStr(item, "slug", "");
 					if (!slug.isEmpty()) {
 						StreamExtractorHelper.prefetchForSlug(slug);
-						Intent watchIntent = new Intent(CatalogActivity.this, WatchActivity.class);
-						watchIntent.putExtra("slug", slug);
-						startActivity(watchIntent);
+						Intent detailIntent = new Intent(CatalogActivity.this, DetailActivity.class);
+						detailIntent.putExtra("slug", slug);
+						String t = safeStr(item, "title", "");
+						String c = safeStr(item, "cover", "");
+						String bn = safeStr(item, "banner", safeStr(item, "bannerUrl", safeStr(item, "banner_url", "")));
+						String st = safeStr(item, "status", "");
+						String rt = safeStr(item, "rating", safeStr(item, "score", ""));
+						if (!t.isEmpty()) detailIntent.putExtra("title", t);
+						if (!c.isEmpty()) detailIntent.putExtra("cover", c);
+						if (!bn.isEmpty()) detailIntent.putExtra("banner", bn);
+						if (!st.isEmpty()) detailIntent.putExtra("status", st);
+						if (!rt.isEmpty()) detailIntent.putExtra("rating", rt);
+						startActivity(detailIntent);
 						overridePendingTransition(R.anim.slide_up_enter, R.anim.no_anim);
 					} else {
 						Intent intent = new Intent(CatalogActivity.this, DetailActivity.class);

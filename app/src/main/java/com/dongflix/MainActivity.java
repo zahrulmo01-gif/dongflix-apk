@@ -631,7 +631,7 @@ public class MainActivity extends AppCompatActivity {
 				final String fSlug = slug;
 				holder.itemView.setOnClickListener(new View.OnClickListener() {
 					@Override public void onClick(View v) {
-						if (!fSlug.isEmpty()) openWatchBySlug(fSlug);
+						if (!fSlug.isEmpty()) openDetailBySlug(fSlug, item);
 					}
 				});
 			}
@@ -3141,7 +3141,7 @@ public class MainActivity extends AppCompatActivity {
 					if (recyclerHeroSlider != null && recyclerHeroSlider.getScrollState() != RecyclerView.SCROLL_STATE_IDLE) {
 						return;
 					}
-					openWatchBySlug(heroSlug);
+					openDetailBySlug(heroSlug);
 				}
 			});
 		}
@@ -4015,10 +4015,7 @@ public class MainActivity extends AppCompatActivity {
 		feat.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
 				if (topSlug.isEmpty()) return;
-				StreamExtractorHelper.prefetchForSlug(topSlug);
-				Intent i = new Intent(MainActivity.this, WatchActivity.class);
-				i.putExtra("slug", topSlug);
-				startActivity(i);
+				openDetailBySlug(topSlug);
 			}
 		});
 		jelajahiLikedContainer.addView(feat);
@@ -4097,10 +4094,7 @@ public class MainActivity extends AppCompatActivity {
 			row.setOnClickListener(new View.OnClickListener() {
 				@Override public void onClick(View v) {
 					if (slug.isEmpty()) return;
-					StreamExtractorHelper.prefetchForSlug(slug);
-					Intent i = new Intent(MainActivity.this, WatchActivity.class);
-					i.putExtra("slug", slug);
-					startActivity(i);
+					openDetailBySlug(slug);
 				}
 			});
 			jelajahiLikedContainer.addView(row);
@@ -5328,7 +5322,7 @@ public class MainActivity extends AppCompatActivity {
 								String target = item.get("slug");
 								if (target != null && !target.isEmpty()) {
 									dialog.dismiss();
-									openWatchBySlug(target);
+									openDetailBySlug(target);
 								}
 							}
 						});
@@ -6689,6 +6683,34 @@ public class MainActivity extends AppCompatActivity {
 		StreamExtractorHelper.prefetchForSlug(slug.trim());
 		Intent intent = new Intent(this, WatchActivity.class);
 		intent.putExtra("slug", slug.trim());
+		startActivity(intent);
+		overridePendingTransition(R.anim.slide_up_enter, R.anim.no_anim);
+	}
+
+	private void openDetailBySlug(String slug) {
+		openDetailBySlug(slug, null);
+	}
+
+	private void openDetailBySlug(String slug, HashMap<String, Object> item) {
+		if (slug == null || slug.trim().isEmpty()) return;
+		hideKeyboard();
+		StreamExtractorHelper.prefetchForSlug(slug.trim());
+		Intent intent = new Intent(this, DetailActivity.class);
+		intent.putExtra("slug", slug.trim());
+		if (item != null) {
+			String t = safeStr(item, "title", "");
+			String c = safeStr(item, "cover", "");
+			String bn = safeStr(item, "banner", safeStr(item, "bannerUrl", safeStr(item, "banner_url", "")));
+			String st = safeStr(item, "status", "");
+			String rt = safeStr(item, "rating", safeStr(item, "score", ""));
+			String ep = safeStr(item, "latest_episode", safeStr(item, "episode", ""));
+			if (!t.isEmpty()) intent.putExtra("title", t);
+			if (!c.isEmpty()) intent.putExtra("cover", c);
+			if (!bn.isEmpty()) intent.putExtra("banner", bn);
+			if (!st.isEmpty()) intent.putExtra("status", st);
+			if (!rt.isEmpty()) intent.putExtra("rating", rt);
+			if (!ep.isEmpty()) intent.putExtra("latest_episode", ep);
+		}
 		startActivity(intent);
 		overridePendingTransition(R.anim.slide_up_enter, R.anim.no_anim);
 	}
@@ -14138,7 +14160,7 @@ public class MainActivity extends AppCompatActivity {
 					Glide.with(MainActivity.this).load(Uri.parse(cov)).into(imgCover);
 				}
 				v.setOnClickListener(new View.OnClickListener() {
-					@Override public void onClick(View view) { openWatchBySlug(safeStr(item, "slug", "")); }
+					@Override public void onClick(View view) { openDetailBySlug(safeStr(item, "slug", ""), item); }
 				});
 			}
 		}
@@ -14496,7 +14518,7 @@ public class MainActivity extends AppCompatActivity {
 					Glide.with(MainActivity.this).load(Uri.parse(cov)).into(imgCover);
 				}
 				v.setOnClickListener(new View.OnClickListener() {
-					@Override public void onClick(View view) { openWatchBySlug(safeStr(item, "slug", "")); }
+					@Override public void onClick(View view) { openDetailBySlug(safeStr(item, "slug", ""), item); }
 				});
 			}
 		}
@@ -14611,7 +14633,7 @@ public class MainActivity extends AppCompatActivity {
 							}
 							return;
 						}
-						openWatchBySlug(slug);
+						openDetailBySlug(slug, item);
 					}
 				});
 				v.setOnLongClickListener(new View.OnLongClickListener() {
@@ -14732,7 +14754,7 @@ public class MainActivity extends AppCompatActivity {
 				}
 				View clickTarget = linear35 != null ? linear35 : v;
 				clickTarget.setOnClickListener(new View.OnClickListener() {
-					@Override public void onClick(View view) { openWatchBySlug(safeStr(item, "slug", "")); }
+					@Override public void onClick(View view) { openDetailBySlug(safeStr(item, "slug", ""), item); }
 				});
 			}
 		}

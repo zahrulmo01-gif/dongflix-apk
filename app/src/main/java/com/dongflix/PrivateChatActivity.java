@@ -3325,9 +3325,10 @@ public class PrivateChatActivity extends AppCompatActivity {
 			btnOpen.setBackground(bBg);
 			btnOpen.setOnClickListener(new View.OnClickListener() {
 				@Override public void onClick(View v) {
-					Intent wi = new Intent(PrivateChatActivity.this, WatchActivity.class);
-					wi.putExtra("slug", targetSlug);
-					startActivity(wi);
+					Intent di = new Intent(PrivateChatActivity.this, DetailActivity.class);
+					di.putExtra("slug", targetSlug);
+					startActivity(di);
+					overridePendingTransition(R.anim.slide_up_enter, R.anim.no_anim);
 				}
 			});
 			inner.addView(btnOpen);

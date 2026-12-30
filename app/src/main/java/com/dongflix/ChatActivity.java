@@ -3371,9 +3371,10 @@ public class ChatActivity extends AppCompatActivity {
 			@Override
 			public void onClick(View v) {
 				StreamExtractorHelper.prefetchForSlug(slug);
-				Intent wi = new Intent(ChatActivity.this, WatchActivity.class);
-				wi.putExtra("slug", slug);
-				startActivity(wi);
+				Intent di = new Intent(ChatActivity.this, DetailActivity.class);
+				di.putExtra("slug", slug);
+				startActivity(di);
+				overridePendingTransition(R.anim.slide_up_enter, R.anim.no_anim);
 			}
 		});
 		return card;

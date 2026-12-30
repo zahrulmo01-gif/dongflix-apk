@@ -12208,10 +12208,13 @@ public class WatchActivity extends AppCompatActivity {
 					String nextSlug = item.get("slug") != null ? item.get("slug").toString() : "";
 					if (!nextSlug.isEmpty()) {
 						StreamExtractorHelper.prefetchForSlug(nextSlug);
-						Intent intent = new Intent(WatchActivity.this, WatchActivity.class);
+						Intent intent = new Intent(WatchActivity.this, DetailActivity.class);
 						intent.putExtra("slug", nextSlug);
+						if (item.get("title") != null) intent.putExtra("title", item.get("title").toString());
+						if (item.get("cover") != null) intent.putExtra("cover", item.get("cover").toString());
+						if (item.get("banner") != null) intent.putExtra("banner", item.get("banner").toString());
 						startActivity(intent);
-						finish();
+						overridePendingTransition(R.anim.slide_up_enter, R.anim.no_anim);
 					}
 				}
 			});

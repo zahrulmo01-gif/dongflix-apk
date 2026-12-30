@@ -59,9 +59,11 @@ public class DetailActivity extends AppCompatActivity {
 	private String currentTitle = "Donghua";
 	private String currentCover = "";
 	private String currentBanner = "";
+	private String currentStatus = "";
 	private String cachedEpisodesJson = "";
 	private String historyEpisodeLabel = "";
 	private int historyEpisodeIndex = -1;
+	private boolean isFavoriteSaved = false;
 	private boolean isSynopsisExpanded = false;
 	private boolean isNewestFirst = false;
 
@@ -78,6 +80,8 @@ public class DetailActivity extends AppCompatActivity {
 	private TextView tvSynopsis;
 	private TextView btnToggleSynopsis;
 	private TextView tvWatchLabel;
+	private FrameLayout btnSave;
+	private ImageView ivSaveIcon;
 	private TextView tvHistoryHint;
 	private TextView tvEpisodeCount;
 	private TextView btnSortEpisodes;
@@ -112,6 +116,7 @@ public class DetailActivity extends AppCompatActivity {
 		currentCover = normalizeImgUrl(safeExtra("cover", ""));
 		currentBanner = normalizeImgUrl(safeExtra("banner", ""));
 		String previewStatus = safeExtra("status", "");
+		currentStatus = previewStatus;
 		String previewRating = safeExtra("rating", "");
 		String previewEp = safeExtra("latest_episode", "");
 
@@ -121,6 +126,7 @@ public class DetailActivity extends AppCompatActivity {
 		loadCatalogMeta();
 		loadEpisodes();
 		loadWatchHistory();
+		loadFavoriteState();
 	}
 
 	@Override
@@ -128,6 +134,7 @@ public class DetailActivity extends AppCompatActivity {
 		super.onResume();
 		if (!currentSlug.isEmpty()) {
 			loadWatchHistory();
+			loadFavoriteState();
 		}
 	}
 
@@ -239,7 +246,17 @@ public class DetailActivity extends AppCompatActivity {
 		hero.addView(heroInfo, heroInfoLp);
 		content.addView(hero);
 
-		// Primary CTA button (Watch Now / Lanjut Nonton Eps X)
+		// Primary CTA row (Watch Now / Lanjut Nonton Eps X + Save icon)
+		LinearLayout ctaRow = new LinearLayout(this);
+		ctaRow.setOrientation(LinearLayout.HORIZONTAL);
+		ctaRow.setGravity(Gravity.CENTER_VERTICAL);
+		LinearLayout.LayoutParams ctaRowLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (48 * d)
+		);
+		ctaRowLp.leftMargin = (int) (16 * d);
+		ctaRowLp.rightMargin = (int) (16 * d);
+		ctaRowLp.topMargin = (int) (2 * d);
+
 		LinearLayout btnWatch = new LinearLayout(this);
 		btnWatch.setOrientation(LinearLayout.HORIZONTAL);
 		btnWatch.setGravity(Gravity.CENTER);
@@ -266,18 +283,33 @@ public class DetailActivity extends AppCompatActivity {
 		tvWatchLabel.setTypeface(fontBold());
 		btnWatch.addView(tvWatchLabel);
 
-		LinearLayout.LayoutParams ctaLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, (int) (48 * d)
-		);
-		ctaLp.leftMargin = (int) (16 * d);
-		ctaLp.rightMargin = (int) (16 * d);
-		ctaLp.topMargin = (int) (2 * d);
+		LinearLayout.LayoutParams ctaLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
 		btnWatch.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
 				openWatch();
 			}
 		});
-		content.addView(btnWatch, ctaLp);
+		ctaRow.addView(btnWatch, ctaLp);
+
+		btnSave = new FrameLayout(this);
+		ivSaveIcon = new ImageView(this);
+		ivSaveIcon.setImageResource(R.drawable.ic_watch_save);
+		ivSaveIcon.setColorFilter(TEXT_PRIMARY);
+		FrameLayout.LayoutParams saveIconLp = new FrameLayout.LayoutParams(
+			(int) (22 * d), (int) (22 * d), Gravity.CENTER
+		);
+		btnSave.addView(ivSaveIcon, saveIconLp);
+		btnSave.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				toggleFavorite();
+			}
+		});
+		LinearLayout.LayoutParams saveBtnLp = new LinearLayout.LayoutParams((int) (48 * d), ViewGroup.LayoutParams.MATCH_PARENT);
+		saveBtnLp.leftMargin = (int) (10 * d);
+		ctaRow.addView(btnSave, saveBtnLp);
+		refreshSaveVisuals();
+
+		content.addView(ctaRow, ctaRowLp);
 
 		tvHistoryHint = new TextView(this);
 		tvHistoryHint.setTextColor(TEXT_SECONDARY);
@@ -546,6 +578,7 @@ public class DetailActivity extends AppCompatActivity {
 			}
 
 			String status = firstNonEmpty(found, "status");
+			if (!status.isEmpty()) currentStatus = status;
 			String rating = firstNonEmpty(found, "rating", "score");
 			String type = firstNonEmpty(found, "type");
 			String released = firstNonEmpty(found, "released", "release", "year");
@@ -676,6 +709,84 @@ public class DetailActivity extends AppCompatActivity {
 				}
 				@Override public void onCancelled(@NonNull DatabaseError error) {}
 			});
+	}
+
+	private void loadFavoriteState() {
+		FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+		if (user == null || currentSlug.isEmpty()) return;
+		String email = user.getEmail();
+		String userKey = (email != null && !email.trim().isEmpty())
+			? email.trim().toLowerCase(Locale.US).replace(".", ",")
+			: user.getUid();
+		if (userKey == null || userKey.isEmpty()) return;
+
+		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("user_favorites")
+			.child(userKey)
+			.child(currentSlug)
+			.addListenerForSingleValueEvent(new ValueEventListener() {
+				@Override public void onDataChange(@NonNull DataSnapshot snap) {
+					if (isFinishing() || isDestroyed()) return;
+					isFavoriteSaved = snap.exists() && snap.getValue() != null;
+					refreshSaveVisuals();
+				}
+				@Override public void onCancelled(@NonNull DatabaseError error) {}
+			});
+	}
+
+	private void toggleFavorite() {
+		if (currentSlug.isEmpty()) return;
+		FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+		if (user == null) {
+			DongflixToast.show(this, "Silakan login untuk menyimpan ke favorit");
+			return;
+		}
+		String email = user.getEmail();
+		String userKey = (email != null && !email.trim().isEmpty())
+			? email.trim().toLowerCase(Locale.US).replace(".", ",")
+			: user.getUid();
+		if (userKey == null || userKey.isEmpty()) return;
+
+		com.google.firebase.database.DatabaseReference favRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("user_favorites")
+			.child(userKey)
+			.child(currentSlug);
+
+		if (isFavoriteSaved) {
+			favRef.removeValue();
+			isFavoriteSaved = false;
+			refreshSaveVisuals();
+			DongflixToast.show(this, "Dihapus dari favorit");
+		} else {
+			java.util.HashMap<String, Object> favData = new java.util.HashMap<>();
+			favData.put("slug", currentSlug);
+			favData.put("title", !currentTitle.isEmpty() ? currentTitle : currentSlug);
+			favData.put("cover", currentCover);
+			favData.put("status", currentStatus);
+			favData.put("savedAt", System.currentTimeMillis());
+			favRef.setValue(favData);
+			isFavoriteSaved = true;
+			refreshSaveVisuals();
+			DongflixToast.show(this, "Tersimpan ke favorit");
+		}
+	}
+
+	private void refreshSaveVisuals() {
+		if (btnSave == null || ivSaveIcon == null) return;
+		GradientDrawable bg = new GradientDrawable();
+		bg.setCornerRadius(14 * d);
+		if (isFavoriteSaved) {
+			bg.setColor(withAlpha(accentColor, 0x33));
+			bg.setStroke(Math.max(2, (int) (1.2f * d)), accentColor);
+			ivSaveIcon.setImageResource(R.drawable.ic_watch_saved);
+			ivSaveIcon.setColorFilter(accentColor);
+		} else {
+			bg.setColor(CARD_BG);
+			bg.setStroke(Math.max(1, (int) d), CARD_STROKE);
+			ivSaveIcon.setImageResource(R.drawable.ic_watch_save);
+			ivSaveIcon.setColorFilter(TEXT_PRIMARY);
+		}
+		btnSave.setBackground(bg);
 	}
 
 	private void renderEpisodes() {
