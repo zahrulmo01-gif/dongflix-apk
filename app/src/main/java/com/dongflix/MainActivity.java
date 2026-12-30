@@ -14716,12 +14716,14 @@ public class MainActivity extends AppCompatActivity {
 			tvTitle.setEllipsize(TextUtils.TruncateAt.END);
 			tvTitle.setTag("text_title");
 			root.addView(tvTitle);
+			applyGoogleSansRegularRecursive(root);
 			return new ViewHolder(root);
 		}
+		private GradientDrawable cachedScrimDrawable;
+		private GradientDrawable cachedStatusBadge;
 		@Override
 		public void onBindViewHolder(ViewHolder holder, final int pos) {
 			View v = holder.itemView;
-			applyGoogleSansRegularRecursive(v);
 			float d = v.getResources().getDisplayMetrics().density;
 			if (v.getLayoutParams() instanceof RecyclerView.LayoutParams) {
 				RecyclerView.LayoutParams rlp = (RecyclerView.LayoutParams) v.getLayoutParams();
@@ -14752,15 +14754,20 @@ public class MainActivity extends AppCompatActivity {
 				if (imgCover != null) imgCover.setBackgroundColor(Color.TRANSPARENT);
 				if (scrim != null) {
 					scrim.setVisibility(View.VISIBLE);
-					scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-						new int[]{Color.parseColor("#E60B0C10"), Color.parseColor("#800B0C10"), Color.TRANSPARENT}));
+					if (cachedScrimDrawable == null) {
+						cachedScrimDrawable = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+							new int[]{Color.parseColor("#E60B0C10"), Color.parseColor("#800B0C10"), Color.TRANSPARENT});
+					}
+					scrim.setBackground(cachedScrimDrawable);
 				}
 				if (tvStatus != null) {
 					tvStatus.setVisibility(View.VISIBLE);
-					GradientDrawable badge = new GradientDrawable();
-					badge.setCornerRadius(100f);
-					badge.setColor(ThemeAccentHelper.getPrimaryColorAlpha(MainActivity.this, 0xB3));
-					tvStatus.setBackground(badge);
+					if (cachedStatusBadge == null) {
+						cachedStatusBadge = new GradientDrawable();
+						cachedStatusBadge.setCornerRadius(100f);
+					}
+					cachedStatusBadge.setColor(ThemeAccentHelper.getPrimaryColorAlpha(MainActivity.this, 0xB3));
+					tvStatus.setBackground(cachedStatusBadge);
 					tvStatus.setText(safeStr(item, "status", ""));
 				}
 				if (tvRank != null) {
@@ -14921,50 +14928,70 @@ public class MainActivity extends AppCompatActivity {
 
 	public class Gridview1Adapter extends BaseAdapter {
 		ArrayList<HashMap<String, Object>> data;
+		private GradientDrawable cachedScrim;
+		private GradientDrawable cachedBadge;
 		public Gridview1Adapter(ArrayList<HashMap<String, Object>> arr) { this.data = arr; }
 		@Override public int getCount() { return data.size(); }
 		@Override public HashMap<String, Object> getItem(int idx) { return data.get(idx); }
 		@Override public long getItemId(int idx) { return idx; }
+		private class GridHolder {
+			TextView tvTitle, tvStatus, tvEp;
+			ImageView imgCover;
+			View view2;
+		}
 		@Override
 		public View getView(final int pos, View convertView, ViewGroup parent) {
-			View v = getLayoutInflater().inflate(R.layout.custom_anime, parent, false);
-			applyGoogleSansRegularRecursive(v);
+			View v = convertView;
+			GridHolder h;
+			if (v == null) {
+				v = getLayoutInflater().inflate(R.layout.custom_anime, parent, false);
+				applyGoogleSansRegularRecursive(v);
+				h = new GridHolder();
+				h.tvTitle = v.findViewById(R.id.text_title);
+				h.tvStatus = v.findViewById(R.id.text_status);
+				h.tvEp = v.findViewById(R.id.text_episode);
+				h.imgCover = v.findViewById(R.id.img_cover);
+				h.view2 = v.findViewById(R.id.view2);
+				v.setTag(h);
+			} else {
+				h = (GridHolder) v.getTag();
+			}
 			float d = v.getResources().getDisplayMetrics().density;
-			TextView tvTitle = v.findViewById(R.id.text_title);
-			TextView tvStatus = v.findViewById(R.id.text_status);
-			TextView tvEp = v.findViewById(R.id.text_episode);
-			ImageView imgCover = v.findViewById(R.id.img_cover);
-			View view2 = v.findViewById(R.id.view2);
 			HashMap<String, Object> item = data.get(pos);
 			if (item != null && item.containsKey("is_loading")) {
-				if (tvTitle != null) { tvTitle.setText(""); tvTitle.setBackground(createMainShimmerDrawable(8 * d)); }
-				if (tvStatus != null) { tvStatus.setText(""); tvStatus.setBackground(createMainShimmerDrawable(50f)); }
-				if (tvEp != null) { tvEp.setText(""); tvEp.setBackground(createMainShimmerDrawable(6 * d)); }
-				if (imgCover != null) { imgCover.setImageResource(android.R.color.transparent); imgCover.setBackground(createMainShimmerDrawable(16 * d)); }
-				if (view2 != null) view2.setVisibility(View.GONE);
+				if (h.tvTitle != null) { h.tvTitle.setText(""); h.tvTitle.setBackground(createMainShimmerDrawable(8 * d)); }
+				if (h.tvStatus != null) { h.tvStatus.setText(""); h.tvStatus.setBackground(createMainShimmerDrawable(50f)); }
+				if (h.tvEp != null) { h.tvEp.setText(""); h.tvEp.setBackground(createMainShimmerDrawable(6 * d)); }
+				if (h.imgCover != null) { h.imgCover.setImageResource(android.R.color.transparent); h.imgCover.setBackground(createMainShimmerDrawable(16 * d)); }
+				if (h.view2 != null) h.view2.setVisibility(View.GONE);
 			} else {
-				if (imgCover != null) imgCover.setBackgroundColor(Color.TRANSPARENT);
-				if (tvTitle != null) {
-					tvTitle.setBackgroundColor(Color.TRANSPARENT);
-					tvTitle.setIncludeFontPadding(false);
-					tvTitle.setText(cleanText(safeStr(item, "title", "")));
+				if (h.imgCover != null) h.imgCover.setBackgroundColor(Color.TRANSPARENT);
+				if (h.tvTitle != null) {
+					h.tvTitle.setBackgroundColor(Color.TRANSPARENT);
+					h.tvTitle.setIncludeFontPadding(false);
+					h.tvTitle.setText(cleanText(safeStr(item, "title", "")));
 				}
-				if (tvEp != null) { tvEp.setVisibility(View.VISIBLE); tvEp.setBackgroundColor(Color.TRANSPARENT); tvEp.setText(safeStr(item, "episode", "")); }
-				if (view2 != null) {
-					view2.setVisibility(View.VISIBLE);
-					view2.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-						new int[]{Color.parseColor("#E60B0C10"), Color.parseColor("#800B0C10"), Color.TRANSPARENT}));
+				if (h.tvEp != null) { h.tvEp.setVisibility(View.VISIBLE); h.tvEp.setBackgroundColor(Color.TRANSPARENT); h.tvEp.setText(safeStr(item, "episode", "")); }
+				if (h.view2 != null) {
+					h.view2.setVisibility(View.VISIBLE);
+					if (cachedScrim == null) {
+						cachedScrim = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+							new int[]{Color.parseColor("#E60B0C10"), Color.parseColor("#800B0C10"), Color.TRANSPARENT});
+					}
+					h.view2.setBackground(cachedScrim);
 				}
-				if (tvStatus != null) {
-					GradientDrawable badge = new GradientDrawable();
-					badge.setCornerRadius(50f);
-					badge.setColor(0xB33B82F6);
-					tvStatus.setBackground(badge);
-					tvStatus.setText(safeStr(item, "status", ""));
+				if (h.tvStatus != null) {
+					if (cachedBadge == null) {
+						cachedBadge = new GradientDrawable();
+						cachedBadge.setCornerRadius(50f);
+						cachedBadge.setColor(0xB33B82F6);
+					}
+					h.tvStatus.setBackground(cachedBadge);
+					h.tvStatus.setText(safeStr(item, "status", ""));
 				}
 				String cov = normalizeCoverUrl(safeStr(item, "cover", ""));
-				if (imgCover != null && !cov.isEmpty() && !isFinishing() && !isDestroyed()) {
-					Glide.with(MainActivity.this).load(Uri.parse(cov)).into(imgCover);
+				if (h.imgCover != null && !cov.isEmpty() && !isFinishing() && !isDestroyed()) {
+					Glide.with(MainActivity.this).load(Uri.parse(cov)).into(h.imgCover);
 				}
 			}
 			return v;
@@ -14973,56 +15000,67 @@ public class MainActivity extends AppCompatActivity {
 
 	public class ListPopularAdapter extends RecyclerView.Adapter<ListPopularAdapter.ViewHolder> {
 		ArrayList<HashMap<String, Object>> data;
+		private GradientDrawable cachedBadge;
 		public ListPopularAdapter(ArrayList<HashMap<String, Object>> arr) { this.data = arr; }
 		@Override
 		public ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
 			View v = getLayoutInflater().inflate(R.layout.item_popular_donghua, parent, false);
 			v.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+			applyGoogleSansRegularRecursive(v);
 			return new ViewHolder(v);
 		}
 		@Override
 		public void onBindViewHolder(ViewHolder holder, final int pos) {
 			View v = holder.itemView;
-			applyGoogleSansRegularRecursive(v);
 			float d = v.getResources().getDisplayMetrics().density;
-			TextView tvTitle = v.findViewById(getResources().getIdentifier("text_popular_title", "id", getPackageName()));
-			TextView tvDesc = v.findViewById(getResources().getIdentifier("text_popular_desc", "id", getPackageName()));
-			TextView tvGenre = v.findViewById(getResources().getIdentifier("text_popular_genre", "id", getPackageName()));
-			TextView tvStatus = v.findViewById(getResources().getIdentifier("text_popular_status", "id", getPackageName()));
-			ImageView imgCover = v.findViewById(getResources().getIdentifier("img_popular_cover", "id", getPackageName()));
-			View linear35 = v.findViewById(getResources().getIdentifier("linear35", "id", getPackageName()));
 			final HashMap<String, Object> item = data.get(pos);
 			if (item == null) return;
 			if (item.containsKey("is_loading")) {
-				if (tvTitle != null) { tvTitle.setText(""); tvTitle.setBackground(createMainShimmerDrawable(100f)); }
-				if (tvDesc != null) { tvDesc.setText(""); tvDesc.setBackground(createMainShimmerDrawable(6 * d)); }
-				if (tvGenre != null) { tvGenre.setText(""); tvGenre.setBackground(createMainShimmerDrawable(6 * d)); }
-				if (tvStatus != null) { tvStatus.setText("                    "); tvStatus.setBackground(createMainShimmerDrawable(100f)); }
-				if (imgCover != null) { imgCover.setImageResource(android.R.color.transparent); imgCover.setBackground(createMainShimmerDrawable(16 * d)); }
+				if (holder.tvTitle != null) { holder.tvTitle.setText(""); holder.tvTitle.setBackground(createMainShimmerDrawable(100f)); }
+				if (holder.tvDesc != null) { holder.tvDesc.setText(""); holder.tvDesc.setBackground(createMainShimmerDrawable(6 * d)); }
+				if (holder.tvGenre != null) { holder.tvGenre.setText(""); holder.tvGenre.setBackground(createMainShimmerDrawable(6 * d)); }
+				if (holder.tvStatus != null) { holder.tvStatus.setText("                    "); holder.tvStatus.setBackground(createMainShimmerDrawable(100f)); }
+				if (holder.imgCover != null) { holder.imgCover.setImageResource(android.R.color.transparent); holder.imgCover.setBackground(createMainShimmerDrawable(16 * d)); }
 			} else {
-				if (tvTitle != null) { tvTitle.setBackgroundColor(Color.TRANSPARENT); tvTitle.setText(cleanText(safeStr(item, "title", ""))); }
-				if (tvDesc != null) { tvDesc.setBackgroundColor(Color.TRANSPARENT); tvDesc.setText(cleanText(safeStr(item, "synopsis", ""))); }
-				if (tvGenre != null) { tvGenre.setBackgroundColor(Color.TRANSPARENT); tvGenre.setText(safeStr(item, "genres", "").replace("[", "").replace("]", "")); }
-				if (imgCover != null) imgCover.setBackgroundColor(Color.TRANSPARENT);
-				if (tvStatus != null) {
-					GradientDrawable badge = new GradientDrawable();
-					badge.setCornerRadius(50f);
-					badge.setColor(0xFF111111);
-					tvStatus.setBackground(badge);
-					tvStatus.setText(safeStr(item, "episode", "") + " / " + safeStr(item, "status", ""));
+				if (holder.tvTitle != null) { holder.tvTitle.setBackgroundColor(Color.TRANSPARENT); holder.tvTitle.setText(cleanText(safeStr(item, "title", ""))); }
+				if (holder.tvDesc != null) { holder.tvDesc.setBackgroundColor(Color.TRANSPARENT); holder.tvDesc.setText(cleanText(safeStr(item, "synopsis", ""))); }
+				if (holder.tvGenre != null) { holder.tvGenre.setBackgroundColor(Color.TRANSPARENT); holder.tvGenre.setText(safeStr(item, "genres", "").replace("[", "").replace("]", "")); }
+				if (holder.imgCover != null) holder.imgCover.setBackgroundColor(Color.TRANSPARENT);
+				if (holder.tvStatus != null) {
+					if (cachedBadge == null) {
+						cachedBadge = new GradientDrawable();
+						cachedBadge.setCornerRadius(50f);
+						cachedBadge.setColor(0xFF111111);
+					}
+					holder.tvStatus.setBackground(cachedBadge);
+					holder.tvStatus.setText(safeStr(item, "episode", "") + " / " + safeStr(item, "status", ""));
 				}
 				String cov = normalizeCoverUrl(safeStr(item, "cover", ""));
-				if (imgCover != null && !cov.isEmpty() && !isFinishing() && !isDestroyed()) {
-					Glide.with(MainActivity.this).load(Uri.parse(cov)).into(imgCover);
+				if (holder.imgCover != null && !cov.isEmpty() && !isFinishing() && !isDestroyed()) {
+					Glide.with(MainActivity.this).load(Uri.parse(cov)).into(holder.imgCover);
 				}
-				View clickTarget = linear35 != null ? linear35 : v;
+				View clickTarget = holder.linear35 != null ? holder.linear35 : v;
 				clickTarget.setOnClickListener(new View.OnClickListener() {
 					@Override public void onClick(View view) { openDetailBySlug(safeStr(item, "slug", ""), item); }
 				});
 			}
 		}
 		@Override public int getItemCount() { return data.size(); }
-		public class ViewHolder extends RecyclerView.ViewHolder { public ViewHolder(View v) { super(v); } }
+		public class ViewHolder extends RecyclerView.ViewHolder {
+			TextView tvTitle, tvDesc, tvGenre, tvStatus;
+			ImageView imgCover;
+			View linear35;
+			public ViewHolder(View v) {
+				super(v);
+				String pkg = getPackageName();
+				tvTitle = v.findViewById(getResources().getIdentifier("text_popular_title", "id", pkg));
+				tvDesc = v.findViewById(getResources().getIdentifier("text_popular_desc", "id", pkg));
+				tvGenre = v.findViewById(getResources().getIdentifier("text_popular_genre", "id", pkg));
+				tvStatus = v.findViewById(getResources().getIdentifier("text_popular_status", "id", pkg));
+				imgCover = v.findViewById(getResources().getIdentifier("img_popular_cover", "id", pkg));
+				linear35 = v.findViewById(getResources().getIdentifier("linear35", "id", pkg));
+			}
+		}
 	}
 
 	@Override
