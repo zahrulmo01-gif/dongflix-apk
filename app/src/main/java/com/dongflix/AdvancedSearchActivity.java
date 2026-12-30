@@ -704,7 +704,9 @@ public class AdvancedSearchActivity extends AppCompatActivity {
 			if (cov.isEmpty()) cov = safeStr(item, "poster", "");
 			final String slug = safeStr(item, "slug", "");
 
-			if (tvTitle != null) tvTitle.setText(title);
+			String currentQuery = (inputSearch != null && inputSearch.getText() != null)
+				? inputSearch.getText().toString().trim() : "";
+			if (tvTitle != null) tvTitle.setText(highlightQueryInTitle(title, currentQuery));
 			if (tvEp != null) {
 				tvEp.setVisibility(ep.isEmpty() ? View.GONE : View.VISIBLE);
 				tvEp.setText(ep);
@@ -747,6 +749,28 @@ public class AdvancedSearchActivity extends AppCompatActivity {
 	private String safeStr(HashMap<String, Object> m, String k, String def) {
 		if (m == null || !m.containsKey(k) || m.get(k) == null) return def;
 		return String.valueOf(m.get(k)).trim();
+	}
+
+	private CharSequence highlightQueryInTitle(String title, String query) {
+		if (title == null || title.isEmpty() || query == null || query.isEmpty()) return title;
+		String lowerTitle = title.toLowerCase(Locale.US);
+		String lowerQuery = query.toLowerCase(Locale.US);
+		int accent = ThemeAccentHelper.getPrimaryColor(this);
+		int bgTint = (accent & 0x00FFFFFF) | 0x33000000;
+		android.text.SpannableString span = new android.text.SpannableString(title);
+		int start = 0;
+		boolean matched = false;
+		while (start < lowerTitle.length()) {
+			int idx = lowerTitle.indexOf(lowerQuery, start);
+			if (idx < 0) break;
+			int end = idx + lowerQuery.length();
+			span.setSpan(new android.text.style.ForegroundColorSpan(accent), idx, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+			span.setSpan(new android.text.style.BackgroundColorSpan(bgTint), idx, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+			span.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), idx, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+			matched = true;
+			start = end;
+		}
+		return matched ? span : title;
 	}
 
 	private long parseNumber(Object o) {

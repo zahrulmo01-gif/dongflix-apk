@@ -904,6 +904,28 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 		return v != null ? v.toString().trim() : fb;
 	}
 
+	private CharSequence highlightQueryInTitle(String title, String query) {
+		if (title == null || title.isEmpty() || query == null || query.isEmpty()) return title;
+		String lowerTitle = title.toLowerCase(Locale.US);
+		String lowerQuery = query.toLowerCase(Locale.US);
+		int accent = ThemeAccentHelper.getPrimaryColor(this);
+		int bgTint = (accent & 0x00FFFFFF) | 0x33000000;
+		android.text.SpannableString span = new android.text.SpannableString(title);
+		int start = 0;
+		boolean matched = false;
+		while (start < lowerTitle.length()) {
+			int idx = lowerTitle.indexOf(lowerQuery, start);
+			if (idx < 0) break;
+			int end = idx + lowerQuery.length();
+			span.setSpan(new android.text.style.ForegroundColorSpan(accent), idx, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+			span.setSpan(new android.text.style.BackgroundColorSpan(bgTint), idx, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+			span.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), idx, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+			matched = true;
+			start = end;
+		}
+		return matched ? span : title;
+	}
+
 	private class DonghuaCardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 		private final ArrayList<HashMap<String, Object>> items;
 		private final boolean horizontal;
@@ -1008,7 +1030,9 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 			String title = safeStr(item, "title", "Donghua");
 			String cover = safeStr(item, "cover", "");
 			String ep = safeStr(item, "latest_episode", safeStr(item, "episode", ""));
-			tvTitle.setText(title);
+			String currentQuery = (saveQueryOnClick && inputSearch != null && inputSearch.getText() != null)
+				? inputSearch.getText().toString().trim() : "";
+			tvTitle.setText(highlightQueryInTitle(title, currentQuery));
 			if (!ep.isEmpty()) {
 				tvEps.setVisibility(View.VISIBLE);
 				tvEps.setText(ep.toLowerCase(Locale.US).startsWith("eps") ? ep : ("Eps " + ep));

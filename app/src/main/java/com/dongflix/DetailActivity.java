@@ -1153,17 +1153,25 @@ public class DetailActivity extends AppCompatActivity {
 				tvEpTiny.setTextColor(isCurrentHistory ? accentColor : 0xFF64748B);
 				tvEpTiny.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
 				tvEpTiny.setTypeface(fontBold());
+				tvEpTiny.setGravity(Gravity.CENTER);
+				tvEpTiny.setPadding(0, 0, 0, 0);
 				tvEpTiny.setIncludeFontPadding(false);
-				badgeCol.addView(tvEpTiny);
+				badgeCol.addView(tvEpTiny, new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+				));
 
 				TextView tvEpNum = new TextView(this);
 				tvEpNum.setText(numLabel);
 				tvEpNum.setTextColor(isCurrentHistory ? Color.WHITE : TEXT_PRIMARY);
 				tvEpNum.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
 				tvEpNum.setTypeface(fontBold());
+				tvEpNum.setGravity(Gravity.CENTER);
+				tvEpNum.setPadding(0, 0, 0, 0);
 				tvEpNum.setIncludeFontPadding(false);
 				tvEpNum.setSingleLine(true);
-				badgeCol.addView(tvEpNum);
+				badgeCol.addView(tvEpNum, new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+				));
 
 				row.addView(badgeCol, new LinearLayout.LayoutParams((int) (44 * d), (int) (42 * d)));
 
@@ -1260,6 +1268,8 @@ public class DetailActivity extends AppCompatActivity {
 			cell.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
 			cell.setTypeface(isCurrentHistory ? fontBold() : fontMedium());
 			cell.setGravity(Gravity.CENTER);
+			cell.setPadding(0, 0, 0, 0);
+			cell.setIncludeFontPadding(false);
 			cell.setSingleLine(true);
 			cell.setEllipsize(TextUtils.TruncateAt.END);
 			GradientDrawable bg = new GradientDrawable();
