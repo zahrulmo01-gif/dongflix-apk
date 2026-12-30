@@ -1383,10 +1383,41 @@ public class ChatActivity extends AppCompatActivity {
 		}
 	}
 
+	private static final HashMap<String, HashMap<String, Object>> sCachedLiveUsersMap = new HashMap<>();
+	private final android.os.Handler deferredRenderHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+	private final Runnable deferredRenderRunnable = new Runnable() {
+		@Override public void run() {
+			if (isFinishing() || isDestroyed() || latestMessages.isEmpty()) return;
+			if (initialBottomScrollDone && chatRecyclerView != null && chatLayoutManager != null) {
+				restoreExactScrollY = true;
+				scrollPrevPos = chatLayoutManager.findFirstVisibleItemPosition();
+				View firstView = scrollPrevPos >= 0 ? chatLayoutManager.findViewByPosition(scrollPrevPos) : null;
+				scrollPrevOffset = firstView != null ? (firstView.getTop() - chatRecyclerView.getPaddingTop()) : 0;
+			}
+			renderMessages(latestMessages);
+		}
+	};
+
+	private void scheduleDeferredRender() {
+		deferredRenderHandler.removeCallbacks(deferredRenderRunnable);
+		deferredRenderHandler.postDelayed(deferredRenderRunnable, 120L);
+	}
+
 	private void loadUserProfileIfNeeded(final String rawKey) {
 		if (rawKey == null || rawKey.trim().isEmpty()) return;
 		final String key = rawKey.trim();
 		if (liveUsersMap.containsKey(key) || pendingUserProfileKeys.contains(key) || missingUserProfileKeys.contains(key)) {
+			return;
+		}
+		HashMap<String, Object> cachedProf = sCachedLiveUsersMap.get(key);
+		if (cachedProf != null) {
+			liveUsersMap.put(key, cachedProf);
+			String cEmail = cachedProf.get("email") != null ? cachedProf.get("email").toString().trim().toLowerCase(Locale.US) : "";
+			if (!cEmail.isEmpty()) liveUsersMap.put(resolveUserKeyFromEmail(cEmail), cachedProf);
+			String cUid = cachedProf.get("uid") != null ? cachedProf.get("uid").toString().trim() : "";
+			if (!cUid.isEmpty()) liveUsersMap.put(cUid, cachedProf);
+			allUsersList.add(cachedProf);
+			scheduleDeferredRender();
 			return;
 		}
 		pendingUserProfileKeys.add(key);
@@ -1413,21 +1444,23 @@ public class ChatActivity extends AppCompatActivity {
 				uMap.put("_userId", key);
 
 				liveUsersMap.put(key, uMap);
+				sCachedLiveUsersMap.put(key, uMap);
 				String email = uMap.get("email") != null ? uMap.get("email").toString().trim().toLowerCase(Locale.US) : "";
-				if (!email.isEmpty()) liveUsersMap.put(resolveUserKeyFromEmail(email), uMap);
+				if (!email.isEmpty()) {
+					String eKey = resolveUserKeyFromEmail(email);
+					liveUsersMap.put(eKey, uMap);
+					sCachedLiveUsersMap.put(eKey, uMap);
+				}
 				String uid = uMap.get("uid") != null ? uMap.get("uid").toString().trim() : "";
-				if (!uid.isEmpty()) liveUsersMap.put(uid, uMap);
+				if (!uid.isEmpty()) {
+					liveUsersMap.put(uid, uMap);
+					sCachedLiveUsersMap.put(uid, uMap);
+				}
 
 				allUsersList.add(uMap);
 				bindHeaderProfileAvatar();
 				if (!latestMessages.isEmpty()) {
-					if (initialBottomScrollDone && chatRecyclerView != null && chatLayoutManager != null) {
-						restoreExactScrollY = true;
-						scrollPrevPos = chatLayoutManager.findFirstVisibleItemPosition();
-						View firstView = scrollPrevPos >= 0 ? chatLayoutManager.findViewByPosition(scrollPrevPos) : null;
-						scrollPrevOffset = firstView != null ? (firstView.getTop() - chatRecyclerView.getPaddingTop()) : 0;
-					}
-					renderMessages(latestMessages);
+					scheduleDeferredRender();
 				}
 			}
 
@@ -3724,6 +3757,7 @@ public class ChatActivity extends AppCompatActivity {
 		if (usersRef != null && usersListener != null) {
 			usersRef.removeEventListener(usersListener);
 		}
+		deferredRenderHandler.removeCallbacks(deferredRenderRunnable);
 		super.onDestroy();
 	}
 }

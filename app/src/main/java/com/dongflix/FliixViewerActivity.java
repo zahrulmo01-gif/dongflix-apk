@@ -157,8 +157,11 @@ public class FliixViewerActivity extends AppCompatActivity {
 		final int[] views = new int[]{(int) parseLongSafe(post.get("views_count"))};
 		final int[] commentsCnt = new int[]{(int) parseLongSafe(post.get("comments_count"))};
 
+		final TextView[] tvMetaRef = new TextView[]{null};
 		if (!postId.isEmpty()) {
-			FeedStorageConfig.updatePostViewsInSupabase(postId, views[0] + 1);
+			views[0] = views[0] + 1;
+			post.put("views_count", views[0]);
+			FeedStorageConfig.updatePostViewsInSupabase(postId, views[0]);
 		}
 
 		final SeekBar videoSeekBar = new SeekBar(this);
@@ -215,6 +218,14 @@ public class FliixViewerActivity extends AppCompatActivity {
 
 			final ObjectAnimator[] pulseAnim = new ObjectAnimator[]{null};
 			videoPlayer.addListener(new Player.Listener() {
+				@Override public void onPositionDiscontinuity(Player.PositionInfo oldPosition, Player.PositionInfo newPosition, int reason) {
+					if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION && !postId.isEmpty()) {
+						views[0] = views[0] + 1;
+						post.put("views_count", views[0]);
+						if (tvMetaRef[0] != null) tvMetaRef[0].setText(views[0] + " tayangan");
+						FeedStorageConfig.updatePostViewsInSupabase(postId, views[0]);
+					}
+				}
 				@Override public void onVideoSizeChanged(VideoSize vs) {
 					if (vs.width > 0 && vs.height > 0) {
 						aspectFrame.setAspectRatio((float) vs.width / (float) vs.height);
@@ -370,6 +381,7 @@ public class FliixViewerActivity extends AppCompatActivity {
 		nameCol.addView(tvAuthor);
 		TextView tvMeta = new TextView(this);
 		tvMeta.setText(views[0] + " tayangan");
+		tvMetaRef[0] = tvMeta;
 		tvMeta.setTextColor(Color.parseColor("#CBD5E1"));
 		tvMeta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
 		nameCol.addView(tvMeta);
@@ -508,11 +520,14 @@ public class FliixViewerActivity extends AppCompatActivity {
 		tlLp.topMargin = (int) (4 * d);
 		tlLp.bottomMargin = (int) (18 * d);
 		tvLikes.setLayoutParams(tlLp);
-		final boolean[] liked = new boolean[]{false};
+		final boolean[] liked = new boolean[]{isPostLikedLocally(postId)};
+		ivLike.setColorFilter(liked[0] ? Color.parseColor("#FB7185") : Color.WHITE, PorterDuff.Mode.SRC_IN);
 		ivLike.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
 				liked[0] = !liked[0];
+				setPostLikedLocally(postId, liked[0]);
 				likes[0] = Math.max(0, likes[0] + (liked[0] ? 1 : -1));
+				post.put("likes_count", likes[0]);
 				ivLike.setColorFilter(liked[0] ? Color.parseColor("#FB7185") : Color.WHITE, PorterDuff.Mode.SRC_IN);
 				tvLikes.setText(String.valueOf(likes[0]));
 				if (!postId.isEmpty()) FeedStorageConfig.updatePostLikesInSupabase(postId, likes[0]);
@@ -954,6 +969,36 @@ public class FliixViewerActivity extends AppCompatActivity {
 	private long parseLongSafe(Object o) {
 		if (o instanceof Number) return ((Number) o).longValue();
 		try { return o != null ? Long.parseLong(o.toString().trim()) : 0L; } catch (Exception e) { return 0L; }
+	}
+
+	private boolean isPostLikedLocally(String postId) {
+		if (postId == null || postId.trim().isEmpty()) return false;
+		String raw = getSharedPreferences("dongflix_prefs", MODE_PRIVATE).getString("liked_post_ids", "");
+		if (raw == null || raw.isEmpty()) return false;
+		for (String s : raw.split(",")) {
+			if (postId.trim().equals(s.trim())) return true;
+		}
+		return false;
+	}
+
+	private void setPostLikedLocally(String postId, boolean liked) {
+		if (postId == null || postId.trim().isEmpty()) return;
+		String id = postId.trim();
+		java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<>();
+		String raw = getSharedPreferences("dongflix_prefs", MODE_PRIVATE).getString("liked_post_ids", "");
+		if (raw != null && !raw.isEmpty()) {
+			for (String s : raw.split(",")) {
+				if (!s.trim().isEmpty()) set.add(s.trim());
+			}
+		}
+		if (liked) set.add(id);
+		else set.remove(id);
+		StringBuilder sb = new StringBuilder();
+		for (String s : set) {
+			if (sb.length() > 0) sb.append(",");
+			sb.append(s);
+		}
+		getSharedPreferences("dongflix_prefs", MODE_PRIVATE).edit().putString("liked_post_ids", sb.toString()).apply();
 	}
 
 	@Override

@@ -8356,7 +8356,8 @@ public class MainActivity extends AppCompatActivity {
 		String mediaType = safeStr(post, "media_type", "text");
 		if (!"video".equals(mediaType) && !"image".equals(mediaType)) return;
 		String postId = safeStr(post, "id", "").trim();
-		if (postId.isEmpty() || !countedViewPostIds.add(postId)) return;
+		if (postId.isEmpty()) return;
+		countedViewPostIds.add(postId);
 		markPostWatchedLocally(postId);
 		int curViews = (int) parseLongSafe(post.get("views_count"));
 		int newViews = curViews + 1;
@@ -13490,6 +13491,13 @@ public class MainActivity extends AppCompatActivity {
 						public void onPlaybackStateChanged(int playbackState) {
 							syncPauseIcon.run();
 							updateBufferingPulse.run();
+						}
+
+						@Override
+						public void onPositionDiscontinuity(com.google.android.exoplayer2.Player.PositionInfo oldPosition, com.google.android.exoplayer2.Player.PositionInfo newPosition, int reason) {
+							if (reason == com.google.android.exoplayer2.Player.DISCONTINUITY_REASON_AUTO_TRANSITION && activeNavTabIndex == 4 && pos == currentFeedSnapPos) {
+								incrementPostViewOnce(pos);
+							}
 						}
 					};
 					feedPlayerListeners.put(exoPlayer, vidListener);
