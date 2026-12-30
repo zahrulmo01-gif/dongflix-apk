@@ -3759,6 +3759,8 @@ public class WatchActivity extends AppCompatActivity {
 				activeEditCommentId[0] = "";
 				btnSticker.setVisibility(View.VISIBLE);
 				replyBanner.setVisibility(View.GONE);
+				etInput.setText("");
+				updateSendVisibility.run();
 			}
 		});
 		final DongflixStickerPanelHelper.StickerPanel inlineStickerPanel = new DongflixStickerPanelHelper.StickerPanel(
@@ -5126,21 +5128,6 @@ public class WatchActivity extends AppCompatActivity {
 			}
 			leftAvatarCol.addView(avatarDecor);
 
-			View verticalLine = new View(parent.getContext());
-			LinearLayout.LayoutParams vLineLp = new LinearLayout.LayoutParams(
-				Math.max(2, (int) (1.8f * d)), 0, 1f
-			);
-			vLineLp.topMargin = (int) (6 * d);
-			vLineLp.bottomMargin = (int) (6 * d);
-			verticalLine.setLayoutParams(vLineLp);
-			GradientDrawable vLineBg = new GradientDrawable();
-			vLineBg.setColor(Color.parseColor("#3F4756"));
-			vLineBg.setCornerRadius(999f);
-			verticalLine.setBackground(vLineBg);
-			verticalLine.setVisibility(View.GONE);
-			verticalLine.setTag("reply_connector_line");
-			leftAvatarCol.addView(verticalLine);
-
 			LinearLayout contentAndRepliesCol = new LinearLayout(parent.getContext());
 			contentAndRepliesCol.setOrientation(LinearLayout.VERTICAL);
 			contentAndRepliesCol.setClipChildren(false);
@@ -5394,7 +5381,6 @@ public class WatchActivity extends AppCompatActivity {
 				}
 			});
 
-			View replyConnectorLine = holder.itemView.findViewWithTag("reply_connector_line");
 			final List<HashMap<String, Object>> replies = repliesMap.get(commentId);
 			final boolean isExpanded = expandedParents.contains(commentId);
 			if (toggleBox != null && btnToggleReplies != null && repliesWrapper != null && repliesContainer != null) {
@@ -5407,14 +5393,12 @@ public class WatchActivity extends AppCompatActivity {
 						ivToggleChevron.setRotation(isExpanded ? 180f : 0f);
 					}
 					repliesWrapper.setVisibility(isExpanded ? View.VISIBLE : View.GONE);
-					if (replyConnectorLine != null) {
-						replyConnectorLine.setVisibility(isExpanded ? View.VISIBLE : View.GONE);
-					}
 					repliesContainer.removeAllViews();
 
 					if (isExpanded) {
-						for (HashMap<String, Object> rItem : replies) {
-							repliesContainer.addView(buildReplyRowView(repliesContainer.getContext(), commentId, rItem, d));
+						for (int ri = 0; ri < replies.size(); ri++) {
+							boolean hasNextReply = ri < replies.size() - 1;
+							repliesContainer.addView(buildReplyRowView(repliesContainer.getContext(), commentId, replies.get(ri), d, hasNextReply));
 						}
 					}
 
@@ -5432,15 +5416,12 @@ public class WatchActivity extends AppCompatActivity {
 				} else {
 					toggleBox.setVisibility(View.GONE);
 					repliesWrapper.setVisibility(View.GONE);
-					if (replyConnectorLine != null) {
-						replyConnectorLine.setVisibility(View.GONE);
-					}
 					repliesContainer.removeAllViews();
 				}
 			}
 		}
 
-		private View buildReplyRowView(Context ctx, final String threadParentId, HashMap<String, Object> rItem, float d) {
+		private View buildReplyRowView(Context ctx, final String threadParentId, HashMap<String, Object> rItem, float d, boolean hasNextReply) {
 			final String replyId = rItem.get("id") != null ? rItem.get("id").toString() : "";
 			final String rEmail = rItem.get("email") != null ? rItem.get("email").toString() : "";
 			final String rUid = rItem.get("uid") != null ? rItem.get("uid").toString() : "";
@@ -5466,21 +5447,45 @@ public class WatchActivity extends AppCompatActivity {
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 			);
-			lp.bottomMargin = (int) (10 * d);
+			lp.bottomMargin = hasNextReply ? (int) (2 * d) : (int) (10 * d);
 			row.setLayoutParams(lp);
-			row.setPadding((int) (2 * d), (int) (2 * d), (int) (2 * d), (int) (2 * d));
+			row.setPadding((int) (2 * d), (int) (2 * d), (int) (2 * d), hasNextReply ? 0 : (int) (2 * d));
+
+			LinearLayout replyAvatarCol = new LinearLayout(ctx);
+			replyAvatarCol.setOrientation(LinearLayout.VERTICAL);
+			replyAvatarCol.setGravity(Gravity.CENTER_HORIZONTAL);
+			LinearLayout.LayoutParams rAvColLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT
+			);
+			rAvColLp.rightMargin = (int) (7 * d);
+			replyAvatarCol.setLayoutParams(rAvColLp);
 
 			AvatarDecorationView replyAvatarDecor = new AvatarDecorationView(ctx, 24, false);
-			LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(
+			replyAvatarDecor.setLayoutParams(new LinearLayout.LayoutParams(
 				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-			);
-			avLp.rightMargin = (int) (7 * d);
-			replyAvatarDecor.setLayoutParams(avLp);
+			));
 			replyAvatarDecor.bind(rPhoto, rName, rFrame);
+			replyAvatarCol.addView(replyAvatarDecor);
+
+			if (hasNextReply) {
+				View rLine = new View(ctx);
+				LinearLayout.LayoutParams rLineLp = new LinearLayout.LayoutParams(
+					Math.max(2, (int) (1.8f * d)), 0, 1f
+				);
+				rLineLp.topMargin = (int) (5 * d);
+				rLineLp.bottomMargin = (int) (5 * d);
+				rLine.setLayoutParams(rLineLp);
+				rLine.setMinimumHeight((int) (10 * d));
+				GradientDrawable rLineBg = new GradientDrawable();
+				rLineBg.setColor(Color.parseColor("#3F4756"));
+				rLineBg.setCornerRadius(999f);
+				rLine.setBackground(rLineBg);
+				replyAvatarCol.addView(rLine);
+			}
 
 			LinearLayout col = new LinearLayout(ctx);
 			col.setOrientation(LinearLayout.VERTICAL);
-			col.setPadding(0, (int) (2 * d), 0, 0);
+			col.setPadding(0, (int) (2 * d), 0, hasNextReply ? (int) (8 * d) : 0);
 			col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
 			LinearLayout nRow = new LinearLayout(ctx);
@@ -5594,7 +5599,7 @@ public class WatchActivity extends AppCompatActivity {
 			col.addView(ivS);
 			col.addView(rFooterRow);
 
-			row.addView(replyAvatarDecor);
+			row.addView(replyAvatarCol);
 			row.addView(col);
 			LinearLayout rLikeBox = buildCommentLikeBox(ctx, d);
 			bindCommentLikeBox(rLikeBox, replyId);

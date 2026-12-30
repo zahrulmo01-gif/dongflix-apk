@@ -873,11 +873,20 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 	}
 
 	private void openWatchBySlug(String slug) {
+		openDetail(slug, "", "", "", "", "");
+	}
+
+	private void openDetail(String slug, String title, String cover, String status, String rating, String latestEpisode) {
 		if (slug == null || slug.trim().isEmpty()) return;
 		hideKeyboard();
 		StreamExtractorHelper.prefetchForSlug(slug.trim());
-		Intent intent = new Intent(this, WatchActivity.class);
+		Intent intent = new Intent(this, DetailActivity.class);
 		intent.putExtra("slug", slug.trim());
+		if (title != null && !title.isEmpty()) intent.putExtra("title", title);
+		if (cover != null && !cover.isEmpty()) intent.putExtra("cover", cover);
+		if (status != null && !status.isEmpty()) intent.putExtra("status", status);
+		if (rating != null && !rating.isEmpty()) intent.putExtra("rating", rating);
+		if (latestEpisode != null && !latestEpisode.isEmpty()) intent.putExtra("latest_episode", latestEpisode);
 		startActivity(intent);
 		overridePendingTransition(R.anim.slide_up_enter, R.anim.no_anim);
 	}
@@ -1014,7 +1023,14 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 						String q = inputSearch.getText().toString().trim();
 						if (!q.isEmpty()) addRecentQuery(q);
 					}
-					openWatchBySlug(safeStr(item, "slug", ""));
+					openDetail(
+						safeStr(item, "slug", ""),
+						title,
+						cover,
+						safeStr(item, "status", ""),
+						safeStr(item, "rating", safeStr(item, "score", "")),
+						ep
+					);
 				}
 			});
 		}

@@ -720,9 +720,20 @@ public class AdvancedSearchActivity extends AppCompatActivity {
 			holder.itemView.setOnClickListener(new View.OnClickListener() {
 				@Override public void onClick(View v) {
 					if (slug.isEmpty()) return;
-					Intent i = new Intent(AdvancedSearchActivity.this, WatchActivity.class);
+					Intent i = new Intent(AdvancedSearchActivity.this, DetailActivity.class);
 					i.putExtra("slug", slug);
+					String t = safeStr(item, "title", "");
+					String c = safeStr(item, "cover", "");
+					String st = safeStr(item, "status", "");
+					String rt = safeStr(item, "rating", safeStr(item, "score", ""));
+					String ep = safeStr(item, "latest_episode", safeStr(item, "episode", ""));
+					if (!t.isEmpty()) i.putExtra("title", t);
+					if (!c.isEmpty()) i.putExtra("cover", c);
+					if (!st.isEmpty()) i.putExtra("status", st);
+					if (!rt.isEmpty()) i.putExtra("rating", rt);
+					if (!ep.isEmpty()) i.putExtra("latest_episode", ep);
 					startActivity(i);
+					overridePendingTransition(R.anim.slide_up_enter, R.anim.no_anim);
 				}
 			});
 		}
