@@ -3078,6 +3078,13 @@ public class MainActivity extends AppCompatActivity {
 			TextView tvSt = v.findViewById(R.id.text_hero_item_status_badge);
 			TextView tvDesc = v.findViewById(R.id.text_hero_item_desc);
 
+			if (heroCard != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+				GradientDrawable heroStroke = new GradientDrawable();
+				heroStroke.setColor(Color.TRANSPARENT);
+				heroStroke.setCornerRadius(24 * d);
+				heroStroke.setStroke(Math.max(1, Math.round(0.75f * d)), 0x24FFFFFF);
+				heroCard.setForeground(heroStroke);
+			}
 			if (scrim != null) {
 				scrim.setBackground(new GradientDrawable(
 					GradientDrawable.Orientation.TOP_BOTTOM,
@@ -6869,7 +6876,23 @@ public class MainActivity extends AppCompatActivity {
 			});
 			imgChatTickerAvatar.setClipToOutline(true);
 		}
-		if (tvLabel != null) tvLabel.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		if (tvLabel != null) {
+			tvLabel.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+			GradientDrawable pillBg = new GradientDrawable();
+			pillBg.setColor(Color.parseColor("#161922"));
+			pillBg.setCornerRadius(999f);
+			pillBg.setStroke(Math.max(1, Math.round(0.8f * d)), Color.parseColor("#2E3442"));
+			tvLabel.setBackground(pillBg);
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+				tvLabel.setElevation(2 * d);
+			}
+			tvLabel.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					startActivity(new Intent(MainActivity.this, ChatActivity.class));
+				}
+			});
+		}
 		if (tvChatTickerAuthor != null) tvChatTickerAuthor.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		if (tvChatTickerMsg != null) tvChatTickerMsg.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		layoutChatTicker.setOnClickListener(new View.OnClickListener() {
@@ -6878,10 +6901,12 @@ public class MainActivity extends AppCompatActivity {
 				startActivity(new Intent(MainActivity.this, ChatActivity.class));
 			}
 		});
-		// Mount leaderboard card right below Chat Global ticker and auto-scroll it
-		if (layoutChatTicker.getParent() instanceof ViewGroup) {
-			ViewGroup parent = (ViewGroup) layoutChatTicker.getParent();
-			int idx = parent.indexOfChild(layoutChatTicker);
+		// Mount leaderboard card right below Chat Global ticker wrapper and auto-scroll it
+		View tickerAnchor = findViewById(R.id.layout_chat_global_wrapper);
+		if (tickerAnchor == null) tickerAnchor = layoutChatTicker;
+		if (tickerAnchor.getParent() instanceof ViewGroup) {
+			ViewGroup parent = (ViewGroup) tickerAnchor.getParent();
+			int idx = parent.indexOfChild(tickerAnchor);
 			ensureHeroLeaderboardCard();
 			if (heroLeaderboardCard.getParent() instanceof ViewGroup) {
 				((ViewGroup) heroLeaderboardCard.getParent()).removeView(heroLeaderboardCard);
@@ -6894,8 +6919,10 @@ public class MainActivity extends AppCompatActivity {
 
 	private void attachGlobalChatTickerListener() {
 		if (layoutChatTicker == null) return;
+		View tickerWrapper = findViewById(R.id.layout_chat_global_wrapper);
 		if (isOfflineMode) {
 			layoutChatTicker.setVisibility(View.GONE);
+			if (tickerWrapper != null) tickerWrapper.setVisibility(View.GONE);
 			return;
 		}
 		try {
