@@ -873,10 +873,10 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 	}
 
 	private void openWatchBySlug(String slug) {
-		openDetail(slug, "", "", "", "", "");
+		openDetail(slug, "", "", "", "", "", "");
 	}
 
-	private void openDetail(String slug, String title, String cover, String status, String rating, String latestEpisode) {
+	private void openDetail(String slug, String title, String cover, String banner, String status, String rating, String latestEpisode) {
 		if (slug == null || slug.trim().isEmpty()) return;
 		hideKeyboard();
 		StreamExtractorHelper.prefetchForSlug(slug.trim());
@@ -884,6 +884,7 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 		intent.putExtra("slug", slug.trim());
 		if (title != null && !title.isEmpty()) intent.putExtra("title", title);
 		if (cover != null && !cover.isEmpty()) intent.putExtra("cover", cover);
+		if (banner != null && !banner.isEmpty()) intent.putExtra("banner", banner);
 		if (status != null && !status.isEmpty()) intent.putExtra("status", status);
 		if (rating != null && !rating.isEmpty()) intent.putExtra("rating", rating);
 		if (latestEpisode != null && !latestEpisode.isEmpty()) intent.putExtra("latest_episode", latestEpisode);
@@ -1027,6 +1028,7 @@ public class DonghuaSearchActivity extends AppCompatActivity {
 						safeStr(item, "slug", ""),
 						title,
 						cover,
+						safeStr(item, "banner", safeStr(item, "bannerUrl", safeStr(item, "banner_url", ""))),
 						safeStr(item, "status", ""),
 						safeStr(item, "rating", safeStr(item, "score", "")),
 						ep

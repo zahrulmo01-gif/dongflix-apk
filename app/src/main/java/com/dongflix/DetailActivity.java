@@ -20,25 +20,48 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import com.bumptech.glide.Glide;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.database.DataSnapshot;
+import com.google.firebase.database.DatabaseError;
+import com.google.firebase.database.FirebaseDatabase;
+import com.google.firebase.database.ValueEventListener;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class DetailActivity extends AppCompatActivity {
 
+	private static final String CATALOG_URL = "https://dongflix-api1.zahrulmo01.workers.dev/";
+	private static final String FIREBASE_DB_URL = "https://donghu-91808-default-rtdb.asia-southeast1.firebasedatabase.app";
+	private static final ExecutorService CATALOG_EXECUTOR = Executors.newSingleThreadExecutor();
+	private static volatile String cachedCatalogJson = "";
+	private static volatile long cachedCatalogAtMs = 0L;
+
 	private static final int BG_DARK = 0xFF0B0F17;
-	private static final int CARD_BG = 0xFF141B29;
-	private static final int CARD_STROKE = 0xFF232E42;
+	private static final int CARD_BG = 0xFF121926;
+	private static final int CARD_STROKE = 0xFF222E45;
 	private static final int TEXT_PRIMARY = 0xFFF8FAFC;
 	private static final int TEXT_SECONDARY = 0xFF94A3B8;
 
 	private String currentSlug = "";
 	private String currentTitle = "Donghua";
 	private String currentCover = "";
+	private String currentBanner = "";
 	private String cachedEpisodesJson = "";
+	private String historyEpisodeLabel = "";
+	private int historyEpisodeIndex = -1;
 	private boolean isSynopsisExpanded = false;
 	private boolean isNewestFirst = false;
 
@@ -47,11 +70,15 @@ public class DetailActivity extends AppCompatActivity {
 	private ImageView ivBackdrop;
 	private ImageView ivPoster;
 	private TextView tvTitle;
+	private TextView tvSubMeta;
 	private LinearLayout metaRow;
 	private HorizontalScrollView genreScroll;
 	private LinearLayout genreRow;
+	private LinearLayout synCard;
 	private TextView tvSynopsis;
 	private TextView btnToggleSynopsis;
+	private TextView tvWatchLabel;
+	private TextView tvHistoryHint;
 	private TextView tvEpisodeCount;
 	private TextView btnSortEpisodes;
 	private ProgressBar episodeLoading;
@@ -82,15 +109,26 @@ public class DetailActivity extends AppCompatActivity {
 			return;
 		}
 		currentTitle = safeExtra("title", "Donghua");
-		currentCover = safeExtra("cover", "");
+		currentCover = normalizeImgUrl(safeExtra("cover", ""));
+		currentBanner = normalizeImgUrl(safeExtra("banner", ""));
 		String previewStatus = safeExtra("status", "");
 		String previewRating = safeExtra("rating", "");
 		String previewEp = safeExtra("latest_episode", "");
 
 		setContentView(buildUi());
-		applyPreview(currentTitle, currentCover, previewStatus, previewRating, previewEp);
+		applyPreview(currentTitle, currentCover, currentBanner, previewStatus, previewRating, previewEp);
 		StreamExtractorHelper.prefetchForSlug(currentSlug);
-		loadDetail();
+		loadCatalogMeta();
+		loadEpisodes();
+		loadWatchHistory();
+	}
+
+	@Override
+	protected void onResume() {
+		super.onResume();
+		if (!currentSlug.isEmpty()) {
+			loadWatchHistory();
+		}
 	}
 
 	private View buildUi() {
@@ -103,12 +141,12 @@ public class DetailActivity extends AppCompatActivity {
 
 		LinearLayout content = new LinearLayout(this);
 		content.setOrientation(LinearLayout.VERTICAL);
-		content.setPadding(0, 0, 0, (int) (36 * d));
+		content.setPadding(0, 0, 0, (int) (40 * d));
 
-		// Hero backdrop + overlaid poster/title
+		// Full-bleed banner hero
 		FrameLayout hero = new FrameLayout(this);
 		hero.setLayoutParams(new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, (int) (300 * d)
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (332 * d)
 		));
 
 		ivBackdrop = new ImageView(this);
@@ -117,19 +155,30 @@ public class DetailActivity extends AppCompatActivity {
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));
 
+		// Soft cinematic vertical gradient scrim
 		View grad = new View(this);
 		grad.setBackground(new GradientDrawable(
 			GradientDrawable.Orientation.TOP_BOTTOM,
-			new int[]{0x550B0F17, 0xCC0B0F17, BG_DARK}
+			new int[]{0x440B0F17, 0x660B0F17, 0xD90B0F17, BG_DARK}
 		));
 		hero.addView(grad, new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+		));
+
+		// Subtle horizontal vignette for title readability
+		View sideGrad = new View(this);
+		sideGrad.setBackground(new GradientDrawable(
+			GradientDrawable.Orientation.LEFT_RIGHT,
+			new int[]{0x550B0F17, 0x000B0F17, 0x330B0F17}
+		));
+		hero.addView(sideGrad, new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));
 
 		LinearLayout heroInfo = new LinearLayout(this);
 		heroInfo.setOrientation(LinearLayout.HORIZONTAL);
 		heroInfo.setGravity(Gravity.BOTTOM);
-		heroInfo.setPadding((int) (16 * d), 0, (int) (16 * d), (int) (16 * d));
+		heroInfo.setPadding((int) (16 * d), 0, (int) (16 * d), (int) (18 * d));
 		FrameLayout.LayoutParams heroInfoLp = new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM
 		);
@@ -137,16 +186,19 @@ public class DetailActivity extends AppCompatActivity {
 		FrameLayout posterCard = new FrameLayout(this);
 		GradientDrawable posterBg = new GradientDrawable();
 		posterBg.setColor(CARD_BG);
-		posterBg.setCornerRadius(12 * d);
-		posterBg.setStroke(Math.max(1, (int) d), CARD_STROKE);
+		posterBg.setCornerRadius(14 * d);
+		posterBg.setStroke(Math.max(1, (int) (1.2f * d)), 0x33FFFFFF);
 		posterCard.setBackground(posterBg);
 		posterCard.setClipToOutline(true);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			posterCard.setElevation(8 * d);
+		}
 		ivPoster = new ImageView(this);
 		ivPoster.setScaleType(ImageView.ScaleType.CENTER_CROP);
 		posterCard.addView(ivPoster, new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));
-		heroInfo.addView(posterCard, new LinearLayout.LayoutParams((int) (108 * d), (int) (152 * d)));
+		heroInfo.addView(posterCard, new LinearLayout.LayoutParams((int) (112 * d), (int) (158 * d)));
 
 		LinearLayout titleCol = new LinearLayout(this);
 		titleCol.setOrientation(LinearLayout.VERTICAL);
@@ -154,51 +206,90 @@ public class DetailActivity extends AppCompatActivity {
 		tcLp.leftMargin = (int) (14 * d);
 		titleCol.setLayoutParams(tcLp);
 
+		metaRow = new LinearLayout(this);
+		metaRow.setOrientation(LinearLayout.HORIZONTAL);
+		LinearLayout.LayoutParams mrLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		mrLp.bottomMargin = (int) (8 * d);
+		metaRow.setLayoutParams(mrLp);
+		titleCol.addView(metaRow);
+
 		tvTitle = new TextView(this);
 		tvTitle.setTextColor(TEXT_PRIMARY);
-		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
 		tvTitle.setTypeface(fontBold());
 		tvTitle.setMaxLines(3);
 		tvTitle.setEllipsize(TextUtils.TruncateAt.END);
 		tvTitle.setLineSpacing(2 * d, 1f);
 		titleCol.addView(tvTitle);
 
-		metaRow = new LinearLayout(this);
-		metaRow.setOrientation(LinearLayout.HORIZONTAL);
-		LinearLayout.LayoutParams mrLp = new LinearLayout.LayoutParams(
+		tvSubMeta = new TextView(this);
+		tvSubMeta.setTextColor(0xFFCBD5E1);
+		tvSubMeta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+		tvSubMeta.setTypeface(fontRegular());
+		tvSubMeta.setVisibility(View.GONE);
+		LinearLayout.LayoutParams smLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
-		mrLp.topMargin = (int) (8 * d);
-		metaRow.setLayoutParams(mrLp);
-		titleCol.addView(metaRow);
+		smLp.topMargin = (int) (6 * d);
+		titleCol.addView(tvSubMeta, smLp);
 
 		heroInfo.addView(titleCol);
 		hero.addView(heroInfo, heroInfoLp);
 		content.addView(hero);
 
-		// Primary CTA button
-		TextView btnWatch = new TextView(this);
-		btnWatch.setText("Tonton Sekarang");
-		btnWatch.setTextColor(Color.WHITE);
-		btnWatch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
-		btnWatch.setTypeface(fontBold());
+		// Primary CTA button (Watch Now / Lanjut Nonton Eps X)
+		LinearLayout btnWatch = new LinearLayout(this);
+		btnWatch.setOrientation(LinearLayout.HORIZONTAL);
 		btnWatch.setGravity(Gravity.CENTER);
-		GradientDrawable ctaBg = new GradientDrawable();
-		ctaBg.setColor(accentColor);
+		GradientDrawable ctaBg = new GradientDrawable(
+			GradientDrawable.Orientation.LEFT_RIGHT,
+			new int[]{accentColor, darkenColor(accentColor, 0.84f)}
+		);
 		ctaBg.setCornerRadius(14 * d);
 		btnWatch.setBackground(ctaBg);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			btnWatch.setElevation(4 * d);
+		}
+		ImageView ivPlay = new ImageView(this);
+		ivPlay.setImageResource(R.drawable.ic_player_play);
+		ivPlay.setColorFilter(Color.WHITE);
+		LinearLayout.LayoutParams playLp = new LinearLayout.LayoutParams((int) (18 * d), (int) (18 * d));
+		playLp.rightMargin = (int) (8 * d);
+		btnWatch.addView(ivPlay, playLp);
+
+		tvWatchLabel = new TextView(this);
+		tvWatchLabel.setText("Tonton Sekarang");
+		tvWatchLabel.setTextColor(Color.WHITE);
+		tvWatchLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+		tvWatchLabel.setTypeface(fontBold());
+		btnWatch.addView(tvWatchLabel);
+
 		LinearLayout.LayoutParams ctaLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, (int) (46 * d)
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (48 * d)
 		);
 		ctaLp.leftMargin = (int) (16 * d);
 		ctaLp.rightMargin = (int) (16 * d);
-		ctaLp.topMargin = (int) (4 * d);
+		ctaLp.topMargin = (int) (2 * d);
 		btnWatch.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
 				openWatch();
 			}
 		});
 		content.addView(btnWatch, ctaLp);
+
+		tvHistoryHint = new TextView(this);
+		tvHistoryHint.setTextColor(TEXT_SECONDARY);
+		tvHistoryHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+		tvHistoryHint.setTypeface(fontRegular());
+		tvHistoryHint.setGravity(Gravity.CENTER);
+		tvHistoryHint.setVisibility(View.GONE);
+		LinearLayout.LayoutParams hhLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		hhLp.topMargin = (int) (6 * d);
+		content.addView(tvHistoryHint, hhLp);
 
 		// Genres row
 		genreScroll = new HorizontalScrollView(this);
@@ -215,39 +306,50 @@ public class DetailActivity extends AppCompatActivity {
 		gsLp.topMargin = (int) (14 * d);
 		content.addView(genreScroll, gsLp);
 
-		// Synopsis
-		LinearLayout synBox = new LinearLayout(this);
-		synBox.setOrientation(LinearLayout.VERTICAL);
-		synBox.setPadding((int) (16 * d), (int) (16 * d), (int) (16 * d), 0);
+		// Synopsis card
+		synCard = new LinearLayout(this);
+		synCard.setOrientation(LinearLayout.VERTICAL);
+		synCard.setPadding((int) (14 * d), (int) (14 * d), (int) (14 * d), (int) (12 * d));
+		GradientDrawable synBg = new GradientDrawable();
+		synBg.setColor(CARD_BG);
+		synBg.setCornerRadius(14 * d);
+		synBg.setStroke(Math.max(1, (int) d), CARD_STROKE);
+		synCard.setBackground(synBg);
+		LinearLayout.LayoutParams synCardLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		synCardLp.leftMargin = (int) (16 * d);
+		synCardLp.rightMargin = (int) (16 * d);
+		synCardLp.topMargin = (int) (16 * d);
 
 		TextView synLabel = new TextView(this);
 		synLabel.setText("Sinopsis");
 		synLabel.setTextColor(TEXT_PRIMARY);
-		synLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+		synLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
 		synLabel.setTypeface(fontMedium());
-		synBox.addView(synLabel);
+		synCard.addView(synLabel);
 
 		tvSynopsis = new TextView(this);
-		tvSynopsis.setText("Memuat detail...");
-		tvSynopsis.setTextColor(TEXT_SECONDARY);
-		tvSynopsis.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		tvSynopsis.setText("Memuat sinopsis...");
+		tvSynopsis.setTextColor(0xFFCBD5E1);
+		tvSynopsis.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
 		tvSynopsis.setTypeface(fontRegular());
-		tvSynopsis.setLineSpacing(3 * d, 1.05f);
+		tvSynopsis.setLineSpacing(3.5f * d, 1.05f);
 		tvSynopsis.setMaxLines(4);
 		tvSynopsis.setEllipsize(TextUtils.TruncateAt.END);
 		LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
 		sLp.topMargin = (int) (6 * d);
-		synBox.addView(tvSynopsis, sLp);
+		synCard.addView(tvSynopsis, sLp);
 
 		btnToggleSynopsis = new TextView(this);
 		btnToggleSynopsis.setText("Selengkapnya");
 		btnToggleSynopsis.setTextColor(accentColor);
-		btnToggleSynopsis.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+		btnToggleSynopsis.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 		btnToggleSynopsis.setTypeface(fontMedium());
 		btnToggleSynopsis.setVisibility(View.GONE);
-		btnToggleSynopsis.setPadding(0, (int) (4 * d), 0, (int) (4 * d));
+		btnToggleSynopsis.setPadding(0, (int) (6 * d), 0, 0);
 		btnToggleSynopsis.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
 				isSynopsisExpanded = !isSynopsisExpanded;
@@ -255,14 +357,14 @@ public class DetailActivity extends AppCompatActivity {
 				btnToggleSynopsis.setText(isSynopsisExpanded ? "Lebih sedikit" : "Selengkapnya");
 			}
 		});
-		synBox.addView(btnToggleSynopsis);
-		content.addView(synBox);
+		synCard.addView(btnToggleSynopsis);
+		content.addView(synCard, synCardLp);
 
 		// Episode list header
 		LinearLayout epHeader = new LinearLayout(this);
 		epHeader.setOrientation(LinearLayout.HORIZONTAL);
 		epHeader.setGravity(Gravity.CENTER_VERTICAL);
-		epHeader.setPadding((int) (16 * d), (int) (20 * d), (int) (16 * d), (int) (8 * d));
+		epHeader.setPadding((int) (16 * d), (int) (20 * d), (int) (16 * d), (int) (10 * d));
 
 		TextView epLabel = new TextView(this);
 		epLabel.setText("Daftar Episode");
@@ -284,7 +386,7 @@ public class DetailActivity extends AppCompatActivity {
 		btnSortEpisodes.setTextColor(TEXT_PRIMARY);
 		btnSortEpisodes.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
 		btnSortEpisodes.setTypeface(fontMedium());
-		btnSortEpisodes.setPadding((int) (10 * d), (int) (5 * d), (int) (10 * d), (int) (5 * d));
+		btnSortEpisodes.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
 		GradientDrawable sortBg = new GradientDrawable();
 		sortBg.setColor(CARD_BG);
 		sortBg.setCornerRadius(999f);
@@ -317,7 +419,7 @@ public class DetailActivity extends AppCompatActivity {
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
 		));
 
-		// Floating back button
+		// Floating translucent back button
 		int statusTop = getStatusBarHeight();
 		ImageView btnBack = new ImageView(this);
 		btnBack.setImageResource(R.drawable.ic_back_arrow);
@@ -325,7 +427,7 @@ public class DetailActivity extends AppCompatActivity {
 		btnBack.setPadding((int) (10 * d), (int) (10 * d), (int) (10 * d), (int) (10 * d));
 		GradientDrawable backBg = new GradientDrawable();
 		backBg.setShape(GradientDrawable.OVAL);
-		backBg.setColor(0x880B0F17);
+		backBg.setColor(0x990B0F17);
 		backBg.setStroke(Math.max(1, (int) d), 0x33FFFFFF);
 		btnBack.setBackground(backBg);
 		btnBack.setOnClickListener(new View.OnClickListener() {
@@ -341,21 +443,163 @@ public class DetailActivity extends AppCompatActivity {
 		return root;
 	}
 
-	private void applyPreview(String title, String cover, String status, String rating, String ep) {
+	private void applyPreview(String title, String cover, String banner, String status, String rating, String ep) {
 		if (!title.isEmpty()) tvTitle.setText(title);
+		String heroImg = !banner.isEmpty() ? banner : cover;
 		if (!cover.isEmpty()) {
 			Glide.with(this).load(cover).placeholder(R.drawable.default_image).error(R.drawable.default_image).into(ivPoster);
-			Glide.with(this).load(cover).centerCrop().into(ivBackdrop);
 		} else {
 			ivPoster.setImageResource(R.drawable.default_image);
 		}
+		if (!heroImg.isEmpty()) {
+			Glide.with(this).load(heroImg).centerCrop().into(ivBackdrop);
+		}
 		metaRow.removeAllViews();
-		if (!status.isEmpty()) addMetaChip(status, 0xFF1E3A5F, 0xFF93C5FD);
-		if (!rating.isEmpty() && !"0".equals(rating)) addMetaChip("★ " + rating, 0xFF3A2E14, 0xFFFDE047);
-		if (!ep.isEmpty()) addMetaChip(ep.toLowerCase().startsWith("eps") ? ep : ("Eps " + ep), CARD_BG, TEXT_SECONDARY);
+		if (!status.isEmpty()) addMetaChip(status, 0xCC1E3A5F, 0xFF93C5FD);
+		if (!rating.isEmpty() && !"0".equals(rating)) addMetaChip("★ " + rating, 0xCC3A2E14, 0xFFFDE047);
+		if (!ep.isEmpty()) addMetaChip(ep.toLowerCase(Locale.US).startsWith("eps") ? ep : ("Eps " + ep), 0xCC141B29, 0xFFCBD5E1);
 	}
 
-	private void loadDetail() {
+	private void loadCatalogMeta() {
+		long now = System.currentTimeMillis();
+		if (!cachedCatalogJson.isEmpty() && (now - cachedCatalogAtMs) < 5 * 60 * 1000L) {
+			bindCatalogMeta(cachedCatalogJson);
+			return;
+		}
+		CATALOG_EXECUTOR.execute(new Runnable() {
+			@Override public void run() {
+				HttpURLConnection conn = null;
+				String json = "";
+				try {
+					conn = (HttpURLConnection) new URL(CATALOG_URL).openConnection();
+					conn.setRequestMethod("GET");
+					conn.setConnectTimeout(6000);
+					conn.setReadTimeout(7000);
+					conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+					if (conn.getResponseCode() >= 200 && conn.getResponseCode() < 300) {
+						BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+						StringBuilder sb = new StringBuilder();
+						String line;
+						while ((line = br.readLine()) != null) sb.append(line);
+						br.close();
+						json = sb.toString().trim();
+						if (!json.isEmpty()) {
+							cachedCatalogJson = json;
+							cachedCatalogAtMs = System.currentTimeMillis();
+						}
+					}
+				} catch (Throwable ignored) {
+				} finally {
+					if (conn != null) conn.disconnect();
+				}
+				final String finalJson = json;
+				runOnUiThread(new Runnable() {
+					@Override public void run() {
+						if (isFinishing() || isDestroyed()) return;
+						bindCatalogMeta(finalJson);
+					}
+				});
+			}
+		});
+	}
+
+	private void bindCatalogMeta(String raw) {
+		try {
+			if (raw == null || raw.isEmpty()) {
+				tvSynopsis.setText("Sinopsis belum tersedia.");
+				return;
+			}
+			JSONArray arr = new JSONArray(raw);
+			JSONObject found = null;
+			for (int i = 0; i < arr.length(); i++) {
+				JSONObject o = arr.optJSONObject(i);
+				if (o != null && currentSlug.equalsIgnoreCase(o.optString("slug", "").trim())) {
+					found = o;
+					break;
+				}
+			}
+			if (found == null) {
+				if ("Memuat sinopsis...".contentEquals(tvSynopsis.getText())) {
+					tvSynopsis.setText("Sinopsis belum tersedia.");
+				}
+				return;
+			}
+
+			String title = firstNonEmpty(found, "title", "name");
+			if (!title.isEmpty()) {
+				currentTitle = title;
+				tvTitle.setText(title);
+			}
+
+			String cover = normalizeImgUrl(firstNonEmpty(found, "cover", "poster", "image"));
+			if (!cover.isEmpty()) {
+				currentCover = cover;
+				Glide.with(this).load(cover).placeholder(R.drawable.default_image).error(R.drawable.default_image).into(ivPoster);
+			}
+
+			String banner = normalizeImgUrl(firstNonEmpty(found, "banner", "bannerUrl", "banner_url", "backdrop"));
+			if (!banner.isEmpty()) {
+				currentBanner = banner;
+				Glide.with(this).load(banner).centerCrop().into(ivBackdrop);
+			} else if (!currentCover.isEmpty() && currentBanner.isEmpty()) {
+				Glide.with(this).load(currentCover).centerCrop().into(ivBackdrop);
+			}
+
+			String status = firstNonEmpty(found, "status");
+			String rating = firstNonEmpty(found, "rating", "score");
+			String type = firstNonEmpty(found, "type");
+			String released = firstNonEmpty(found, "released", "release", "year");
+			String duration = firstNonEmpty(found, "duration");
+
+			metaRow.removeAllViews();
+			if (!status.isEmpty()) addMetaChip(status, 0xCC1E3A5F, 0xFF93C5FD);
+			if (!rating.isEmpty() && !"0".equals(rating)) addMetaChip("★ " + rating, 0xCC3A2E14, 0xFFFDE047);
+			if (!type.isEmpty()) addMetaChip(type, 0xCC141B29, 0xFFCBD5E1);
+
+			ArrayList<String> subParts = new ArrayList<>();
+			if (!released.isEmpty()) subParts.add(released);
+			if (!duration.isEmpty()) {
+				String num = duration.replaceAll("[^0-9]", "");
+				subParts.add(!num.isEmpty() ? (num + " menit/eps") : duration);
+			}
+			if (!subParts.isEmpty()) {
+				tvSubMeta.setText(TextUtils.join("  •  ", subParts));
+				tvSubMeta.setVisibility(View.VISIBLE);
+			}
+
+			String synopsis = cleanSynopsisText(firstNonEmpty(found, "synopsis", "description", "summary"));
+			if (!synopsis.isEmpty()) {
+				tvSynopsis.setText(synopsis);
+				tvSynopsis.post(new Runnable() {
+					@Override public void run() {
+						if (tvSynopsis.getLineCount() > 4) {
+							btnToggleSynopsis.setVisibility(View.VISIBLE);
+						}
+					}
+				});
+			} else {
+				tvSynopsis.setText("Sinopsis belum tersedia.");
+			}
+
+			JSONArray genresArr = found.optJSONArray("genres");
+			if (genresArr != null && genresArr.length() > 0) {
+				genreRow.removeAllViews();
+				for (int i = 0; i < genresArr.length(); i++) {
+					Object g = genresArr.opt(i);
+					String gName = g instanceof JSONObject ? ((JSONObject) g).optString("name", "") : String.valueOf(g);
+					gName = gName.trim();
+					if (!gName.isEmpty()) addGenreChip(gName);
+				}
+				if (genreRow.getChildCount() > 0) genreScroll.setVisibility(View.VISIBLE);
+			}
+		} catch (Throwable ignored) {
+			if ("Memuat sinopsis...".contentEquals(tvSynopsis.getText())) {
+				tvSynopsis.setText("Sinopsis belum tersedia.");
+			}
+		}
+	}
+
+	private void loadEpisodes() {
 		StreamExtractorHelper.fetchDetailJson(currentSlug, new StreamExtractorHelper.DetailJsonCallback() {
 			@Override public void onResult(final String json) {
 				runOnUiThread(new Runnable() {
@@ -363,93 +607,75 @@ public class DetailActivity extends AppCompatActivity {
 						if (isFinishing() || isDestroyed()) return;
 						episodeLoading.setVisibility(View.GONE);
 						if (json == null || json.trim().isEmpty()) {
-							tvSynopsis.setText("Sinopsis belum tersedia.");
+							renderEpisodes();
 							return;
 						}
 						cachedEpisodesJson = json;
-						bindDetailJson(json);
+						try {
+							String trimmed = json.trim();
+							JSONArray arr = null;
+							if (trimmed.startsWith("[")) {
+								arr = new JSONArray(trimmed);
+							} else if (trimmed.startsWith("{")) {
+								JSONObject obj = new JSONObject(trimmed);
+								arr = obj.optJSONArray("episodes");
+								if (arr == null) arr = obj.optJSONArray("data");
+							}
+							episodes.clear();
+							if (arr != null) {
+								for (int i = 0; i < arr.length(); i++) {
+									JSONObject ep = arr.optJSONObject(i);
+									if (ep != null) episodes.add(ep);
+								}
+							}
+						} catch (Throwable ignored) {}
+						tvEpisodeCount.setText(episodes.isEmpty() ? "" : "(" + episodes.size() + ")");
+						renderEpisodes();
 					}
 				});
 			}
 		});
 	}
 
-	private void bindDetailJson(String raw) {
-		try {
-			String trimmed = raw.trim();
-			JSONObject obj = trimmed.startsWith("{") ? new JSONObject(trimmed) : null;
-			if (obj != null) {
-				JSONObject dataObj = obj.optJSONObject("data");
-				JSONObject meta = (dataObj != null && obj.optString("title", "").isEmpty()) ? dataObj : obj;
+	private void loadWatchHistory() {
+		FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+		if (user == null) return;
+		String email = user.getEmail();
+		String userKey = (email != null && !email.trim().isEmpty())
+			? email.trim().toLowerCase(Locale.US).replace(".", ",")
+			: user.getUid();
+		if (userKey == null || userKey.isEmpty() || currentSlug.isEmpty()) return;
 
-				String title = firstNonEmpty(meta, "title", "name");
-				if (!title.isEmpty()) {
-					currentTitle = title;
-					tvTitle.setText(title);
-				}
-				String cover = firstNonEmpty(meta, "cover", "poster", "image", "thumbnail");
-				if (!cover.isEmpty() && !cover.equals(currentCover)) {
-					currentCover = cover;
-					Glide.with(this).load(cover).placeholder(R.drawable.default_image).error(R.drawable.default_image).into(ivPoster);
-					Glide.with(this).load(cover).centerCrop().into(ivBackdrop);
-				}
-				String status = firstNonEmpty(meta, "status");
-				String rating = firstNonEmpty(meta, "rating", "score");
-				String type = firstNonEmpty(meta, "type");
-				String year = firstNonEmpty(meta, "release", "year", "released");
-
-				metaRow.removeAllViews();
-				if (!status.isEmpty()) addMetaChip(status, 0xFF1E3A5F, 0xFF93C5FD);
-				if (!rating.isEmpty() && !"0".equals(rating)) addMetaChip("★ " + rating, 0xFF3A2E14, 0xFFFDE047);
-				if (!type.isEmpty()) addMetaChip(type, CARD_BG, TEXT_SECONDARY);
-				if (!year.isEmpty()) addMetaChip(year, CARD_BG, TEXT_SECONDARY);
-
-				String synopsis = firstNonEmpty(meta, "synopsis", "description", "summary");
-				if (!synopsis.isEmpty()) {
-					tvSynopsis.setText(synopsis);
-					tvSynopsis.post(new Runnable() {
-						@Override public void run() {
-							if (tvSynopsis.getLineCount() > 4) {
-								btnToggleSynopsis.setVisibility(View.VISIBLE);
-							}
-						}
-					});
-				} else {
-					tvSynopsis.setText("Sinopsis belum tersedia.");
-				}
-
-				JSONArray genresArr = meta.optJSONArray("genres");
-				if (genresArr != null && genresArr.length() > 0) {
-					genreRow.removeAllViews();
-					for (int i = 0; i < genresArr.length(); i++) {
-						Object g = genresArr.opt(i);
-						String gName = g instanceof JSONObject ? ((JSONObject) g).optString("name", "") : String.valueOf(g);
-						gName = gName.trim();
-						if (!gName.isEmpty()) addGenreChip(gName);
+		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("user_history")
+			.child(userKey)
+			.child(currentSlug)
+			.addListenerForSingleValueEvent(new ValueEventListener() {
+				@Override public void onDataChange(@NonNull DataSnapshot snap) {
+					if (isFinishing() || isDestroyed() || !snap.exists()) return;
+					Object epObj = snap.child("episode").getValue();
+					Object idxObj = snap.child("episodeIndex").getValue();
+					String rawEp = epObj != null ? epObj.toString().trim() : "";
+					String cleanEp = rawEp.replaceAll("(?i)^(eps?|episode)\\s*", "").trim();
+					int idx = -1;
+					if (idxObj != null) {
+						try { idx = (int) Long.parseLong(idxObj.toString().trim()); } catch (Throwable ignored) {}
 					}
-					if (genreRow.getChildCount() > 0) genreScroll.setVisibility(View.VISIBLE);
+					historyEpisodeIndex = idx;
+					if (!cleanEp.isEmpty()) {
+						historyEpisodeLabel = cleanEp;
+					} else if (idx >= 0) {
+						historyEpisodeLabel = String.valueOf(idx + 1);
+					}
+					if (!historyEpisodeLabel.isEmpty()) {
+						tvWatchLabel.setText("Lanjut Nonton Eps " + historyEpisodeLabel);
+						tvHistoryHint.setText("Terakhir ditonton: Episode " + historyEpisodeLabel);
+						tvHistoryHint.setVisibility(View.VISIBLE);
+						if (!episodes.isEmpty()) renderEpisodes();
+					}
 				}
-			}
-
-			episodes.clear();
-			JSONArray arr = null;
-			if (trimmed.startsWith("[")) {
-				arr = new JSONArray(trimmed);
-			} else if (obj != null) {
-				arr = obj.optJSONArray("episodes");
-				if (arr == null) arr = obj.optJSONArray("data");
-			}
-			if (arr != null) {
-				for (int i = 0; i < arr.length(); i++) {
-					JSONObject ep = arr.optJSONObject(i);
-					if (ep != null) episodes.add(ep);
-				}
-			}
-			tvEpisodeCount.setText(episodes.isEmpty() ? "" : "(" + episodes.size() + ")");
-			renderEpisodes();
-		} catch (Throwable ignored) {
-			tvSynopsis.setText("Sinopsis belum tersedia.");
-		}
+				@Override public void onCancelled(@NonNull DatabaseError error) {}
+			});
 	}
 
 	private void renderEpisodes() {
@@ -463,12 +689,13 @@ public class DetailActivity extends AppCompatActivity {
 			episodeListContainer.addView(empty);
 			return;
 		}
-		ArrayList<JSONObject> display = new ArrayList<>(episodes);
-		if (isNewestFirst) Collections.reverse(display);
+		ArrayList<Integer> indices = new ArrayList<>();
+		for (int i = 0; i < episodes.size(); i++) indices.add(i);
+		if (isNewestFirst) Collections.reverse(indices);
 
 		int cols = 4;
 		LinearLayout row = null;
-		int maxShow = Math.min(display.size(), 120);
+		int maxShow = Math.min(indices.size(), 160);
 		for (int i = 0; i < maxShow; i++) {
 			if (i % cols == 0) {
 				row = new LinearLayout(this);
@@ -479,20 +706,29 @@ public class DetailActivity extends AppCompatActivity {
 				rLp.bottomMargin = (int) (8 * d);
 				episodeListContainer.addView(row, rLp);
 			}
-			JSONObject ep = display.get(i);
-			String label = formatEpisodeLabel(ep, i + 1);
+			int realIdx = indices.get(i);
+			JSONObject ep = episodes.get(realIdx);
+			String label = formatEpisodeLabel(ep, realIdx + 1);
+			boolean isCurrentHistory = (historyEpisodeIndex >= 0 && realIdx == historyEpisodeIndex)
+				|| (!historyEpisodeLabel.isEmpty() && historyEpisodeLabel.equals(label));
+
 			TextView cell = new TextView(this);
 			cell.setText(label);
-			cell.setTextColor(TEXT_PRIMARY);
+			cell.setTextColor(isCurrentHistory ? Color.WHITE : TEXT_PRIMARY);
 			cell.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-			cell.setTypeface(fontMedium());
+			cell.setTypeface(isCurrentHistory ? fontBold() : fontMedium());
 			cell.setGravity(Gravity.CENTER);
 			cell.setSingleLine(true);
 			cell.setEllipsize(TextUtils.TruncateAt.END);
 			GradientDrawable bg = new GradientDrawable();
-			bg.setColor(CARD_BG);
+			if (isCurrentHistory) {
+				bg.setColor(withAlpha(accentColor, 0x38));
+				bg.setStroke(Math.max(2, (int) (1.4f * d)), accentColor);
+			} else {
+				bg.setColor(CARD_BG);
+				bg.setStroke(Math.max(1, (int) d), CARD_STROKE);
+			}
 			bg.setCornerRadius(10 * d);
-			bg.setStroke(Math.max(1, (int) d), CARD_STROKE);
 			cell.setBackground(bg);
 
 			LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, (int) (42 * d), 1f);
@@ -504,7 +740,6 @@ public class DetailActivity extends AppCompatActivity {
 			});
 			row.addView(cell, cLp);
 		}
-		// Fill remaining cells in last row so column widths stay uniform
 		int rem = maxShow % cols;
 		if (rem != 0 && row != null) {
 			for (int k = rem; k < cols; k++) {
@@ -532,12 +767,13 @@ public class DetailActivity extends AppCompatActivity {
 		TextView chip = new TextView(this);
 		chip.setText(text);
 		chip.setTextColor(textColor);
-		chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+		chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
 		chip.setTypeface(fontMedium());
 		chip.setPadding((int) (8 * d), (int) (3 * d), (int) (8 * d), (int) (3 * d));
 		GradientDrawable bg = new GradientDrawable();
 		bg.setColor(bgColor);
 		bg.setCornerRadius(999f);
+		bg.setStroke(Math.max(1, (int) (0.7f * d)), 0x26FFFFFF);
 		chip.setBackground(bg);
 		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -549,10 +785,10 @@ public class DetailActivity extends AppCompatActivity {
 	private void addGenreChip(String text) {
 		TextView chip = new TextView(this);
 		chip.setText(text);
-		chip.setTextColor(TEXT_PRIMARY);
+		chip.setTextColor(0xFFE2E8F0);
 		chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
 		chip.setTypeface(fontRegular());
-		chip.setPadding((int) (11 * d), (int) (5 * d), (int) (11 * d), (int) (5 * d));
+		chip.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
 		GradientDrawable bg = new GradientDrawable();
 		bg.setColor(CARD_BG);
 		bg.setCornerRadius(999f);
@@ -573,6 +809,33 @@ public class DetailActivity extends AppCompatActivity {
 		intent.putExtra("slug", currentSlug);
 		startActivity(intent);
 		overridePendingTransition(R.anim.slide_up_enter, R.anim.no_anim);
+	}
+
+	private String normalizeImgUrl(String url) {
+		if (url == null) return "";
+		String u = url.trim();
+		if (u.contains("i.ibb.co.com")) u = u.replace("i.ibb.co.com", "i.ibb.co");
+		if (u.startsWith("http://")) u = u.replace("http://", "https://");
+		return u;
+	}
+
+	private String cleanSynopsisText(String raw) {
+		if (raw == null) return "";
+		return raw
+			.replaceAll("(?is)Support\\s+Kami\\s+dengan\\s+cara\\s+Klik\\s+anichin\\.co\\s+lalu\\s+masuk\\s+lagi,?\\s*Terima\\s*kasih\\.?", "")
+			.replaceAll("\\s{2,}", " ")
+			.trim();
+	}
+
+	private int withAlpha(int color, int alpha) {
+		return (color & 0x00FFFFFF) | (alpha << 24);
+	}
+
+	private int darkenColor(int color, float factor) {
+		int r = Math.max(0, Math.round(Color.red(color) * factor));
+		int g = Math.max(0, Math.round(Color.green(color) * factor));
+		int b = Math.max(0, Math.round(Color.blue(color) * factor));
+		return Color.argb(Color.alpha(color), r, g, b);
 	}
 
 	private String firstNonEmpty(JSONObject obj, String... keys) {

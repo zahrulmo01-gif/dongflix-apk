@@ -724,11 +724,13 @@ public class AdvancedSearchActivity extends AppCompatActivity {
 					i.putExtra("slug", slug);
 					String t = safeStr(item, "title", "");
 					String c = safeStr(item, "cover", "");
+					String bn = safeStr(item, "banner", safeStr(item, "bannerUrl", safeStr(item, "banner_url", "")));
 					String st = safeStr(item, "status", "");
 					String rt = safeStr(item, "rating", safeStr(item, "score", ""));
 					String ep = safeStr(item, "latest_episode", safeStr(item, "episode", ""));
 					if (!t.isEmpty()) i.putExtra("title", t);
 					if (!c.isEmpty()) i.putExtra("cover", c);
+					if (!bn.isEmpty()) i.putExtra("banner", bn);
 					if (!st.isEmpty()) i.putExtra("status", st);
 					if (!rt.isEmpty()) i.putExtra("rating", rt);
 					if (!ep.isEmpty()) i.putExtra("latest_episode", ep);
