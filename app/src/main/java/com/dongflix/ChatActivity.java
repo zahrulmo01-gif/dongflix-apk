@@ -1472,59 +1472,18 @@ public class ChatActivity extends AppCompatActivity {
 	}
 
 	private void bindHeaderProfileAvatar() {
-		if (headerProfileAvatar == null || currentUser == null) return;
-		String email = currentUser.getEmail() != null ? currentUser.getEmail().trim().toLowerCase(Locale.US) : "";
-		HashMap<String, Object> prof = findUserProfile(currentUser.getUid(), email);
-
-		String photoSrc = "";
-		if (prof != null && prof.get("photoURL") != null) {
-			photoSrc = normalizeAvatarSource(prof.get("photoURL").toString());
-		}
-
-		if (!photoSrc.isEmpty()) {
-			headerProfileAvatar.setPadding(0, 0, 0, 0);
-			headerProfileAvatar.clearColorFilter();
-			headerProfileAvatar.setBackgroundColor(Color.parseColor("#161A24"));
-			if (photoSrc.startsWith("data:image")) {
-				try {
-					int commaIdx = photoSrc.indexOf(",");
-					String b64 = commaIdx >= 0 ? photoSrc.substring(commaIdx + 1) : photoSrc;
-					byte[] raw = Base64.decode(b64.replaceAll("\\s+", ""), Base64.DEFAULT);
-					if (raw != null && raw.length > 0) {
-						Glide.with(getApplicationContext())
-							.load(raw)
-							.circleCrop()
-							.into(headerProfileAvatar);
-						return;
-					}
-				} catch (Throwable ignored) {}
-			} else {
-				DongflixStickerPanelHelper.loadCircularAvatar(this, photoSrc, headerProfileAvatar, R.drawable.ic_profile);
-				return;
-			}
-		}
-
-		String displayName = (prof != null && prof.get("name") != null) ? prof.get("name").toString().trim() : "";
-		String src = !displayName.isEmpty() ? displayName : (!email.isEmpty() ? email : "D");
-		String letter = src.substring(0, 1).toUpperCase(Locale.US);
-		int sizePx = Math.max(72, (int) (36 * getResources().getDisplayMetrics().density));
-		Bitmap bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888);
-		Canvas c = new Canvas(bmp);
-		Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-		p.setColor(Color.parseColor("#1D4ED8"));
-		c.drawCircle(sizePx / 2f, sizePx / 2f, sizePx / 2f, p);
-		p.setColor(Color.WHITE);
-		p.setTypeface(Typeface.DEFAULT_BOLD);
-		p.setTextAlign(Paint.Align.CENTER);
-		p.setTextSize(sizePx * 0.46f);
-		Paint.FontMetrics fm = p.getFontMetrics();
-		float y = sizePx / 2f - (fm.ascent + fm.descent) / 2f;
-		c.drawText(letter, sizePx / 2f, y, p);
-		headerProfileAvatar.setPadding(0, 0, 0, 0);
-		headerProfileAvatar.clearColorFilter();
-		headerProfileAvatar.setBackgroundColor(Color.TRANSPARENT);
-		headerProfileAvatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
-		headerProfileAvatar.setImageBitmap(bmp);
+		if (headerProfileAvatar == null) return;
+		float d = getResources().getDisplayMetrics().density;
+		int pad = (int) (8.5f * d);
+		GradientDrawable bg = new GradientDrawable();
+		bg.setShape(GradientDrawable.OVAL);
+		bg.setColor(0x2E3B82F6);
+		bg.setStroke(Math.max(1, Math.round(0.8f * d)), 0x4D60A5FA);
+		headerProfileAvatar.setBackground(bg);
+		headerProfileAvatar.setPadding(pad, pad, pad, pad);
+		headerProfileAvatar.setScaleType(ImageView.ScaleType.FIT_CENTER);
+		headerProfileAvatar.setImageResource(R.drawable.ic_chat);
+		headerProfileAvatar.setColorFilter(Color.parseColor("#93C5FD"), PorterDuff.Mode.SRC_IN);
 	}
 
 	private void showCurrentUserProfileInfo() {

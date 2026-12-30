@@ -7119,7 +7119,10 @@ public class MainActivity extends AppCompatActivity {
 		Runnable applyMsg = new Runnable() {
 			@Override
 			public void run() {
-				if (tvChatTickerAuthor != null) tvChatTickerAuthor.setText(author);
+				if (tvChatTickerAuthor != null) {
+					tvChatTickerAuthor.setTypeface(FontHelper.getMedium(MainActivity.this), Typeface.NORMAL);
+					tvChatTickerAuthor.setText(author);
+				}
 				applyChatTickerRoleBadge(badgeType);
 				if (tvChatTickerMsg != null) tvChatTickerMsg.setText(": " + text);
 				if (chatTickerAvatarDecor != null && chatTickerAvatarWrap != null) {
