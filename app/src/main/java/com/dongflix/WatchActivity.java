@@ -6308,6 +6308,10 @@ public class WatchActivity extends AppCompatActivity {
 		return gd;
 	}
 
+	private Integer savedTitleTextColor = null;
+	private Integer savedDurationTextColor = null;
+	private Integer savedViewsTextColor = null;
+
 	private void startLoadingShimmer() {
 		float d = getResources().getDisplayMetrics().density;
 
@@ -6315,14 +6319,20 @@ public class WatchActivity extends AppCompatActivity {
 			imagePoster.setImageDrawable(createShimmerDrawable(24 * d));
 		}
 		if (textJudul != null) {
+			if (savedTitleTextColor == null) savedTitleTextColor = textJudul.getCurrentTextColor();
+			textJudul.setTextColor(Color.TRANSPARENT);
 			textJudul.setText("                        ");
 			textJudul.setBackground(createShimmerDrawable(6 * d));
 		}
 		if (textDurationMeta != null) {
+			if (savedDurationTextColor == null) savedDurationTextColor = textDurationMeta.getCurrentTextColor();
+			textDurationMeta.setTextColor(Color.TRANSPARENT);
 			textDurationMeta.setText("        ");
 			textDurationMeta.setBackground(createShimmerDrawable(4 * d));
 		}
 		if (textViewsMeta != null) {
+			if (savedViewsTextColor == null) savedViewsTextColor = textViewsMeta.getCurrentTextColor();
+			textViewsMeta.setTextColor(Color.TRANSPARENT);
 			textViewsMeta.setText("         ");
 			textViewsMeta.setBackground(createShimmerDrawable(4 * d));
 		}
@@ -6331,15 +6341,24 @@ public class WatchActivity extends AppCompatActivity {
 			recyclerEpisode.setAdapter(new ShimmerEpisodeAdapter(6));
 		}
 
-		if (false && recyclerRekomendasi != null) {
+		if (recyclerRekomendasi != null) {
 			recyclerRekomendasi.setAdapter(new ShimmerRekomendasiAdapter(6));
 		}
 	}
 
 	private void clearDetailShimmer() {
-		if (textJudul != null) textJudul.setBackground(null);
-		if (textDurationMeta != null) textDurationMeta.setBackground(null);
-		if (textViewsMeta != null) textViewsMeta.setBackground(null);
+		if (textJudul != null) {
+			textJudul.setBackground(null);
+			if (savedTitleTextColor != null) textJudul.setTextColor(savedTitleTextColor);
+		}
+		if (textDurationMeta != null) {
+			textDurationMeta.setBackground(null);
+			if (savedDurationTextColor != null) textDurationMeta.setTextColor(savedDurationTextColor);
+		}
+		if (textViewsMeta != null) {
+			textViewsMeta.setBackground(null);
+			if (savedViewsTextColor != null) textViewsMeta.setTextColor(savedViewsTextColor);
+		}
 	}
 
 	private void checkStopShimmerIfDone() {

@@ -96,6 +96,11 @@ public class DetailActivity extends AppCompatActivity {
 	private LinearLayout episodeTabRow;
 	private ProgressBar episodeLoading;
 	private LinearLayout episodeListContainer;
+	private LinearLayout synSkeleton;
+	private LinearLayout epSkeleton;
+	private SkeletonPlaceholderHelper skeletonHelper;
+	private boolean synLoaded = false;
+	private boolean epLoaded = false;
 	private FrameLayout collapsingToolbar;
 	private TextView tvToolbarTitle;
 	private View toolbarDivider;
@@ -149,6 +154,12 @@ public class DetailActivity extends AppCompatActivity {
 			loadWatchHistory();
 			loadFavoriteState();
 		}
+	}
+
+	@Override
+	protected void onDestroy() {
+		if (skeletonHelper != null) skeletonHelper.stop();
+		super.onDestroy();
 	}
 
 	private View buildUi() {
@@ -374,14 +385,33 @@ public class DetailActivity extends AppCompatActivity {
 		synLabel.setTypeface(fontMedium());
 		synCard.addView(synLabel);
 
+		skeletonHelper = new SkeletonPlaceholderHelper();
+
+		synSkeleton = new LinearLayout(this);
+		synSkeleton.setOrientation(LinearLayout.VERTICAL);
+		LinearLayout.LayoutParams skLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		skLp.topMargin = (int) (8 * d);
+		View sBar1 = skeletonHelper.block(this, ViewGroup.LayoutParams.MATCH_PARENT, (int) (13 * d), 6f);
+		((LinearLayout.LayoutParams) sBar1.getLayoutParams()).bottomMargin = (int) (8 * d);
+		View sBar2 = skeletonHelper.block(this, ViewGroup.LayoutParams.MATCH_PARENT, (int) (13 * d), 6f);
+		((LinearLayout.LayoutParams) sBar2.getLayoutParams()).bottomMargin = (int) (8 * d);
+		View sBar3 = skeletonHelper.block(this, (int) (180 * d), (int) (13 * d), 6f);
+		synSkeleton.addView(sBar1);
+		synSkeleton.addView(sBar2);
+		synSkeleton.addView(sBar3);
+		synCard.addView(synSkeleton, skLp);
+
 		tvSynopsis = new TextView(this);
-		tvSynopsis.setText("Memuat sinopsis...");
+		tvSynopsis.setText("");
 		tvSynopsis.setTextColor(0xFFCBD5E1);
 		tvSynopsis.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
 		tvSynopsis.setTypeface(fontRegular());
 		tvSynopsis.setLineSpacing(3.5f * d, 1.05f);
 		tvSynopsis.setMaxLines(4);
 		tvSynopsis.setEllipsize(TextUtils.TruncateAt.END);
+		tvSynopsis.setVisibility(View.GONE);
 		LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
@@ -517,11 +547,29 @@ public class DetailActivity extends AppCompatActivity {
 		));
 
 		episodeLoading = new ProgressBar(this);
-		LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams((int) (28 * d), (int) (28 * d));
-		pbLp.gravity = Gravity.CENTER_HORIZONTAL;
-		pbLp.topMargin = (int) (16 * d);
-		pbLp.bottomMargin = (int) (16 * d);
-		content.addView(episodeLoading, pbLp);
+		episodeLoading.setVisibility(View.GONE);
+		content.addView(episodeLoading, new LinearLayout.LayoutParams(1, 1));
+
+		epSkeleton = new LinearLayout(this);
+		epSkeleton.setOrientation(LinearLayout.VERTICAL);
+		epSkeleton.setPadding((int) (16 * d), (int) (4 * d), (int) (16 * d), 0);
+		for (int r = 0; r < 3; r++) {
+			LinearLayout skRow = new LinearLayout(this);
+			skRow.setOrientation(LinearLayout.HORIZONTAL);
+			LinearLayout.LayoutParams srLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			srLp.bottomMargin = (int) (8 * d);
+			for (int c = 0; c < 4; c++) {
+				View cellSk = skeletonHelper.block(this, 0, (int) (42 * d), 10f);
+				LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, (int) (42 * d), 1f);
+				if (c < 3) cLp.rightMargin = (int) (8 * d);
+				skRow.addView(cellSk, cLp);
+			}
+			epSkeleton.addView(skRow, srLp);
+		}
+		content.addView(epSkeleton);
+		skeletonHelper.start();
 
 		episodeListContainer = new LinearLayout(this);
 		episodeListContainer.setOrientation(LinearLayout.VERTICAL);
@@ -675,7 +723,22 @@ public class DetailActivity extends AppCompatActivity {
 		});
 	}
 
+	private void hideSynopsisSkeleton() {
+		synLoaded = true;
+		if (synSkeleton != null) synSkeleton.setVisibility(View.GONE);
+		if (tvSynopsis != null) tvSynopsis.setVisibility(View.VISIBLE);
+		if (synLoaded && epLoaded && skeletonHelper != null) skeletonHelper.stop();
+	}
+
+	private void hideEpisodeSkeleton() {
+		epLoaded = true;
+		if (epSkeleton != null) epSkeleton.setVisibility(View.GONE);
+		if (episodeLoading != null) episodeLoading.setVisibility(View.GONE);
+		if (synLoaded && epLoaded && skeletonHelper != null) skeletonHelper.stop();
+	}
+
 	private void bindCatalogMeta(String raw) {
+		hideSynopsisSkeleton();
 		try {
 			if (raw == null || raw.isEmpty()) {
 				tvSynopsis.setText("Sinopsis belum tersedia.");
@@ -790,7 +853,7 @@ public class DetailActivity extends AppCompatActivity {
 				runOnUiThread(new Runnable() {
 					@Override public void run() {
 						if (isFinishing() || isDestroyed()) return;
-						episodeLoading.setVisibility(View.GONE);
+						hideEpisodeSkeleton();
 						if (json == null || json.trim().isEmpty()) {
 							renderEpisodes();
 							return;

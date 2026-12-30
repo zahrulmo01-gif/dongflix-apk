@@ -44,10 +44,23 @@ public class NewYearFireworksView extends View {
 	private long nextLaunchMs = 0L;
 
 	public static boolean isNewYearEventActive() {
-		java.util.Calendar cutoff = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Jakarta"));
-		cutoff.set(2027, java.util.Calendar.JANUARY, 5, 0, 0, 0);
+		java.util.TimeZone wib = java.util.TimeZone.getTimeZone("Asia/Jakarta");
+		java.util.Calendar start = java.util.Calendar.getInstance(wib);
+		start.set(2027, java.util.Calendar.JANUARY, 1, 0, 0, 0);
+		start.set(java.util.Calendar.MILLISECOND, 0);
+		java.util.Calendar end = java.util.Calendar.getInstance(wib);
+		end.set(2027, java.util.Calendar.JANUARY, 5, 0, 0, 0);
+		end.set(java.util.Calendar.MILLISECOND, 0);
+		long now = System.currentTimeMillis();
+		return now >= start.getTimeInMillis() && now < end.getTimeInMillis();
+	}
+
+	public static boolean isRecapBannerHidden() {
+		java.util.TimeZone wib = java.util.TimeZone.getTimeZone("Asia/Jakarta");
+		java.util.Calendar cutoff = java.util.Calendar.getInstance(wib);
+		cutoff.set(2027, java.util.Calendar.JANUARY, 1, 0, 0, 0);
 		cutoff.set(java.util.Calendar.MILLISECOND, 0);
-		return System.currentTimeMillis() < cutoff.getTimeInMillis();
+		return System.currentTimeMillis() >= cutoff.getTimeInMillis();
 	}
 
 	public NewYearFireworksView(Context context) {

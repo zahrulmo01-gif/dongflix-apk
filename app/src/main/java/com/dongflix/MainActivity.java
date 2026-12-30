@@ -979,6 +979,10 @@ public class MainActivity extends AppCompatActivity {
 		super.onResume();
 		updateGreetingText();
 		updateFireworksState();
+		View recapCardResume = findViewById(R.id.layout_yearly_recap_card);
+		if (recapCardResume != null) {
+			recapCardResume.setVisibility(NewYearFireworksView.isRecapBannerHidden() ? View.GONE : View.VISIBLE);
+		}
 		if (!isOfflineMode && activeNavTabIndex == 0) {
 			if (heroSliderRunnable != null) {
 				heroSliderHandler.removeCallbacks(heroSliderRunnable);
@@ -6804,18 +6808,23 @@ public class MainActivity extends AppCompatActivity {
 		layoutChatTicker = findViewById(R.id.layout_chat_global_ticker);
 		View recapCard = findViewById(R.id.layout_yearly_recap_card);
 		if (recapCard != null) {
-			if (recapCard instanceof RekapBannerView) {
-				((RekapBannerView) recapCard).setFont(FontHelper.getRegular(this));
-			}
-			recapCard.setOnClickListener(new View.OnClickListener() {
-				@Override public void onClick(View v) {
-					Intent i = new Intent(MainActivity.this, RecapActivity.class);
-					i.putExtra("display_name", currentDisplayName);
-					i.putExtra("photo_url", currentPhotoUrl);
-					i.putExtra("user_key", currentUserKey);
-					startActivity(i);
+			if (NewYearFireworksView.isRecapBannerHidden()) {
+				recapCard.setVisibility(View.GONE);
+			} else {
+				recapCard.setVisibility(View.VISIBLE);
+				if (recapCard instanceof RekapBannerView) {
+					((RekapBannerView) recapCard).setFont(FontHelper.getRegular(this));
 				}
-			});
+				recapCard.setOnClickListener(new View.OnClickListener() {
+					@Override public void onClick(View v) {
+						Intent i = new Intent(MainActivity.this, RecapActivity.class);
+						i.putExtra("display_name", currentDisplayName);
+						i.putExtra("photo_url", currentPhotoUrl);
+						i.putExtra("user_key", currentUserKey);
+						startActivity(i);
+					}
+				});
+			}
 		}
 		chatTickerSlot = findViewById(R.id.chat_ticker_slot);
 		imgChatTickerIcon = findViewById(R.id.img_chat_ticker_icon);
