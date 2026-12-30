@@ -680,6 +680,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 		tvWinnerName.applyCustomNameColor(first.nameColor, winnerCanStyle);
 		tvWinnerName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
 		tvWinnerName.applyCustomNameFont(first.nameFont, winnerCanStyle, getOutfitTypeface());
+		tvWinnerName.setAlternatingNames(first.name, "Admin".equalsIgnoreCase(first.role) ? "Sect Master" : null);
 		tvWinnerName.setMaxLines(1);
 		tvWinnerName.setEllipsize(TextUtils.TruncateAt.END);
 		winnerLine.addView(tvWinnerName);
@@ -912,6 +913,7 @@ public class LeaderboardActivity extends AppCompatActivity {
 		tvName.applyCustomNameColor(entry.nameColor, isAdminRole || entry.isDonatur);
 		tvName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
 		tvName.applyCustomNameFont(entry.nameFont, isAdminRole || entry.isDonatur, getOutfitTypeface());
+		tvName.setAlternatingNames(isSelfFloating ? entry.name + " (Kamu)" : entry.name, isAdminRole ? "Sect Master" : null);
 		tvName.setMaxLines(1);
 		tvName.setSingleLine(true);
 		tvName.setEllipsize(TextUtils.TruncateAt.END);

@@ -5852,6 +5852,7 @@ public class MainActivity extends AppCompatActivity {
 		if (tvAccountName != null) {
 			tvAccountName.applyCustomNameColor(currentUserNameColor, isAdminRole || currentUserIsDonatur);
 			tvAccountName.applyCustomNameFont(currentUserNameFont, isAdminRole || currentUserIsDonatur, FontHelper.getBold(this));
+			tvAccountName.setAlternatingNames(currentDisplayName, isAdminRole ? "Sect Master" : null);
 		}
 		if (tvAccountRoleBadge != null) {
 			tvAccountRoleBadge.setText(currentUserRole);

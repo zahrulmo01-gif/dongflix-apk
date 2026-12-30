@@ -535,16 +535,30 @@ public class NotificationActivity extends AppCompatActivity {
 							List<HashMap<String, Object>> merged = new ArrayList<>();
 							for (HashMap<String, Object> s : supaList) {
 								HashMap<String, Object> m = new HashMap<>();
-								String actor = s.get("actor_email") != null ? s.get("actor_email").toString() : "Pengguna";
-								String type = s.get("type") != null ? s.get("type").toString() : "like";
-								String msg = s.get("message") != null ? s.get("message").toString() : "";
+								String rawActor = s.get("actor_email") != null ? s.get("actor_email").toString().trim() : "";
+								String shortActor = rawActor.contains("@") ? rawActor.substring(0, rawActor.indexOf("@")) : rawActor;
+								if (shortActor.isEmpty()) shortActor = "Pengguna";
+								String type = s.get("type") != null ? s.get("type").toString().trim() : "like";
+								String msg = s.get("message") != null ? s.get("message").toString().trim() : "";
+								long ts = parseIsoOrLongTimestamp(s.get("created_at"));
 								m.put("_id", "supa_" + (s.get("id") != null ? s.get("id").toString() : ""));
-								m.put("title", "chat".equals(type) ? ("Pesan dari " + actor) : (actor + " menyukai postingan"));
+								m.put("type", type);
+								m.put("source", "fliix");
+								m.put("actorName", shortActor);
+								m.put("actorEmail", rawActor);
+								m.put("snippet", msg);
+								m.put("title", "chat".equalsIgnoreCase(type) ? ("Pesan dari " + shortActor) : (shortActor + " menyukai postingan"));
 								m.put("message", msg);
-								m.put("timestamp", System.currentTimeMillis());
+								m.put("timestamp", ts > 0L ? ts : System.currentTimeMillis());
 								merged.add(m);
 							}
 							merged.addAll(baseItems);
+							Collections.sort(merged, new Comparator<HashMap<String, Object>>() {
+								@Override
+								public int compare(HashMap<String, Object> a, HashMap<String, Object> b) {
+									return Long.compare(parseLong(b.get("timestamp")), parseLong(a.get("timestamp")));
+								}
+							});
 							renderNotifications(merged);
 						}
 
@@ -662,21 +676,34 @@ public class NotificationActivity extends AppCompatActivity {
 			final String actorPhoto = safe(item, "actorPhoto", "");
 			final String finalActorName = actorName;
 			boolean isFollowNotif = "follow".equalsIgnoreCase(type) || "follow".equalsIgnoreCase(source);
+			boolean isFliixNotif = "fliix".equalsIgnoreCase(source);
 			boolean isCommentNotif = "comment".equalsIgnoreCase(source) || (!slug.isEmpty() && !"live-chat".equalsIgnoreCase(slug));
 			String actionPhrase;
 			if (isFollowNotif) {
 				actionPhrase = actorName + " mulai mengikuti Anda";
+			} else if (isFliixNotif) {
+				if ("chat".equalsIgnoreCase(type)) {
+					actionPhrase = actorName + " mengirim pesan pribadi" + (snippet.isEmpty() ? "" : ": " + snippet);
+				} else if ("like".equalsIgnoreCase(type)) {
+					actionPhrase = snippet.isEmpty() ? (actorName + " menyukai postingan Fliix Anda") : snippet;
+				} else if ("comment".equalsIgnoreCase(type)) {
+					actionPhrase = actorName + " mengomentari postingan Fliix Anda" + (snippet.isEmpty() ? "" : ": " + snippet);
+				} else {
+					actionPhrase = !snippet.isEmpty() ? snippet : (!title.isEmpty() ? title : (actorName + " berinteraksi dengan Anda di Fliix"));
+				}
 			} else if (isCommentNotif) {
 				String contextLabel = !title.isEmpty()
 					? title + (!episode.isEmpty() ? " (" + episode + ")" : "")
 					: (!slug.isEmpty() ? slug : "komentar");
+				String tail = snippet.isEmpty() ? "" : ": " + snippet;
 				actionPhrase = "reply".equalsIgnoreCase(type)
-					? actorName + " membalas komentar di " + contextLabel + ": " + snippet
-					: actorName + " menyebut di komentar " + contextLabel + ": " + snippet;
+					? actorName + " membalas komentar di " + contextLabel + tail
+					: actorName + " menyebut di komentar " + contextLabel + tail;
 			} else {
+				String tail = snippet.isEmpty() ? "" : ": " + snippet;
 				actionPhrase = "reply".equalsIgnoreCase(type)
-					? actorName + " membalas di #live-chat: " + snippet
-					: actorName + " menyebut di #live-chat: " + snippet;
+					? actorName + " membalas di #live-chat" + tail
+					: actorName + " menyebut di #live-chat" + tail;
 			}
 
 			TextView tvContent = new TextView(this);
@@ -703,6 +730,8 @@ public class NotificationActivity extends AppCompatActivity {
 				public void onClick(View v) {
 					if (isFollowNotif && !actorKey.isEmpty()) {
 						ProfileActivity.open(NotificationActivity.this, actorKey, finalActorName, actorPhoto, "");
+					} else if (isFliixNotif && "chat".equalsIgnoreCase(type)) {
+						startActivity(new Intent(NotificationActivity.this, PrivateChatActivity.class));
 					} else if (!slug.isEmpty() && !"live-chat".equalsIgnoreCase(slug)) {
 						StreamExtractorHelper.prefetchForSlug(slug);
 						Intent i = new Intent(NotificationActivity.this, WatchActivity.class);
@@ -737,6 +766,28 @@ public class NotificationActivity extends AppCompatActivity {
 		if (o instanceof Number) return ((Number) o).longValue();
 		try {
 			return Long.parseLong(o.toString().trim());
+		} catch (Exception e) {
+			return 0L;
+		}
+	}
+
+	private long parseIsoOrLongTimestamp(Object o) {
+		if (o == null) return 0L;
+		long num = parseLong(o);
+		if (num > 0L) {
+			return num < 100000000000L ? num * 1000L : num;
+		}
+		String s = o.toString().trim();
+		if (s.isEmpty()) return 0L;
+		try {
+			int dot = s.indexOf('.');
+			String clean = dot > 0 ? s.substring(0, dot) : s;
+			clean = clean.replace("Z", "").replace(" ", "T");
+			if (clean.length() > 19) clean = clean.substring(0, 19);
+			SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
+			sdf.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+			Date parsed = sdf.parse(clean);
+			return parsed != null ? parsed.getTime() : 0L;
 		} catch (Exception e) {
 			return 0L;
 		}

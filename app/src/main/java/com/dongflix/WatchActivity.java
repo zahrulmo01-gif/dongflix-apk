@@ -5321,6 +5321,7 @@ public class WatchActivity extends AppCompatActivity {
 				if (tvName instanceof ShimmerTextView) {
 					((ShimmerTextView) tvName).applyCustomNameColor(nameColor, isAdmin || isDonatur);
 					((ShimmerTextView) tvName).applyCustomNameFont(nameFont, isAdmin || isDonatur, FontHelper.getBold(WatchActivity.this));
+					((ShimmerTextView) tvName).setAlternatingNames(displayName, isAdmin ? "Sect Master" : null);
 				}
 				tvName.setOnClickListener(openCommentProfileClick);
 			}
@@ -5502,6 +5503,7 @@ public class WatchActivity extends AppCompatActivity {
 			tvN.applyCustomNameColor(rNameColor, rAdmin || rDonatur);
 			tvN.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 			tvN.applyCustomNameFont(rNameFont, rAdmin || rDonatur, getOutfitTypeface());
+			tvN.setAlternatingNames(rName, rAdmin ? "Sect Master" : null);
 			nRow.addView(tvN);
 
 			UserBadgeView rBadge = new UserBadgeView(ctx);

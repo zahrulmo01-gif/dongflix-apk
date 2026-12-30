@@ -102,7 +102,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 	private boolean isViewingArchived = false;
 	private TextView tvInboxSelCount;
 	private TextView tvThreadSelCount;
-	private ImageView ivSelEdit, ivSelCopy, ivSelForward, ivSelDelete;
+	private ImageView ivSelReply, ivSelEdit, ivSelCopy, ivSelForward, ivSelDelete;
 	private final HashSet<Integer> selectedMsgPositions = new HashSet<>();
 	private final HashSet<String> selectedInboxPeers = new HashSet<>();
 	private final HashSet<String> pinnedPeers = new HashSet<>();
@@ -615,6 +615,9 @@ public class PrivateChatActivity extends AppCompatActivity {
 		tvThreadSelCount.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 		threadTopSelection.addView(tvThreadSelCount);
 
+		ivSelReply = buildSelHeaderIcon(R.drawable.ic_reply, Color.WHITE, d, new View.OnClickListener() {
+			@Override public void onClick(View v) { handleSelReply(); }
+		});
 		ivSelEdit = buildSelHeaderIcon(R.drawable.ic_edit_profile_pen, Color.WHITE, d, new View.OnClickListener() {
 			@Override public void onClick(View v) { handleSelEdit(); }
 		});
@@ -627,6 +630,7 @@ public class PrivateChatActivity extends AppCompatActivity {
 		ivSelDelete = buildSelHeaderIcon(R.drawable.ic_delete, Color.parseColor("#FB7185"), d, new View.OnClickListener() {
 			@Override public void onClick(View v) { handleSelDelete(); }
 		});
+		threadTopSelection.addView(ivSelReply);
 		threadTopSelection.addView(ivSelEdit);
 		threadTopSelection.addView(ivSelCopy);
 		threadTopSelection.addView(ivSelForward);
@@ -1926,7 +1930,16 @@ public class PrivateChatActivity extends AppCompatActivity {
 						shareCard.setVisibility(View.GONE);
 						shareCard.setOnClickListener(null);
 						tvMsg.setVisibility(View.VISIBLE);
-						tvMsg.setText(rawMsg);
+						if (rawMsg.startsWith("↪ ") && rawMsg.contains("\n")) {
+							int nl = rawMsg.indexOf('\n');
+							android.text.SpannableString ss = new android.text.SpannableString(rawMsg);
+							ss.setSpan(new android.text.style.ForegroundColorSpan(Color.parseColor("#94A3B8")), 0, nl, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+							ss.setSpan(new android.text.style.RelativeSizeSpan(0.84f), 0, nl, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+							ss.setSpan(new android.text.style.BackgroundColorSpan(Color.parseColor("#26FFFFFF")), 0, nl, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+							tvMsg.setText(ss);
+						} else {
+							tvMsg.setText(rawMsg);
+						}
 					}
 
 					tvMsg.setMaxWidth((int) (260 * d));
@@ -2336,8 +2349,27 @@ public class PrivateChatActivity extends AppCompatActivity {
 			if (!myEmail.equals(sender)) allMine = false;
 			if (count == 1 && !safeStr(m, "id", "").isEmpty()) singleHasId = true;
 		}
+		if (ivSelReply != null) ivSelReply.setVisibility(count == 1 ? View.VISIBLE : View.GONE);
 		if (ivSelEdit != null) ivSelEdit.setVisibility((count == 1 && allMine && singleHasId) ? View.VISIBLE : View.GONE);
 		if (ivSelDelete != null) ivSelDelete.setVisibility((allMine && count > 0) ? View.VISIBLE : View.GONE);
+	}
+
+	private void handleSelReply() {
+		if (selectedMsgPositions.size() != 1) return;
+		int pos = selectedMsgPositions.iterator().next();
+		if (pos < 0 || pos >= threadMessages.size()) return;
+		HashMap<String, Object> m = threadMessages.get(pos);
+		String raw = safeStr(m, "message", "").trim();
+		if (raw.startsWith("↪ ") && raw.contains("\n")) {
+			raw = raw.substring(raw.indexOf('\n') + 1).trim();
+		}
+		if (raw.isEmpty()) raw = "Pesan";
+		editingMessageId = "";
+		activeReplyQuote = raw.length() > 60 ? raw.substring(0, 60) + "..." : raw;
+		if (tvReplyPreview != null) tvReplyPreview.setText("Membalas: " + activeReplyQuote);
+		if (replyBar != null) replyBar.setVisibility(View.VISIBLE);
+		clearMessageSelection();
+		if (etMsgInput != null) etMsgInput.requestFocus();
 	}
 
 	private void handleSelEdit() {

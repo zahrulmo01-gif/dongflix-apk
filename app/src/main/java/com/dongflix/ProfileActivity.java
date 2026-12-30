@@ -1874,6 +1874,7 @@ public class ProfileActivity extends AppCompatActivity {
 				if (tvName != null) {
 					tvName.applyCustomNameColor(nameColor, isAdmin || isDonatur);
 					tvName.applyCustomNameFont(nameFont, isAdmin || isDonatur, FontHelper.getBold(ProfileActivity.this));
+					tvName.setAlternatingNames(loadedName, isAdmin ? "Sect Master" : null);
 				}
 				if (userBadgeView != null) {
 					userBadgeView.bindUserBadges(exp, isAdmin, isDonatur, isModerator);

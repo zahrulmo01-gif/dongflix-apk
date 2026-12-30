@@ -2413,6 +2413,7 @@ public class ChatActivity extends AppCompatActivity {
 				));
 				styleText(tvSender);
 				tvSender.applyCustomNameFont(nameFont, isMsgAdmin || isDonatur, FontHelper.getBold(this));
+				tvSender.setAlternatingNames(authorName, isMsgAdmin ? "Sect Master" : null);
 
 				UserBadgeView badgeView = new UserBadgeView(this);
 				badgeView.bindUserBadges(exp, isMsgAdmin, isDonatur, isModerator);

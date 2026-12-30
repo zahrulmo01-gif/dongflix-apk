@@ -111,6 +111,108 @@ public class ShimmerTextView extends AppCompatTextView {
 		setTypeface(base, android.graphics.Typeface.BOLD);
 	}
 
+	private String primaryDisplayName = "";
+	private String altDisplayName = "";
+	private boolean showingAltName = false;
+	private boolean altNameRunning = false;
+	private static final long ALT_NAME_HOLD_MS = 2600L;
+	private static final long ALT_NAME_ANIM_MS = 260L;
+	private final Runnable altNameTick = new Runnable() {
+		@Override
+		public void run() {
+			if (altDisplayName == null || altDisplayName.isEmpty() || !isAttachedToWindow() || getVisibility() != VISIBLE) {
+				altNameRunning = false;
+				return;
+			}
+			if (ThemeAccentHelper.isLiteModeEnabled(getContext())) {
+				altNameRunning = false;
+				showingAltName = false;
+				setText(primaryDisplayName);
+				return;
+			}
+			animate().cancel();
+			animate()
+				.alpha(0f)
+				.translationY(-5f * getResources().getDisplayMetrics().density)
+				.scaleX(0.95f)
+				.scaleY(0.95f)
+				.setDuration(ALT_NAME_ANIM_MS)
+				.withEndAction(new Runnable() {
+					@Override
+					public void run() {
+						if (!isAttachedToWindow() || altDisplayName == null || altDisplayName.isEmpty()) return;
+						showingAltName = !showingAltName;
+						setText(showingAltName ? altDisplayName : primaryDisplayName);
+						setTranslationY(5f * getResources().getDisplayMetrics().density);
+						setScaleX(0.95f);
+						setScaleY(0.95f);
+						animate()
+							.alpha(1f)
+							.translationY(0f)
+							.scaleX(1f)
+							.scaleY(1f)
+							.setDuration(ALT_NAME_ANIM_MS + 60L)
+							.setInterpolator(new android.view.animation.OvershootInterpolator(1.1f))
+							.withEndAction(new Runnable() {
+								@Override
+								public void run() {
+									if (isAttachedToWindow() && getVisibility() == VISIBLE && altDisplayName != null && !altDisplayName.isEmpty()) {
+										postDelayed(altNameTick, ALT_NAME_HOLD_MS);
+									} else {
+										altNameRunning = false;
+									}
+								}
+							})
+							.start();
+					}
+				})
+				.start();
+		}
+	};
+
+	public void setAlternatingNames(String primaryName, String altName) {
+		String cleanPrimary = primaryName != null ? primaryName : "";
+		String cleanAlt = altName != null ? altName.trim() : "";
+		if (cleanAlt.isEmpty() || cleanAlt.equalsIgnoreCase(cleanPrimary.trim())) {
+			this.primaryDisplayName = cleanPrimary;
+			this.altDisplayName = "";
+			this.showingAltName = false;
+			stopAltName();
+			setAlpha(1f);
+			setTranslationY(0f);
+			setScaleX(1f);
+			setScaleY(1f);
+			if (!cleanPrimary.contentEquals(getText())) setText(cleanPrimary);
+			return;
+		}
+		if (cleanPrimary.equals(this.primaryDisplayName) && cleanAlt.equals(this.altDisplayName)) {
+			updateShimmerState();
+			return;
+		}
+		this.primaryDisplayName = cleanPrimary;
+		this.altDisplayName = cleanAlt;
+		this.showingAltName = false;
+		setText(cleanPrimary);
+		updateShimmerState();
+	}
+
+	private void startAltName() {
+		if (altNameRunning || altDisplayName == null || altDisplayName.isEmpty()) return;
+		if (ThemeAccentHelper.isLiteModeEnabled(getContext())) return;
+		altNameRunning = true;
+		postDelayed(altNameTick, ALT_NAME_HOLD_MS);
+	}
+
+	private void stopAltName() {
+		altNameRunning = false;
+		removeCallbacks(altNameTick);
+		animate().cancel();
+		setAlpha(1f);
+		setTranslationY(0f);
+		setScaleX(1f);
+		setScaleY(1f);
+	}
+
 	@Override
 	protected void onAttachedToWindow() {
 		super.onAttachedToWindow();
@@ -121,6 +223,7 @@ public class ShimmerTextView extends AppCompatTextView {
 	protected void onDetachedFromWindow() {
 		stopShimmer();
 		stopAutoColor();
+		stopAltName();
 		super.onDetachedFromWindow();
 	}
 
@@ -141,6 +244,11 @@ public class ShimmerTextView extends AppCompatTextView {
 			startAutoColor();
 		} else {
 			stopAutoColor();
+		}
+		if (altDisplayName != null && !altDisplayName.isEmpty() && active) {
+			startAltName();
+		} else {
+			stopAltName();
 		}
 	}
 
