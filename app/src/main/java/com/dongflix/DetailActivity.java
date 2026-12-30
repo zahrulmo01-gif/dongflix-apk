@@ -49,9 +49,9 @@ public class DetailActivity extends AppCompatActivity {
 	private static volatile String cachedCatalogJson = "";
 	private static volatile long cachedCatalogAtMs = 0L;
 
-	private static final int BG_DARK = 0xFF0B0F17;
-	private static final int CARD_BG = 0xFF121926;
-	private static final int CARD_STROKE = 0xFF222E45;
+	private static final int BG_DARK = 0xFF0B0C10;
+	private static final int CARD_BG = 0xFF12141A;
+	private static final int CARD_STROKE = 0xFF2B303C;
 	private static final int TEXT_PRIMARY = 0xFFF8FAFC;
 	private static final int TEXT_SECONDARY = 0xFF94A3B8;
 
@@ -70,6 +70,7 @@ public class DetailActivity extends AppCompatActivity {
 	private boolean isFavoriteSaved = false;
 	private boolean isSynopsisExpanded = false;
 	private boolean isNewestFirst = false;
+	private boolean isEpisodeGridMode = true;
 
 	private float d;
 	private int accentColor;
@@ -89,6 +90,8 @@ public class DetailActivity extends AppCompatActivity {
 	private TextView tvHistoryHint;
 	private TextView tvEpisodeCount;
 	private TextView btnSortEpisodes;
+	private ImageView btnEpGrid;
+	private ImageView btnEpList;
 	private HorizontalScrollView episodeTabScroll;
 	private LinearLayout episodeTabRow;
 	private ProgressBar episodeLoading;
@@ -103,6 +106,7 @@ public class DetailActivity extends AppCompatActivity {
 		super.onCreate(savedInstanceState);
 		d = getResources().getDisplayMetrics().density;
 		accentColor = ThemeAccentHelper.getPrimaryColor(this);
+		isEpisodeGridMode = getSharedPreferences("dongflix_prefs", MODE_PRIVATE).getBoolean("detail_episode_grid", true);
 
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
 			Window w = getWindow();
@@ -175,7 +179,7 @@ public class DetailActivity extends AppCompatActivity {
 		View grad = new View(this);
 		grad.setBackground(new GradientDrawable(
 			GradientDrawable.Orientation.TOP_BOTTOM,
-			new int[]{0x440B0F17, 0x660B0F17, 0xD90B0F17, BG_DARK}
+			new int[]{0x440B0C10, 0x660B0C10, 0xD90B0C10, BG_DARK}
 		));
 		hero.addView(grad, new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
@@ -185,7 +189,7 @@ public class DetailActivity extends AppCompatActivity {
 		View sideGrad = new View(this);
 		sideGrad.setBackground(new GradientDrawable(
 			GradientDrawable.Orientation.LEFT_RIGHT,
-			new int[]{0x550B0F17, 0x000B0F17, 0x330B0F17}
+			new int[]{0x550B0C10, 0x000B0C10, 0x330B0C10}
 		));
 		hero.addView(sideGrad, new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
@@ -446,6 +450,51 @@ public class DetailActivity extends AppCompatActivity {
 			}
 		});
 		epHeader.addView(btnSortEpisodes);
+
+		LinearLayout modeToggle = new LinearLayout(this);
+		modeToggle.setOrientation(LinearLayout.HORIZONTAL);
+		modeToggle.setGravity(Gravity.CENTER_VERTICAL);
+		modeToggle.setPadding((int) (3 * d), (int) (3 * d), (int) (3 * d), (int) (3 * d));
+		GradientDrawable mtBg = new GradientDrawable();
+		mtBg.setColor(CARD_BG);
+		mtBg.setCornerRadius(999f);
+		mtBg.setStroke(Math.max(1, (int) d), CARD_STROKE);
+		modeToggle.setBackground(mtBg);
+		LinearLayout.LayoutParams mtLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		mtLp.leftMargin = (int) (8 * d);
+
+		btnEpGrid = new ImageView(this);
+		btnEpGrid.setImageResource(R.drawable.ic_ep_grid);
+		btnEpGrid.setPadding((int) (7 * d), (int) (6 * d), (int) (7 * d), (int) (6 * d));
+		btnEpGrid.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				if (isEpisodeGridMode) return;
+				isEpisodeGridMode = true;
+				getSharedPreferences("dongflix_prefs", MODE_PRIVATE).edit().putBoolean("detail_episode_grid", true).apply();
+				refreshEpisodeModeToggle();
+				renderEpisodes();
+			}
+		});
+		modeToggle.addView(btnEpGrid, new LinearLayout.LayoutParams((int) (30 * d), (int) (28 * d)));
+
+		btnEpList = new ImageView(this);
+		btnEpList.setImageResource(R.drawable.ic_ep_list);
+		btnEpList.setPadding((int) (7 * d), (int) (6 * d), (int) (7 * d), (int) (6 * d));
+		btnEpList.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				if (!isEpisodeGridMode) return;
+				isEpisodeGridMode = false;
+				getSharedPreferences("dongflix_prefs", MODE_PRIVATE).edit().putBoolean("detail_episode_grid", false).apply();
+				refreshEpisodeModeToggle();
+				renderEpisodes();
+			}
+		});
+		modeToggle.addView(btnEpList, new LinearLayout.LayoutParams((int) (30 * d), (int) (28 * d)));
+		refreshEpisodeModeToggle();
+
+		epHeader.addView(modeToggle, mtLp);
 		content.addView(epHeader);
 
 		// Episode range tabs (1-50, 51-100, ...)
@@ -498,7 +547,7 @@ public class DetailActivity extends AppCompatActivity {
 		btnBack.setPadding((int) (10 * d), (int) (10 * d), (int) (10 * d), (int) (10 * d));
 		GradientDrawable backBg = new GradientDrawable();
 		backBg.setShape(GradientDrawable.OVAL);
-		backBg.setColor(0x990B0F17);
+		backBg.setColor(0x990B0C10);
 		backBg.setStroke(Math.max(1, (int) d), 0x33FFFFFF);
 		btnBack.setBackground(backBg);
 		btnBack.setOnClickListener(new View.OnClickListener() {
@@ -526,7 +575,7 @@ public class DetailActivity extends AppCompatActivity {
 		));
 
 		toolbarDivider = new View(this);
-		toolbarDivider.setBackgroundColor(0xFF1F2A3F);
+		toolbarDivider.setBackgroundColor(0xFF2B303C);
 		toolbarDivider.setAlpha(0f);
 		collapsingToolbar.addView(toolbarDivider, new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) d), Gravity.BOTTOM
@@ -547,7 +596,7 @@ public class DetailActivity extends AppCompatActivity {
 				if (t < 0f) t = 0f;
 				else if (t > 1f) t = 1f;
 				int bgAlpha = Math.round(t * 245f);
-				collapsingToolbar.setBackgroundColor(Color.argb(bgAlpha, 0x0B, 0x0F, 0x17));
+				collapsingToolbar.setBackgroundColor(Color.argb(bgAlpha, 0x0B, 0x0C, 0x10));
 				toolbarDivider.setAlpha(t);
 				tvToolbarTitle.setAlpha(t);
 				tvToolbarTitle.setTranslationY((1f - t) * 8f * d);
@@ -574,7 +623,7 @@ public class DetailActivity extends AppCompatActivity {
 		metaRow.removeAllViews();
 		if (!status.isEmpty()) addMetaChip(status, 0xCC1E3A5F, 0xFF93C5FD);
 		if (!rating.isEmpty() && !"0".equals(rating)) addMetaChip("★ " + rating, 0xCC3A2E14, 0xFFFDE047);
-		if (!ep.isEmpty()) addMetaChip(ep.toLowerCase(Locale.US).startsWith("eps") ? ep : ("Eps " + ep), 0xCC141B29, 0xFFCBD5E1);
+		if (!ep.isEmpty()) addMetaChip(ep.toLowerCase(Locale.US).startsWith("eps") ? ep : ("Eps " + ep), 0xCC12141A, 0xFFCBD5E1);
 	}
 
 	private void loadCatalogMeta() {
@@ -673,7 +722,7 @@ public class DetailActivity extends AppCompatActivity {
 			metaRow.removeAllViews();
 			if (!status.isEmpty()) addMetaChip(status, 0xCC1E3A5F, 0xFF93C5FD);
 			if (!rating.isEmpty() && !"0".equals(rating)) addMetaChip("★ " + rating, 0xCC3A2E14, 0xFFFDE047);
-			if (!type.isEmpty()) addMetaChip(type, 0xCC141B29, 0xFFCBD5E1);
+			if (!type.isEmpty()) addMetaChip(type, 0xCC12141A, 0xFFCBD5E1);
 
 			ArrayList<String> subParts = new ArrayList<>();
 			if (!released.isEmpty()) subParts.add(released);
@@ -963,6 +1012,25 @@ public class DetailActivity extends AppCompatActivity {
 		episodeTabScroll.setVisibility(View.VISIBLE);
 	}
 
+	private void refreshEpisodeModeToggle() {
+		if (btnEpGrid == null || btnEpList == null) return;
+		GradientDrawable activeBg = new GradientDrawable();
+		activeBg.setCornerRadius(999f);
+		activeBg.setColor(withAlpha(accentColor, 0x3D));
+
+		if (isEpisodeGridMode) {
+			btnEpGrid.setBackground(activeBg);
+			btnEpGrid.setColorFilter(Color.WHITE);
+			btnEpList.setBackground(null);
+			btnEpList.setColorFilter(TEXT_SECONDARY);
+		} else {
+			btnEpList.setBackground(activeBg);
+			btnEpList.setColorFilter(Color.WHITE);
+			btnEpGrid.setBackground(null);
+			btnEpGrid.setColorFilter(TEXT_SECONDARY);
+		}
+	}
+
 	private void renderEpisodes() {
 		episodeListContainer.removeAllViews();
 		if (episodes.isEmpty()) {
@@ -981,6 +1049,89 @@ public class DetailActivity extends AppCompatActivity {
 		int start = Math.max(0, activeEpisodeTab * EPISODES_PER_TAB);
 		int end = Math.min(indices.size(), start + EPISODES_PER_TAB);
 		int countInTab = Math.max(0, end - start);
+
+		if (!isEpisodeGridMode) {
+			for (int i = 0; i < countInTab; i++) {
+				int realIdx = indices.get(start + i);
+				JSONObject ep = episodes.get(realIdx);
+				String numLabel = formatEpisodeLabel(ep, realIdx + 1);
+				String rawTitle = firstNonEmpty(ep, "title", "name");
+				String displayTitle = !rawTitle.isEmpty() ? rawTitle : ("Episode " + numLabel);
+				boolean isCurrentHistory = (historyEpisodeIndex >= 0 && realIdx == historyEpisodeIndex)
+					|| (!historyEpisodeLabel.isEmpty() && historyEpisodeLabel.equals(numLabel));
+
+				LinearLayout row = new LinearLayout(this);
+				row.setOrientation(LinearLayout.HORIZONTAL);
+				row.setGravity(Gravity.CENTER_VERTICAL);
+				row.setPadding((int) (12 * d), (int) (11 * d), (int) (12 * d), (int) (11 * d));
+				GradientDrawable rBg = new GradientDrawable();
+				if (isCurrentHistory) {
+					rBg.setColor(withAlpha(accentColor, 0x26));
+					rBg.setStroke(Math.max(1, (int) (1.2f * d)), accentColor);
+				} else {
+					rBg.setColor(CARD_BG);
+					rBg.setStroke(Math.max(1, (int) d), CARD_STROKE);
+				}
+				rBg.setCornerRadius(12 * d);
+				row.setBackground(rBg);
+
+				TextView badge = new TextView(this);
+				badge.setText(numLabel);
+				badge.setTextColor(isCurrentHistory ? accentColor : TEXT_PRIMARY);
+				badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+				badge.setTypeface(fontBold());
+				badge.setGravity(Gravity.CENTER);
+				badge.setMinWidth((int) (36 * d));
+				badge.setPadding((int) (8 * d), (int) (6 * d), (int) (8 * d), (int) (6 * d));
+				GradientDrawable bBg = new GradientDrawable();
+				bBg.setCornerRadius(8 * d);
+				bBg.setColor(isCurrentHistory ? withAlpha(accentColor, 0x2A) : 0xFF1A1D26);
+				badge.setBackground(bBg);
+				row.addView(badge);
+
+				LinearLayout textCol = new LinearLayout(this);
+				textCol.setOrientation(LinearLayout.VERTICAL);
+				LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+				tLp.leftMargin = (int) (11 * d);
+				tLp.rightMargin = (int) (8 * d);
+
+				TextView tvEpTitle = new TextView(this);
+				tvEpTitle.setText(displayTitle);
+				tvEpTitle.setTextColor(isCurrentHistory ? Color.WHITE : TEXT_PRIMARY);
+				tvEpTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+				tvEpTitle.setTypeface(isCurrentHistory ? fontBold() : fontMedium());
+				tvEpTitle.setSingleLine(true);
+				tvEpTitle.setEllipsize(TextUtils.TruncateAt.END);
+				textCol.addView(tvEpTitle);
+
+				if (isCurrentHistory) {
+					TextView tvHistTag = new TextView(this);
+					tvHistTag.setText("Terakhir ditonton");
+					tvHistTag.setTextColor(accentColor);
+					tvHistTag.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+					tvHistTag.setTypeface(fontMedium());
+					textCol.addView(tvHistTag);
+				}
+				row.addView(textCol, tLp);
+
+				ImageView ivPlay = new ImageView(this);
+				ivPlay.setImageResource(R.drawable.ic_player_play);
+				ivPlay.setColorFilter(isCurrentHistory ? accentColor : TEXT_SECONDARY);
+				row.addView(ivPlay, new LinearLayout.LayoutParams((int) (18 * d), (int) (18 * d)));
+
+				LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+				);
+				rowLp.bottomMargin = (int) (8 * d);
+				row.setOnClickListener(new View.OnClickListener() {
+					@Override public void onClick(View v) {
+						openWatch();
+					}
+				});
+				episodeListContainer.addView(row, rowLp);
+			}
+			return;
+		}
 
 		int cols = 4;
 		LinearLayout row = null;
