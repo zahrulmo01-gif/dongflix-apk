@@ -4113,7 +4113,7 @@ public class MainActivity extends AppCompatActivity {
 			tvT.setText(cleanText(safeStr(item, "title", "Donghua")));
 			tvT.setTextColor(Color.WHITE);
 			tvT.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-			tvT.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+			tvT.setTypeface(FontHelper.getRegular(this), Typeface.NORMAL);
 			tvT.setMaxLines(2);
 			tvT.setEllipsize(TextUtils.TruncateAt.END);
 
@@ -7819,8 +7819,123 @@ public class MainActivity extends AppCompatActivity {
 		applyGlassCapsuleStyle(btnCompactHome, 1000f);
 		applyGlassCapsuleStyle(btnCircleSearch, 1000f);
 		applySectionTitleColors();
+		setupRandomPickCard();
 		syncNavbarTabIcons(activeNavTabIndex);
 		setupNewYearFireworksOverlay(rootMain);
+	}
+
+	private String lastRandomPickSlug = "";
+
+	private void setupRandomPickCard() {
+		final View card = findViewById(R.id.card_random_pick);
+		final View iconWrap = findViewById(R.id.random_pick_icon_wrap);
+		final ImageView ivIcon = findViewById(R.id.img_random_pick_icon);
+		final View btnRandom = findViewById(R.id.btn_random_pick);
+		final ImageView ivBtnIcon = findViewById(R.id.img_random_pick_btn_icon);
+		final TextView tvTitle = findViewById(R.id.tv_random_pick_title);
+		final TextView tvSub = findViewById(R.id.tv_random_pick_subtitle);
+		final TextView tvBtn = findViewById(R.id.tv_random_pick_btn);
+		if (card == null) return;
+		float d = getResources().getDisplayMetrics().density;
+
+		GradientDrawable cardBg = new GradientDrawable(
+			GradientDrawable.Orientation.TL_BR,
+			new int[]{Color.parseColor("#1B2436"), Color.parseColor("#121722"), Color.parseColor("#0F131C")}
+		);
+		cardBg.setCornerRadius(20f * d);
+		cardBg.setStroke(Math.max(1, (int) (1f * d)), ThemeAccentHelper.getPrimaryColorAlpha(this, 0x4D));
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+			GradientDrawable mask = new GradientDrawable();
+			mask.setCornerRadius(20f * d);
+			mask.setColor(Color.WHITE);
+			card.setBackground(new android.graphics.drawable.RippleDrawable(
+				android.content.res.ColorStateList.valueOf(Color.parseColor("#26FFFFFF")),
+				cardBg,
+				mask
+			));
+			card.setClipToOutline(true);
+		} else {
+			card.setBackground(cardBg);
+		}
+
+		if (iconWrap != null) {
+			GradientDrawable iBg = new GradientDrawable();
+			iBg.setCornerRadius(14f * d);
+			iBg.setColor(ThemeAccentHelper.getPrimaryColorAlpha(this, 0x29));
+			iBg.setStroke(Math.max(1, (int) (1f * d)), ThemeAccentHelper.getPrimaryColorAlpha(this, 0x55));
+			iconWrap.setBackground(iBg);
+		}
+		if (ivIcon != null) {
+			ivIcon.setColorFilter(ThemeAccentHelper.getPrimaryColor(this), PorterDuff.Mode.SRC_IN);
+		}
+		if (tvTitle != null) tvTitle.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+		if (tvSub != null) tvSub.setTypeface(FontHelper.getRegular(this), Typeface.NORMAL);
+		if (tvBtn != null) tvBtn.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+
+		if (btnRandom != null) {
+			int primary = ThemeAccentHelper.getPrimaryColor(this);
+			GradientDrawable btnBg = new GradientDrawable(
+				GradientDrawable.Orientation.LEFT_RIGHT,
+				new int[]{primary, ThemeAccentHelper.getPrimaryColorAlpha(this, 0xD9)}
+			);
+			btnBg.setCornerRadius(999f * d);
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+				GradientDrawable bMask = new GradientDrawable();
+				bMask.setCornerRadius(999f * d);
+				bMask.setColor(Color.WHITE);
+				btnRandom.setBackground(new android.graphics.drawable.RippleDrawable(
+					android.content.res.ColorStateList.valueOf(Color.parseColor("#40FFFFFF")),
+					btnBg,
+					bMask
+				));
+			} else {
+				btnRandom.setBackground(btnBg);
+			}
+		}
+
+		View.OnClickListener pickClick = new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				ArrayList<HashMap<String, Object>> source = (fullCatalogList != null && !fullCatalogList.isEmpty())
+					? fullCatalogList : listMap;
+				ArrayList<HashMap<String, Object>> pool = new ArrayList<>();
+				if (source != null) {
+					for (HashMap<String, Object> item : source) {
+						if (item == null || item.containsKey("is_loading")) continue;
+						String slug = safeStr(item, "slug", "").trim();
+						if (!slug.isEmpty()) pool.add(item);
+					}
+				}
+				if (pool.isEmpty()) {
+					DongflixToast.show(MainActivity.this, "Daftar donghua sedang dimuat...");
+					return;
+				}
+				java.util.Random rng = new java.util.Random();
+				HashMap<String, Object> picked = pool.get(rng.nextInt(pool.size()));
+				if (pool.size() > 1 && lastRandomPickSlug.equals(safeStr(picked, "slug", ""))) {
+					picked = pool.get((pool.indexOf(picked) + 1) % pool.size());
+				}
+				final HashMap<String, Object> chosen = picked;
+				final String chosenSlug = safeStr(chosen, "slug", "");
+				lastRandomPickSlug = chosenSlug;
+
+				if (ivIcon != null) {
+					ivIcon.animate().rotationBy(360f).setDuration(320).start();
+				}
+				if (ivBtnIcon != null) {
+					ivBtnIcon.animate().rotationBy(360f).setDuration(320).start();
+				}
+				card.animate().scaleX(0.97f).scaleY(0.97f).setDuration(100).withEndAction(new Runnable() {
+					@Override
+					public void run() {
+						card.animate().scaleX(1f).scaleY(1f).setDuration(140).start();
+						openDetailBySlug(chosenSlug, chosen);
+					}
+				}).start();
+			}
+		};
+		card.setOnClickListener(pickClick);
+		if (btnRandom != null) btnRandom.setOnClickListener(pickClick);
 	}
 
 	private void setupNewYearFireworksOverlay(ViewGroup rootMain) {
@@ -14591,7 +14706,7 @@ public class MainActivity extends AppCompatActivity {
 			);
 			tLp.topMargin = (int) (7 * d);
 			tvTitle.setLayoutParams(tLp);
-			tvTitle.setTypeface(FontHelper.getSemiBold(parent.getContext()), Typeface.NORMAL);
+			tvTitle.setTypeface(FontHelper.getRegular(parent.getContext()), Typeface.NORMAL);
 			tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
 			tvTitle.setTextColor(Color.WHITE);
 			tvTitle.setIncludeFontPadding(false);

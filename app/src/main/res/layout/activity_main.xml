@@ -565,6 +565,7 @@
 					android:text="Baru Diupdate"
 					android:textSize="16.5sp"
 					android:textColor="#FFFFFF"
+					android:fontFamily="@font/plus_jakarta_sans_medium"
 					android:layout_alignParentLeft="true"
 					android:layout_centerVertical="true" />
 
@@ -592,6 +593,101 @@
 				android:stretchMode="columnWidth"
 				android:nestedScrollingEnabled="false"
 				tools:listitem="@layout/custom_anime" />
+
+			<!-- BINGUNG MAU NONTON APA? (ACAK) -->
+			<LinearLayout
+				android:id="@+id/card_random_pick"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout_marginLeft="16dp"
+				android:layout_marginRight="16dp"
+				android:layout_marginTop="4dp"
+				android:layout_marginBottom="8dp"
+				android:orientation="horizontal"
+				android:gravity="center_vertical"
+				android:paddingLeft="14dp"
+				android:paddingRight="14dp"
+				android:paddingTop="13dp"
+				android:paddingBottom="13dp"
+				android:clickable="true"
+				android:focusable="true">
+
+				<FrameLayout
+					android:id="@+id/random_pick_icon_wrap"
+					android:layout_width="42dp"
+					android:layout_height="42dp"
+					android:layout_marginRight="12dp">
+
+					<ImageView
+						android:id="@+id/img_random_pick_icon"
+						android:layout_width="20dp"
+						android:layout_height="20dp"
+						android:layout_gravity="center"
+						android:src="@drawable/ic_shuffle"
+						android:contentDescription="Acak" />
+				</FrameLayout>
+
+				<LinearLayout
+					android:layout_width="0dp"
+					android:layout_height="wrap_content"
+					android:layout_weight="1"
+					android:orientation="vertical"
+					android:layout_marginRight="10dp">
+
+					<TextView
+						android:id="@+id/tv_random_pick_title"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:text="Bingung mau nonton apa?"
+						android:textSize="14sp"
+						android:textColor="#FFFFFF"
+						android:fontFamily="@font/plus_jakarta_sans_semibold"
+						android:maxLines="1"
+						android:ellipsize="end" />
+
+					<TextView
+						android:id="@+id/tv_random_pick_subtitle"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:layout_marginTop="2dp"
+						android:text="Pilihkan donghua seru secara acak"
+						android:textSize="11.5sp"
+						android:textColor="#94A3B8"
+						android:fontFamily="@font/plus_jakarta_sans_regular"
+						android:maxLines="1"
+						android:ellipsize="end" />
+				</LinearLayout>
+
+				<LinearLayout
+					android:id="@+id/btn_random_pick"
+					android:layout_width="wrap_content"
+					android:layout_height="34dp"
+					android:orientation="horizontal"
+					android:gravity="center"
+					android:paddingLeft="14dp"
+					android:paddingRight="14dp"
+					android:clickable="true"
+					android:focusable="true">
+
+					<ImageView
+						android:id="@+id/img_random_pick_btn_icon"
+						android:layout_width="13dp"
+						android:layout_height="13dp"
+						android:layout_marginRight="5dp"
+						android:src="@drawable/ic_shuffle"
+						android:contentDescription="Acak" />
+
+					<TextView
+						android:id="@+id/tv_random_pick_btn"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:text="Acak"
+						android:textSize="12sp"
+						android:textColor="#FFFFFF"
+						android:fontFamily="@font/plus_jakarta_sans_semibold"
+						android:includeFontPadding="false" />
+				</LinearLayout>
+			</LinearLayout>
 
 			<!-- POPULER DI DONGFLIX -->
 			<RelativeLayout
