@@ -447,6 +447,7 @@ public class DetailActivity extends AppCompatActivity {
 		btnSortEpisodes.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
 				isNewestFirst = !isNewestFirst;
+				activeEpisodeTab = 0;
 				btnSortEpisodes.setText(isNewestFirst ? "Terbaru" : "Terlama");
 				renderEpisodeTabs();
 				renderEpisodes();
@@ -812,6 +813,7 @@ public class DetailActivity extends AppCompatActivity {
 									if (ep != null) episodes.add(ep);
 								}
 							}
+							sortEpisodesAscending();
 						} catch (Throwable ignored) {}
 						tvEpisodeCount.setText(episodes.isEmpty() ? "" : "(" + episodes.size() + ")");
 						renderEpisodeTabs();
@@ -820,6 +822,60 @@ public class DetailActivity extends AppCompatActivity {
 				});
 			}
 		});
+	}
+
+	private void sortEpisodesAscending() {
+		if (episodes.size() <= 1) return;
+		final ArrayList<JSONObject> orig = new ArrayList<>(episodes);
+		java.util.Collections.sort(episodes, new java.util.Comparator<JSONObject>() {
+			@Override public int compare(JSONObject a, JSONObject b) {
+				double ka = parseEpisodeSortKey(a, orig.indexOf(a) + 1);
+				double kb = parseEpisodeSortKey(b, orig.indexOf(b) + 1);
+				int cmp = Double.compare(ka, kb);
+				if (cmp != 0) return cmp;
+				return Integer.compare(orig.indexOf(a), orig.indexOf(b));
+			}
+		});
+	}
+
+	private double parseEpisodeSortKey(JSONObject ep, int fallbackNum) {
+		String lbl = formatEpisodeLabel(ep, fallbackNum);
+		try {
+			return Double.parseDouble(lbl);
+		} catch (Throwable ignored) {
+			return fallbackNum;
+		}
+	}
+
+	private String normalizeEpToken(String raw) {
+		if (raw == null) return "";
+		String s = raw.trim();
+		if (s.isEmpty()) return "";
+		java.util.regex.Matcher epMatcher = java.util.regex.Pattern
+			.compile("(?i)\\b(?:episodes?|eps?|ep)\\s*\\.?\\s*(\\d+(?:\\.\\d+)?)")
+			.matcher(s);
+		String lastEp = "";
+		while (epMatcher.find()) lastEp = epMatcher.group(1);
+		if (lastEp != null && !lastEp.isEmpty()) s = lastEp;
+		if (s.matches("^\\d+$")) {
+			try { return String.valueOf(Integer.parseInt(s)); } catch (Throwable ignored) {}
+		}
+		if (s.matches("^\\d+\\.\\d+$")) {
+			try {
+				double v = Double.parseDouble(s);
+				if (v == Math.floor(v)) return String.valueOf((int) v);
+				return s;
+			} catch (Throwable ignored) {}
+		}
+		return s;
+	}
+
+	private boolean isEpisodeWatched(int sortedIdx, String epLabel) {
+		String normHistory = normalizeEpToken(historyEpisodeLabel);
+		if (!normHistory.isEmpty()) {
+			return normHistory.equals(normalizeEpToken(epLabel));
+		}
+		return historyEpisodeIndex >= 0 && sortedIdx == historyEpisodeIndex;
 	}
 
 	private void loadWatchHistory() {
@@ -841,7 +897,7 @@ public class DetailActivity extends AppCompatActivity {
 					Object epObj = snap.child("episode").getValue();
 					Object idxObj = snap.child("episodeIndex").getValue();
 					String rawEp = epObj != null ? epObj.toString().trim() : "";
-					String cleanEp = rawEp.replaceAll("(?i)^(eps?|episode)\\s*", "").trim();
+					String cleanEp = normalizeEpToken(rawEp.replaceAll("(?i)^(?:episodes?|eps?|ep)\\s*\\.?\\s*", "").trim());
 					int idx = -1;
 					if (idxObj != null) {
 						try { idx = (int) Long.parseLong(idxObj.toString().trim()); } catch (Throwable ignored) {}
@@ -852,6 +908,7 @@ public class DetailActivity extends AppCompatActivity {
 					} else if (idx >= 0) {
 						historyEpisodeLabel = String.valueOf(idx + 1);
 					}
+					historyTabAutoSelected = false;
 					if (!historyEpisodeLabel.isEmpty()) {
 						tvWatchLabel.setText("Lanjut Nonton Eps " + historyEpisodeLabel);
 						tvHistoryHint.setText("Terakhir ditonton: Episode " + historyEpisodeLabel);
@@ -957,8 +1014,7 @@ public class DetailActivity extends AppCompatActivity {
 		if (!historyTabAutoSelected && (historyEpisodeIndex >= 0 || !historyEpisodeLabel.isEmpty())) {
 			for (int i = 0; i < total; i++) {
 				String lbl = formatEpisodeLabel(episodes.get(i), i + 1);
-				if ((historyEpisodeIndex >= 0 && i == historyEpisodeIndex)
-					|| (!historyEpisodeLabel.isEmpty() && historyEpisodeLabel.equals(lbl))) {
+				if (isEpisodeWatched(i, lbl)) {
 					int displayPos = isNewestFirst ? (total - 1 - i) : i;
 					activeEpisodeTab = Math.max(0, Math.min(tabCount - 1, displayPos / EPISODES_PER_TAB));
 					historyTabAutoSelected = true;
@@ -969,19 +1025,20 @@ public class DetailActivity extends AppCompatActivity {
 		if (activeEpisodeTab >= tabCount) activeEpisodeTab = tabCount - 1;
 		if (activeEpisodeTab < 0) activeEpisodeTab = 0;
 
+		ArrayList<Integer> ordered = new ArrayList<>();
+		for (int i = 0; i < total; i++) ordered.add(i);
+		if (isNewestFirst) Collections.reverse(ordered);
+
 		episodeTabRow.removeAllViews();
 		for (int t = 0; t < tabCount; t++) {
 			final int tabIdx = t;
-			int startNum;
-			int endNum;
-			if (isNewestFirst) {
-				endNum = total - (t * EPISODES_PER_TAB);
-				startNum = Math.max(1, endNum - EPISODES_PER_TAB + 1);
-			} else {
-				startNum = t * EPISODES_PER_TAB + 1;
-				endNum = Math.min(total, (t + 1) * EPISODES_PER_TAB);
-			}
-			String tabLabel = isNewestFirst ? (endNum + "-" + startNum) : (startNum + "-" + endNum);
+			int sliceStart = t * EPISODES_PER_TAB;
+			int sliceEnd = Math.min(total - 1, (t + 1) * EPISODES_PER_TAB - 1);
+			int firstReal = ordered.get(sliceStart);
+			int lastReal = ordered.get(sliceEnd);
+			String firstLbl = formatEpisodeLabel(episodes.get(firstReal), firstReal + 1);
+			String lastLbl = formatEpisodeLabel(episodes.get(lastReal), lastReal + 1);
+			String tabLabel = firstLbl.equals(lastLbl) ? firstLbl : (firstLbl + "-" + lastLbl);
 			boolean selected = (t == activeEpisodeTab);
 
 			TextView tab = new TextView(this);
@@ -1064,8 +1121,7 @@ public class DetailActivity extends AppCompatActivity {
 				String cleanSub = rawTitle
 					.replaceAll("(?i)^.*?\\b(?:episode|eps?|ep)\\s*\\.?\\s*\\d+(?:\\.\\d+)?\\s*[:\\-–—]?\\s*", "")
 					.trim();
-				boolean isCurrentHistory = (historyEpisodeIndex >= 0 && realIdx == historyEpisodeIndex)
-					|| (!historyEpisodeLabel.isEmpty() && historyEpisodeLabel.equals(numLabel));
+				boolean isCurrentHistory = isEpisodeWatched(realIdx, numLabel);
 
 				LinearLayout row = new LinearLayout(this);
 				row.setOrientation(LinearLayout.HORIZONTAL);
@@ -1196,8 +1252,7 @@ public class DetailActivity extends AppCompatActivity {
 			int realIdx = indices.get(start + i);
 			JSONObject ep = episodes.get(realIdx);
 			String label = formatEpisodeLabel(ep, realIdx + 1);
-			boolean isCurrentHistory = (historyEpisodeIndex >= 0 && realIdx == historyEpisodeIndex)
-				|| (!historyEpisodeLabel.isEmpty() && historyEpisodeLabel.equals(label));
+			boolean isCurrentHistory = isEpisodeWatched(realIdx, label);
 
 			TextView cell = new TextView(this);
 			cell.setText(label);
