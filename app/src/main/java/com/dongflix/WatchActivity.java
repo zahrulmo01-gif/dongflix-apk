@@ -582,6 +582,13 @@ public class WatchActivity extends AppCompatActivity {
 			return;
 		}
 
+		DongflixPlayerManager favMgr = DongflixPlayerManager.getInstance();
+		if (isResumingFromMiniPlayer && favMgr.hasCachedStats && currentSlug.equals(favMgr.cachedStatsSlug)) {
+			isFavoriteSaved = favMgr.cachedIsFavoriteSaved;
+			refreshFavoriteVisuals();
+			return;
+		}
+
 		favoriteRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
 			.getReference("user_favorites")
 			.child(uKey)
@@ -592,6 +599,10 @@ public class WatchActivity extends AppCompatActivity {
 			public void onDataChange(@NonNull DataSnapshot snap) {
 				if (isFinishing() || isDestroyed()) return;
 				isFavoriteSaved = snap.exists() && snap.getValue() != null;
+				DongflixPlayerManager pm = DongflixPlayerManager.getInstance();
+				if (currentSlug.equals(pm.cachedStatsSlug)) {
+					pm.cachedIsFavoriteSaved = isFavoriteSaved;
+				}
 				refreshFavoriteVisuals();
 			}
 
@@ -841,6 +852,19 @@ public class WatchActivity extends AppCompatActivity {
 			viewsTotalRef.removeEventListener(viewsTotalListener);
 		}
 
+		DongflixPlayerManager stMgr = DongflixPlayerManager.getInstance();
+		if (isResumingFromMiniPlayer && stMgr.hasCachedStats && currentSlug.equals(stMgr.cachedStatsSlug)) {
+			likeCount = stMgr.cachedLikeCount;
+			dislikeCount = stMgr.cachedDislikeCount;
+			detailViewsCount = stMgr.cachedViewsCount;
+			userReaction = stMgr.cachedUserReaction != null ? stMgr.cachedUserReaction : "";
+			refreshLikeDislikeVisuals();
+			if (textViewsMeta != null) {
+				textViewsMeta.setText(formatViewsText(detailViewsCount));
+			}
+			return;
+		}
+
 		String slugKey = getSanitizedSlugKey();
 		statsRef = FirebaseDatabase.getInstance(FIREBASE_DB_URL)
 			.getReference("media_stats")
@@ -860,6 +884,12 @@ public class WatchActivity extends AppCompatActivity {
 				} else {
 					userReaction = "";
 				}
+				DongflixPlayerManager pm = DongflixPlayerManager.getInstance();
+				pm.cachedStatsSlug = currentSlug;
+				pm.cachedLikeCount = likeCount;
+				pm.cachedDislikeCount = dislikeCount;
+				pm.cachedUserReaction = userReaction;
+				pm.hasCachedStats = true;
 				refreshLikeDislikeVisuals();
 			}
 
@@ -876,6 +906,10 @@ public class WatchActivity extends AppCompatActivity {
 			public void onDataChange(@NonNull DataSnapshot snap) {
 				if (isFinishing() || isDestroyed()) return;
 				detailViewsCount = parseLongSafe(snap.getValue(), 0L);
+				DongflixPlayerManager pm = DongflixPlayerManager.getInstance();
+				pm.cachedStatsSlug = currentSlug;
+				pm.cachedViewsCount = detailViewsCount;
+				pm.hasCachedStats = true;
 				if (textViewsMeta != null) {
 					textViewsMeta.setText(formatViewsText(detailViewsCount));
 				}
@@ -2905,6 +2939,16 @@ public class WatchActivity extends AppCompatActivity {
 	}
 
 	private void loadUsersAndStickersFromFirebase() {
+		DongflixPlayerManager uMgr = DongflixPlayerManager.getInstance();
+		if (isResumingFromMiniPlayer && !uMgr.cachedStickerList.isEmpty()) {
+			stickerList.clear();
+			stickerList.addAll(uMgr.cachedStickerList);
+			if (!uMgr.cachedUserProfileMap.isEmpty()) {
+				userProfileMap.putAll(uMgr.cachedUserProfileMap);
+			}
+			return;
+		}
+
 		DatabaseReference rootDb = FirebaseDatabase.getInstance(FIREBASE_DB_URL).getReference();
 		FirebaseUser curU = FirebaseAuth.getInstance().getCurrentUser();
 		if (curU != null) {
@@ -2935,6 +2979,9 @@ public class WatchActivity extends AppCompatActivity {
 					if (!loaded.isEmpty()) {
 						stickerList.clear();
 						stickerList.addAll(loaded);
+						DongflixPlayerManager pm = DongflixPlayerManager.getInstance();
+						pm.cachedStickerList.clear();
+						pm.cachedStickerList.addAll(loaded);
 					}
 				}
 			}
@@ -3088,6 +3135,16 @@ public class WatchActivity extends AppCompatActivity {
 		playEpisodeByIndex(targetIdx, resumeMs);
 	}
 
+	private boolean isPlaceholderTitle(String t) {
+		if (t == null) return true;
+		String s = t.trim().toLowerCase(Locale.US);
+		return s.isEmpty()
+			|| "null".equals(s)
+			|| "dongflix".equals(s)
+			|| s.startsWith("loading")
+			|| s.startsWith("memuat");
+	}
+
 	private void saveWatchHistoryToFirebase(int posMs, int durMs, boolean force) {
 		long now = System.currentTimeMillis();
 		if (!force && (now - lastHistorySyncMs) < 5000L) return;
@@ -3112,12 +3169,39 @@ public class WatchActivity extends AppCompatActivity {
 			? String.format(Locale.US, "Menit %02d:%02d • Sisa %d mnt", posMin, posSec, Math.max(1L, (safeDur - safePos) / 60000L))
 			: String.format(Locale.US, "Terakhir di %02d:%02d", posMin, posSec);
 
-		String titleToSave = !detailTitle.isEmpty() ? detailTitle : (textJudul != null ? textJudul.getText().toString() : currentSlug);
+		String rawDetail = detailTitle != null ? detailTitle.trim() : "";
+		String rawText = textJudul != null && textJudul.getText() != null ? textJudul.getText().toString().trim() : "";
+		DongflixPlayerManager hMgr = DongflixPlayerManager.getInstance();
+		String mgrTitle = (currentSlug.equals(hMgr.cachedDetailSlug) && hMgr.cachedDetailTitle != null) ? hMgr.cachedDetailTitle.trim() : "";
+		if (mgrTitle.isEmpty() && currentSlug.equals(hMgr.activeSlug) && hMgr.activeTitle != null) {
+			mgrTitle = hMgr.activeTitle.trim();
+		}
+		String titleToSave = "";
+		if (!isPlaceholderTitle(rawDetail)) titleToSave = rawDetail;
+		else if (!isPlaceholderTitle(mgrTitle)) titleToSave = mgrTitle;
+		else if (!isPlaceholderTitle(rawText)) titleToSave = rawText;
+
+		String coverToSave = detailCover != null ? detailCover.trim() : "";
+		if (coverToSave.isEmpty() && currentSlug.equals(hMgr.cachedDetailSlug) && hMgr.cachedDetailCover != null) {
+			coverToSave = hMgr.cachedDetailCover.trim();
+		}
+		if (coverToSave.isEmpty() && currentSlug.equals(hMgr.activeSlug) && hMgr.activeCoverUrl != null) {
+			coverToSave = hMgr.activeCoverUrl.trim();
+		}
+
+		// If the video & details haven't loaded yet, don't create/overwrite history with empty fields
+		if (titleToSave.isEmpty() && coverToSave.isEmpty() && safePos <= 0L && safeDur <= 0L) {
+			return;
+		}
 
 		Map<String, Object> data = new HashMap<>();
 		data.put("slug", currentSlug);
-		data.put("title", titleToSave);
-		data.put("cover", detailCover);
+		if (!titleToSave.isEmpty()) {
+			data.put("title", titleToSave);
+		}
+		if (!coverToSave.isEmpty()) {
+			data.put("cover", coverToSave);
+		}
 		data.put("episode", epLabel);
 		data.put("episodeIndex", currentEpisodeIndex);
 		data.put("positionMs", safePos);
@@ -3845,6 +3929,9 @@ public class WatchActivity extends AppCompatActivity {
 		String cleanKey = getSanitizedSlugKey();
 		DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
 		if (isResumingFromMiniPlayer && mgr.hasCachedComments && cleanKey.equals(mgr.cachedCommentsSlug)) {
+			if (!mgr.cachedUserProfileMap.isEmpty()) {
+				userProfileMap.putAll(mgr.cachedUserProfileMap);
+			}
 			mainCommentList.clear();
 			mainCommentList.addAll(mgr.cachedMainComments);
 			repliesByParentMap.clear();
@@ -6311,6 +6398,11 @@ public class WatchActivity extends AppCompatActivity {
 		final String localTitle = getIntent().getStringExtra("local_title");
 		final String localEpisode = getIntent().getStringExtra("local_episode");
 
+		DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
+		boolean resumeFlag = getIntent().getBooleanExtra("resume_mini_player", false);
+		boolean canResumeMini = (resumeFlag || (mgr.isMiniPlayerActive && currentSlug.equals(mgr.activeSlug))) && mgr.sharedMediaPlayer != null;
+		isResumingFromMiniPlayer = canResumeMini;
+
 		_WatchUI();
 		setupCommentSection();
 		attachStatsListener();
@@ -6328,11 +6420,7 @@ public class WatchActivity extends AppCompatActivity {
 			recyclerRekomendasi.setNestedScrollingEnabled(false);
 		}
 
-		DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
-		boolean resumeFlag = getIntent().getBooleanExtra("resume_mini_player", false);
-
-		if ((resumeFlag || (mgr.isMiniPlayerActive && currentSlug.equals(mgr.activeSlug))) && mgr.sharedMediaPlayer != null) {
-			isResumingFromMiniPlayer = true;
+		if (canResumeMini) {
 			initialEpisodeStarted = true;
 			hasVideoRenderedOnce = true;
 			mediaPlayer = mgr.sharedMediaPlayer;
@@ -8637,14 +8725,46 @@ public class WatchActivity extends AppCompatActivity {
 		}
 		DongflixPlayerManager mgr = DongflixPlayerManager.getInstance();
 		mgr.cachedDetailSlug = currentSlug;
-		mgr.cachedDetailTitle = detailTitle;
-		mgr.cachedDetailCover = detailCover;
-		mgr.cachedDetailSynopsis = detailSynopsis;
-		mgr.cachedDetailGenres = detailAllGenres;
-		mgr.cachedDetailStatus = detailStatus;
-		mgr.cachedDetailYear = detailYear;
+		if (!isPlaceholderTitle(detailTitle)) mgr.cachedDetailTitle = detailTitle;
+		if (detailCover != null && !detailCover.isEmpty()) mgr.cachedDetailCover = detailCover;
+		if (detailSynopsis != null && !detailSynopsis.isEmpty()) mgr.cachedDetailSynopsis = detailSynopsis;
+		if (detailAllGenres != null && !detailAllGenres.isEmpty()) mgr.cachedDetailGenres = detailAllGenres;
+		if (detailStatus != null && !detailStatus.isEmpty()) mgr.cachedDetailStatus = detailStatus;
+		if (detailYear != null && !detailYear.isEmpty()) mgr.cachedDetailYear = detailYear;
+		if (detailDurationText != null && !detailDurationText.isEmpty()) mgr.cachedDetailDurationText = detailDurationText;
 		if (episodeList != null && !episodeList.isEmpty()) {
 			mgr.cachedEpisodeList = new ArrayList<>(episodeList);
+		}
+		mgr.cachedStatsSlug = currentSlug;
+		mgr.cachedLikeCount = likeCount;
+		mgr.cachedDislikeCount = dislikeCount;
+		mgr.cachedViewsCount = detailViewsCount;
+		mgr.cachedUserReaction = userReaction != null ? userReaction : "";
+		mgr.cachedIsFavoriteSaved = isFavoriteSaved;
+		mgr.hasCachedStats = true;
+		if (!userProfileMap.isEmpty()) {
+			mgr.cachedUserProfileMap.putAll(userProfileMap);
+		}
+		if (!stickerList.isEmpty()) {
+			mgr.cachedStickerList.clear();
+			mgr.cachedStickerList.addAll(stickerList);
+		}
+		if (!isCommentsLoading) {
+			String cKey = getSanitizedSlugKey();
+			if (!cKey.isEmpty()) {
+				mgr.cachedCommentsSlug = cKey;
+				mgr.cachedMainComments.clear();
+				mgr.cachedMainComments.addAll(mainCommentList);
+				mgr.cachedRepliesByParent.clear();
+				for (Map.Entry<String, List<HashMap<String, Object>>> en : repliesByParentMap.entrySet()) {
+					mgr.cachedRepliesByParent.put(en.getKey(), new ArrayList<>(en.getValue()));
+				}
+				mgr.cachedCommentLikes.clear();
+				for (Map.Entry<String, Set<String>> en : commentLikesByCommentId.entrySet()) {
+					mgr.cachedCommentLikes.put(en.getKey(), new HashSet<>(en.getValue()));
+				}
+				mgr.hasCachedComments = true;
+			}
 		}
 		if (mediaPlayer != null) {
 			saveOfflineProgressIfNeeded();
@@ -8656,8 +8776,11 @@ public class WatchActivity extends AppCompatActivity {
 		isMinimizedToMiniPlayer = true;
 		mgr.isMiniPlayerActive = true;
 		mgr.activeSlug = currentSlug;
-		mgr.activeTitle = detailTitle.isEmpty() ? (textJudul != null ? textJudul.getText().toString() : "Dongflix") : detailTitle;
-		mgr.activeCoverUrl = detailCover;
+		String safeActiveTitle = !isPlaceholderTitle(detailTitle)
+			? detailTitle
+			: (!isPlaceholderTitle(mgr.cachedDetailTitle) ? mgr.cachedDetailTitle : (textJudul != null && !isPlaceholderTitle(textJudul.getText().toString()) ? textJudul.getText().toString() : "Dongflix"));
+		mgr.activeTitle = safeActiveTitle;
+		mgr.activeCoverUrl = !detailCover.isEmpty() ? detailCover : mgr.cachedDetailCover;
 		mgr.activeStreamUrl = currentPlayingUrl;
 		mgr.activeEpisodeIndex = currentEpisodeIndex;
 		mgr.activeEpisodeList = new ArrayList<>(episodeList);
