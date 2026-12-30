@@ -2951,9 +2951,9 @@ public class MainActivity extends AppCompatActivity {
 		if (img == null) return;
 		lastZoomedHeroAdapterPos = adapterPos;
 		img.animate().cancel();
-		img.setScaleX(1.08f);
-		img.setScaleY(1.08f);
-		img.animate().scaleX(1f).scaleY(1f).setDuration(3800L)
+		img.setScaleX(1.06f);
+		img.setScaleY(1.06f);
+		img.animate().scaleX(1f).scaleY(1f).setDuration(7500L)
 			.setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
 	}
 
@@ -6877,36 +6877,32 @@ public class MainActivity extends AppCompatActivity {
 			imgChatTickerAvatar.setClipToOutline(true);
 		}
 		if (tvLabel != null) {
-			tvLabel.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
-			GradientDrawable pillBg = new GradientDrawable();
-			pillBg.setColor(Color.parseColor("#161922"));
-			pillBg.setCornerRadius(999f);
-			pillBg.setStroke(Math.max(1, Math.round(0.8f * d)), Color.parseColor("#2E3442"));
-			tvLabel.setBackground(pillBg);
-			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-				tvLabel.setElevation(2 * d);
-			}
-			tvLabel.setOnClickListener(new View.OnClickListener() {
-				@Override
-				public void onClick(View v) {
-					startActivity(new Intent(MainActivity.this, ChatActivity.class));
-				}
-			});
+			tvLabel.setTypeface(FontHelper.getMedium(this), Typeface.NORMAL);
+			tvLabel.setBackground(null);
 		}
 		if (tvChatTickerAuthor != null) tvChatTickerAuthor.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		if (tvChatTickerMsg != null) tvChatTickerMsg.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
+		if (chatTickerSlot != null && tvChatTickerAuthor != null && chatTickerSlot.findViewWithTag("chat_ticker_role_badge") == null) {
+			ImageView ivBadge = new ImageView(this);
+			ivBadge.setTag("chat_ticker_role_badge");
+			ivBadge.setScaleType(ImageView.ScaleType.FIT_CENTER);
+			ivBadge.setVisibility(View.GONE);
+			LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams((int) (13 * d), (int) (13 * d));
+			bLp.leftMargin = (int) (3 * d);
+			bLp.rightMargin = (int) (2 * d);
+			int aIdx = chatTickerSlot.indexOfChild(tvChatTickerAuthor);
+			chatTickerSlot.addView(ivBadge, aIdx + 1, bLp);
+		}
 		layoutChatTicker.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
 				startActivity(new Intent(MainActivity.this, ChatActivity.class));
 			}
 		});
-		// Mount leaderboard card right below Chat Global ticker wrapper and auto-scroll it
-		View tickerAnchor = findViewById(R.id.layout_chat_global_wrapper);
-		if (tickerAnchor == null) tickerAnchor = layoutChatTicker;
-		if (tickerAnchor.getParent() instanceof ViewGroup) {
-			ViewGroup parent = (ViewGroup) tickerAnchor.getParent();
-			int idx = parent.indexOfChild(tickerAnchor);
+		// Mount leaderboard card right below Chat Global ticker and auto-scroll it
+		if (layoutChatTicker.getParent() instanceof ViewGroup) {
+			ViewGroup parent = (ViewGroup) layoutChatTicker.getParent();
+			int idx = parent.indexOfChild(layoutChatTicker);
 			ensureHeroLeaderboardCard();
 			if (heroLeaderboardCard.getParent() instanceof ViewGroup) {
 				((ViewGroup) heroLeaderboardCard.getParent()).removeView(heroLeaderboardCard);
@@ -6917,12 +6913,73 @@ public class MainActivity extends AppCompatActivity {
 		}
 	}
 
+	private final HashMap<String, String> chatTickerRoleCache = new HashMap<>();
+
+	private String resolveRoleBadgeType(String email, String status, String role, boolean isDonatur) {
+		if ("admin".equalsIgnoreCase(status) || "admin".equalsIgnoreCase(role) || "zahrulms01@gmail.com".equalsIgnoreCase(email)) {
+			return "admin";
+		}
+		if ("moderator".equalsIgnoreCase(status) || "moderator".equalsIgnoreCase(role)) {
+			return "moderator";
+		}
+		if (isDonatur) {
+			return "donatur";
+		}
+		return "";
+	}
+
+	private void applyChatTickerRoleBadge(String badgeType) {
+		if (chatTickerSlot == null) return;
+		ImageView ivBadge = chatTickerSlot.findViewWithTag("chat_ticker_role_badge");
+		if (ivBadge == null) return;
+		if ("admin".equals(badgeType)) {
+			ivBadge.setImageResource(R.drawable.ic_crown_admin);
+			ivBadge.setVisibility(View.VISIBLE);
+		} else if ("moderator".equals(badgeType)) {
+			ivBadge.setImageResource(R.drawable.ic_moderator_badge);
+			ivBadge.setVisibility(View.VISIBLE);
+		} else if ("donatur".equals(badgeType)) {
+			ivBadge.setImageResource(R.drawable.ic_verified_blue);
+			ivBadge.setVisibility(View.VISIBLE);
+		} else {
+			ivBadge.setVisibility(View.GONE);
+		}
+	}
+
+	private void fetchChatTickerRoleIfNeeded(final String email, final HashMap<String, String> msg) {
+		if (email == null || email.trim().isEmpty()) return;
+		final String cleanEmail = email.trim().toLowerCase(Locale.US);
+		String cached = chatTickerRoleCache.get(cleanEmail);
+		if (cached != null) {
+			msg.put("badgeType", cached);
+			return;
+		}
+		final String userKey = cleanEmail.replace(".", ",");
+		FirebaseDatabase.getInstance(FIREBASE_DB_URL)
+			.getReference("users")
+			.child(userKey)
+			.addListenerForSingleValueEvent(new ValueEventListener() {
+				@Override public void onDataChange(@NonNull DataSnapshot snap) {
+					if (isFinishing() || isDestroyed() || !snap.exists()) return;
+					String st = snap.child("status").getValue() != null ? String.valueOf(snap.child("status").getValue()).trim() : "";
+					String rl = snap.child("role").getValue() != null ? String.valueOf(snap.child("role").getValue()).trim() : "";
+					boolean don = Boolean.TRUE.equals(snap.child("isDonatur").getValue(Boolean.class));
+					String badge = resolveRoleBadgeType(cleanEmail, st, rl, don);
+					chatTickerRoleCache.put(cleanEmail, badge);
+					msg.put("badgeType", badge);
+					if (!chatTickerMessages.isEmpty() && chatTickerIndex >= 0 && chatTickerIndex < chatTickerMessages.size()
+						&& chatTickerMessages.get(chatTickerIndex) == msg) {
+						applyChatTickerRoleBadge(badge);
+					}
+				}
+				@Override public void onCancelled(@NonNull DatabaseError error) {}
+			});
+	}
+
 	private void attachGlobalChatTickerListener() {
 		if (layoutChatTicker == null) return;
-		View tickerWrapper = findViewById(R.id.layout_chat_global_wrapper);
 		if (isOfflineMode) {
 			layoutChatTicker.setVisibility(View.GONE);
-			if (tickerWrapper != null) tickerWrapper.setVisibility(View.GONE);
 			return;
 		}
 		try {
@@ -6956,11 +7013,21 @@ public class MainActivity extends AppCompatActivity {
 							String frame = "";
 							Object fObj = child.child("avatarFrame").getValue();
 							if (fObj != null) frame = String.valueOf(fObj).trim();
+							String email = child.child("email").getValue() != null ? String.valueOf(child.child("email").getValue()).trim().toLowerCase(Locale.US) : "";
+							String status = child.child("status").getValue() != null ? String.valueOf(child.child("status").getValue()).trim() : "";
+							String role = child.child("role").getValue() != null ? String.valueOf(child.child("role").getValue()).trim() : "";
+							boolean isDon = Boolean.TRUE.equals(child.child("isDonatur").getValue(Boolean.class));
+							String badgeType = resolveRoleBadgeType(email, status, role, isDon);
 							HashMap<String, String> msg = new HashMap<>();
 							msg.put("author", author);
 							msg.put("text", text);
 							msg.put("photoURL", photo);
 							msg.put("avatarFrame", frame);
+							msg.put("email", email);
+							msg.put("badgeType", badgeType);
+							if (badgeType.isEmpty() && !email.isEmpty()) {
+								fetchChatTickerRoleIfNeeded(email, msg);
+							}
 							chatTickerMessages.add(msg);
 						}
 						chatTickerHandler.removeCallbacksAndMessages(null);
@@ -7031,11 +7098,13 @@ public class MainActivity extends AppCompatActivity {
 		final String text = msg.get("text") != null ? msg.get("text") : "";
 		final String photo = msg.get("photoURL") != null ? msg.get("photoURL") : "";
 		final String frame = msg.get("avatarFrame") != null ? msg.get("avatarFrame") : "";
+		final String badgeType = msg.get("badgeType") != null ? msg.get("badgeType") : "";
 		Runnable applyMsg = new Runnable() {
 			@Override
 			public void run() {
-				if (tvChatTickerAuthor != null) tvChatTickerAuthor.setText(author + " : ");
-				if (tvChatTickerMsg != null) tvChatTickerMsg.setText(text);
+				if (tvChatTickerAuthor != null) tvChatTickerAuthor.setText(author);
+				applyChatTickerRoleBadge(badgeType);
+				if (tvChatTickerMsg != null) tvChatTickerMsg.setText(": " + text);
 				if (chatTickerAvatarDecor != null && chatTickerAvatarWrap != null) {
 					chatTickerAvatarWrap.setVisibility(View.VISIBLE);
 					chatTickerAvatarDecor.bind(photo, author, frame);

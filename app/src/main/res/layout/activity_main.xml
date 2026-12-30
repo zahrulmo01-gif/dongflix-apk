@@ -350,54 +350,54 @@
 			</RelativeLayout>
 
 			<!-- CHAT GLOBAL TICKER -->
-			<FrameLayout
-				android:id="@+id/layout_chat_global_wrapper"
+			<LinearLayout
+				android:id="@+id/layout_chat_global_ticker"
 				android:layout_width="match_parent"
-				android:layout_height="wrap_content"
+				android:layout_height="48dp"
 				android:layout_marginLeft="16dp"
-				android:layout_marginTop="16dp"
+				android:layout_marginTop="12dp"
 				android:layout_marginRight="16dp"
 				android:layout_marginBottom="4dp"
-				android:clipChildren="false"
-				android:clipToPadding="false">
+				android:paddingLeft="14dp"
+				android:paddingRight="14dp"
+				android:gravity="center_vertical"
+				android:orientation="horizontal">
 
-				<LinearLayout
-					android:id="@+id/layout_chat_global_ticker"
-					android:layout_width="match_parent"
-					android:layout_height="50dp"
-					android:layout_marginTop="10dp"
-					android:paddingLeft="14dp"
-					android:paddingTop="4dp"
-					android:paddingRight="14dp"
-					android:gravity="center_vertical"
-					android:orientation="horizontal">
+				<FrameLayout
+					android:layout_width="24dp"
+					android:layout_height="24dp">
 
-					<FrameLayout
-						android:layout_width="24dp"
-						android:layout_height="24dp">
-
-						<ImageView
-							android:id="@+id/img_chat_ticker_icon"
-							android:layout_width="19dp"
-							android:layout_height="19dp"
-							android:layout_gravity="center"
-							android:src="@drawable/ic_chat"
-							android:scaleType="fitCenter" />
-
-						<View
-							android:id="@+id/view_chat_online_dot"
-							android:layout_width="7dp"
-							android:layout_height="7dp"
-							android:layout_gravity="top|end"
-							android:background="#22C55E" />
-					</FrameLayout>
+					<ImageView
+						android:id="@+id/img_chat_ticker_icon"
+						android:layout_width="19dp"
+						android:layout_height="19dp"
+						android:layout_gravity="center"
+						android:src="@drawable/ic_chat"
+						android:scaleType="fitCenter" />
 
 					<View
-						android:layout_width="1dp"
-						android:layout_height="16dp"
-						android:layout_marginLeft="10dp"
-						android:layout_marginRight="10dp"
-						android:background="#24FFFFFF" />
+						android:id="@+id/view_chat_online_dot"
+						android:layout_width="7dp"
+						android:layout_height="7dp"
+						android:layout_gravity="top|end"
+						android:background="#22C55E" />
+				</FrameLayout>
+
+				<TextView
+					android:id="@+id/tv_chat_ticker_label"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:layout_marginLeft="8dp"
+					android:text="Chat Global"
+					android:textColor="#FFFFFF"
+					android:textSize="13.5sp" />
+
+				<View
+					android:layout_width="1dp"
+					android:layout_height="16dp"
+					android:layout_marginLeft="10dp"
+					android:layout_marginRight="10dp"
+					android:background="#24FFFFFF" />
 
 				<LinearLayout
 					android:id="@+id/chat_ticker_slot"
@@ -457,22 +457,7 @@
 					android:layout_marginLeft="8dp"
 					android:src="@drawable/ic_chevron_right"
 					android:scaleType="fitCenter" />
-				</LinearLayout>
-
-				<TextView
-					android:id="@+id/tv_chat_ticker_label"
-					android:layout_width="wrap_content"
-					android:layout_height="20dp"
-					android:layout_gravity="top|start"
-					android:layout_marginLeft="14dp"
-					android:paddingLeft="10dp"
-					android:paddingRight="10dp"
-					android:gravity="center"
-					android:includeFontPadding="false"
-					android:text="Chat Global"
-					android:textColor="#FFFFFF"
-					android:textSize="10.5sp" />
-			</FrameLayout>
+			</LinearLayout>
 
 			<!-- REKAP TAHUNAN -->
 			<com.dongflix.RekapBannerView
