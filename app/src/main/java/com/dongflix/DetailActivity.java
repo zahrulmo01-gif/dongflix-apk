@@ -1253,11 +1253,14 @@ public class DetailActivity extends AppCompatActivity {
 				tvEpTitle.setEllipsize(TextUtils.TruncateAt.END);
 				textCol.addView(tvEpTitle);
 
+				String epDate = formatEpisodeDate(ep);
 				String subLine = "";
 				int subColor = TEXT_SECONDARY;
 				if (isCurrentHistory) {
-					subLine = "Terakhir ditonton";
+					subLine = !epDate.isEmpty() ? ("Terakhir ditonton  •  " + epDate) : "Terakhir ditonton";
 					subColor = accentColor;
+				} else if (!epDate.isEmpty()) {
+					subLine = epDate;
 				} else if (!cleanSub.isEmpty() && !cleanSub.equalsIgnoreCase(currentTitle) && !cleanSub.matches("(?i)^sub\\s*indo.*")) {
 					subLine = cleanSub;
 				} else if (!currentTitle.isEmpty()) {
@@ -1399,6 +1402,38 @@ public class DetailActivity extends AppCompatActivity {
 			if (!lastAny.isEmpty()) return lastAny;
 		}
 		return String.valueOf(fallbackNum);
+	}
+
+	private String formatEpisodeDate(JSONObject ep) {
+		String raw = firstNonEmpty(
+			ep,
+			"date", "release_date", "releaseDate", "released",
+			"published_at", "publishedAt", "created_at", "createdAt",
+			"uploaded_at", "updated_at", "time"
+		);
+		if (raw.isEmpty()) return "";
+		String[] months = new String[]{"Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"};
+		// Epoch millis / seconds
+		if (raw.matches("^\\d{10,13}$")) {
+			try {
+				long ts = Long.parseLong(raw);
+				if (raw.length() == 10) ts *= 1000L;
+				java.util.Calendar cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Jakarta"));
+				cal.setTimeInMillis(ts);
+				return cal.get(java.util.Calendar.DAY_OF_MONTH) + " " + months[cal.get(java.util.Calendar.MONTH)] + " " + cal.get(java.util.Calendar.YEAR);
+			} catch (Throwable ignored) {}
+		}
+		// ISO yyyy-MM-dd or yyyy-MM-ddTHH:mm:ss...
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\d{4})-(\\d{2})-(\\d{2})").matcher(raw);
+		if (m.find()) {
+			try {
+				int y = Integer.parseInt(m.group(1));
+				int mo = Integer.parseInt(m.group(2));
+				int day = Integer.parseInt(m.group(3));
+				if (mo >= 1 && mo <= 12) return day + " " + months[mo - 1] + " " + y;
+			} catch (Throwable ignored) {}
+		}
+		return raw;
 	}
 
 	private void addMetaChip(String text, int bgColor, int textColor) {
