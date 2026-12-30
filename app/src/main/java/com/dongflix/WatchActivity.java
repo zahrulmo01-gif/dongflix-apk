@@ -5088,30 +5088,22 @@ public class WatchActivity extends AppCompatActivity {
 			toggleRow.addView(ivToggleChevron);
 
 			LinearLayout repliesWrapper = new LinearLayout(parent.getContext());
-			repliesWrapper.setOrientation(LinearLayout.HORIZONTAL);
+			repliesWrapper.setOrientation(LinearLayout.VERTICAL);
+			repliesWrapper.setClipChildren(false);
 			LinearLayout.LayoutParams repWrapLp = new LinearLayout.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 			);
 			repWrapLp.topMargin = (int) (8 * d);
-			repWrapLp.leftMargin = (int) (2 * d);
 			repliesWrapper.setLayoutParams(repWrapLp);
 			repliesWrapper.setTag("replies_wrapper");
-
-			View verticalLine = new View(parent.getContext());
-			LinearLayout.LayoutParams vLineLp = new LinearLayout.LayoutParams(
-				Math.max(2, (int) (1.8f * d)), ViewGroup.LayoutParams.MATCH_PARENT
-			);
-			vLineLp.rightMargin = (int) (10 * d);
-			verticalLine.setLayoutParams(vLineLp);
-			verticalLine.setBackgroundColor(Color.parseColor("#27272A"));
 
 			LinearLayout repliesContainer = new LinearLayout(parent.getContext());
 			repliesContainer.setOrientation(LinearLayout.VERTICAL);
 			repliesContainer.setClipChildren(false);
-			repliesContainer.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+			repliesContainer.setLayoutParams(new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			));
 			repliesContainer.setTag("replies_container");
-
-			repliesWrapper.addView(verticalLine);
 			repliesWrapper.addView(repliesContainer);
 
 			col.addView(nameLine);
@@ -5119,14 +5111,58 @@ public class WatchActivity extends AppCompatActivity {
 			col.addView(ivSticker);
 			col.addView(footerRow);
 			col.addView(toggleRow);
-			col.addView(repliesWrapper);
 
-			card.addView(avatarDecor);
-			card.addView(col);
+			LinearLayout leftAvatarCol = new LinearLayout(parent.getContext());
+			leftAvatarCol.setOrientation(LinearLayout.VERTICAL);
+			leftAvatarCol.setGravity(Gravity.CENTER_HORIZONTAL);
+			LinearLayout.LayoutParams lacLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT
+			);
+			lacLp.rightMargin = (int) (8 * d);
+			leftAvatarCol.setLayoutParams(lacLp);
+
+			if (avatarDecor.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+				((LinearLayout.LayoutParams) avatarDecor.getLayoutParams()).rightMargin = 0;
+			}
+			leftAvatarCol.addView(avatarDecor);
+
+			View verticalLine = new View(parent.getContext());
+			LinearLayout.LayoutParams vLineLp = new LinearLayout.LayoutParams(
+				Math.max(2, (int) (1.8f * d)), 0, 1f
+			);
+			vLineLp.topMargin = (int) (6 * d);
+			vLineLp.bottomMargin = (int) (6 * d);
+			verticalLine.setLayoutParams(vLineLp);
+			GradientDrawable vLineBg = new GradientDrawable();
+			vLineBg.setColor(Color.parseColor("#3F4756"));
+			vLineBg.setCornerRadius(999f);
+			verticalLine.setBackground(vLineBg);
+			verticalLine.setVisibility(View.GONE);
+			verticalLine.setTag("reply_connector_line");
+			leftAvatarCol.addView(verticalLine);
+
+			LinearLayout contentAndRepliesCol = new LinearLayout(parent.getContext());
+			contentAndRepliesCol.setOrientation(LinearLayout.VERTICAL);
+			contentAndRepliesCol.setClipChildren(false);
+			contentAndRepliesCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+			LinearLayout topRow = new LinearLayout(parent.getContext());
+			topRow.setOrientation(LinearLayout.HORIZONTAL);
+			topRow.setGravity(Gravity.TOP);
+			topRow.setLayoutParams(new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			));
+			topRow.addView(col);
 
 			LinearLayout likeBox = buildCommentLikeBox(parent.getContext(), d);
 			likeBox.setTag("like_box");
-			card.addView(likeBox);
+			topRow.addView(likeBox);
+
+			contentAndRepliesCol.addView(topRow);
+			contentAndRepliesCol.addView(repliesWrapper);
+
+			card.addView(leftAvatarCol);
+			card.addView(contentAndRepliesCol);
 			return new ViewHolder(card);
 		}
 
@@ -5358,6 +5394,7 @@ public class WatchActivity extends AppCompatActivity {
 				}
 			});
 
+			View replyConnectorLine = holder.itemView.findViewWithTag("reply_connector_line");
 			final List<HashMap<String, Object>> replies = repliesMap.get(commentId);
 			final boolean isExpanded = expandedParents.contains(commentId);
 			if (toggleBox != null && btnToggleReplies != null && repliesWrapper != null && repliesContainer != null) {
@@ -5370,6 +5407,9 @@ public class WatchActivity extends AppCompatActivity {
 						ivToggleChevron.setRotation(isExpanded ? 180f : 0f);
 					}
 					repliesWrapper.setVisibility(isExpanded ? View.VISIBLE : View.GONE);
+					if (replyConnectorLine != null) {
+						replyConnectorLine.setVisibility(isExpanded ? View.VISIBLE : View.GONE);
+					}
 					repliesContainer.removeAllViews();
 
 					if (isExpanded) {
@@ -5392,6 +5432,9 @@ public class WatchActivity extends AppCompatActivity {
 				} else {
 					toggleBox.setVisibility(View.GONE);
 					repliesWrapper.setVisibility(View.GONE);
+					if (replyConnectorLine != null) {
+						replyConnectorLine.setVisibility(View.GONE);
+					}
 					repliesContainer.removeAllViews();
 				}
 			}

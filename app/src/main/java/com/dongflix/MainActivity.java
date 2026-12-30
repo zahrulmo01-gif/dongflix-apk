@@ -165,6 +165,7 @@ public class MainActivity extends AppCompatActivity {
 	private int heroAdapterPosition = -1;
 	private float heroSwipeStartX = 0f;
 	private LinearLayout heroLeaderboardCard;
+	private NewYearFireworksView fireworksView;
 	private RecyclerView heroLbRecyclerView;
 	private LiveLeaderboardDotsView heroLbDotsView;
 	private LiveLeaderboardDotsView heroDotsView;
@@ -904,6 +905,7 @@ public class MainActivity extends AppCompatActivity {
 		heroSliderHandler.removeCallbacksAndMessages(null);
 		heroLbAutoHandler.removeCallbacksAndMessages(null);
 		chatTickerHandler.removeCallbacksAndMessages(null);
+		if (fireworksView != null) fireworksView.setRunning(false);
 	}
 
 	@Override
@@ -913,6 +915,7 @@ public class MainActivity extends AppCompatActivity {
 		heroSliderHandler.removeCallbacksAndMessages(null);
 		heroLbAutoHandler.removeCallbacksAndMessages(null);
 		chatTickerHandler.removeCallbacksAndMessages(null);
+		if (fireworksView != null) fireworksView.setRunning(false);
 		if (activePreviewReleaseCallback != null) {
 			try { activePreviewReleaseCallback.run(); } catch (Exception ignored) {}
 		}
@@ -934,6 +937,7 @@ public class MainActivity extends AppCompatActivity {
 	protected void onResume() {
 		super.onResume();
 		updateGreetingText();
+		updateFireworksState();
 		if (!isOfflineMode && activeNavTabIndex == 0) {
 			if (heroSliderRunnable != null) {
 				heroSliderHandler.removeCallbacks(heroSliderRunnable);
@@ -7430,6 +7434,7 @@ public class MainActivity extends AppCompatActivity {
 		if (idx != 0) {
 			hideHomeSkeleton();
 		}
+		updateFireworksState();
 		if (idx == 5) {
 			if (pages[5] != null) {
 				pages[5].setVisibility(View.VISIBLE);
@@ -7609,6 +7614,34 @@ public class MainActivity extends AppCompatActivity {
 		applyGlassCapsuleStyle(btnCircleSearch, 1000f);
 		applySectionTitleColors();
 		syncNavbarTabIcons(activeNavTabIndex);
+		setupNewYearFireworksOverlay(rootMain);
+	}
+
+	private void setupNewYearFireworksOverlay(ViewGroup rootMain) {
+		if (rootMain == null || fireworksView != null) {
+			updateFireworksState();
+			return;
+		}
+		fireworksView = new NewYearFireworksView(this);
+		RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT,
+			ViewGroup.LayoutParams.MATCH_PARENT
+		);
+		View scroll = findViewById(R.id.main_scroll_view);
+		int insertIdx = scroll != null ? rootMain.indexOfChild(scroll) + 1 : 0;
+		if (insertIdx < 0 || insertIdx > rootMain.getChildCount()) insertIdx = rootMain.getChildCount();
+		rootMain.addView(fireworksView, insertIdx, lp);
+		updateFireworksState();
+	}
+
+	private void updateFireworksState() {
+		if (fireworksView == null) return;
+		boolean shouldRun = !isFinishing()
+			&& !isDestroyed()
+			&& !isOfflineMode
+			&& activeNavTabIndex == 0
+			&& !ThemeAccentHelper.isLiteModeEnabled(this);
+		fireworksView.setRunning(shouldRun);
 	}
 
 	private boolean isNavbarShrunk = false;
