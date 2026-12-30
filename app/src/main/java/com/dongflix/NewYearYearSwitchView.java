@@ -29,6 +29,7 @@ public class NewYearYearSwitchView extends View {
 	private static final long CYCLE_MS = PHASE_HOLD_2026_MS + PHASE_ROLL_MS + PHASE_SHIMMER_MS + PHASE_HOLD_2027_MS + PHASE_RESET_MS;
 
 	private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+	private final Paint silverTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final Paint shimmerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final Paint sparklePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -45,6 +46,7 @@ public class NewYearYearSwitchView extends View {
 	private final float glowRadius;
 
 	private LinearGradient goldGradient;
+	private LinearGradient silverGradient;
 	private LinearGradient shimmerGradient;
 	private RadialGradient glowGradient;
 
@@ -79,6 +81,11 @@ public class NewYearYearSwitchView extends View {
 		textPaint.setLetterSpacing(0.06f);
 		textPaint.setColor(0xFFFDE68A);
 
+		silverTextPaint.setTypeface(tf);
+		silverTextPaint.setTextSize(textSizePx);
+		silverTextPaint.setLetterSpacing(0.06f);
+		silverTextPaint.setColor(0xFFCBD5E1);
+
 		shimmerPaint.setTypeface(tf);
 		shimmerPaint.setTextSize(textSizePx);
 		shimmerPaint.setLetterSpacing(0.06f);
@@ -102,6 +109,14 @@ public class NewYearYearSwitchView extends View {
 			Shader.TileMode.CLAMP
 		);
 		textPaint.setShader(goldGradient);
+
+		silverGradient = new LinearGradient(
+			0f, totalHeight * 0.15f, 0f, totalHeight * 0.88f,
+			new int[]{0xFFF8FAFC, 0xFFCBD5E1, 0xFF64748B},
+			new float[]{0f, 0.55f, 1f},
+			Shader.TileMode.CLAMP
+		);
+		silverTextPaint.setShader(silverGradient);
 
 		float bandW = 28f * density;
 		shimmerGradient = new LinearGradient(
@@ -258,23 +273,37 @@ public class NewYearYearSwitchView extends View {
 			canvas.drawCircle(slotLeft + digitWidth * 0.5f, totalHeight * 0.5f, glowRadius, glowPaint);
 		}
 
-		// Draw crisp "202" prefix
-		textPaint.setAlpha(255);
-		canvas.drawText("202", xStart, baselineOffset, textPaint);
+		// Draw "202" prefix transitioning smoothly between cool silver (2026) and warm gold (2027)
+		float goldMix;
+		if (isReset) {
+			goldMix = 1f - easeOutCubic(resetProgress);
+		} else if (isRolling) {
+			goldMix = easeOutCubic(rollProgress);
+		} else {
+			goldMix = rollProgress >= 0.5f ? 1f : 0f;
+		}
+		if (goldMix < 0.99f) {
+			silverTextPaint.setAlpha((int) (255f * (1f - goldMix)));
+			canvas.drawText("202", xStart, baselineOffset, silverTextPaint);
+		}
+		if (goldMix > 0.01f) {
+			textPaint.setAlpha((int) (255f * goldMix));
+			canvas.drawText("202", xStart, baselineOffset, textPaint);
+		}
 
-		// Draw clipped rolling final digit ("6" -> "7")
+		// Draw clipped rolling final digit ("6" silver -> "7" gold)
 		canvas.save();
 		canvas.clipRect(slotLeft - 2f * density, slotTop, slotLeft + digitWidth + 4f * density, slotBottom);
 
 		if (isReset) {
 			float e = easeOutCubic(resetProgress);
-			// Slide 7 back down out of view, 6 slides down into view
+			// Slide 7 (gold) back down out of view, 6 (silver) slides down into view
 			int alpha7 = (int) (255f * (1f - e));
 			int alpha6 = (int) (255f * e);
 			textPaint.setAlpha(alpha7);
 			canvas.drawText("7", slotLeft, baselineOffset + e * slotTravel, textPaint);
-			textPaint.setAlpha(alpha6);
-			canvas.drawText("6", slotLeft, baselineOffset - (1f - e) * slotTravel, textPaint);
+			silverTextPaint.setAlpha(alpha6);
+			canvas.drawText("6", slotLeft, baselineOffset - (1f - e) * slotTravel, silverTextPaint);
 		} else if (isRolling) {
 			float easedOut = easeOutCubic(rollProgress);
 			float easedIn = easeOutBack(rollProgress);
@@ -287,8 +316,8 @@ public class NewYearYearSwitchView extends View {
 
 			// Subtle scale pulse on arriving "7"
 			float scale7 = 0.88f + 0.12f * easedOut;
-			textPaint.setAlpha(alpha6);
-			canvas.drawText("6", slotLeft, y6, textPaint);
+			silverTextPaint.setAlpha(alpha6);
+			canvas.drawText("6", slotLeft, y6, silverTextPaint);
 
 			canvas.save();
 			float pivotX = slotLeft + digitWidth * 0.45f;
@@ -298,8 +327,13 @@ public class NewYearYearSwitchView extends View {
 			canvas.drawText("7", slotLeft, y7, textPaint);
 			canvas.restore();
 		} else {
-			textPaint.setAlpha(255);
-			canvas.drawText(rollProgress >= 0.5f ? "7" : "6", slotLeft, baselineOffset, textPaint);
+			if (rollProgress >= 0.5f) {
+				textPaint.setAlpha(255);
+				canvas.drawText("7", slotLeft, baselineOffset, textPaint);
+			} else {
+				silverTextPaint.setAlpha(255);
+				canvas.drawText("6", slotLeft, baselineOffset, silverTextPaint);
+			}
 		}
 		canvas.restore();
 
