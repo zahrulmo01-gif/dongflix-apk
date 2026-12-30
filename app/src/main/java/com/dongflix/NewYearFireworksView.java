@@ -43,6 +43,13 @@ public class NewYearFireworksView extends View {
 	private long lastFrameMs = 0L;
 	private long nextLaunchMs = 0L;
 
+	public static boolean isNewYearEventActive() {
+		java.util.Calendar cutoff = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Jakarta"));
+		cutoff.set(2027, java.util.Calendar.JANUARY, 5, 0, 0, 0);
+		cutoff.set(java.util.Calendar.MILLISECOND, 0);
+		return System.currentTimeMillis() < cutoff.getTimeInMillis();
+	}
+
 	public NewYearFireworksView(Context context) {
 		super(context);
 		this.density = context.getResources().getDisplayMetrics().density;
@@ -52,6 +59,7 @@ public class NewYearFireworksView extends View {
 	}
 
 	public void setRunning(boolean running) {
+		running = running && isNewYearEventActive();
 		if (this.isRunning == running) return;
 		this.isRunning = running;
 		if (running) {

@@ -166,6 +166,7 @@ public class MainActivity extends AppCompatActivity {
 	private float heroSwipeStartX = 0f;
 	private LinearLayout heroLeaderboardCard;
 	private NewYearFireworksView fireworksView;
+	private NewYearYearSwitchView newYearYearView;
 	private RecyclerView heroLbRecyclerView;
 	private LiveLeaderboardDotsView heroLbDotsView;
 	private LiveLeaderboardDotsView heroDotsView;
@@ -906,6 +907,7 @@ public class MainActivity extends AppCompatActivity {
 		heroLbAutoHandler.removeCallbacksAndMessages(null);
 		chatTickerHandler.removeCallbacksAndMessages(null);
 		if (fireworksView != null) fireworksView.setRunning(false);
+		if (newYearYearView != null) newYearYearView.setRunning(false);
 	}
 
 	@Override
@@ -916,6 +918,7 @@ public class MainActivity extends AppCompatActivity {
 		heroLbAutoHandler.removeCallbacksAndMessages(null);
 		chatTickerHandler.removeCallbacksAndMessages(null);
 		if (fireworksView != null) fireworksView.setRunning(false);
+		if (newYearYearView != null) newYearYearView.setRunning(false);
 		if (activePreviewReleaseCallback != null) {
 			try { activePreviewReleaseCallback.run(); } catch (Exception ignored) {}
 		}
@@ -923,7 +926,37 @@ public class MainActivity extends AppCompatActivity {
 
 	private void updateGreetingText() {
 		TextView tv = findViewById(R.id.textview62);
+		TextView tvName = findViewById(R.id.text_username);
 		if (tv == null) return;
+		if (NewYearFireworksView.isNewYearEventActive()) {
+			tv.setText("Selamat Tahun Baru");
+			tv.setTextColor(0xFFFDE68A);
+			if (tvName != null) tvName.setVisibility(View.GONE);
+			LinearLayout headerTextCol = findViewById(R.id.linear40);
+			if (headerTextCol != null && newYearYearView == null) {
+				newYearYearView = new NewYearYearSwitchView(this);
+				LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.WRAP_CONTENT,
+					ViewGroup.LayoutParams.WRAP_CONTENT
+				);
+				lp.topMargin = (int) (0.5f * getResources().getDisplayMetrics().density);
+				int insertIdx = tvName != null ? headerTextCol.indexOfChild(tvName) + 1 : headerTextCol.getChildCount();
+				if (insertIdx < 0 || insertIdx > headerTextCol.getChildCount()) insertIdx = headerTextCol.getChildCount();
+				headerTextCol.addView(newYearYearView, insertIdx, lp);
+			}
+			if (newYearYearView != null) {
+				boolean lite = ThemeAccentHelper.isLiteModeEnabled(this);
+				newYearYearView.setLiteMode(lite);
+				newYearYearView.setVisibility(View.VISIBLE);
+				boolean shouldRun = !isFinishing()
+					&& !isDestroyed()
+					&& !isOfflineMode
+					&& activeNavTabIndex == 0
+					&& !lite;
+				newYearYearView.setRunning(shouldRun);
+			}
+			return;
+		}
 		int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
 		String greeting;
 		if (hour >= 4 && hour < 11) greeting = "Selamat Pagi";
@@ -931,6 +964,14 @@ public class MainActivity extends AppCompatActivity {
 		else if (hour >= 15 && hour < 18) greeting = "Selamat Sore";
 		else greeting = "Selamat Malam";
 		tv.setText(greeting);
+		tv.setTextColor(0xFF94A3B8);
+		if (newYearYearView != null) {
+			newYearYearView.setRunning(false);
+			newYearYearView.setVisibility(View.GONE);
+		}
+		if (tvName != null) {
+			tvName.setVisibility(View.VISIBLE);
+		}
 	}
 
 	@Override
@@ -7635,13 +7676,29 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	private void updateFireworksState() {
-		if (fireworksView == null) return;
-		boolean shouldRun = !isFinishing()
+		boolean eventActive = NewYearFireworksView.isNewYearEventActive();
+		boolean lite = ThemeAccentHelper.isLiteModeEnabled(this);
+		boolean shouldRun = eventActive
+			&& !isFinishing()
 			&& !isDestroyed()
 			&& !isOfflineMode
 			&& activeNavTabIndex == 0
-			&& !ThemeAccentHelper.isLiteModeEnabled(this);
-		fireworksView.setRunning(shouldRun);
+			&& !lite;
+		if (fireworksView != null) {
+			fireworksView.setRunning(shouldRun);
+		}
+		if (newYearYearView != null) {
+			newYearYearView.setLiteMode(lite);
+			newYearYearView.setRunning(shouldRun);
+		}
+		if (!eventActive) {
+			TextView tvName = findViewById(R.id.text_username);
+			if (newYearYearView != null && newYearYearView.getVisibility() == View.VISIBLE) {
+				updateGreetingText();
+			} else if (tvName != null && tvName.getVisibility() != View.VISIBLE) {
+				tvName.setVisibility(View.VISIBLE);
+			}
+		}
 	}
 
 	private boolean isNavbarShrunk = false;
