@@ -667,10 +667,6 @@ public class DongflixPlayerManager {
 	}
 
 	private void resumeWithoutReload(Activity activity) {
-		resumeWithoutReload(activity, true);
-	}
-
-	private void resumeWithoutReload(Activity activity, boolean animate) {
 		if (activity == null) return;
 		isMiniPlayerActive = false;
 		isScrolledDownCompact = false;
@@ -686,16 +682,6 @@ public class DongflixPlayerManager {
 				anchorElapsedMs = android.os.SystemClock.elapsedRealtime();
 			} catch (Exception ignored) {}
 		}
-		if (mediaSession != null) {
-			try {
-				mediaSession.setActive(false);
-				mediaSession.release();
-			} catch (Throwable ignored) {}
-			mediaSession = null;
-		}
-		cachedNotifCover = null;
-		cachedNotifCoverUrl = "";
-
 		Intent intent = new Intent(activity, WatchActivity.class);
 		intent.putExtra("slug", activeSlug);
 		intent.putExtra("resume_mini_player", true);
@@ -703,15 +689,28 @@ public class DongflixPlayerManager {
 		intent.putExtra("skip_reload", true);
 		intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
 		activity.startActivity(intent);
-		if (animate) {
-			activity.overridePendingTransition(R.anim.slide_up_enter, R.anim.no_anim);
-		} else {
-			activity.overridePendingTransition(R.anim.no_anim, R.anim.no_anim);
-		}
+		activity.overridePendingTransition(R.anim.slide_up_enter, R.anim.no_anim);
 
-		removeMiniPlayerFromActivity(activity);
-		NotificationManager nm = (NotificationManager) activity.getSystemService(Context.NOTIFICATION_SERVICE);
-		if (nm != null) nm.cancel(NOTIF_ID);
+		final android.support.v4.media.session.MediaSessionCompat oldSession = mediaSession;
+		mediaSession = null;
+		cachedNotifCover = null;
+		cachedNotifCoverUrl = "";
+		lifecycleHandler.postDelayed(new Runnable() {
+			@Override
+			public void run() {
+				if (oldSession != null) {
+					try {
+						oldSession.setActive(false);
+						oldSession.release();
+					} catch (Throwable ignored) {}
+				}
+				removeMiniPlayerFromActivity(activity);
+				try {
+					NotificationManager nm = (NotificationManager) activity.getSystemService(Context.NOTIFICATION_SERVICE);
+					if (nm != null) nm.cancel(NOTIF_ID);
+				} catch (Throwable ignored) {}
+			}
+		}, 280L);
 	}
 
 	public static void configureGlassBlur(Activity activity, BlurView blurView, float radius) {
@@ -777,12 +776,11 @@ public class DongflixPlayerManager {
 		row.setPadding(hPad, vPad, hPad, vPad);
 		glassRoot.addView(row);
 
-		final androidx.cardview.widget.CardView thumbCard = new androidx.cardview.widget.CardView(activity);
+		androidx.cardview.widget.CardView thumbCard = new androidx.cardview.widget.CardView(activity);
 		final int thumbW = isInlineCompact ? (int) (46 * d) : (int) (56 * d);
 		final int thumbH = isInlineCompact ? (int) (46 * d) : (int) (46 * d);
-		final float thumbRadiusPx = isInlineCompact ? 23f * d : 12f * d;
 		thumbCard.setLayoutParams(new LinearLayout.LayoutParams(thumbW, thumbH));
-		thumbCard.setRadius(thumbRadiusPx);
+		thumbCard.setRadius(isInlineCompact ? 23 * d : 12 * d);
 		thumbCard.setCardElevation(0f);
 		thumbCard.setCardBackgroundColor(Color.parseColor("#0B0C10"));
 
@@ -926,291 +924,10 @@ public class DongflixPlayerManager {
 			row.addView(btnClose);
 		}
 
-		final float touchSlopPx = 10f * d;
-		final float openThresholdPx = 90f * d;
-		final float[] downRawX = new float[]{0f};
-		final float[] downRawY = new float[]{0f};
-		final float[] lastRawY = new float[]{0f};
-		final long[] lastTime = new long[]{0L};
-		final float[] velY = new float[]{0f};
-		final boolean[] dragging = new boolean[]{false};
-		final boolean[] opening = new boolean[]{false};
-		final FrameLayout[] expandOverlayRef = new FrameLayout[]{null};
-		final GradientDrawable[] expandBgRef = new GradientDrawable[]{null};
-		final androidx.cardview.widget.CardView[] expandVideoCardRef = new androidx.cardview.widget.CardView[]{null};
-		final View[] expandTitleBlockRef = new View[]{null};
-		final int[] screenHRef = new int[]{0};
-		final int[] screenWRef = new int[]{0};
-		final int[] baseHRef = new int[]{0};
-		final int[] startThumbLeftRef = new int[]{0};
-		final int[] startThumbTopInBaseRef = new int[]{0};
-		final int[] statusBarHRef = new int[]{0};
-
-		glassRoot.setOnTouchListener(new View.OnTouchListener() {
-			private void ensureExpandOverlay() {
-				if (expandOverlayRef[0] != null) return;
-				ViewGroup content = activity.findViewById(android.R.id.content);
-				if (content == null) return;
-				screenHRef[0] = Math.max(content.getHeight(), activity.getResources().getDisplayMetrics().heightPixels);
-				screenWRef[0] = Math.max(content.getWidth(), activity.getResources().getDisplayMetrics().widthPixels);
-				baseHRef[0] = Math.max((int) (68f * d), glassRoot.getHeight());
-
-				int sbRes = activity.getResources().getIdentifier("status_bar_height", "dimen", "android");
-				statusBarHRef[0] = sbRes > 0 ? activity.getResources().getDimensionPixelSize(sbRes) : (int) (24f * d);
-
-				int[] contentLoc = new int[2];
-				int[] thumbLoc = new int[2];
-				content.getLocationOnScreen(contentLoc);
-				thumbCard.getLocationOnScreen(thumbLoc);
-				startThumbLeftRef[0] = Math.max(0, thumbLoc[0] - contentLoc[0]);
-				int thumbTopFromContentBottom = (contentLoc[1] + screenHRef[0]) - thumbLoc[1];
-				startThumbTopInBaseRef[0] = Math.max(0, baseHRef[0] - thumbTopFromContentBottom);
-
-				FrameLayout overlay = new FrameLayout(activity);
-				GradientDrawable bg = new GradientDrawable();
-				bg.setColor(Color.parseColor("#0B0C10"));
-				float r = 24f * d;
-				bg.setCornerRadii(new float[]{r, r, r, r, 0f, 0f, 0f, 0f});
-				overlay.setBackground(bg);
-				overlay.setClickable(true);
-				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-					overlay.setElevation(28f * d);
-				}
-
-				androidx.cardview.widget.CardView liveVideoCard = new androidx.cardview.widget.CardView(activity);
-				liveVideoCard.setRadius(thumbRadiusPx);
-				liveVideoCard.setCardElevation(0f);
-				liveVideoCard.setCardBackgroundColor(Color.BLACK);
-
-				if (sharedMiniTexture != null) {
-					if (sharedMiniTexture.getParent() instanceof ViewGroup) {
-						((ViewGroup) sharedMiniTexture.getParent()).removeView(sharedMiniTexture);
-					}
-					liveVideoCard.addView(sharedMiniTexture, new FrameLayout.LayoutParams(
-						ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-					));
-				} else if (activeCoverUrl != null && !activeCoverUrl.isEmpty() && !activity.isFinishing() && !activity.isDestroyed()) {
-					ImageView fallbackIv = new ImageView(activity);
-					fallbackIv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-					liveVideoCard.addView(fallbackIv, new FrameLayout.LayoutParams(
-						ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-					));
-					try {
-						com.bumptech.glide.Glide.with(activity).load(activeCoverUrl).centerCrop().into(fallbackIv);
-					} catch (Throwable ignored) {}
-				}
-
-				FrameLayout.LayoutParams vcLp = new FrameLayout.LayoutParams(thumbW, thumbH, Gravity.TOP | Gravity.START);
-				vcLp.leftMargin = startThumbLeftRef[0];
-				vcLp.topMargin = startThumbTopInBaseRef[0];
-				overlay.addView(liveVideoCard, vcLp);
-
-				LinearLayout meta = new LinearLayout(activity);
-				meta.setOrientation(LinearLayout.VERTICAL);
-				meta.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), 0);
-				meta.setAlpha(0f);
-				TextView tTitle = new TextView(activity);
-				tTitle.setText(activeTitle.isEmpty() ? "Dongflix" : activeTitle);
-				tTitle.setTextColor(Color.WHITE);
-				tTitle.setTextSize(17f);
-				tTitle.setMaxLines(2);
-				tTitle.setEllipsize(TextUtils.TruncateAt.END);
-				meta.addView(tTitle);
-				TextView tEp = new TextView(activity);
-				tEp.setText(activeEpisodeLabel.isEmpty() ? "" : "Episode " + activeEpisodeLabel);
-				tEp.setTextColor(Color.parseColor("#94A3B8"));
-				tEp.setTextSize(13f);
-				LinearLayout.LayoutParams eLp = new LinearLayout.LayoutParams(
-					ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-				);
-				eLp.topMargin = (int) (4 * d);
-				meta.addView(tEp, eLp);
-
-				int fullPlayerH = Math.round(screenWRef[0] * 9f / 16f);
-				FrameLayout.LayoutParams metaLp = new FrameLayout.LayoutParams(
-					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START
-				);
-				metaLp.topMargin = statusBarHRef[0] + fullPlayerH;
-				overlay.addView(meta, metaLp);
-
-				FrameLayout.LayoutParams oLp = new FrameLayout.LayoutParams(
-					ViewGroup.LayoutParams.MATCH_PARENT, baseHRef[0], Gravity.BOTTOM
-				);
-				content.addView(overlay, oLp);
-				expandOverlayRef[0] = overlay;
-				expandBgRef[0] = bg;
-				expandVideoCardRef[0] = liveVideoCard;
-				expandTitleBlockRef[0] = meta;
-			}
-
-			private void applyExpandHeight(int hPx) {
-				FrameLayout overlay = expandOverlayRef[0];
-				if (overlay == null) return;
-				int screenH = Math.max(baseHRef[0] + 1, screenHRef[0]);
-				int clamped = Math.max(baseHRef[0], Math.min(screenH, hPx));
-				ViewGroup.LayoutParams lp = overlay.getLayoutParams();
-				lp.height = clamped;
-				overlay.setLayoutParams(lp);
-				float progress = Math.max(0f, Math.min(1f, (clamped - baseHRef[0]) / (float) (screenH - baseHRef[0])));
-				float r = (1f - progress) * 24f * d;
-				if (expandBgRef[0] != null) {
-					expandBgRef[0].setCornerRadii(new float[]{r, r, r, r, 0f, 0f, 0f, 0f});
-				}
-				androidx.cardview.widget.CardView vc = expandVideoCardRef[0];
-				if (vc != null) {
-					int targetW = screenWRef[0];
-					int targetH = Math.round(targetW * 9f / 16f);
-					int curW = Math.round(thumbW + (targetW - thumbW) * progress);
-					int curH = Math.round(thumbH + (targetH - thumbH) * progress);
-					int curLeft = Math.round(startThumbLeftRef[0] * (1f - progress));
-					int curTop = Math.round(startThumbTopInBaseRef[0] + (statusBarHRef[0] - startThumbTopInBaseRef[0]) * progress);
-					FrameLayout.LayoutParams vLp = (FrameLayout.LayoutParams) vc.getLayoutParams();
-					vLp.width = curW;
-					vLp.height = curH;
-					vLp.leftMargin = curLeft;
-					vLp.topMargin = curTop;
-					vc.setLayoutParams(vLp);
-					vc.setRadius(thumbRadiusPx * (1f - progress));
-					if (sharedMiniTexture != null) {
-						applyCenterCropMatrix(sharedMiniTexture, curW, curH);
-					}
-				}
-				if (expandTitleBlockRef[0] != null) {
-					expandTitleBlockRef[0].setAlpha(Math.max(0f, (progress - 0.35f) / 0.65f));
-				}
-				glassRoot.setAlpha(Math.max(0f, 1f - progress * 2.5f));
-			}
-
-			private void removeExpandOverlay() {
-				if (sharedMiniTexture != null && thumbCard != null && isMiniPlayerActive) {
-					if (sharedMiniTexture.getParent() instanceof ViewGroup) {
-						((ViewGroup) sharedMiniTexture.getParent()).removeView(sharedMiniTexture);
-					}
-					thumbCard.addView(sharedMiniTexture, new FrameLayout.LayoutParams(
-						ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-					));
-					sharedMiniTexture.post(new Runnable() {
-						@Override
-						public void run() {
-							if (sharedMiniTexture != null) {
-								applyCenterCropMatrix(sharedMiniTexture, thumbW, thumbH);
-							}
-						}
-					});
-				}
-				FrameLayout overlay = expandOverlayRef[0];
-				if (overlay != null && overlay.getParent() instanceof ViewGroup) {
-					((ViewGroup) overlay.getParent()).removeView(overlay);
-				}
-				expandOverlayRef[0] = null;
-				expandBgRef[0] = null;
-				expandVideoCardRef[0] = null;
-				expandTitleBlockRef[0] = null;
-				glassRoot.setAlpha(1f);
-				glassRoot.setTranslationY(0f);
-			}
-
+		glassRoot.setOnClickListener(new View.OnClickListener() {
 			@Override
-			public boolean onTouch(View v, android.view.MotionEvent event) {
-				if (opening[0]) return true;
-				int action = event.getActionMasked();
-				if (action == android.view.MotionEvent.ACTION_DOWN) {
-					downRawX[0] = event.getRawX();
-					downRawY[0] = event.getRawY();
-					lastRawY[0] = downRawY[0];
-					lastTime[0] = android.os.SystemClock.uptimeMillis();
-					velY[0] = 0f;
-					dragging[0] = false;
-					glassRoot.animate().cancel();
-					return true;
-				} else if (action == android.view.MotionEvent.ACTION_MOVE) {
-					float rx = event.getRawX();
-					float ry = event.getRawY();
-					float dx = rx - downRawX[0];
-					float dy = ry - downRawY[0];
-					long now = android.os.SystemClock.uptimeMillis();
-					long dt = now - lastTime[0];
-					if (dt > 0L) {
-						velY[0] = (ry - lastRawY[0]) / dt;
-						lastRawY[0] = ry;
-						lastTime[0] = now;
-					}
-					if (!dragging[0] && dy < -touchSlopPx && Math.abs(dy) > Math.abs(dx)) {
-						dragging[0] = true;
-						if (glassRoot.getParent() != null) {
-							glassRoot.getParent().requestDisallowInterceptTouchEvent(true);
-						}
-						ensureExpandOverlay();
-					}
-					if (dragging[0] && expandOverlayRef[0] != null) {
-						int targetH = baseHRef[0] + (int) Math.max(0f, -dy);
-						applyExpandHeight(targetH);
-						return true;
-					}
-					return true;
-				} else if (action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_CANCEL) {
-					float dx = event.getRawX() - downRawX[0];
-					float dy = event.getRawY() - downRawY[0];
-					if (dragging[0]) {
-						dragging[0] = false;
-						final FrameLayout overlay = expandOverlayRef[0];
-						if (overlay == null) {
-							glassRoot.setAlpha(1f);
-							return true;
-						}
-						final int startH = overlay.getLayoutParams().height;
-						if (action == android.view.MotionEvent.ACTION_UP && (dy <= -openThresholdPx || velY[0] < -0.55f)) {
-							opening[0] = true;
-							final int targetH = screenHRef[0];
-							android.animation.ValueAnimator anim = android.animation.ValueAnimator.ofInt(startH, targetH);
-							anim.setDuration(180L);
-							anim.setInterpolator(new android.view.animation.DecelerateInterpolator());
-							anim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
-								@Override
-								public void onAnimationUpdate(android.animation.ValueAnimator animation) {
-									applyExpandHeight((int) animation.getAnimatedValue());
-								}
-							});
-							anim.addListener(new android.animation.AnimatorListenerAdapter() {
-								@Override
-								public void onAnimationEnd(android.animation.Animator animation) {
-									resumeWithoutReload(activity, false);
-									opening[0] = false;
-									lifecycleHandler.postDelayed(new Runnable() {
-										@Override
-										public void run() {
-											removeExpandOverlay();
-										}
-									}, 220L);
-								}
-							});
-							anim.start();
-						} else {
-							android.animation.ValueAnimator anim = android.animation.ValueAnimator.ofInt(startH, baseHRef[0]);
-							anim.setDuration(200L);
-							anim.setInterpolator(new android.view.animation.DecelerateInterpolator());
-							anim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
-								@Override
-								public void onAnimationUpdate(android.animation.ValueAnimator animation) {
-									applyExpandHeight((int) animation.getAnimatedValue());
-								}
-							});
-							anim.addListener(new android.animation.AnimatorListenerAdapter() {
-								@Override
-								public void onAnimationEnd(android.animation.Animator animation) {
-									removeExpandOverlay();
-								}
-							});
-							anim.start();
-						}
-						return true;
-					}
-					if (action == android.view.MotionEvent.ACTION_UP && Math.abs(dx) < touchSlopPx * 1.2f && Math.abs(dy) < touchSlopPx * 1.2f) {
-						resumeWithoutReload(activity, true);
-						return true;
-					}
-				}
-				return true;
+			public void onClick(View v) {
+				resumeWithoutReload(activity);
 			}
 		});
 
