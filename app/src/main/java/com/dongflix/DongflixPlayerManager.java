@@ -777,11 +777,12 @@ public class DongflixPlayerManager {
 		row.setPadding(hPad, vPad, hPad, vPad);
 		glassRoot.addView(row);
 
-		androidx.cardview.widget.CardView thumbCard = new androidx.cardview.widget.CardView(activity);
+		final androidx.cardview.widget.CardView thumbCard = new androidx.cardview.widget.CardView(activity);
 		final int thumbW = isInlineCompact ? (int) (46 * d) : (int) (56 * d);
 		final int thumbH = isInlineCompact ? (int) (46 * d) : (int) (46 * d);
+		final float thumbRadiusPx = isInlineCompact ? 23f * d : 12f * d;
 		thumbCard.setLayoutParams(new LinearLayout.LayoutParams(thumbW, thumbH));
-		thumbCard.setRadius(isInlineCompact ? 23 * d : 12 * d);
+		thumbCard.setRadius(thumbRadiusPx);
 		thumbCard.setCardElevation(0f);
 		thumbCard.setCardBackgroundColor(Color.parseColor("#0B0C10"));
 
@@ -936,10 +937,14 @@ public class DongflixPlayerManager {
 		final boolean[] opening = new boolean[]{false};
 		final FrameLayout[] expandOverlayRef = new FrameLayout[]{null};
 		final GradientDrawable[] expandBgRef = new GradientDrawable[]{null};
-		final ImageView[] expandCoverRef = new ImageView[]{null};
+		final androidx.cardview.widget.CardView[] expandVideoCardRef = new androidx.cardview.widget.CardView[]{null};
 		final View[] expandTitleBlockRef = new View[]{null};
 		final int[] screenHRef = new int[]{0};
+		final int[] screenWRef = new int[]{0};
 		final int[] baseHRef = new int[]{0};
+		final int[] startThumbLeftRef = new int[]{0};
+		final int[] startThumbTopInBaseRef = new int[]{0};
+		final int[] statusBarHRef = new int[]{0};
 
 		glassRoot.setOnTouchListener(new View.OnTouchListener() {
 			private void ensureExpandOverlay() {
@@ -947,7 +952,19 @@ public class DongflixPlayerManager {
 				ViewGroup content = activity.findViewById(android.R.id.content);
 				if (content == null) return;
 				screenHRef[0] = Math.max(content.getHeight(), activity.getResources().getDisplayMetrics().heightPixels);
+				screenWRef[0] = Math.max(content.getWidth(), activity.getResources().getDisplayMetrics().widthPixels);
 				baseHRef[0] = Math.max((int) (68f * d), glassRoot.getHeight());
+
+				int sbRes = activity.getResources().getIdentifier("status_bar_height", "dimen", "android");
+				statusBarHRef[0] = sbRes > 0 ? activity.getResources().getDimensionPixelSize(sbRes) : (int) (24f * d);
+
+				int[] contentLoc = new int[2];
+				int[] thumbLoc = new int[2];
+				content.getLocationOnScreen(contentLoc);
+				thumbCard.getLocationOnScreen(thumbLoc);
+				startThumbLeftRef[0] = Math.max(0, thumbLoc[0] - contentLoc[0]);
+				int thumbTopFromContentBottom = (contentLoc[1] + screenHRef[0]) - thumbLoc[1];
+				startThumbTopInBaseRef[0] = Math.max(0, baseHRef[0] - thumbTopFromContentBottom);
 
 				FrameLayout overlay = new FrameLayout(activity);
 				GradientDrawable bg = new GradientDrawable();
@@ -960,36 +977,38 @@ public class DongflixPlayerManager {
 					overlay.setElevation(28f * d);
 				}
 
-				LinearLayout inner = new LinearLayout(activity);
-				inner.setOrientation(LinearLayout.VERTICAL);
-				inner.setGravity(Gravity.CENTER_HORIZONTAL);
-				inner.setPadding((int) (0 * d), (int) (10 * d), (int) (0 * d), (int) (16 * d));
+				androidx.cardview.widget.CardView liveVideoCard = new androidx.cardview.widget.CardView(activity);
+				liveVideoCard.setRadius(thumbRadiusPx);
+				liveVideoCard.setCardElevation(0f);
+				liveVideoCard.setCardBackgroundColor(Color.BLACK);
 
-				View handle = new View(activity);
-				GradientDrawable hBg = new GradientDrawable();
-				hBg.setCornerRadius(999f);
-				hBg.setColor(Color.parseColor("#475569"));
-				handle.setBackground(hBg);
-				LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams((int) (40 * d), (int) (4 * d));
-				hLp.bottomMargin = (int) (12 * d);
-				inner.addView(handle, hLp);
-
-				ImageView preview = new ImageView(activity);
-				preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
-				preview.setBackgroundColor(Color.parseColor("#111319"));
-				LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(
-					ViewGroup.LayoutParams.MATCH_PARENT, (int) (220 * d)
-				);
-				inner.addView(preview, pLp);
-				if (activeCoverUrl != null && !activeCoverUrl.isEmpty() && !activity.isFinishing() && !activity.isDestroyed()) {
+				if (sharedMiniTexture != null) {
+					if (sharedMiniTexture.getParent() instanceof ViewGroup) {
+						((ViewGroup) sharedMiniTexture.getParent()).removeView(sharedMiniTexture);
+					}
+					liveVideoCard.addView(sharedMiniTexture, new FrameLayout.LayoutParams(
+						ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+					));
+				} else if (activeCoverUrl != null && !activeCoverUrl.isEmpty() && !activity.isFinishing() && !activity.isDestroyed()) {
+					ImageView fallbackIv = new ImageView(activity);
+					fallbackIv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+					liveVideoCard.addView(fallbackIv, new FrameLayout.LayoutParams(
+						ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+					));
 					try {
-						com.bumptech.glide.Glide.with(activity).load(activeCoverUrl).centerCrop().into(preview);
+						com.bumptech.glide.Glide.with(activity).load(activeCoverUrl).centerCrop().into(fallbackIv);
 					} catch (Throwable ignored) {}
 				}
+
+				FrameLayout.LayoutParams vcLp = new FrameLayout.LayoutParams(thumbW, thumbH, Gravity.TOP | Gravity.START);
+				vcLp.leftMargin = startThumbLeftRef[0];
+				vcLp.topMargin = startThumbTopInBaseRef[0];
+				overlay.addView(liveVideoCard, vcLp);
 
 				LinearLayout meta = new LinearLayout(activity);
 				meta.setOrientation(LinearLayout.VERTICAL);
 				meta.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), 0);
+				meta.setAlpha(0f);
 				TextView tTitle = new TextView(activity);
 				tTitle.setText(activeTitle.isEmpty() ? "Dongflix" : activeTitle);
 				tTitle.setTextColor(Color.WHITE);
@@ -1006,13 +1025,13 @@ public class DongflixPlayerManager {
 				);
 				eLp.topMargin = (int) (4 * d);
 				meta.addView(tEp, eLp);
-				inner.addView(meta, new LinearLayout.LayoutParams(
-					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-				));
 
-				overlay.addView(inner, new FrameLayout.LayoutParams(
-					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-				));
+				int fullPlayerH = Math.round(screenWRef[0] * 9f / 16f);
+				FrameLayout.LayoutParams metaLp = new FrameLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START
+				);
+				metaLp.topMargin = statusBarHRef[0] + fullPlayerH;
+				overlay.addView(meta, metaLp);
 
 				FrameLayout.LayoutParams oLp = new FrameLayout.LayoutParams(
 					ViewGroup.LayoutParams.MATCH_PARENT, baseHRef[0], Gravity.BOTTOM
@@ -1020,7 +1039,7 @@ public class DongflixPlayerManager {
 				content.addView(overlay, oLp);
 				expandOverlayRef[0] = overlay;
 				expandBgRef[0] = bg;
-				expandCoverRef[0] = preview;
+				expandVideoCardRef[0] = liveVideoCard;
 				expandTitleBlockRef[0] = meta;
 			}
 
@@ -1037,23 +1056,55 @@ public class DongflixPlayerManager {
 				if (expandBgRef[0] != null) {
 					expandBgRef[0].setCornerRadii(new float[]{r, r, r, r, 0f, 0f, 0f, 0f});
 				}
-				if (expandTitleBlockRef[0] != null) {
-					expandTitleBlockRef[0].setAlpha(Math.min(1f, progress * 1.6f));
+				androidx.cardview.widget.CardView vc = expandVideoCardRef[0];
+				if (vc != null) {
+					int targetW = screenWRef[0];
+					int targetH = Math.round(targetW * 9f / 16f);
+					int curW = Math.round(thumbW + (targetW - thumbW) * progress);
+					int curH = Math.round(thumbH + (targetH - thumbH) * progress);
+					int curLeft = Math.round(startThumbLeftRef[0] * (1f - progress));
+					int curTop = Math.round(startThumbTopInBaseRef[0] + (statusBarHRef[0] - startThumbTopInBaseRef[0]) * progress);
+					FrameLayout.LayoutParams vLp = (FrameLayout.LayoutParams) vc.getLayoutParams();
+					vLp.width = curW;
+					vLp.height = curH;
+					vLp.leftMargin = curLeft;
+					vLp.topMargin = curTop;
+					vc.setLayoutParams(vLp);
+					vc.setRadius(thumbRadiusPx * (1f - progress));
+					if (sharedMiniTexture != null) {
+						applyCenterCropMatrix(sharedMiniTexture, curW, curH);
+					}
 				}
-				if (expandCoverRef[0] != null) {
-					expandCoverRef[0].setAlpha(0.35f + 0.65f * progress);
+				if (expandTitleBlockRef[0] != null) {
+					expandTitleBlockRef[0].setAlpha(Math.max(0f, (progress - 0.35f) / 0.65f));
 				}
 				glassRoot.setAlpha(Math.max(0f, 1f - progress * 2.5f));
 			}
 
 			private void removeExpandOverlay() {
+				if (sharedMiniTexture != null && thumbCard != null && isMiniPlayerActive) {
+					if (sharedMiniTexture.getParent() instanceof ViewGroup) {
+						((ViewGroup) sharedMiniTexture.getParent()).removeView(sharedMiniTexture);
+					}
+					thumbCard.addView(sharedMiniTexture, new FrameLayout.LayoutParams(
+						ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+					));
+					sharedMiniTexture.post(new Runnable() {
+						@Override
+						public void run() {
+							if (sharedMiniTexture != null) {
+								applyCenterCropMatrix(sharedMiniTexture, thumbW, thumbH);
+							}
+						}
+					});
+				}
 				FrameLayout overlay = expandOverlayRef[0];
 				if (overlay != null && overlay.getParent() instanceof ViewGroup) {
 					((ViewGroup) overlay.getParent()).removeView(overlay);
 				}
 				expandOverlayRef[0] = null;
 				expandBgRef[0] = null;
-				expandCoverRef[0] = null;
+				expandVideoCardRef[0] = null;
 				expandTitleBlockRef[0] = null;
 				glassRoot.setAlpha(1f);
 				glassRoot.setTranslationY(0f);
