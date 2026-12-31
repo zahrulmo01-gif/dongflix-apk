@@ -10656,7 +10656,7 @@ public class WatchActivity extends AppCompatActivity {
 
 		if (!isFullscreen) {
 			isFullscreen = true;
-			setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+			try { setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE); } catch (IllegalStateException ignored) {}
 
 			if (rootWatch != null) {
 				rootWatch.setPadding(0, 0, 0, 0);
@@ -11279,7 +11279,9 @@ public class WatchActivity extends AppCompatActivity {
 		final int[] swipeMode = new int[]{0}; // 0=none, 1=brightness(left), 2=volume(right)
 		final float[] startBrightness = new float[]{0.5f};
 		final int[] startVolume = new int[]{0};
-		final View watchDragRoot = findViewById(android.R.id.content);
+		final View rootWatchBg = findViewById(R.id.rootWatchLayout);
+		final View watchScrollContent = findViewById(R.id.vscroll16);
+		final View watchVideoBox = findViewById(R.id.frame_layout5);
 		final float[] dragStartRawX = new float[]{0f};
 		final float[] dragStartRawY = new float[]{0f};
 		final float[] dragLastRawY = new float[]{0f};
@@ -11289,6 +11291,25 @@ public class WatchActivity extends AppCompatActivity {
 		final boolean[] isClosingByDrag = new boolean[]{false};
 
 		View.OnTouchListener playerTouchListener = new View.OnTouchListener() {
+			private void applyCollapseProgress(float ty) {
+				float maxTravel = Math.max(240f * gDens, (rootWatchBg != null ? rootWatchBg.getHeight() : 700) * 0.65f);
+				float progress = Math.max(0f, Math.min(1f, ty / maxTravel));
+				if (rootWatchBg != null) {
+					int bgAlpha = Math.round(255f * (1f - progress * 0.92f));
+					rootWatchBg.setBackgroundColor(Color.argb(bgAlpha, 0x0B, 0x0C, 0x10));
+				}
+				if (watchScrollContent != null) {
+					watchScrollContent.setTranslationY(ty * 0.65f);
+					watchScrollContent.setAlpha(Math.max(0f, 1f - progress * 2.2f));
+				}
+				if (watchVideoBox != null) {
+					watchVideoBox.setTranslationY(ty);
+					float s = 1f - 0.14f * progress;
+					watchVideoBox.setScaleX(s);
+					watchVideoBox.setScaleY(s);
+				}
+			}
+
 			@Override
 			public boolean onTouch(View v, MotionEvent event) {
 				if (isClosingByDrag[0]) return true;
@@ -11304,8 +11325,7 @@ public class WatchActivity extends AppCompatActivity {
 					dragLastTime[0] = android.os.SystemClock.uptimeMillis();
 					dragVelY[0] = 0f;
 					isDraggingDownToClose[0] = false;
-					if (watchDragRoot != null) watchDragRoot.animate().cancel();
-				} else if (action == MotionEvent.ACTION_MOVE && !isFullscreen && !isScreenLocked && !isHolding2xSpeed && watchDragRoot != null) {
+				} else if (action == MotionEvent.ACTION_MOVE && !isFullscreen && !isScreenLocked && !isHolding2xSpeed && watchVideoBox != null) {
 					float rx = event.getRawX();
 					float ry = event.getRawY();
 					float dx = rx - dragStartRawX[0];
@@ -11322,12 +11342,7 @@ public class WatchActivity extends AppCompatActivity {
 						if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(true);
 					}
 					if (isDraggingDownToClose[0]) {
-						float ty = Math.max(0f, dy);
-						float progress = Math.min(1f, ty / (260f * gDens));
-						watchDragRoot.setTranslationY(ty);
-						watchDragRoot.setScaleX(1f - 0.08f * progress);
-						watchDragRoot.setScaleY(1f - 0.08f * progress);
-						watchDragRoot.setAlpha(1f - 0.18f * progress);
+						applyCollapseProgress(Math.max(0f, dy));
 						return true;
 					}
 				} else if (action == MotionEvent.ACTION_MOVE && isFullscreen && !isScreenLocked && !isHolding2xSpeed && layoutPlayer != null) {
@@ -11369,35 +11384,46 @@ public class WatchActivity extends AppCompatActivity {
 						return true;
 					}
 				} else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-					if (isDraggingDownToClose[0] && watchDragRoot != null) {
+					if (isDraggingDownToClose[0] && watchVideoBox != null) {
 						isDraggingDownToClose[0] = false;
-						float dy = event.getRawY() - dragStartRawY[0];
-						if (action == MotionEvent.ACTION_UP && (dy >= 120f * gDens || dragVelY[0] > 0.65f)) {
+						final float startTy = Math.max(0f, event.getRawY() - dragStartRawY[0]);
+						if (action == MotionEvent.ACTION_UP && (startTy >= 115f * gDens || dragVelY[0] > 0.60f)) {
 							isClosingByDrag[0] = true;
-							float endY = Math.max(300f * gDens, watchDragRoot.getHeight() * 0.55f);
-							watchDragRoot.animate()
-								.translationY(endY)
-								.scaleX(0.90f)
-								.scaleY(0.90f)
-								.alpha(0f)
-								.setDuration(170L)
-								.withEndAction(new Runnable() {
-									@Override
-									public void run() {
-										onBackPressed();
-										isClosingByDrag[0] = false;
+							float endTy = Math.max(320f * gDens, (rootWatchBg != null ? rootWatchBg.getHeight() : 700) * 0.72f);
+							android.animation.ValueAnimator anim = android.animation.ValueAnimator.ofFloat(startTy, endTy);
+							anim.setDuration(180L);
+							anim.setInterpolator(new android.view.animation.DecelerateInterpolator());
+							anim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+								@Override
+								public void onAnimationUpdate(android.animation.ValueAnimator animation) {
+									applyCollapseProgress((float) animation.getAnimatedValue());
+								}
+							});
+							anim.addListener(new android.animation.AnimatorListenerAdapter() {
+								@Override
+								public void onAnimationEnd(android.animation.Animator animation) {
+									onBackPressed();
+									overridePendingTransition(0, 0);
+									isClosingByDrag[0] = false;
+									if (watchVideoBox != null) {
+										watchVideoBox.postDelayed(new Runnable() {
+											@Override public void run() { applyCollapseProgress(0f); }
+										}, 300L);
 									}
-								})
-								.start();
+								}
+							});
+							anim.start();
 						} else {
-							watchDragRoot.animate()
-								.translationY(0f)
-								.scaleX(1f)
-								.scaleY(1f)
-								.alpha(1f)
-								.setInterpolator(new android.view.animation.DecelerateInterpolator())
-								.setDuration(220L)
-								.start();
+							android.animation.ValueAnimator anim = android.animation.ValueAnimator.ofFloat(startTy, 0f);
+							anim.setDuration(220L);
+							anim.setInterpolator(new android.view.animation.DecelerateInterpolator());
+							anim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+								@Override
+								public void onAnimationUpdate(android.animation.ValueAnimator animation) {
+									applyCollapseProgress((float) animation.getAnimatedValue());
+								}
+							});
+							anim.start();
 						}
 						return true;
 					}

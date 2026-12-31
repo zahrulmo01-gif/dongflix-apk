@@ -13,6 +13,12 @@
         <item name="android:navigationBarColor" tools:targetApi="lollipop">#0B0C10</item>
     </style>
 
+    <style name="Theme.Dongflix.WatchTranslucent" parent="Theme.Dongflix">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+    </style>
+
     <style name="DongflixTextViewStyle" parent="android:Widget.TextView">
         <item name="android:fontFamily">@font/plus_jakarta_sans</item>
         <item name="android:includeFontPadding">false</item>

@@ -667,6 +667,10 @@ public class DongflixPlayerManager {
 	}
 
 	private void resumeWithoutReload(Activity activity) {
+		resumeWithoutReload(activity, true);
+	}
+
+	private void resumeWithoutReload(Activity activity, boolean animate) {
 		if (activity == null) return;
 		isMiniPlayerActive = false;
 		isScrolledDownCompact = false;
@@ -699,7 +703,11 @@ public class DongflixPlayerManager {
 		intent.putExtra("skip_reload", true);
 		intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
 		activity.startActivity(intent);
-		activity.overridePendingTransition(R.anim.slide_up_enter, R.anim.no_anim);
+		if (animate) {
+			activity.overridePendingTransition(R.anim.slide_up_enter, R.anim.no_anim);
+		} else {
+			activity.overridePendingTransition(R.anim.no_anim, R.anim.no_anim);
+		}
 
 		removeMiniPlayerFromActivity(activity);
 		NotificationManager nm = (NotificationManager) activity.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -918,8 +926,7 @@ public class DongflixPlayerManager {
 		}
 
 		final float touchSlopPx = 10f * d;
-		final float openThresholdPx = 64f * d;
-		final float maxDragPx = 160f * d;
+		final float openThresholdPx = 90f * d;
 		final float[] downRawX = new float[]{0f};
 		final float[] downRawY = new float[]{0f};
 		final float[] lastRawY = new float[]{0f};
@@ -927,8 +934,131 @@ public class DongflixPlayerManager {
 		final float[] velY = new float[]{0f};
 		final boolean[] dragging = new boolean[]{false};
 		final boolean[] opening = new boolean[]{false};
+		final FrameLayout[] expandOverlayRef = new FrameLayout[]{null};
+		final GradientDrawable[] expandBgRef = new GradientDrawable[]{null};
+		final ImageView[] expandCoverRef = new ImageView[]{null};
+		final View[] expandTitleBlockRef = new View[]{null};
+		final int[] screenHRef = new int[]{0};
+		final int[] baseHRef = new int[]{0};
 
 		glassRoot.setOnTouchListener(new View.OnTouchListener() {
+			private void ensureExpandOverlay() {
+				if (expandOverlayRef[0] != null) return;
+				ViewGroup content = activity.findViewById(android.R.id.content);
+				if (content == null) return;
+				screenHRef[0] = Math.max(content.getHeight(), activity.getResources().getDisplayMetrics().heightPixels);
+				baseHRef[0] = Math.max((int) (68f * d), glassRoot.getHeight());
+
+				FrameLayout overlay = new FrameLayout(activity);
+				GradientDrawable bg = new GradientDrawable();
+				bg.setColor(Color.parseColor("#0B0C10"));
+				float r = 24f * d;
+				bg.setCornerRadii(new float[]{r, r, r, r, 0f, 0f, 0f, 0f});
+				overlay.setBackground(bg);
+				overlay.setClickable(true);
+				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+					overlay.setElevation(28f * d);
+				}
+
+				LinearLayout inner = new LinearLayout(activity);
+				inner.setOrientation(LinearLayout.VERTICAL);
+				inner.setGravity(Gravity.CENTER_HORIZONTAL);
+				inner.setPadding((int) (0 * d), (int) (10 * d), (int) (0 * d), (int) (16 * d));
+
+				View handle = new View(activity);
+				GradientDrawable hBg = new GradientDrawable();
+				hBg.setCornerRadius(999f);
+				hBg.setColor(Color.parseColor("#475569"));
+				handle.setBackground(hBg);
+				LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams((int) (40 * d), (int) (4 * d));
+				hLp.bottomMargin = (int) (12 * d);
+				inner.addView(handle, hLp);
+
+				ImageView preview = new ImageView(activity);
+				preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
+				preview.setBackgroundColor(Color.parseColor("#111319"));
+				LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, (int) (220 * d)
+				);
+				inner.addView(preview, pLp);
+				if (activeCoverUrl != null && !activeCoverUrl.isEmpty() && !activity.isFinishing() && !activity.isDestroyed()) {
+					try {
+						com.bumptech.glide.Glide.with(activity).load(activeCoverUrl).centerCrop().into(preview);
+					} catch (Throwable ignored) {}
+				}
+
+				LinearLayout meta = new LinearLayout(activity);
+				meta.setOrientation(LinearLayout.VERTICAL);
+				meta.setPadding((int) (16 * d), (int) (14 * d), (int) (16 * d), 0);
+				TextView tTitle = new TextView(activity);
+				tTitle.setText(activeTitle.isEmpty() ? "Dongflix" : activeTitle);
+				tTitle.setTextColor(Color.WHITE);
+				tTitle.setTextSize(17f);
+				tTitle.setMaxLines(2);
+				tTitle.setEllipsize(TextUtils.TruncateAt.END);
+				meta.addView(tTitle);
+				TextView tEp = new TextView(activity);
+				tEp.setText(activeEpisodeLabel.isEmpty() ? "" : "Episode " + activeEpisodeLabel);
+				tEp.setTextColor(Color.parseColor("#94A3B8"));
+				tEp.setTextSize(13f);
+				LinearLayout.LayoutParams eLp = new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+				);
+				eLp.topMargin = (int) (4 * d);
+				meta.addView(tEp, eLp);
+				inner.addView(meta, new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+				));
+
+				overlay.addView(inner, new FrameLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+				));
+
+				FrameLayout.LayoutParams oLp = new FrameLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, baseHRef[0], Gravity.BOTTOM
+				);
+				content.addView(overlay, oLp);
+				expandOverlayRef[0] = overlay;
+				expandBgRef[0] = bg;
+				expandCoverRef[0] = preview;
+				expandTitleBlockRef[0] = meta;
+			}
+
+			private void applyExpandHeight(int hPx) {
+				FrameLayout overlay = expandOverlayRef[0];
+				if (overlay == null) return;
+				int screenH = Math.max(baseHRef[0] + 1, screenHRef[0]);
+				int clamped = Math.max(baseHRef[0], Math.min(screenH, hPx));
+				ViewGroup.LayoutParams lp = overlay.getLayoutParams();
+				lp.height = clamped;
+				overlay.setLayoutParams(lp);
+				float progress = Math.max(0f, Math.min(1f, (clamped - baseHRef[0]) / (float) (screenH - baseHRef[0])));
+				float r = (1f - progress) * 24f * d;
+				if (expandBgRef[0] != null) {
+					expandBgRef[0].setCornerRadii(new float[]{r, r, r, r, 0f, 0f, 0f, 0f});
+				}
+				if (expandTitleBlockRef[0] != null) {
+					expandTitleBlockRef[0].setAlpha(Math.min(1f, progress * 1.6f));
+				}
+				if (expandCoverRef[0] != null) {
+					expandCoverRef[0].setAlpha(0.35f + 0.65f * progress);
+				}
+				glassRoot.setAlpha(Math.max(0f, 1f - progress * 2.5f));
+			}
+
+			private void removeExpandOverlay() {
+				FrameLayout overlay = expandOverlayRef[0];
+				if (overlay != null && overlay.getParent() instanceof ViewGroup) {
+					((ViewGroup) overlay.getParent()).removeView(overlay);
+				}
+				expandOverlayRef[0] = null;
+				expandBgRef[0] = null;
+				expandCoverRef[0] = null;
+				expandTitleBlockRef[0] = null;
+				glassRoot.setAlpha(1f);
+				glassRoot.setTranslationY(0f);
+			}
+
 			@Override
 			public boolean onTouch(View v, android.view.MotionEvent event) {
 				if (opening[0]) return true;
@@ -959,14 +1089,11 @@ public class DongflixPlayerManager {
 						if (glassRoot.getParent() != null) {
 							glassRoot.getParent().requestDisallowInterceptTouchEvent(true);
 						}
+						ensureExpandOverlay();
 					}
-					if (dragging[0]) {
-						float damped = dy >= 0f ? 0f : -Math.min(maxDragPx, -dy * 0.85f);
-						float progress = Math.min(1f, -damped / (90f * d));
-						glassRoot.setTranslationY(damped);
-						glassRoot.setScaleX(1f + 0.045f * progress);
-						glassRoot.setScaleY(1f + 0.045f * progress);
-						glassRoot.setAlpha(1f - 0.12f * progress);
+					if (dragging[0] && expandOverlayRef[0] != null) {
+						int targetH = baseHRef[0] + (int) Math.max(0f, -dy);
+						applyExpandHeight(targetH);
 						return true;
 					}
 					return true;
@@ -975,40 +1102,60 @@ public class DongflixPlayerManager {
 					float dy = event.getRawY() - downRawY[0];
 					if (dragging[0]) {
 						dragging[0] = false;
+						final FrameLayout overlay = expandOverlayRef[0];
+						if (overlay == null) {
+							glassRoot.setAlpha(1f);
+							return true;
+						}
+						final int startH = overlay.getLayoutParams().height;
 						if (action == android.view.MotionEvent.ACTION_UP && (dy <= -openThresholdPx || velY[0] < -0.55f)) {
 							opening[0] = true;
-							glassRoot.animate()
-								.translationY(-140f * d)
-								.scaleX(1.06f)
-								.scaleY(1.06f)
-								.alpha(0f)
-								.setDuration(120L)
-								.withEndAction(new Runnable() {
-									@Override
-									public void run() {
-										glassRoot.setTranslationY(0f);
-										glassRoot.setScaleX(1f);
-										glassRoot.setScaleY(1f);
-										glassRoot.setAlpha(1f);
-										opening[0] = false;
-										resumeWithoutReload(activity);
-									}
-								})
-								.start();
+							final int targetH = screenHRef[0];
+							android.animation.ValueAnimator anim = android.animation.ValueAnimator.ofInt(startH, targetH);
+							anim.setDuration(180L);
+							anim.setInterpolator(new android.view.animation.DecelerateInterpolator());
+							anim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+								@Override
+								public void onAnimationUpdate(android.animation.ValueAnimator animation) {
+									applyExpandHeight((int) animation.getAnimatedValue());
+								}
+							});
+							anim.addListener(new android.animation.AnimatorListenerAdapter() {
+								@Override
+								public void onAnimationEnd(android.animation.Animator animation) {
+									resumeWithoutReload(activity, false);
+									opening[0] = false;
+									lifecycleHandler.postDelayed(new Runnable() {
+										@Override
+										public void run() {
+											removeExpandOverlay();
+										}
+									}, 220L);
+								}
+							});
+							anim.start();
 						} else {
-							glassRoot.animate()
-								.translationY(0f)
-								.scaleX(1f)
-								.scaleY(1f)
-								.alpha(1f)
-								.setInterpolator(new android.view.animation.DecelerateInterpolator())
-								.setDuration(220L)
-								.start();
+							android.animation.ValueAnimator anim = android.animation.ValueAnimator.ofInt(startH, baseHRef[0]);
+							anim.setDuration(200L);
+							anim.setInterpolator(new android.view.animation.DecelerateInterpolator());
+							anim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+								@Override
+								public void onAnimationUpdate(android.animation.ValueAnimator animation) {
+									applyExpandHeight((int) animation.getAnimatedValue());
+								}
+							});
+							anim.addListener(new android.animation.AnimatorListenerAdapter() {
+								@Override
+								public void onAnimationEnd(android.animation.Animator animation) {
+									removeExpandOverlay();
+								}
+							});
+							anim.start();
 						}
 						return true;
 					}
 					if (action == android.view.MotionEvent.ACTION_UP && Math.abs(dx) < touchSlopPx * 1.2f && Math.abs(dy) < touchSlopPx * 1.2f) {
-						resumeWithoutReload(activity);
+						resumeWithoutReload(activity, true);
 						return true;
 					}
 				}
