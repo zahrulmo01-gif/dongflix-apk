@@ -11279,16 +11279,57 @@ public class WatchActivity extends AppCompatActivity {
 		final int[] swipeMode = new int[]{0}; // 0=none, 1=brightness(left), 2=volume(right)
 		final float[] startBrightness = new float[]{0.5f};
 		final int[] startVolume = new int[]{0};
+		final View watchDragRoot = findViewById(android.R.id.content);
+		final float[] dragStartRawX = new float[]{0f};
+		final float[] dragStartRawY = new float[]{0f};
+		final float[] dragLastRawY = new float[]{0f};
+		final long[] dragLastTime = new long[]{0L};
+		final float[] dragVelY = new float[]{0f};
+		final boolean[] isDraggingDownToClose = new boolean[]{false};
+		final boolean[] isClosingByDrag = new boolean[]{false};
 
 		View.OnTouchListener playerTouchListener = new View.OnTouchListener() {
 			@Override
 			public boolean onTouch(View v, MotionEvent event) {
+				if (isClosingByDrag[0]) return true;
 				int action = event.getActionMasked();
 				if (action == MotionEvent.ACTION_DOWN) {
 					resetControlsTimer();
 					swipeStartX[0] = event.getX();
 					swipeStartY[0] = event.getY();
 					swipeMode[0] = 0;
+					dragStartRawX[0] = event.getRawX();
+					dragStartRawY[0] = event.getRawY();
+					dragLastRawY[0] = dragStartRawY[0];
+					dragLastTime[0] = android.os.SystemClock.uptimeMillis();
+					dragVelY[0] = 0f;
+					isDraggingDownToClose[0] = false;
+					if (watchDragRoot != null) watchDragRoot.animate().cancel();
+				} else if (action == MotionEvent.ACTION_MOVE && !isFullscreen && !isScreenLocked && !isHolding2xSpeed && watchDragRoot != null) {
+					float rx = event.getRawX();
+					float ry = event.getRawY();
+					float dx = rx - dragStartRawX[0];
+					float dy = ry - dragStartRawY[0];
+					long now = android.os.SystemClock.uptimeMillis();
+					long dt = now - dragLastTime[0];
+					if (dt > 0L) {
+						dragVelY[0] = (ry - dragLastRawY[0]) / dt;
+						dragLastRawY[0] = ry;
+						dragLastTime[0] = now;
+					}
+					if (!isDraggingDownToClose[0] && dy > (14f * gDens) && dy > Math.abs(dx) * 1.25f) {
+						isDraggingDownToClose[0] = true;
+						if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(true);
+					}
+					if (isDraggingDownToClose[0]) {
+						float ty = Math.max(0f, dy);
+						float progress = Math.min(1f, ty / (260f * gDens));
+						watchDragRoot.setTranslationY(ty);
+						watchDragRoot.setScaleX(1f - 0.08f * progress);
+						watchDragRoot.setScaleY(1f - 0.08f * progress);
+						watchDragRoot.setAlpha(1f - 0.18f * progress);
+						return true;
+					}
 				} else if (action == MotionEvent.ACTION_MOVE && isFullscreen && !isScreenLocked && !isHolding2xSpeed && layoutPlayer != null) {
 					float dx = event.getX() - swipeStartX[0];
 					float dy = event.getY() - swipeStartY[0];
@@ -11328,6 +11369,38 @@ public class WatchActivity extends AppCompatActivity {
 						return true;
 					}
 				} else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+					if (isDraggingDownToClose[0] && watchDragRoot != null) {
+						isDraggingDownToClose[0] = false;
+						float dy = event.getRawY() - dragStartRawY[0];
+						if (action == MotionEvent.ACTION_UP && (dy >= 120f * gDens || dragVelY[0] > 0.65f)) {
+							isClosingByDrag[0] = true;
+							float endY = Math.max(300f * gDens, watchDragRoot.getHeight() * 0.55f);
+							watchDragRoot.animate()
+								.translationY(endY)
+								.scaleX(0.90f)
+								.scaleY(0.90f)
+								.alpha(0f)
+								.setDuration(170L)
+								.withEndAction(new Runnable() {
+									@Override
+									public void run() {
+										onBackPressed();
+										isClosingByDrag[0] = false;
+									}
+								})
+								.start();
+						} else {
+							watchDragRoot.animate()
+								.translationY(0f)
+								.scaleX(1f)
+								.scaleY(1f)
+								.alpha(1f)
+								.setInterpolator(new android.view.animation.DecelerateInterpolator())
+								.setDuration(220L)
+								.start();
+						}
+						return true;
+					}
 					if (isHolding2xSpeed) {
 						stopHold2xSpeed();
 						return true;

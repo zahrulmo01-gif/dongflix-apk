@@ -917,10 +917,102 @@ public class DongflixPlayerManager {
 			row.addView(btnClose);
 		}
 
-		glassRoot.setOnClickListener(new View.OnClickListener() {
+		final float touchSlopPx = 10f * d;
+		final float openThresholdPx = 64f * d;
+		final float maxDragPx = 160f * d;
+		final float[] downRawX = new float[]{0f};
+		final float[] downRawY = new float[]{0f};
+		final float[] lastRawY = new float[]{0f};
+		final long[] lastTime = new long[]{0L};
+		final float[] velY = new float[]{0f};
+		final boolean[] dragging = new boolean[]{false};
+		final boolean[] opening = new boolean[]{false};
+
+		glassRoot.setOnTouchListener(new View.OnTouchListener() {
 			@Override
-			public void onClick(View v) {
-				resumeWithoutReload(activity);
+			public boolean onTouch(View v, android.view.MotionEvent event) {
+				if (opening[0]) return true;
+				int action = event.getActionMasked();
+				if (action == android.view.MotionEvent.ACTION_DOWN) {
+					downRawX[0] = event.getRawX();
+					downRawY[0] = event.getRawY();
+					lastRawY[0] = downRawY[0];
+					lastTime[0] = android.os.SystemClock.uptimeMillis();
+					velY[0] = 0f;
+					dragging[0] = false;
+					glassRoot.animate().cancel();
+					return true;
+				} else if (action == android.view.MotionEvent.ACTION_MOVE) {
+					float rx = event.getRawX();
+					float ry = event.getRawY();
+					float dx = rx - downRawX[0];
+					float dy = ry - downRawY[0];
+					long now = android.os.SystemClock.uptimeMillis();
+					long dt = now - lastTime[0];
+					if (dt > 0L) {
+						velY[0] = (ry - lastRawY[0]) / dt;
+						lastRawY[0] = ry;
+						lastTime[0] = now;
+					}
+					if (!dragging[0] && dy < -touchSlopPx && Math.abs(dy) > Math.abs(dx)) {
+						dragging[0] = true;
+						if (glassRoot.getParent() != null) {
+							glassRoot.getParent().requestDisallowInterceptTouchEvent(true);
+						}
+					}
+					if (dragging[0]) {
+						float damped = dy >= 0f ? 0f : -Math.min(maxDragPx, -dy * 0.85f);
+						float progress = Math.min(1f, -damped / (90f * d));
+						glassRoot.setTranslationY(damped);
+						glassRoot.setScaleX(1f + 0.045f * progress);
+						glassRoot.setScaleY(1f + 0.045f * progress);
+						glassRoot.setAlpha(1f - 0.12f * progress);
+						return true;
+					}
+					return true;
+				} else if (action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_CANCEL) {
+					float dx = event.getRawX() - downRawX[0];
+					float dy = event.getRawY() - downRawY[0];
+					if (dragging[0]) {
+						dragging[0] = false;
+						if (action == android.view.MotionEvent.ACTION_UP && (dy <= -openThresholdPx || velY[0] < -0.55f)) {
+							opening[0] = true;
+							glassRoot.animate()
+								.translationY(-140f * d)
+								.scaleX(1.06f)
+								.scaleY(1.06f)
+								.alpha(0f)
+								.setDuration(120L)
+								.withEndAction(new Runnable() {
+									@Override
+									public void run() {
+										glassRoot.setTranslationY(0f);
+										glassRoot.setScaleX(1f);
+										glassRoot.setScaleY(1f);
+										glassRoot.setAlpha(1f);
+										opening[0] = false;
+										resumeWithoutReload(activity);
+									}
+								})
+								.start();
+						} else {
+							glassRoot.animate()
+								.translationY(0f)
+								.scaleX(1f)
+								.scaleY(1f)
+								.alpha(1f)
+								.setInterpolator(new android.view.animation.DecelerateInterpolator())
+								.setDuration(220L)
+								.start();
+						}
+						return true;
+					}
+					if (action == android.view.MotionEvent.ACTION_UP && Math.abs(dx) < touchSlopPx * 1.2f && Math.abs(dy) < touchSlopPx * 1.2f) {
+						resumeWithoutReload(activity);
+						return true;
+					}
+				}
+				return true;
 			}
 		});
 
