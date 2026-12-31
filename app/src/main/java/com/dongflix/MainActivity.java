@@ -4745,8 +4745,14 @@ public class MainActivity extends AppCompatActivity {
 		tvAccountName.setTextColor(Color.WHITE);
 		tvAccountName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18.5f);
 		tvAccountName.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
-		tvAccountName.setMaxLines(1);
-		tvAccountName.setEllipsize(TextUtils.TruncateAt.END);
+		tvAccountName.setSingleLine(true);
+		tvAccountName.setEllipsize(TextUtils.TruncateAt.MARQUEE);
+		tvAccountName.setMarqueeRepeatLimit(-1);
+		tvAccountName.setSelected(true);
+		tvAccountName.setHorizontalFadingEdgeEnabled(true);
+		tvAccountName.setFadingEdgeLength((int) (20 * d));
+		int accMaxW = Math.max((int) (120 * d), getResources().getDisplayMetrics().widthPixels - (int) (210 * d));
+		tvAccountName.setMaxWidth(accMaxW);
 		accountNameRow.addView(tvAccountName);
 
 		ivAccountCrown = new ShimmerIconView(this);
