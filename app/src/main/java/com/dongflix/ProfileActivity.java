@@ -411,9 +411,7 @@ public class ProfileActivity extends AppCompatActivity {
 		tvName.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
 		tvName.setSingleLine(true);
 		tvName.setIncludeFontPadding(false);
-		tvName.setEllipsize(TextUtils.TruncateAt.MARQUEE);
-		tvName.setMarqueeRepeatLimit(-1);
-		tvName.setSelected(true);
+		tvName.enableAlwaysMarquee();
 		tvName.setHorizontalFadingEdgeEnabled(true);
 		tvName.setFadingEdgeLength((int) (28 * d));
 		int initMaxW = Math.max((int) (120 * d), getResources().getDisplayMetrics().widthPixels - (int) (190 * d));
@@ -460,7 +458,7 @@ public class ProfileActivity extends AppCompatActivity {
 				int rowW = right - left;
 				int badgeW = userBadgeView != null ? userBadgeView.getMeasuredWidth() : 0;
 				int avail = rowW - badgeW - (int) (10 * d);
-				if (avail > (int) (60 * d) && tvName != null) {
+				if (avail > (int) (60 * d) && tvName != null && tvName.getMaxWidth() != avail) {
 					tvName.setMaxWidth(avail);
 				}
 			}

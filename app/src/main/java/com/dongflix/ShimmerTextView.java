@@ -62,6 +62,42 @@ public class ShimmerTextView extends AppCompatTextView {
 		}
 	}
 
+	private boolean marqueeAlwaysActive = false;
+
+	public void enableAlwaysMarquee() {
+		marqueeAlwaysActive = true;
+		setSingleLine(true);
+		setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
+		setMarqueeRepeatLimit(-1);
+		setSelected(true);
+		restartMarquee();
+	}
+
+	private void restartMarquee() {
+		if (!marqueeAlwaysActive) return;
+		post(new Runnable() {
+			@Override
+			public void run() {
+				if (!marqueeAlwaysActive || !isAttachedToWindow()) return;
+				setSelected(false);
+				setSelected(true);
+			}
+		});
+	}
+
+	@Override
+	protected void onTextChanged(CharSequence text, int start, int lengthBefore, int lengthAfter) {
+		super.onTextChanged(text, start, lengthBefore, lengthAfter);
+		if (marqueeAlwaysActive) {
+			restartMarquee();
+		}
+	}
+
+	@Override
+	public boolean isFocused() {
+		return marqueeAlwaysActive || super.isFocused();
+	}
+
 	public void setShimmerEnabled(boolean enabled) {
 		this.shimmerEnabled = enabled;
 		updateShimmerState();
