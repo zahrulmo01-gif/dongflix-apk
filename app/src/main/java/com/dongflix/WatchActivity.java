@@ -828,14 +828,14 @@ public class WatchActivity extends AppCompatActivity {
 			textDislikeCount.setTextColor(disliked ? Color.parseColor("#F87171") : Color.parseColor("#E5E7EB"));
 		}
 		if (iconActionLike != null) {
-			iconActionLike.setImageResource(R.drawable.ic_watch_like);
+			iconActionLike.setImageResource(liked ? R.drawable.ic_watch_like_filled : R.drawable.ic_watch_like);
 			iconActionLike.setColorFilter(
 				liked ? Color.parseColor("#38BDF8") : Color.parseColor("#E5E7EB"),
 				PorterDuff.Mode.SRC_IN
 			);
 		}
 		if (iconActionDislike != null) {
-			iconActionDislike.setImageResource(R.drawable.ic_watch_unlike);
+			iconActionDislike.setImageResource(disliked ? R.drawable.ic_watch_unlike_filled : R.drawable.ic_watch_unlike);
 			iconActionDislike.setColorFilter(
 				disliked ? Color.parseColor("#F87171") : Color.parseColor("#E5E7EB"),
 				PorterDuff.Mode.SRC_IN

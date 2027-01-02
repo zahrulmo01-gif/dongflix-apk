@@ -31,12 +31,12 @@ import java.nio.FloatBuffer;
 
 /**
  * Hardware-accelerated video compressor using MediaCodec + MediaMuxer + EGL/GLES20.
- * Keeps original quality if <= 8 MB, and gently compresses larger videos to fit <= 8 MB clearly.
+ * Keeps original quality if <= 10 MB, and gently compresses larger videos to fit <= 10 MB clearly.
  */
 public class VideoCompressor {
 
 	public static long getMaxBytesForDuration(long durationMs) {
-		return 8L * 1024L * 1024L;
+		return 10L * 1024L * 1024L;
 	}
 
 	public static long getDurationMs(Context ctx, Uri uri) {
@@ -108,7 +108,7 @@ public class VideoCompressor {
 				return readFileBytes(outFile1);
 			}
 			if (rawLen > maxBytes) {
-				throw new IllegalStateException("Ukuran video terlalu besar setelah kompresi (maks 8 MB)");
+				throw new IllegalStateException("Ukuran video terlalu besar setelah kompresi (maks 10 MB)");
 			}
 			return readFileBytes(inFile);
 		} catch (IllegalStateException ise) {
