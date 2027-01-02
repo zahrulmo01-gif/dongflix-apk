@@ -2560,14 +2560,52 @@ public class MainActivity extends AppCompatActivity {
 		cell.setGravity(Gravity.CENTER_HORIZONTAL);
 		cell.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 		cell.setPadding((int) (2 * d), 0, (int) (2 * d), (int) (4 * d));
+		cell.setClipChildren(false);
+		cell.setClipToPadding(false);
+
+		int topGlowColor = Color.parseColor("#F59E0B");
+		if (rank == 1 && (entry.isAdmin || entry.isDonatur) && entry.nameColor != null && !entry.nameColor.trim().isEmpty()) {
+			String nc = entry.nameColor.trim();
+			if ("AUTO".equalsIgnoreCase(nc)) {
+				topGlowColor = Color.parseColor("#38BDF8");
+			} else {
+				try {
+					topGlowColor = Color.parseColor(nc);
+				} catch (Exception ignored) {}
+			}
+		}
+		final int resolvedGlow = topGlowColor;
 
 		int avDp = rank == 1 ? 42 : 34;
 		AvatarDecorationView av = new AvatarDecorationView(this, avDp, false);
 		av.bind(entry.photoUrl, entry.name, entry.frameUrl);
 
 		FrameLayout avWrap = new FrameLayout(this);
+		avWrap.setClipChildren(false);
+		avWrap.setClipToPadding(false);
 		avWrap.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-		avWrap.addView(av);
+		if (rank == 1) {
+			View glowView = new View(this);
+			int glowSz = (int) ((avDp + 44) * d);
+			FrameLayout.LayoutParams gLp = new FrameLayout.LayoutParams(glowSz, glowSz, Gravity.CENTER);
+			glowView.setLayoutParams(gLp);
+			int rgb = resolvedGlow & 0x00FFFFFF;
+			GradientDrawable radial = new GradientDrawable();
+			radial.setShape(GradientDrawable.OVAL);
+			radial.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+			radial.setGradientRadius(glowSz * 0.5f);
+			radial.setColors(new int[]{
+				(0xAA << 24) | rgb,
+				(0x44 << 24) | rgb,
+				(0x00 << 24) | rgb
+			});
+			glowView.setBackground(radial);
+			avWrap.addView(glowView);
+		}
+		FrameLayout.LayoutParams avLp = new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER
+		);
+		avWrap.addView(av, avLp);
 
 		TextView tvRank = new TextView(this);
 		tvRank.setText(String.valueOf(rank));
@@ -2580,7 +2618,7 @@ public class MainActivity extends AppCompatActivity {
 		GradientDrawable rBg = new GradientDrawable();
 		rBg.setShape(GradientDrawable.OVAL);
 		if (rank == 1) {
-			rBg.setColor(Color.parseColor("#F59E0B"));
+			rBg.setColor(resolvedGlow);
 			tvRank.setTextColor(Color.parseColor("#0B0C10"));
 		} else if (rank == 2) {
 			rBg.setColor(Color.parseColor("#CBD5E1"));
@@ -2607,7 +2645,7 @@ public class MainActivity extends AppCompatActivity {
 
 		TextView tvScore = new TextView(this);
 		tvScore.setText(formatCompactHeroScore(entry, slideIdx));
-		tvScore.setTextColor(rank == 1 ? Color.parseColor("#FBBF24") : Color.parseColor("#CBD5E1"));
+		tvScore.setTextColor(rank == 1 ? resolvedGlow : Color.parseColor("#CBD5E1"));
 		tvScore.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f);
 		tvScore.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
 		tvScore.setIncludeFontPadding(true);
@@ -2617,7 +2655,7 @@ public class MainActivity extends AppCompatActivity {
 		sLp.topMargin = (int) (2 * d);
 		tvScore.setLayoutParams(sLp);
 		GradientDrawable sBg = new GradientDrawable();
-		sBg.setColor(rank == 1 ? Color.parseColor("#2EF59E0B") : Color.parseColor("#1E2430"));
+		sBg.setColor(rank == 1 ? ((0x2E << 24) | (resolvedGlow & 0x00FFFFFF)) : Color.parseColor("#1E2430"));
 		sBg.setCornerRadius(999f);
 		tvScore.setBackground(sBg);
 		cell.addView(tvScore);

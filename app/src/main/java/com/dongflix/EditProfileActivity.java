@@ -226,10 +226,10 @@ public class EditProfileActivity extends AppCompatActivity {
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		));
 
-		final int avatarSizeDp = 88;
+		final int avatarSizeDp = 104;
 		final int avatarHalfPx = (int) ((avatarSizeDp * 0.5f) * d);
 		int bannerHeightPx = Math.round(screenW * (9f / 16f));
-		bannerHeightPx = Math.max(statusH + (int) (135 * d), Math.min(bannerHeightPx, (int) (250 * d)));
+		bannerHeightPx = Math.max(statusH + (int) (130 * d), Math.min(bannerHeightPx, (int) (230 * d)));
 
 		FrameLayout bannerHolder = new FrameLayout(this);
 		bannerHolder.setLayoutParams(new FrameLayout.LayoutParams(
@@ -242,28 +242,13 @@ public class EditProfileActivity extends AppCompatActivity {
 		));
 		bannerHolder.addView(bannerPreviewView);
 
-		View bottomFade = new View(this);
-		bottomFade.setLayoutParams(new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, (int) (110 * d), Gravity.BOTTOM
-		));
-		GradientDrawable fadeGrad = new GradientDrawable(
-			GradientDrawable.Orientation.TOP_BOTTOM,
-			new int[]{
-				Color.parseColor("#000B0C10"),
-				Color.parseColor("#660B0C10"),
-				Color.parseColor("#FF0B0C10")
-			}
-		);
-		bottomFade.setBackground(fadeGrad);
-		bannerHolder.addView(bottomFade);
-
 		bannerUploadSpinner = new ProgressBar(this);
 		int bSpSz = (int) (32 * d);
 		bannerUploadSpinner.setLayoutParams(new FrameLayout.LayoutParams(bSpSz, bSpSz, Gravity.CENTER));
 		bannerUploadSpinner.setVisibility(View.GONE);
 		bannerHolder.addView(bannerUploadSpinner);
 
-		View.OnClickListener pickBannerClick = new View.OnClickListener() {
+		final View.OnClickListener pickBannerClick = new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
 				if (isUploadingBanner) return;
@@ -273,7 +258,21 @@ public class EditProfileActivity extends AppCompatActivity {
 		bannerHolder.setOnClickListener(pickBannerClick);
 		scrollBody.addView(bannerHolder);
 
-		int topContentPad = Math.max(statusH + (int) (54 * d), bannerHeightPx - avatarHalfPx);
+		// Rounded dark sheet overlapping the bottom edge of the banner
+		int sheetTopPx = Math.max(statusH + (int) (96 * d), bannerHeightPx - (int) (26 * d));
+		View roundedSheetBg = new View(this);
+		GradientDrawable sheetBg = new GradientDrawable();
+		sheetBg.setColor(Color.parseColor("#0B0C10"));
+		float sheetR = 24f * d;
+		sheetBg.setCornerRadii(new float[]{sheetR, sheetR, sheetR, sheetR, 0f, 0f, 0f, 0f});
+		roundedSheetBg.setBackground(sheetBg);
+		FrameLayout.LayoutParams sheetLp = new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, (int) (1600 * d), Gravity.TOP
+		);
+		sheetLp.topMargin = sheetTopPx;
+		scrollBody.addView(roundedSheetBg, sheetLp);
+
+		int topContentPad = Math.max(statusH + (int) (50 * d), sheetTopPx - avatarHalfPx);
 		LinearLayout content = new LinearLayout(this);
 		content.setOrientation(LinearLayout.VERTICAL);
 		content.setPadding(
@@ -288,28 +287,36 @@ public class EditProfileActivity extends AppCompatActivity {
 
 		LinearLayout avatarSection = new LinearLayout(this);
 		avatarSection.setOrientation(LinearLayout.VERTICAL);
+		avatarSection.setGravity(Gravity.CENTER_HORIZONTAL);
 		LinearLayout.LayoutParams avSecLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
-		avSecLp.bottomMargin = (int) (22 * d);
+		avSecLp.bottomMargin = (int) (20 * d);
 		avatarSection.setLayoutParams(avSecLp);
-
-		LinearLayout identityRow = new LinearLayout(this);
-		identityRow.setOrientation(LinearLayout.HORIZONTAL);
-		identityRow.setGravity(Gravity.CENTER_VERTICAL);
-		identityRow.setLayoutParams(new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-		));
 
 		FrameLayout avatarHolder = new FrameLayout(this);
 		LinearLayout.LayoutParams ahLp = new LinearLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
 		);
-		ahLp.rightMargin = (int) (14 * d);
+		ahLp.gravity = Gravity.CENTER_HORIZONTAL;
 		avatarHolder.setLayoutParams(ahLp);
 
 		avatarDecorPreview = new AvatarDecorationView(this, avatarSizeDp, false);
 		avatarHolder.addView(avatarDecorPreview);
+
+		View avatarDim = new View(this);
+		GradientDrawable dimBg = new GradientDrawable();
+		dimBg.setShape(GradientDrawable.OVAL);
+		dimBg.setColor(Color.parseColor("#33000000"));
+		avatarDim.setBackground(dimBg);
+		int avPx = (int) (avatarSizeDp * d);
+		avatarHolder.addView(avatarDim, new FrameLayout.LayoutParams(avPx, avPx, Gravity.CENTER));
+
+		ImageView ivCamera = new ImageView(this);
+		int camSz = (int) (36 * d);
+		ivCamera.setImageResource(R.drawable.ic_camera_overlay);
+		ivCamera.setLayoutParams(new FrameLayout.LayoutParams(camSz, camSz, Gravity.CENTER));
+		avatarHolder.addView(ivCamera);
 
 		avatarUploadSpinner = new ProgressBar(this);
 		int spSz = (int) (34 * d);
@@ -325,58 +332,41 @@ public class EditProfileActivity extends AppCompatActivity {
 			}
 		};
 		avatarHolder.setOnClickListener(pickPhotoClick);
-		identityRow.addView(avatarHolder);
+		avatarSection.addView(avatarHolder);
 
-		LinearLayout rightCol = new LinearLayout(this);
-		rightCol.setOrientation(LinearLayout.VERTICAL);
-		rightCol.setGravity(Gravity.CENTER_VERTICAL);
-		rightCol.setLayoutParams(new LinearLayout.LayoutParams(
-			0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-		));
+		tvChangePhotoLabel = new TextView(this);
+		tvChangePhotoLabel.setText("Ubah foto");
+		tvChangePhotoLabel.setTextColor(Color.parseColor("#38BDF8"));
+		tvChangePhotoLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+		tvChangePhotoLabel.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+		tvChangePhotoLabel.setPadding((int) (14 * d), (int) (10 * d), (int) (14 * d), (int) (4 * d));
+		tvChangePhotoLabel.setOnClickListener(pickPhotoClick);
+		LinearLayout.LayoutParams cpLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		cpLp.gravity = Gravity.CENTER_HORIZONTAL;
+		cpLp.topMargin = (int) (2 * d);
+		avatarSection.addView(tvChangePhotoLabel, cpLp);
 
+		// Keep hidden preview refs populated for existing custom color/font bindings
 		tvProfileDisplayName = new ShimmerTextView(this);
-		tvProfileDisplayName.setDefaultTextColor(Color.WHITE);
-		tvProfileDisplayName.setTextColor(Color.WHITE);
-		tvProfileDisplayName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
-		tvProfileDisplayName.setMaxLines(1);
-		tvProfileDisplayName.setEllipsize(TextUtils.TruncateAt.END);
-		tvProfileDisplayName.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
-		rightCol.addView(tvProfileDisplayName);
-
+		tvProfileDisplayName.setVisibility(View.GONE);
 		tvProfileHandle = new TextView(this);
-		tvProfileHandle.setTextColor(Color.parseColor("#94A3B8"));
-		tvProfileHandle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-		tvProfileHandle.setMaxLines(1);
-		tvProfileHandle.setEllipsize(TextUtils.TruncateAt.END);
-		LinearLayout.LayoutParams hdLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-		);
-		hdLp.topMargin = (int) (2 * d);
-		tvProfileHandle.setLayoutParams(hdLp);
-		styleText(tvProfileHandle);
-		rightCol.addView(tvProfileHandle);
+		tvProfileHandle.setVisibility(View.GONE);
 
-		LinearLayout actionLinksRow = new LinearLayout(this);
-		actionLinksRow.setOrientation(LinearLayout.HORIZONTAL);
-		actionLinksRow.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-		LinearLayout.LayoutParams alLp = new LinearLayout.LayoutParams(
-			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-		);
-		alLp.topMargin = (int) (10 * d);
-		actionLinksRow.setLayoutParams(alLp);
+		// Floating top-right "Ubah latar belakang" pill (added to topBar below)
+		tvChangeBannerLabel = new TextView(this);
+		tvChangeBannerLabel.setText("Ubah latar belakang");
+		tvChangeBannerLabel.setTextColor(Color.WHITE);
+		tvChangeBannerLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		tvChangeBannerLabel.setTypeface(FontHelper.getMedium(this), Typeface.NORMAL);
+		tvChangeBannerLabel.setPadding((int) (14 * d), (int) (8 * d), (int) (14 * d), (int) (8 * d));
+		GradientDrawable cbBg = new GradientDrawable();
+		cbBg.setColor(Color.parseColor("#99181A20"));
+		cbBg.setCornerRadius(999f);
+		tvChangeBannerLabel.setBackground(cbBg);
+		tvChangeBannerLabel.setOnClickListener(pickBannerClick);
 
-		tvChangePhotoLabel = buildActionPill("Ubah Foto", d, pickPhotoClick);
-		tvChangeBannerLabel = buildActionPill("Ubah Banner", d, pickBannerClick);
-		LinearLayout.LayoutParams blp = (LinearLayout.LayoutParams) tvChangeBannerLabel.getLayoutParams();
-		blp.leftMargin = (int) (8 * d);
-		tvChangeBannerLabel.setLayoutParams(blp);
-
-		actionLinksRow.addView(tvChangePhotoLabel);
-		actionLinksRow.addView(tvChangeBannerLabel);
-		rightCol.addView(actionLinksRow);
-
-		identityRow.addView(rightCol);
-		avatarSection.addView(identityRow);
 		content.addView(avatarSection);
 
 		// Section 1: Identitas
@@ -406,7 +396,7 @@ public class EditProfileActivity extends AppCompatActivity {
 
 		tvUsernameValue = new TextView(this);
 		identityCard.addView(buildProfileFieldRow(
-			"Username",
+			"Nama pengguna",
 			tvUsernameValue,
 			true,
 			false,
@@ -672,8 +662,7 @@ public class EditProfileActivity extends AppCompatActivity {
 		btnBack.setLayoutParams(new FrameLayout.LayoutParams(backSize, backSize, Gravity.START | Gravity.CENTER_VERTICAL));
 		GradientDrawable backBg = new GradientDrawable();
 		backBg.setShape(GradientDrawable.OVAL);
-		backBg.setColor(Color.parseColor("#8812141A"));
-		backBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#33FFFFFF"));
+		backBg.setColor(Color.parseColor("#99181A20"));
 		btnBack.setBackground(backBg);
 
 		ImageView ivBack = new ImageView(this);
@@ -689,18 +678,10 @@ public class EditProfileActivity extends AppCompatActivity {
 			}
 		});
 
-		TextView tvHeaderTitle = new TextView(this);
-		tvHeaderTitle.setText("Edit profil");
-		tvHeaderTitle.setTextColor(Color.WHITE);
-		tvHeaderTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
-		tvHeaderTitle.setShadowLayer(8f, 0f, 2f, Color.parseColor("#CC000000"));
-		tvHeaderTitle.setLayoutParams(new FrameLayout.LayoutParams(
-			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER
-		));
-		styleText(tvHeaderTitle);
-
 		topBar.addView(btnBack);
-		topBar.addView(tvHeaderTitle);
+		topBar.addView(tvChangeBannerLabel, new FrameLayout.LayoutParams(
+			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END | Gravity.CENTER_VERTICAL
+		));
 		root.addView(topBar);
 
 		setContentView(root);
