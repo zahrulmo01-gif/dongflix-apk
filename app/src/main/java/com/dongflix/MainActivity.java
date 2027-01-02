@@ -7543,6 +7543,7 @@ public class MainActivity extends AppCompatActivity {
 		}
 		if (isOfflineMode) return;
 		stopMainShimmer();
+		NetworkClient.init(this);
 		dongflix_req.startRequestNetwork("GET", CATALOG_URL, "", _dongflix_req_request_listener);
 	}
 

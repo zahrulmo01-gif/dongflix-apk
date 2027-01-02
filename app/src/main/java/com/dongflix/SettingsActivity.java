@@ -100,6 +100,7 @@ public class SettingsActivity extends AppCompatActivity {
 	private TextView tvAppIconValue;
 	private TextView tvQualityValue;
 	private TextView tvCacheSizeValue;
+	private TextView tvProxyValue;
 	private LinearLayout settingsBody;
 
 	@Override
@@ -564,6 +565,22 @@ public class SettingsActivity extends AppCompatActivity {
 				public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
 					getPrefs().edit().putBoolean("data_saver_enabled", isChecked).apply();
 					DongflixToast.show(SettingsActivity.this, isChecked ? "Penghemat data diaktifkan" : "Penghemat data dinonaktifkan");
+				}
+			}
+		));
+		cacheCard.addView(buildRowDivider(d));
+
+		tvProxyValue = new TextView(this);
+		tvProxyValue.setText(NetworkClient.getModeLabel(this));
+		cacheCard.addView(buildValueRowItem(
+			icDataSaver,
+			"Proxy & DNS",
+			"Pilih proxy atau DNS terenkripsi jika jaringan memblokir API",
+			tvProxyValue,
+			d,
+			new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					openProxySelectorDialog();
 				}
 			}
 		));
@@ -1984,5 +2001,249 @@ public class SettingsActivity extends AppCompatActivity {
 		if (tvQualityValue != null) {
 			tvQualityValue.setText(getSavedDefaultQuality());
 		}
+		if (tvProxyValue != null) {
+			tvProxyValue.setText(NetworkClient.getModeLabel(this));
+		}
+	}
+
+	private void openProxySelectorDialog() {
+		final float d = getResources().getDisplayMetrics().density;
+		final android.content.SharedPreferences prefs = getPrefs();
+		final String currentMode = prefs.getString(NetworkClient.KEY_PROXY_MODE, NetworkClient.MODE_DIRECT);
+		final String[] modes = new String[]{
+			NetworkClient.MODE_DIRECT,
+			NetworkClient.MODE_CLOUDFLARE,
+			NetworkClient.MODE_GOOGLE,
+			NetworkClient.MODE_QUAD9,
+			NetworkClient.MODE_CUSTOM
+		};
+		final String[] labels = new String[]{
+			"Nonaktif (Langsung)",
+			"Cloudflare DoH (1.1.1.1)",
+			"Google DoH (8.8.8.8)",
+			"Quad9 DoH (9.9.9.9)",
+			"Proxy Kustom (HTTP / SOCKS)"
+		};
+		final String[] subs = new String[]{
+			"Gunakan koneksi bawaan jaringan",
+			"DNS terenkripsi Cloudflare via IP langsung",
+			"DNS terenkripsi Google via IP langsung",
+			"DNS terenkripsi Quad9 via IP langsung",
+			"Atur host & port proxy manual"
+		};
+
+		final Dialog dlg = new Dialog(this);
+		dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+		LinearLayout root = new LinearLayout(this);
+		root.setOrientation(LinearLayout.VERTICAL);
+		root.setPadding((int) (18 * d), (int) (18 * d), (int) (18 * d), (int) (14 * d));
+		GradientDrawable rBg = new GradientDrawable();
+		rBg.setColor(Color.parseColor("#12151C"));
+		rBg.setCornerRadius(20 * d);
+		rBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#1F2937"));
+		root.setBackground(rBg);
+
+		TextView tvTitle = new TextView(this);
+		tvTitle.setText("Proxy & DNS");
+		tvTitle.setTextColor(Color.WHITE);
+		tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f);
+		tvTitle.setTypeface(FontHelper.getSemiBold(this), Typeface.NORMAL);
+		root.addView(tvTitle);
+
+		TextView tvHint = new TextView(this);
+		tvHint.setText("Pilih jalur alternatif jika katalog atau API gagal dimuat.");
+		tvHint.setTextColor(Color.parseColor("#94A3B8"));
+		tvHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		hLp.topMargin = (int) (4 * d);
+		hLp.bottomMargin = (int) (12 * d);
+		root.addView(tvHint, hLp);
+
+		final LinearLayout customBox = new LinearLayout(this);
+		customBox.setOrientation(LinearLayout.VERTICAL);
+		customBox.setVisibility(NetworkClient.MODE_CUSTOM.equals(currentMode) ? View.VISIBLE : View.GONE);
+		customBox.setPadding((int) (12 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
+		GradientDrawable cbBg = new GradientDrawable();
+		cbBg.setColor(Color.parseColor("#0B0C10"));
+		cbBg.setCornerRadius(12 * d);
+		cbBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#263042"));
+		customBox.setBackground(cbBg);
+
+		final String[] customTypeRef = new String[]{prefs.getString(NetworkClient.KEY_PROXY_TYPE, "HTTP")};
+		LinearLayout typeRow = new LinearLayout(this);
+		typeRow.setOrientation(LinearLayout.HORIZONTAL);
+		final TextView btnHttp = new TextView(this);
+		final TextView btnSocks = new TextView(this);
+		btnHttp.setText("HTTP");
+		btnSocks.setText("SOCKS");
+		btnHttp.setGravity(Gravity.CENTER);
+		btnSocks.setGravity(Gravity.CENTER);
+		btnHttp.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		btnSocks.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+		btnHttp.setPadding(0, (int) (7 * d), 0, (int) (7 * d));
+		btnSocks.setPadding(0, (int) (7 * d), 0, (int) (7 * d));
+		LinearLayout.LayoutParams tLp1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+		tLp1.rightMargin = (int) (6 * d);
+		LinearLayout.LayoutParams tLp2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+		typeRow.addView(btnHttp, tLp1);
+		typeRow.addView(btnSocks, tLp2);
+		customBox.addView(typeRow);
+
+		final Runnable refreshTypeButtons = new Runnable() {
+			@Override public void run() {
+				boolean isSocks = "SOCKS".equalsIgnoreCase(customTypeRef[0]);
+				GradientDrawable onBg = new GradientDrawable();
+				onBg.setCornerRadius(999f);
+				onBg.setColor(Color.parseColor("#3B82F6"));
+				GradientDrawable offBg = new GradientDrawable();
+				offBg.setCornerRadius(999f);
+				offBg.setColor(Color.parseColor("#181C26"));
+				btnHttp.setBackground(isSocks ? offBg : onBg);
+				btnSocks.setBackground(isSocks ? onBg : offBg);
+				btnHttp.setTextColor(isSocks ? Color.parseColor("#94A3B8") : Color.WHITE);
+				btnSocks.setTextColor(isSocks ? Color.WHITE : Color.parseColor("#94A3B8"));
+			}
+		};
+		refreshTypeButtons.run();
+		btnHttp.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { customTypeRef[0] = "HTTP"; refreshTypeButtons.run(); }
+		});
+		btnSocks.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { customTypeRef[0] = "SOCKS"; refreshTypeButtons.run(); }
+		});
+
+		final android.widget.EditText etHost = new android.widget.EditText(this);
+		etHost.setHint("Host / IP (contoh: 127.0.0.1)");
+		etHost.setHintTextColor(Color.parseColor("#64748B"));
+		etHost.setTextColor(Color.WHITE);
+		etHost.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		etHost.setSingleLine(true);
+		etHost.setText(prefs.getString(NetworkClient.KEY_PROXY_HOST, ""));
+		LinearLayout.LayoutParams ehLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		ehLp.topMargin = (int) (8 * d);
+		customBox.addView(etHost, ehLp);
+
+		final android.widget.EditText etPort = new android.widget.EditText(this);
+		etPort.setHint("Port (contoh: 8080)");
+		etPort.setHintTextColor(Color.parseColor("#64748B"));
+		etPort.setTextColor(Color.WHITE);
+		etPort.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+		etPort.setSingleLine(true);
+		etPort.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+		int savedPort = prefs.getInt(NetworkClient.KEY_PROXY_PORT, 8080);
+		etPort.setText(savedPort > 0 ? String.valueOf(savedPort) : "");
+		customBox.addView(etPort);
+
+		final TextView btnSaveCustom = new TextView(this);
+		btnSaveCustom.setText("Simpan Proxy Kustom");
+		btnSaveCustom.setTextColor(Color.WHITE);
+		btnSaveCustom.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+		btnSaveCustom.setGravity(Gravity.CENTER);
+		btnSaveCustom.setPadding(0, (int) (10 * d), 0, (int) (10 * d));
+		GradientDrawable scBg = new GradientDrawable();
+		scBg.setCornerRadius(999f);
+		scBg.setColor(Color.parseColor("#2563EB"));
+		btnSaveCustom.setBackground(scBg);
+		LinearLayout.LayoutParams scLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		scLp.topMargin = (int) (10 * d);
+		btnSaveCustom.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				String host = etHost.getText().toString().trim();
+				int port = 0;
+				try { port = Integer.parseInt(etPort.getText().toString().trim()); } catch (Exception ignored) {}
+				if (host.isEmpty() || port <= 0 || port > 65535) {
+					DongflixToast.show(SettingsActivity.this, "Isi host & port valid (1-65535)");
+					return;
+				}
+				NetworkClient.applySettings(SettingsActivity.this, NetworkClient.MODE_CUSTOM, customTypeRef[0], host, port);
+				if (tvProxyValue != null) tvProxyValue.setText(NetworkClient.getModeLabel(SettingsActivity.this));
+				DongflixToast.show(SettingsActivity.this, "Proxy kustom aktif: " + host + ":" + port);
+				dlg.dismiss();
+			}
+		});
+		customBox.addView(btnSaveCustom, scLp);
+
+		for (int i = 0; i < modes.length; i++) {
+			final String mode = modes[i];
+			final String label = labels[i];
+			boolean active = mode.equals(currentMode);
+
+			LinearLayout row = new LinearLayout(this);
+			row.setOrientation(LinearLayout.HORIZONTAL);
+			row.setGravity(Gravity.CENTER_VERTICAL);
+			row.setPadding((int) (12 * d), (int) (10 * d), (int) (12 * d), (int) (10 * d));
+			LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+			);
+			rLp.bottomMargin = (int) (6 * d);
+			GradientDrawable itemBg = new GradientDrawable();
+			itemBg.setCornerRadius(12 * d);
+			itemBg.setColor(active ? Color.parseColor("#1D2E45") : Color.parseColor("#181C26"));
+			if (active) itemBg.setStroke(Math.max(1, (int) (1 * d)), Color.parseColor("#38BDF8"));
+			row.setBackground(itemBg);
+
+			LinearLayout col = new LinearLayout(this);
+			col.setOrientation(LinearLayout.VERTICAL);
+			col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+			TextView t1 = new TextView(this);
+			t1.setText(label);
+			t1.setTextColor(Color.WHITE);
+			t1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+			TextView t2 = new TextView(this);
+			t2.setText(subs[i]);
+			t2.setTextColor(Color.parseColor("#94A3B8"));
+			t2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+			col.addView(t1);
+			col.addView(t2);
+			row.addView(col);
+
+			TextView dot = new TextView(this);
+			dot.setText(active ? "✓" : "");
+			dot.setTextColor(Color.parseColor("#38BDF8"));
+			dot.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+			row.addView(dot);
+
+			row.setOnClickListener(new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					if (NetworkClient.MODE_CUSTOM.equals(mode)) {
+						customBox.setVisibility(View.VISIBLE);
+						etHost.requestFocus();
+						return;
+					}
+					NetworkClient.applySettings(
+						SettingsActivity.this,
+						mode,
+						customTypeRef[0],
+						prefs.getString(NetworkClient.KEY_PROXY_HOST, ""),
+						prefs.getInt(NetworkClient.KEY_PROXY_PORT, 8080)
+					);
+					if (tvProxyValue != null) tvProxyValue.setText(NetworkClient.getModeLabel(SettingsActivity.this));
+					DongflixToast.show(SettingsActivity.this, "Mode jaringan: " + label);
+					dlg.dismiss();
+				}
+			});
+			root.addView(row, rLp);
+		}
+
+		LinearLayout.LayoutParams cbLp = new LinearLayout.LayoutParams(
+			ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+		);
+		cbLp.topMargin = (int) (4 * d);
+		root.addView(customBox, cbLp);
+
+		dlg.setContentView(root);
+		android.view.Window win = dlg.getWindow();
+		if (win != null) {
+			win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+			int w = Math.min((int) (360 * d), getResources().getDisplayMetrics().widthPixels - (int) (28 * d));
+			win.setLayout(w, ViewGroup.LayoutParams.WRAP_CONTENT);
+		}
+		dlg.show();
 	}
 }
