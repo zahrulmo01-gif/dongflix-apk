@@ -53,19 +53,15 @@ public class VideoCompressor {
 	}
 
 	public static byte[] compressVideoToTarget(Context ctx, Uri uri, long maxBytes) throws Exception {
-		byte[] raw = readUriBytes(ctx, uri);
-		if (raw == null) return null;
-		if (raw.length <= maxBytes) {
-			return raw;
-		}
-
 		File inFile = File.createTempFile("df_vid_in_", ".mp4", ctx.getCacheDir());
 		File outFile1 = File.createTempFile("df_vid_out1_", ".mp4", ctx.getCacheDir());
 		File outFile2 = File.createTempFile("df_vid_out2_", ".mp4", ctx.getCacheDir());
 		try {
-			FileOutputStream fos = new FileOutputStream(inFile);
-			fos.write(raw);
-			fos.close();
+			long rawLen = copyUriToFile(ctx, uri, inFile);
+			if (rawLen <= 0L) return null;
+			if (rawLen <= maxBytes) {
+				return readFileBytes(inFile);
+			}
 
 			MediaMetadataRetriever mmr = new MediaMetadataRetriever();
 			long durMs = 0L;
@@ -108,16 +104,22 @@ public class VideoCompressor {
 					return readFileBytes(outFile2);
 				}
 			}
-			if (ok && outFile1.exists() && outFile1.length() > 0 && outFile1.length() < raw.length) {
+			if (ok && outFile1.exists() && outFile1.length() > 0 && outFile1.length() < rawLen) {
 				return readFileBytes(outFile1);
 			}
+			if (rawLen > maxBytes) {
+				throw new IllegalStateException("Ukuran video terlalu besar setelah kompresi (maks 8 MB)");
+			}
+			return readFileBytes(inFile);
+		} catch (IllegalStateException ise) {
+			throw ise;
 		} catch (Exception ignored) {
 		} finally {
 			try { inFile.delete(); } catch (Exception ignored) {}
 			try { outFile1.delete(); } catch (Exception ignored) {}
 			try { outFile2.delete(); } catch (Exception ignored) {}
 		}
-		return raw;
+		return null;
 	}
 
 	private static boolean transcodeFile(
@@ -332,15 +334,26 @@ public class VideoCompressor {
 		}
 	}
 
-	private static byte[] readUriBytes(Context ctx, Uri uri) throws Exception {
-		InputStream is = ctx.getContentResolver().openInputStream(uri);
-		if (is == null) return null;
-		ByteArrayOutputStream baos = new ByteArrayOutputStream();
-		byte[] buf = new byte[8192];
-		int n;
-		while ((n = is.read(buf)) != -1) baos.write(buf, 0, n);
-		is.close();
-		return baos.toByteArray();
+	private static long copyUriToFile(Context ctx, Uri uri, File dest) throws Exception {
+		InputStream is = null;
+		FileOutputStream fos = null;
+		long total = 0L;
+		try {
+			is = ctx.getContentResolver().openInputStream(uri);
+			if (is == null) return 0L;
+			fos = new FileOutputStream(dest);
+			byte[] buf = new byte[16 * 1024];
+			int n;
+			while ((n = is.read(buf)) != -1) {
+				fos.write(buf, 0, n);
+				total += n;
+			}
+			fos.flush();
+			return total;
+		} finally {
+			try { if (is != null) is.close(); } catch (Exception ignored) {}
+			try { if (fos != null) fos.close(); } catch (Exception ignored) {}
+		}
 	}
 
 	private static byte[] readFileBytes(File file) throws Exception {
