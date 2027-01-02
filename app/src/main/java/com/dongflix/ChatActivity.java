@@ -1654,7 +1654,7 @@ public class ChatActivity extends AppCompatActivity {
 					replyToId = msgId;
 					replyToUserKey = senderNotifKey;
 					replyToAuthor = authorName;
-					replyToSnippet = !text.isEmpty() ? text : (!stickerUrl.isEmpty() ? "[Stiker/GIF]" : "Pesan");
+					replyToSnippet = formatReplySnippet(text, stickerUrl);
 					if (replyBanner != null && replyTargetAuthor != null && replyTargetSnippet != null) {
 						replyTargetAuthor.setText(replyToAuthor);
 						replyTargetSnippet.setText(replyToSnippet);
@@ -2435,6 +2435,7 @@ public class ChatActivity extends AppCompatActivity {
 				final String targetId = rMap.get("id") != null ? rMap.get("id").toString() : "";
 				String rAuthor = rMap.get("author") != null ? rMap.get("author").toString().trim() : "";
 				String rSnippet = rMap.get("snippet") != null ? rMap.get("snippet").toString().trim() : "";
+				rSnippet = formatReplySnippet(rSnippet, "");
 
 				LinearLayout outsideReplyRow = new LinearLayout(this);
 				outsideReplyRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -3296,6 +3297,34 @@ public class ChatActivity extends AppCompatActivity {
 			|| low.endsWith(".jpg") || low.endsWith(".jpeg") || low.endsWith(".png")
 			|| low.endsWith(".gif") || low.endsWith(".webp")
 			|| low.contains("/image/upload/");
+	}
+
+	private String formatReplySnippet(String rawText, String stickerUrl) {
+		String t = rawText != null ? rawText.trim() : "";
+		if (t.isEmpty()) {
+			return (stickerUrl != null && !stickerUrl.trim().isEmpty()) ? "[Stiker/GIF]" : "Pesan";
+		}
+		boolean hasImage = false;
+		StringBuffer sb = new StringBuffer();
+		Matcher tokMatcher = BRACKET_TOKEN_PATTERN.matcher(t);
+		while (tokMatcher.find()) {
+			String inner = tokMatcher.group(1) != null ? tokMatcher.group(1).trim() : "";
+			if (isBracketImageUrl(inner)) {
+				hasImage = true;
+				tokMatcher.appendReplacement(sb, "");
+			} else {
+				tokMatcher.appendReplacement(sb, Matcher.quoteReplacement(tokMatcher.group(0)));
+			}
+		}
+		tokMatcher.appendTail(sb);
+		String cleaned = sb.toString().trim();
+		if (isBracketImageUrl(cleaned)) {
+			return "Gambar";
+		}
+		if (hasImage) {
+			return cleaned.isEmpty() ? "Gambar" : ("Gambar • " + cleaned);
+		}
+		return cleaned.isEmpty() ? "Pesan" : cleaned;
 	}
 
 	private LinearLayout buildChatDonghuaCard(HashMap<String, Object> item, final String slug, float d) {

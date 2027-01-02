@@ -2585,22 +2585,20 @@ public class MainActivity extends AppCompatActivity {
 		avWrap.setClipToPadding(false);
 		avWrap.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 		if (rank == 1) {
-			View glowView = new View(this);
-			int glowSz = (int) ((avDp + 44) * d);
-			FrameLayout.LayoutParams gLp = new FrameLayout.LayoutParams(glowSz, glowSz, Gravity.CENTER);
-			glowView.setLayoutParams(gLp);
 			int rgb = resolvedGlow & 0x00FFFFFF;
-			GradientDrawable radial = new GradientDrawable();
-			radial.setShape(GradientDrawable.OVAL);
-			radial.setGradientType(GradientDrawable.RADIAL_GRADIENT);
-			radial.setGradientRadius(glowSz * 0.5f);
-			radial.setColors(new int[]{
-				(0xAA << 24) | rgb,
-				(0x44 << 24) | rgb,
+			GradientDrawable ambientGlow = new GradientDrawable();
+			ambientGlow.setShape(GradientDrawable.RECTANGLE);
+			ambientGlow.setCornerRadius(16f * d);
+			ambientGlow.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+			ambientGlow.setGradientCenter(0.5f, 0.34f);
+			ambientGlow.setGradientRadius(88f * d);
+			ambientGlow.setColors(new int[]{
+				(0x4D << 24) | rgb,
+				(0x20 << 24) | rgb,
+				(0x06 << 24) | rgb,
 				(0x00 << 24) | rgb
 			});
-			glowView.setBackground(radial);
-			avWrap.addView(glowView);
+			cell.setBackground(ambientGlow);
 		}
 		FrameLayout.LayoutParams avLp = new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER
@@ -7081,7 +7079,7 @@ public class MainActivity extends AppCompatActivity {
 							String stickerUrl = "";
 							Object sObj = child.child("stickerUrl").getValue();
 							if (sObj != null) stickerUrl = String.valueOf(sObj).trim();
-							if (text.isEmpty() && !stickerUrl.isEmpty()) text = "Stiker";
+							text = formatChatPreviewText(text, stickerUrl);
 							if (text.isEmpty()) continue;
 							String photo = "";
 							Object pObj = child.child("photoURL").getValue();
@@ -7133,6 +7131,43 @@ public class MainActivity extends AppCompatActivity {
 					public void onCancelled(@NonNull DatabaseError error) {}
 				});
 		} catch (Exception ignored) {}
+	}
+
+	private String formatChatPreviewText(String rawText, String stickerUrl) {
+		String t = rawText != null ? rawText.trim() : "";
+		if (t.isEmpty()) {
+			return (stickerUrl != null && !stickerUrl.trim().isEmpty()) ? "Stiker" : "";
+		}
+		boolean hasImage = false;
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\[([^\\]]+)\\]").matcher(t);
+		StringBuffer sb = new StringBuffer();
+		while (m.find()) {
+			String inner = m.group(1) != null ? m.group(1).trim() : "";
+			String low = inner.toLowerCase(Locale.US);
+			boolean isImg = (low.startsWith("http://") || low.startsWith("https://"))
+				&& (low.contains("res.cloudinary.com") || low.contains("/image/upload/")
+					|| low.endsWith(".jpg") || low.endsWith(".jpeg") || low.endsWith(".png")
+					|| low.endsWith(".gif") || low.endsWith(".webp"));
+			if (isImg) {
+				hasImage = true;
+				m.appendReplacement(sb, "");
+			} else {
+				m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(m.group(0)));
+			}
+		}
+		m.appendTail(sb);
+		String cleaned = sb.toString().trim();
+		String lowClean = cleaned.toLowerCase(Locale.US);
+		if ((lowClean.startsWith("http://") || lowClean.startsWith("https://"))
+			&& (lowClean.contains("res.cloudinary.com") || lowClean.contains("/image/upload/")
+				|| lowClean.endsWith(".jpg") || lowClean.endsWith(".jpeg") || lowClean.endsWith(".png")
+				|| lowClean.endsWith(".gif") || lowClean.endsWith(".webp"))) {
+			return "Gambar";
+		}
+		if (hasImage) {
+			return cleaned.isEmpty() ? "Gambar" : ("Gambar • " + cleaned);
+		}
+		return cleaned;
 	}
 
 	private android.graphics.drawable.Drawable createInitialAvatarDrawable(String name) {

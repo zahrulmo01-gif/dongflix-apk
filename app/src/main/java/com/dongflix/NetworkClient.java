@@ -36,6 +36,8 @@ public class NetworkClient {
     private static volatile String activeCustomHost = "";
     private static volatile int activeCustomPort = 8080;
 
+    private static volatile boolean initialized = false;
+
     public static synchronized void init(Context ctx) {
         if (ctx == null) return;
         SharedPreferences p = ctx.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
@@ -43,7 +45,14 @@ public class NetworkClient {
         activeCustomType = p.getString(KEY_PROXY_TYPE, "HTTP");
         activeCustomHost = p.getString(KEY_PROXY_HOST, "").trim();
         activeCustomPort = p.getInt(KEY_PROXY_PORT, 8080);
+        initialized = true;
         client = null;
+    }
+
+    public static void ensureInit(Context ctx) {
+        if (!initialized && ctx != null) {
+            init(ctx);
+        }
     }
 
     public static synchronized void applySettings(Context ctx, String mode, String customType, String customHost, int customPort) {

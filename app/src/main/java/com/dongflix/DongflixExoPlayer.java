@@ -198,10 +198,9 @@ public class DongflixExoPlayer {
 		completionFired = false;
 		lastReportedBufferPct = -1;
 		try {
-			DefaultHttpDataSource.Factory httpFactory = new DefaultHttpDataSource.Factory()
-				.setConnectTimeoutMs(8000)
-				.setReadTimeoutMs(8000)
-				.setAllowCrossProtocolRedirects(true);
+			NetworkClient.ensureInit(appContext);
+			com.google.android.exoplayer2.ext.okhttp.OkHttpDataSource.Factory httpFactory =
+				new com.google.android.exoplayer2.ext.okhttp.OkHttpDataSource.Factory(NetworkClient.getInstance());
 			if (pendingHeaders != null && !pendingHeaders.isEmpty()) {
 				String ua = pendingHeaders.get("User-Agent");
 				if (ua != null && !ua.isEmpty()) {
