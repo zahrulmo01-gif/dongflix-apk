@@ -2369,6 +2369,20 @@ public class MainActivity extends AppCompatActivity {
 					if (w > 0) {
 						heroLbSlideIndex = Math.max(0, Math.min(2, Math.round(rv.computeHorizontalScrollOffset() / (float) w)));
 						if (heroLbDotsView != null) heroLbDotsView.setPagePosition(heroLbSlideIndex);
+						final int targetPos = heroLbSlideIndex;
+						rv.post(new Runnable() {
+							@Override public void run() {
+								for (int i = 0; i < 3; i++) {
+									View s = lm.findViewByPosition(i);
+									if (s == null) continue;
+									if (i == targetPos) {
+										animateLeaderboardPodium(s, d);
+									} else {
+										resetLeaderboardPodium(s);
+									}
+								}
+							}
+						});
 					}
 					startLeaderboardAutoScroll();
 				}
@@ -2425,9 +2439,27 @@ public class MainActivity extends AppCompatActivity {
 			return mins + " mnt";
 		}
 		if (slideIdx == 2) {
-			return "Rp" + String.format(new Locale("id", "ID"), "%,d", Math.max(0L, e.donaturNominal));
+			long nom = Math.max(0L, e.donaturNominal);
+			if (nom >= 1_000_000L) {
+				String s = String.format(Locale.US, "%.1f", nom / 1_000_000.0).replace(".0", "");
+				return "Rp" + s + "jt";
+			}
+			if (nom >= 10_000L) {
+				String s = String.format(Locale.US, "%.0f", nom / 1_000.0);
+				return "Rp" + s + "rb";
+			}
+			return "Rp" + String.format(new Locale("id", "ID"), "%,d", nom);
 		}
-		return String.format(new Locale("id", "ID"), "%,d", Math.max(0L, e.exp)) + " EXP";
+		long exp = Math.max(0L, e.exp);
+		if (exp >= 1_000_000L) {
+			String s = String.format(Locale.US, "%.1f", exp / 1_000_000.0).replace(".0", "");
+			return s + "M EXP";
+		}
+		if (exp >= 10_000L) {
+			String s = String.format(Locale.US, "%.1f", exp / 1_000.0).replace(".0", "");
+			return s + "K EXP";
+		}
+		return String.format(new Locale("id", "ID"), "%,d", exp) + " EXP";
 	}
 
 	private void renderHeroLeaderboardCard() {
@@ -2621,6 +2653,19 @@ public class MainActivity extends AppCompatActivity {
 		}
 	}
 
+	private void resetLeaderboardPodium(View slideView) {
+		if (slideView == null) return;
+		for (int i = 1; i <= 3; i++) {
+			View c = slideView.findViewWithTag("lb_rank_" + i);
+			if (c == null) continue;
+			c.animate().cancel();
+			c.setTranslationY(0f);
+			c.setScaleX(1f);
+			c.setScaleY(1f);
+			c.setAlpha(1f);
+		}
+	}
+
 	private LinearLayout buildCompactTop3Cell(final HeroLeaderEntry entry, int rank, int slideIdx, float d) {
 		LinearLayout cell = new LinearLayout(this);
 		cell.setTag("lb_rank_" + rank);
@@ -2685,11 +2730,14 @@ public class MainActivity extends AppCompatActivity {
 		TextView tvScore = new TextView(this);
 		tvScore.setText(formatCompactHeroScore(entry, slideIdx));
 		tvScore.setTextColor(rank == 1 ? resolvedGlow : Color.parseColor("#CBD5E1"));
-		tvScore.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f);
+		tvScore.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
 		tvScore.setTypeface(getOutfitTypeface(), Typeface.NORMAL);
-		tvScore.setIncludeFontPadding(true);
+		tvScore.setIncludeFontPadding(false);
+		tvScore.setSingleLine(true);
 		tvScore.setMaxLines(1);
-		tvScore.setPadding((int) (6 * d), (int) (2.5f * d), (int) (6 * d), (int) (3.5f * d));
+		tvScore.setEllipsize(TextUtils.TruncateAt.END);
+		tvScore.setGravity(Gravity.CENTER);
+		tvScore.setPadding((int) (6 * d), (int) (3 * d), (int) (6 * d), (int) (3 * d));
 		LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 		sLp.topMargin = (int) (2 * d);
 		tvScore.setLayoutParams(sLp);
