@@ -2529,6 +2529,7 @@ public class MainActivity extends AppCompatActivity {
 		});
 
 		if (sorted.isEmpty()) {
+			slide.setBackground(null);
 			TextView tvWait = new TextView(this);
 			tvWait.setText("Memuat...");
 			tvWait.setTextColor(Color.parseColor("#94A3B8"));
@@ -2539,6 +2540,21 @@ public class MainActivity extends AppCompatActivity {
 			slide.addView(rightCol);
 			return;
 		}
+
+		// Wide ambient glow spreading behind Top 1 across the card (matching reference)
+		int topGlowRgb = resolveHeroTopGlowColor(sorted.get(0)) & 0x00FFFFFF;
+		GradientDrawable slideGlow = new GradientDrawable();
+		slideGlow.setShape(GradientDrawable.RECTANGLE);
+		slideGlow.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+		slideGlow.setGradientCenter(0.68f, 0.48f);
+		slideGlow.setGradientRadius(155f * d);
+		slideGlow.setColors(new int[]{
+			(0x47 << 24) | topGlowRgb,
+			(0x22 << 24) | topGlowRgb,
+			(0x0A << 24) | topGlowRgb,
+			(0x00 << 24) | topGlowRgb
+		});
+		slide.setBackground(slideGlow);
 
 		LinearLayout podiumRow = new LinearLayout(this);
 		podiumRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -2552,19 +2568,12 @@ public class MainActivity extends AppCompatActivity {
 		if (sorted.size() >= 3) podiumRow.addView(buildCompactTop3Cell(sorted.get(2), 3, slideIdx, d));
 		rightCol.addView(podiumRow);
 		slide.addView(rightCol);
+		animateLeaderboardPodium(slide, d);
 	}
 
-	private LinearLayout buildCompactTop3Cell(final HeroLeaderEntry entry, int rank, int slideIdx, float d) {
-		LinearLayout cell = new LinearLayout(this);
-		cell.setOrientation(LinearLayout.VERTICAL);
-		cell.setGravity(Gravity.CENTER_HORIZONTAL);
-		cell.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-		cell.setPadding((int) (2 * d), 0, (int) (2 * d), (int) (4 * d));
-		cell.setClipChildren(false);
-		cell.setClipToPadding(false);
-
+	private int resolveHeroTopGlowColor(HeroLeaderEntry entry) {
 		int topGlowColor = Color.parseColor("#F59E0B");
-		if (rank == 1 && (entry.isAdmin || entry.isDonatur) && entry.nameColor != null && !entry.nameColor.trim().isEmpty()) {
+		if (entry != null && (entry.isAdmin || entry.isDonatur) && entry.nameColor != null && !entry.nameColor.trim().isEmpty()) {
 			String nc = entry.nameColor.trim();
 			if ("AUTO".equalsIgnoreCase(nc)) {
 				topGlowColor = Color.parseColor("#38BDF8");
@@ -2574,9 +2583,57 @@ public class MainActivity extends AppCompatActivity {
 				} catch (Exception ignored) {}
 			}
 		}
-		final int resolvedGlow = topGlowColor;
+		return topGlowColor;
+	}
 
-		int avDp = rank == 1 ? 42 : 34;
+	private void animateLeaderboardPodium(View slideView, float d) {
+		if (slideView == null) return;
+		View c1 = slideView.findViewWithTag("lb_rank_1");
+		View c2 = slideView.findViewWithTag("lb_rank_2");
+		View c3 = slideView.findViewWithTag("lb_rank_3");
+		if (c1 != null) {
+			c1.animate().cancel();
+			c1.setTranslationY(12f * d);
+			c1.setScaleX(0.92f);
+			c1.setScaleY(0.92f);
+			c1.setAlpha(0.75f);
+			c1.animate()
+				.translationY(-4f * d)
+				.scaleX(1f)
+				.scaleY(1f)
+				.alpha(1f)
+				.setDuration(420L)
+				.setInterpolator(new DecelerateInterpolator())
+				.start();
+		}
+		View[] runners = new View[]{c2, c3};
+		for (View r : runners) {
+			if (r == null) continue;
+			r.animate().cancel();
+			r.setTranslationY(-8f * d);
+			r.setAlpha(0.75f);
+			r.animate()
+				.translationY(6f * d)
+				.alpha(1f)
+				.setDuration(420L)
+				.setInterpolator(new DecelerateInterpolator())
+				.start();
+		}
+	}
+
+	private LinearLayout buildCompactTop3Cell(final HeroLeaderEntry entry, int rank, int slideIdx, float d) {
+		LinearLayout cell = new LinearLayout(this);
+		cell.setTag("lb_rank_" + rank);
+		cell.setOrientation(LinearLayout.VERTICAL);
+		cell.setGravity(Gravity.CENTER_HORIZONTAL);
+		cell.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+		cell.setPadding((int) (2 * d), 0, (int) (2 * d), (int) (4 * d));
+		cell.setClipChildren(false);
+		cell.setClipToPadding(false);
+
+		final int resolvedGlow = resolveHeroTopGlowColor(entry);
+
+		int avDp = rank == 1 ? 46 : 30;
 		AvatarDecorationView av = new AvatarDecorationView(this, avDp, false);
 		av.bind(entry.photoUrl, entry.name, entry.frameUrl);
 
@@ -2584,22 +2641,6 @@ public class MainActivity extends AppCompatActivity {
 		avWrap.setClipChildren(false);
 		avWrap.setClipToPadding(false);
 		avWrap.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-		if (rank == 1) {
-			int rgb = resolvedGlow & 0x00FFFFFF;
-			GradientDrawable ambientGlow = new GradientDrawable();
-			ambientGlow.setShape(GradientDrawable.RECTANGLE);
-			ambientGlow.setCornerRadius(16f * d);
-			ambientGlow.setGradientType(GradientDrawable.RADIAL_GRADIENT);
-			ambientGlow.setGradientCenter(0.5f, 0.34f);
-			ambientGlow.setGradientRadius(88f * d);
-			ambientGlow.setColors(new int[]{
-				(0x4D << 24) | rgb,
-				(0x20 << 24) | rgb,
-				(0x06 << 24) | rgb,
-				(0x00 << 24) | rgb
-			});
-			cell.setBackground(ambientGlow);
-		}
 		FrameLayout.LayoutParams avLp = new FrameLayout.LayoutParams(
 			ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER
 		);
@@ -2607,10 +2648,10 @@ public class MainActivity extends AppCompatActivity {
 
 		TextView tvRank = new TextView(this);
 		tvRank.setText(String.valueOf(rank));
-		tvRank.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f);
+		tvRank.setTextSize(TypedValue.COMPLEX_UNIT_SP, rank == 1 ? 9f : 8f);
 		tvRank.setTypeface(FontHelper.getBold(this), Typeface.BOLD);
 		tvRank.setGravity(Gravity.CENTER);
-		int bSz = (int) (14 * d);
+		int bSz = rank == 1 ? (int) (15 * d) : (int) (12 * d);
 		FrameLayout.LayoutParams rLp = new FrameLayout.LayoutParams(bSz, bSz, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
 		tvRank.setLayoutParams(rLp);
 		GradientDrawable rBg = new GradientDrawable();
